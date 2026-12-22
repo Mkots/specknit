@@ -79,6 +79,7 @@ fn malformed_ids() {
         "`req:login/fr-001#v1`",
         "`req:login/fr-001#1.2.3.4`",
         "`req2:login/fr-001#1`",
+        "`req:[GROUP]/fr-001#1`",
         "`req:login/fr 001#1`",
     ] {
         let text = VALID.replace("`req:login/fr-001#1`", id);
@@ -204,8 +205,10 @@ fn sample_ids_in_hidden_tool_directories() {
     ] {
         let report = lint_files(&[(path, VALID)]);
         assert_eq!(rules(&report), [(Rule::SampleId, Some(3))], "{path}");
-        let placeholder = VALID.replace("req:login", "req:<group>");
-        assert_eq!(rules(&lint_files(&[(path, &placeholder)])), [], "{path}");
+        for group in ["<group>", "[GROUP]"] {
+            let placeholder = VALID.replace("req:login", &format!("req:{group}"));
+            assert_eq!(rules(&lint_files(&[(path, &placeholder)])), [], "{path}");
+        }
     }
 }
 
