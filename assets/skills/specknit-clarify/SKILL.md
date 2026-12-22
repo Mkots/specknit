@@ -1,0 +1,81 @@
+---
+name: specknit-clarify
+description: Find underspecified areas in the current feature spec, ask up to five focused questions, and write the answers into the spec.
+argument-hint: "areas to focus on (optional)"
+---
+
+## User input
+
+```text
+$ARGUMENTS
+```
+
+Take the user input into account before you start (if it is not empty).
+
+## Goal
+
+Reduce ambiguity in the active specification before planning, and record each decision in `spec.md`. If the user chooses to skip this step, warn that rework becomes more likely, and let them continue.
+
+## Steps
+
+### 1. Load the feature
+
+```sh
+specknit feature status --json
+```
+
+Read `spec_file` and, if it exists, `.specify/memory/constitution.md`. If there is no active feature or no spec, tell the user to run `/specknit-specify` and stop.
+
+### 2. Look for gaps
+
+Judge each area as clear, partial or missing:
+
+- Scope: goals, success criteria, what is out of scope, user roles
+- Data: entities, identity and uniqueness, states and transitions, volume
+- Interaction: main journeys, error, empty and loading states, accessibility
+- Quality: performance, reliability, observability, security, privacy, compliance
+- Integration: external services and how they fail, formats, versions
+- Edge cases: negative paths, limits, concurrent changes
+- Terms: one name for each concept; vague adjectives without a number
+- Completion: can every requirement and acceptance scenario be tested?
+
+Keep only the questions whose answer changes the design, the tasks or the tests. Leave technology choices to `/specknit-plan`. If nothing important is open, say so, and suggest `/specknit-plan`.
+
+### 3. Ask, one question at a time
+
+Ask at most five questions, the most important first. For each one:
+
+- Write a full question that makes sense without the spec. A requirement number may follow it in parentheses, never replace it.
+- Add one sentence on why the answer matters.
+- Offer two to five distinct options with your recommendation first and the reason for it, or suggest a short answer when options do not fit.
+
+"Yes" or "recommended" accepts your recommendation. If an answer is unclear, ask again; this does not count as a new question. Stop when the user says so, or when nothing critical is left. Do not announce the questions still to come.
+
+### 4. Write each answer into the spec at once
+
+After every accepted answer:
+
+1. Add `- Q: <question> → A: <answer>` under `## Clarifications` and `### Session <YYYY-MM-DD>`. Create these headings after the overview if they are missing.
+2. Change the section that the answer affects: a requirement, a user story, an entity, a success criterion or an edge case. Replace text that is no longer true, so that the spec never contradicts itself.
+3. Save the file.
+
+### Requirement IDs and revisions
+
+Keep the format that the spec already uses: heading, ID alone in backticks, text, `Needs:` line, all at column 0.
+
+- **New requirement**: the next free number, revision `#1`, `Needs: impl, test`.
+- **Meaning changed** (someone who implemented the old text would now have to change code or tests): increase the revision, for example from `#1` to `#2`. This also applies when only a limit or a number changes. If code is already tagged, the trace then reports it as outdated until it is reviewed. That is intended, so leave the code tags alone.
+- **Wording only**: keep the revision.
+- **Not implemented yet**: if no plan, tasks or code refer to the ID, change the text and keep the revision.
+- **Removed requirement**: delete the whole entry and do not reuse its number. Name the tags and plan items that are now orphaned.
+- If `plan.md` forwards the requirement to a `dsn:` item, a new revision breaks that forwarding on purpose. Report it, and suggest `/specknit-plan` to review the design. Do not edit `plan.md` here.
+
+### 5. Verify
+
+Run `specknit lint` and fix every finding in `spec.md`. If `checklists/requirements.md` exists in the feature directory, evaluate its items again and change only the checkbox markers whose state changed.
+
+## Report
+
+Give the number of questions answered, the sections changed, the IDs added, revised or removed, the checklist items that changed, and the areas still open with the reason. Suggest the next step: `/specknit-plan`, or another round of clarification if something critical remains.
+
+<!-- Adapted from GitHub Spec Kit 1.5.1. MIT License, Copyright GitHub, Inc. https://github.com/github/spec-kit/blob/main/LICENSE -->
