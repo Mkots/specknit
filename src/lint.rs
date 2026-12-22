@@ -279,7 +279,10 @@ impl Document {
 
     fn lint(&self, defined: &HashSet<String>, findings: &mut Vec<Finding>) {
         self.lint_items(findings);
-        self.lint_lines(defined, findings);
+        if !self.is_tool_file() {
+            // templates hold placeholders, which must not be valid IDs
+            self.lint_lines(defined, findings);
+        }
         if self.is_feature_spec() {
             self.lint_requirements(findings);
         }
