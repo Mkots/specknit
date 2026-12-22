@@ -177,3 +177,14 @@ fn a_project_template_replaces_the_embedded_one() {
     let spec = fs::read_to_string(dir.path().join("specs/001-login/spec.md")).unwrap();
     assert_eq!(spec, "login about <group>");
 }
+
+#[test]
+fn generated_files_pass_lint() {
+    let dir = project();
+    let lint = || specknit(dir.path(), &["lint"]);
+    assert_eq!(code(&lint()), 0, "{}", stdout(&lint()));
+    run(dir.path(), &["feature", "new", "Password login"]);
+    run(dir.path(), &["plan", "setup"]);
+    run(dir.path(), &["tasks", "setup"]);
+    assert_eq!(code(&lint()), 0, "{}", stdout(&lint()));
+}
