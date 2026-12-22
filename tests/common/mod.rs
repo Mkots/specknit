@@ -58,13 +58,30 @@ impl Sandbox {
     #[track_caller]
     pub fn run_in(&self, subdir: impl AsRef<Path>, args: &[&str]) -> CliResult {
         let dir = self.resolve(subdir.as_ref());
-        CliResult::of(env!("CARGO_BIN_EXE_specknit"), args, dir)
+        CliResult::of(env!("CARGO_BIN_EXE_specknit"), args, dir, &[])
+    }
+
+    /// Run `specknit` in the sandbox directory with environment variables.
+    #[track_caller]
+    pub fn run_with_env(&self, args: &[&str], env: &[(&str, &str)]) -> CliResult {
+        let dir = self.path().to_path_buf();
+        CliResult::of(env!("CARGO_BIN_EXE_specknit"), args, dir, env)
+    }
+
+    /// Read a text file.
+    #[track_caller]
+    pub fn read(&self, relative_path: impl AsRef<Path>) -> String {
+        let path = self.resolve(relative_path.as_ref());
+        match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => panic!("cannot read {}: {error}", path.display()),
+        }
     }
 
     /// Run another program, such as git, in the sandbox directory.
     #[track_caller]
     pub fn run_program(&self, program: &str, args: &[&str]) -> CliResult {
-        CliResult::of(program, args, self.path().to_path_buf())
+        CliResult::of(program, args, self.path().to_path_buf(), &[])
     }
 
     /// Joining an absolute path or `..` would leave the sandbox.
@@ -92,9 +109,16 @@ pub struct CliResult {
 
 impl CliResult {
     #[track_caller]
-    fn of(program: &str, args: &[&str], dir: PathBuf) -> Self {
+    fn of(program: &str, args: &[&str], dir: PathBuf, env: &[(&str, &str)]) -> Self {
         assert!(dir.is_dir(), "{} is not a directory", dir.display());
-        match Command::new(program).args(args).current_dir(&dir).output() {
+        let mut command = Command::new(program);
+        command.args(args).current_dir(&dir);
+        // the tests may themselves run in GitHub Actions
+        for name in ["GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT"] {
+            command.env_remove(name);
+        }
+        command.envs(env.iter().copied());
+        match command.output() {
             Ok(output) => Self {
                 program: program.to_string(),
                 args: args.iter().map(ToString::to_string).collect(),

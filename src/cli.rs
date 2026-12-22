@@ -6,8 +6,9 @@ use std::process::ExitCode;
 use clap::{Args, Parser, Subcommand};
 
 use crate::error::{Error, Outcome, Result};
-use crate::output::emit;
+use crate::output::{Report, emit};
 use crate::project::Project;
+use crate::publish::{Destinations, Publish, publish};
 use crate::{check, feature, init, lint, trace, verify};
 
 #[derive(Debug, Parser)]
@@ -38,7 +39,7 @@ enum Command {
     #[command(subcommand)]
     Tasks(SetupCommand),
     /// Catch what flashtrace skips silently
-    Lint(JsonArgs),
+    Lint(LintArgs),
     /// Run flashtrace over the whole project
     Trace(TraceArgs),
     /// Check that the tagged tests passed in the last test run
@@ -50,6 +51,36 @@ struct JsonArgs {
     /// Print JSON instead of text
     #[arg(long)]
     json: bool,
+}
+
+#[derive(Debug, Args)]
+struct PublishArgs {
+    /// Append to the run summary and the step outputs of GitHub Actions
+    /// ($GITHUB_STEP_SUMMARY, $GITHUB_OUTPUT)
+    #[arg(long)]
+    github_actions: bool,
+    /// Also write the full report as a standalone HTML file
+    #[arg(long, value_name = "FILE")]
+    html_report: Option<PathBuf>,
+}
+
+impl PublishArgs {
+    fn publish<R: Publish>(&self, cwd: &Path, result: Result<R>) -> Result<Outcome> {
+        let html = self.html_report.as_deref();
+        let env = |name: &str| std::env::var_os(name);
+        publish(
+            &Destinations::new(cwd, html, self.github_actions, env),
+            result,
+        )
+    }
+}
+
+#[derive(Debug, Args)]
+struct LintArgs {
+    #[command(flatten)]
+    json: JsonArgs,
+    #[command(flatten)]
+    publish: PublishArgs,
 }
 
 #[derive(Debug, Args)]
@@ -104,6 +135,8 @@ struct TraceArgs {
     /// Print flashtrace's JSON report
     #[arg(long)]
     json: bool,
+    #[command(flatten)]
+    publish: PublishArgs,
 }
 
 #[derive(Debug, Args)]
@@ -114,6 +147,8 @@ struct VerifyArgs {
     /// Print JSON instead of text
     #[arg(long)]
     json: bool,
+    #[command(flatten)]
+    publish: PublishArgs,
 }
 
 /// Parse the process arguments and run the command. clap itself exits with
@@ -165,7 +200,8 @@ fn dispatch(command: Command, cwd: &Path) -> Result<Outcome> {
         }
         Command::Lint(args) => {
             let project = Project::find_or_at(cwd);
-            Ok(emit(&lint::lint(&project)?, args.json))
+            let result = printed(lint::lint(&project), args.json.json);
+            args.publish.publish(cwd, result)
         }
         Command::Trace(args) => {
             let project = Project::find_or_at(cwd);
@@ -174,14 +210,22 @@ fn dispatch(command: Command, cwd: &Path) -> Result<Outcome> {
                 verbose: args.verbose,
                 json: args.json,
             };
-            trace::run(&project, cwd, &options)
+            let result = trace::run(&project, cwd, &options);
+            args.publish.publish(cwd, result)
         }
         Command::Verify(args) => {
             let project = Project::find_or_at(cwd);
-            let report = verify::verify(&project, cwd, args.results.as_deref())?;
-            Ok(emit(&report, args.json))
+            let result = verify::verify(&project, cwd, args.results.as_deref());
+            args.publish.publish(cwd, printed(result, args.json))
         }
     }
+}
+
+/// Print the report, if there is one, and pass it on.
+fn printed<R: Report>(result: Result<R>, json: bool) -> Result<R> {
+    result.inspect(|report| {
+        emit(report, json);
+    })
 }
 
 #[cfg(test)]

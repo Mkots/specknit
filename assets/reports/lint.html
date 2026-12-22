@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block details -%}
+{% if report.findings -%}
+<h2>Findings</h2>
+<table>
+<thead><tr><th>Severity</th><th>Place</th><th>Rule</th><th>Message</th></tr></thead>
+<tbody>
+{% for finding in report.findings -%}
+<tr>
+<td class="{{ finding.severity }}">{{ finding.severity }}</td>
+<td><code>{{ finding.file }}{% if finding.line is not none %}:{{ finding.line }}{% endif %}</code></td>
+<td><code>{{ finding.rule }}</code></td>
+<td>{{ finding.message }}</td>
+</tr>
+{% endfor -%}
+</tbody>
+</table>
+{% endif -%}
+{% endblock %}

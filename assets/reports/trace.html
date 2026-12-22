@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block details -%}
+{% if report.problems -%}
+<h2>Problems</h2>
+<table>
+<thead><tr><th>Place</th><th>Message</th></tr></thead>
+<tbody>
+{% for problem in report.problems -%}
+<tr>
+<td><code>{{ problem.location.file }}:{{ problem.location.line }}</code></td>
+<td>{{ problem.message }}</td>
+</tr>
+{% endfor -%}
+</tbody>
+</table>
+{% endif -%}
+{% for heading, defective in [["Defective items", true], ["Other items", false]] -%}
+{% for item in report.items if item.defective == defective -%}
+{% if loop.first -%}
+<h2>{{ heading }}</h2>
+<table>
+<thead><tr><th>Item</th><th>Status</th><th>Place</th><th>Links and defects</th></tr></thead>
+<tbody>
+{% endif -%}
+<tr>
+<td><code>{{ item.id }}</code>{% if item.title is not none %}<br>{{ item.title }}{% endif %}</td>
+<td class="{{ item.status }}">{{ item.status }}</td>
+<td><code>{{ item.location.file }}:{{ item.location.line }}</code></td>
+<td><ul>
+{% for defect in item.defects -%}
+<li class="defective">{{ defect.message }}{% if defect.location is defined %} <code>{{ defect.location.file }}:{{ defect.location.line }}</code>{% endif %}</li>
+{% endfor -%}
+{% if item.forwardsTo is not none -%}
+<li>forwards to <code>{{ item.forwardsTo }}</code></li>
+{% endif -%}
+{% for need in item.needs -%}
+<li>needs <code>{{ need.ref }}</code></li>
+{% endfor -%}
+{% for cover in item.covers -%}
+<li>covers <code>{{ cover.ref }}</code></li>
+{% endfor -%}
+{% for wanting in item.wantedBy -%}
+<li>needed by <code>{{ wanting.id }}</code> <span class="muted"><code>{{ wanting.location.file }}:{{ wanting.location.line }}</code></span></li>
+{% endfor -%}
+</ul></td>
+</tr>
+{% if loop.last -%}
+</tbody>
+</table>
+{% endif -%}
+{% endfor -%}
+{% endfor -%}
+{% endblock %}

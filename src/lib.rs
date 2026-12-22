@@ -14,6 +14,7 @@ pub mod junit;
 pub mod lint;
 pub mod output;
 pub mod project;
+pub mod publish;
 pub mod rust_tests;
 pub mod skills;
 pub mod templates;

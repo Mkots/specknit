@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block details -%}
+<p class="muted">Test results: <code>{{ report.results }}</code></p>
+{% if report.summary.trace_defects > 0 -%}
+<p class="defects">The trace has defects. <code>specknit trace</code> lists them.</p>
+{% endif -%}
+{% for heading, verified in [["Unverified tags", false], ["Verified tags", true]] -%}
+{% for tag in report.tags if tag.verified == verified -%}
+{% if loop.first -%}
+<h2>{{ heading }}</h2>
+<table>
+<thead><tr><th>Tag</th><th>Needed by</th><th>Place</th><th>Tests</th></tr></thead>
+<tbody>
+{% endif -%}
+<tr>
+<td><code>{{ tag.id }}</code></td>
+<td>{% for id in tag.wanted_by %}<code>{{ id }}</code>{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+<td><code>{{ tag.file }}:{{ tag.line }}</code></td>
+<td>{% if tag.reason is defined %}<span class="error">{{ tag.reason }}</span>{% endif %}<ul>
+{% for test in tag.tests -%}
+<li><code>{{ test.suite }} {{ test.name }}</code> <span class="{{ test.status }}">{{ test.status | replace("-", " ") }}</span></li>
+{% endfor -%}
+</ul></td>
+</tr>
+{% if loop.last -%}
+</tbody>
+</table>
+{% endif -%}
+{% endfor -%}
+{% endfor -%}
+{% endblock %}
