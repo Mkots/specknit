@@ -21,7 +21,7 @@ use flashtrace::report_json::{ItemDocument, ReportDocument, build_report_documen
 use serde::Serialize;
 
 use crate::error::{Error, Outcome, Result};
-use crate::ident;
+use crate::ident::{self, FeatureGroup};
 use crate::output::{Report, emit};
 use crate::project::Project;
 
@@ -128,45 +128,45 @@ impl Scope {
     ) -> Result<Scope> {
         let name = feature.trim_end_matches(['/', '\\']);
         let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
-        let features = ident::feature_groups(project)?;
-        let group = features
-            .iter()
-            .find(|f| f.dir_name == name)
-            .or_else(|| features.iter().find(|f| f.group == name))
-            .map_or(name, |f| &f.group)
-            .to_string();
-        let known = features.iter().any(|f| f.group == group)
-            || document.items.iter().any(|item| in_group(&item.id, &group));
-        if name.is_empty() || !known {
-            let known: Vec<&str> = features.iter().map(|f| f.dir_name.as_str()).collect();
-            return Err(Error::usage(format!(
-                "unknown feature \"{feature}\" (known: {})",
-                if known.is_empty() {
-                    "none".to_string()
-                } else {
-                    known.join(", ")
-                }
-            )));
-        }
-        let (own, other): (Vec<_>, Vec<_>) = features.iter().partition(|f| f.group == group);
-        let prefixes = |features: Vec<&ident::FeatureGroup>| {
-            features
-                .iter()
-                .map(|f| {
-                    let dir = project.specs_dir().join(&f.dir_name);
-                    let shown = display_relative(cwd, &dir.to_string_lossy());
-                    // run from inside the feature directory, files have no prefix
-                    if dir == cwd {
-                        String::new()
-                    } else {
-                        shown.replace('\\', "/") + "/"
-                    }
-                })
-                .collect()
+        let specs = project.specs_dir();
+        let features = ident::feature_groups(&specs).map_err(Error::io("read", &specs))?;
+        let dir_name = |f: &FeatureGroup| {
+            let name = f.dir.file_name().unwrap_or_default();
+            name.to_string_lossy().into_owned()
         };
+        let group = match features.iter().find(|f| dir_name(f) == name) {
+            Some(feature) => feature
+                .group
+                .clone()
+                .map_err(|error| Error::usage(error.to_string()))?,
+            None => name.to_string(),
+        };
+        let is_own = |f: &FeatureGroup| f.group.as_ref() == Ok(&group);
+        let known = features.iter().any(is_own)
+            || document.items.iter().any(|item| in_group(&item.id, &group));
+        if group.is_empty() || !known {
+            let names: Vec<String> = features.iter().map(dir_name).collect();
+            return Err(Error::usage(if names.is_empty() {
+                format!("unknown feature \"{feature}\"; specs/ has no features")
+            } else {
+                format!(
+                    "unknown feature \"{feature}\" (known: {})",
+                    names.join(", ")
+                )
+            }));
+        }
+        let prefix = |f: &FeatureGroup| {
+            if f.dir == cwd {
+                // files below the working directory are shown without a prefix
+                String::new()
+            } else {
+                display_relative(cwd, &f.dir.to_string_lossy()).replace('\\', "/") + "/"
+            }
+        };
+        let (own, other): (Vec<_>, Vec<_>) = features.iter().partition(|f| is_own(f));
         Ok(Scope {
-            dirs: prefixes(own),
-            other_dirs: prefixes(other),
+            dirs: own.into_iter().map(prefix).collect(),
+            other_dirs: other.into_iter().map(prefix).collect(),
             group,
         })
     }
