@@ -17,13 +17,16 @@ use flashtrace::parse_code::parse_code;
 use flashtrace::parse_spec::spec_parser_for;
 use flashtrace::paths::{display_relative, extension_of};
 use flashtrace::report::report;
-use flashtrace::report_json::{ItemDocument, ReportDocument, build_report_document, report_json};
+use flashtrace::report_json::{
+    ItemDocument, LocationDocument, ReportDocument, build_report_document, report_json,
+};
 use serde::Serialize;
 
 use crate::error::{Error, Outcome, Result};
 use crate::ident::{self, FeatureGroup};
 use crate::output::{Report, emit};
 use crate::project::Project;
+use crate::publish::{self, Publish};
 
 /// Version of the linked crate, which it does not export. The JSON report
 /// carries it; a test holds it against Cargo.lock.
@@ -38,28 +41,97 @@ pub struct Options {
 }
 
 // [impl:core/fr-001#1]
-/// Trace the project and print the report. Reported paths are relative to
-/// `cwd`, as flashtrace does it.
-pub fn run(project: &Project, cwd: &Path, options: &Options) -> Result<Outcome> {
+/// Trace the project, print the report and return it. Reported paths are
+/// relative to `cwd`, as flashtrace does it.
+pub fn run(project: &Project, cwd: &Path, options: &Options) -> Result<TraceReport> {
     let traced = trace(project)?;
     if let Some(feature) = &options.feature {
         let document = traced.document(cwd);
         let scope = Scope::resolve(project, cwd, feature, &document)?;
         let view = FeatureView::new(document, scope, options.verbose);
-        return Ok(emit(&view, options.json));
+        emit(&view, options.json);
+        return Ok(TraceReport {
+            document: view.document,
+            view: Some(view.view),
+        });
     }
-    let clean = if options.json {
+    if options.json {
         report_json(
             &traced.items,
             &traced.forwards,
             &traced.problems,
             cwd,
             FLASHTRACE_VERSION,
-        )
+        );
     } else {
-        report(&traced.items, &traced.problems, cwd, options.verbose)
-    };
-    Ok(outcome(clean))
+        report(&traced.items, &traced.problems, cwd, options.verbose);
+    }
+    Ok(TraceReport {
+        document: traced.document(cwd),
+        view: None,
+    })
+}
+
+/// What was printed, for the other destinations.
+#[derive(Debug, Serialize)]
+pub struct TraceReport {
+    #[serde(flatten)]
+    document: ReportDocument,
+    /// Set when the report is limited to one feature.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    view: Option<ViewInfo>,
+}
+
+impl Publish for TraceReport {
+    const COMMAND: &'static str = "trace";
+    const TEMPLATE: &'static str = include_str!("../assets/reports/trace.html");
+
+    fn outcome(&self) -> Outcome {
+        outcome(self.document.ok)
+    }
+
+    fn feature(&self) -> Option<&str> {
+        self.view.as_ref().map(|view| view.group.as_str())
+    }
+
+    fn counts(&self) -> Vec<(&'static str, usize)> {
+        let summary = &self.document.summary;
+        let mut counts = vec![
+            ("items", summary.items),
+            ("ok", summary.ok_items),
+            ("only shallow-covered", summary.shallow_covered_items),
+            ("defective", summary.defective_items),
+            ("problems", summary.problems),
+        ];
+        if let Some(view) = &self.view {
+            let outside = view.outside_defective_items + view.outside_problems;
+            counts.push(("defects in other features", outside));
+        }
+        counts
+    }
+
+    fn entries(&self) -> Vec<String> {
+        let at = |location: &LocationDocument| publish::place(&location.file, Some(location.line));
+        let items = self.document.items.iter().filter(|item| item.defective);
+        let items = items.map(|item| {
+            let defects = item.defects.iter().map(|d| publish::prose(&d.message));
+            format!(
+                "{} at {}: {}",
+                publish::code(&item.id),
+                at(&item.location),
+                publish::enumerate(defects.collect())
+            )
+        });
+        let problems = self.document.problems.iter();
+        let problems = problems.map(|problem| {
+            format!(
+                "{} {}",
+                at(&problem.location),
+                publish::prose(&problem.message)
+            )
+        });
+        items.chain(problems).collect()
+    }
 }
 
 fn outcome(clean: bool) -> Outcome {
@@ -377,7 +449,7 @@ fn mark(status: &str) -> &'static str {
     }
 }
 
-fn place(location: &flashtrace::report_json::LocationDocument) -> String {
+fn place(location: &LocationDocument) -> String {
     format!("{}:{}", location.file, location.line)
 }
 

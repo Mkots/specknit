@@ -19,6 +19,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::ident::{self, Id};
 use crate::output::Report;
 use crate::project::Project;
+use crate::publish::{self, Publish};
 
 /// Kinds that are defined in Markdown. An ID of any other kind on a line of
 /// its own may well be a reference to something defined in code.
@@ -126,6 +127,47 @@ impl Report for LintReport {
         } else {
             Outcome::Defects
         }
+    }
+}
+
+impl Publish for LintReport {
+    const COMMAND: &'static str = "lint";
+    const TEMPLATE: &'static str = include_str!("../assets/reports/lint.html");
+
+    fn outcome(&self) -> Outcome {
+        Report::outcome(self)
+    }
+
+    fn counts(&self) -> Vec<(&'static str, usize)> {
+        let errors = self.of(Severity::Error).count();
+        vec![
+            ("errors", errors),
+            ("warnings", self.findings.len() - errors),
+        ]
+    }
+
+    fn entries(&self) -> Vec<String> {
+        self.of(Severity::Error)
+            .chain(self.of(Severity::Warning))
+            .map(|finding| {
+                let severity = match finding.severity {
+                    Severity::Error => "",
+                    Severity::Warning => "warning: ",
+                };
+                format!(
+                    "{} {severity}{} ({})",
+                    publish::place(&finding.file, finding.line),
+                    publish::prose(&finding.message),
+                    publish::code(finding.rule.as_str())
+                )
+            })
+            .collect()
+    }
+}
+
+impl LintReport {
+    fn of(&self, severity: Severity) -> impl Iterator<Item = &Finding> {
+        self.findings.iter().filter(move |f| f.severity == severity)
     }
 }
 

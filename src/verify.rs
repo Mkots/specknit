@@ -12,6 +12,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::junit::{self, Status, TestRun};
 use crate::output::Report;
 use crate::project::Project;
+use crate::publish::{self, Publish};
 use crate::rust_tests::{self, RustTests};
 use crate::trace::{self, TestTag};
 
@@ -99,7 +100,9 @@ fn refuse_outdated<'a>(
         let Ok(modified) = std::fs::metadata(file).and_then(|data| data.modified()) else {
             continue;
         };
-        if Timestamp::try_from(modified).is_ok_and(|modified| modified > run.started) {
+        if Timestamp::try_from(modified).is_ok_and(|modified| modified > run.started)
+            && !publish::is_html_report(file)
+        {
             return Err(Error::usage(format!(
                 "the test results are older than {}; run the tests again",
                 file.display()
@@ -168,15 +171,18 @@ impl TestReport {
         matches!(self.status, Status::Passed | Status::Flaky)
     }
 
-    fn line(&self) -> String {
-        let status = match self.status {
+    fn status(&self) -> &'static str {
+        match self.status {
             Status::Passed => "passed",
             Status::Flaky => "flaky, passed when repeated",
             Status::Failed => "failed",
             Status::Skipped => "skipped",
             Status::NotRun => "did not run",
-        };
-        format!("    • {} {}: {status}", self.suite, self.name)
+        }
+    }
+
+    fn line(&self) -> String {
+        format!("    • {} {}: {}", self.suite, self.name, self.status())
     }
 }
 
@@ -230,5 +236,64 @@ impl Report for VerifyReport {
         } else {
             Outcome::Defects
         }
+    }
+}
+
+impl Publish for VerifyReport {
+    const COMMAND: &'static str = "verify";
+    const TEMPLATE: &'static str = include_str!("../assets/reports/verify.html");
+
+    fn outcome(&self) -> Outcome {
+        Report::outcome(self)
+    }
+
+    fn counts(&self) -> Vec<(&'static str, usize)> {
+        let tests = self.tags.iter().flat_map(|tag| &tag.tests);
+        vec![
+            ("test tags", self.summary.tags),
+            ("verified", self.summary.verified),
+            ("unverified", self.summary.tags - self.summary.verified),
+            (
+                "flaky tests",
+                tests.filter(|test| test.status == Status::Flaky).count(),
+            ),
+            ("trace defects", self.summary.trace_defects),
+        ]
+    }
+
+    fn entries(&self) -> Vec<String> {
+        let trace = (self.summary.trace_defects > 0)
+            .then(|| "The trace has defects. Run `specknit trace` to see them.".to_string());
+        let unverified = self.tags.iter().filter(|tag| !tag.verified);
+        trace
+            .into_iter()
+            .chain(unverified.map(TagReport::entry))
+            .collect()
+    }
+}
+
+impl TagReport {
+    /// The tag and why it is not verified, for the run summary.
+    fn entry(&self) -> String {
+        let tag = &self.tag;
+        let wanted_by = match tag.wanted_by.as_slice() {
+            [] => String::new(),
+            ids => {
+                let ids = ids.iter().map(|id| publish::code(id)).collect();
+                format!(", needed by {}", publish::enumerate(ids))
+            }
+        };
+        let tests = self.tests.iter().filter(|test| !test.passed());
+        let tests = tests.map(|test| {
+            let name = publish::code(&format!("{} {}", test.suite, test.name));
+            format!("{name} {}", test.status())
+        });
+        let reason = self.reason.iter().map(|reason| publish::prose(reason));
+        format!(
+            "{} at {}{wanted_by}: {}",
+            publish::code(&tag.id),
+            publish::place(&tag.file, Some(tag.line)),
+            publish::enumerate(reason.chain(tests).collect())
+        )
     }
 }

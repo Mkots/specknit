@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="specknit">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}: {{ label }}</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --muted: light-dark(#59636e, #9198a1);
+  --line: light-dark(#d1d9e0, #3d444d);
+  --good: light-dark(#1a7f37, #3fb950);
+  --bad: light-dark(#cf222e, #f85149);
+  --warn: light-dark(#9a6700, #d29922);
+}
+body {
+  max-width: 75rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+  background: light-dark(#fff, #0d1117);
+  color: light-dark(#1f2328, #f0f6fc);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+h1 { margin: 0; font-size: 1.5rem; }
+h2 { margin: 2rem 0 .5rem; font-size: 1.2rem; }
+code { font: .875em ui-monospace, monospace; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .4rem .75rem .4rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+ul { margin: 0; padding-left: 1.1rem; }
+dl { display: flex; flex-wrap: wrap; gap: .5rem 2rem; }
+dt { color: var(--muted); }
+dd { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.outcome { margin: .25rem 0 1rem; font-weight: 600; }
+.clean, .ok, .passed { color: var(--good); }
+.defects, .error, .defective, .failed, .skipped, .not-run { color: var(--bad); }
+.warning, .shallow-covered, .flaky { color: var(--warn); }
+.muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>{{ title }}</h1>
+<p class="outcome {{ outcome }}">{{ label }}</p>
+{% if error is not none -%}
+<p>{{ error }}</p>
+{% else -%}
+<dl>
+{% for name, count in counts -%}
+<div><dt>{{ name }}</dt><dd>{{ count }}</dd></div>
+{% endfor -%}
+</dl>
+{% endif -%}
+{% block details %}{% endblock %}
+</body>
+</html>

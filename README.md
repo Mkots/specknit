@@ -51,6 +51,8 @@ requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--results FILE]` | Check that the tagged tests passed in the last test run (Rust with cargo-nextest) |
 
+`lint`, `trace` and `verify` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
+
 All except `init` accept `--json`. Exit codes are flashtrace's: `0` clean, `1` defects found, `2` could not run.
 
 `trace` without `--feature` prints exactly what `flashtrace` prints. With `--feature`, the whole project is still
@@ -95,6 +97,44 @@ specknit verify
   are not compared.
 - Only `test` tags are checked, and tagged tests in other languages are reported as not supported.
 
+## Reports
+
+`lint`, `trace` and `verify` can publish the report they print. What they print stays the same.
+
+`--html-report FILE` writes the full report as one HTML file without external assets. An existing file is replaced.
+`verify` does not count such a report as a changed source file.
+
+`--github-actions` appends to the files that GitHub Actions provides:
+
+- **Run summary** (`$GITHUB_STEP_SUMMARY`): the outcome, the key counts and up to 20 entries. The full report is in the
+  log of the step.
+- **Step outputs** (`$GITHUB_OUTPUT`), for conditions in later steps:
+
+  | Output | Values |
+  |---|---|
+  | `ok` | `true` when the outcome is `clean`, otherwise `false` |
+  | `outcome` | `clean`, `defects` or `error`, equal to the exit codes `0`, `1` and `2` |
+
+A destination whose variable is not set is skipped. If a destination cannot be written, the command names it, writes the
+others, and exits with `2` unless it found defects. Wrong arguments are rejected before anything is published.
+
+```yaml
+- name: Verify requirements
+  id: specknit_verify
+  run: specknit verify --github-actions --html-report specknit-verify.html
+
+- name: Upload verification report
+  if: ${{ always() }}
+  uses: actions/upload-artifact@v4
+  with:
+    name: specknit-verify
+    path: specknit-verify.html
+
+- name: Handle verification findings
+  if: ${{ always() && steps.specknit_verify.outputs.outcome == 'defects' }}
+  run: echo "See the verification report in the run summary."
+```
+
 ## Developing specknit
 
 specknit is specified with itself: the requirements are in `specs/`, the principles in
@@ -108,4 +148,4 @@ a change, run `cargo run -- init` to update the copies. Test fixtures are hidden
 ## License
 
 MIT. Templates and skills are adapted from Spec Kit (MIT, Copyright GitHub, Inc.); see `LICENSE-spec-kit` next to them.
-flashtrace is linked as a library under Apache-2.0.
+flashtrace and MiniJinja are linked as libraries under Apache-2.0.
