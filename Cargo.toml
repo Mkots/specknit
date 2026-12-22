@@ -2,5 +2,28 @@
 name = "specknit"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "Spec-driven development with requirements traceable by flashtrace"
+license = "MIT"
+repository = "https://github.com/Mkots/specknit"
+readme = "README.md"
+
+[lib]
+name = "specknit"
+path = "src/lib.rs"
+
+[[bin]]
+name = "specknit"
+path = "src/main.rs"
 
 [dependencies]
+clap = { version = "4", features = ["derive"] }
+# Pinned exactly: pre-1.0, no stability promise. Only src/trace.rs may use it.
+flashtrace = "=0.15.1"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
