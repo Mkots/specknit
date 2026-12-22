@@ -36,6 +36,7 @@ pub fn all() -> &'static [Template] {
     &[CONSTITUTION, SPEC, PLAN, TASKS, CHECKLIST]
 }
 
+// [impl:core/fr-024#1]
 /// The template a project uses: `.specify/templates/overrides/<name>`, then
 /// `.specify/templates/<name>`, then the embedded one.
 pub fn resolve(project: &Project, template: Template) -> Result<String> {
@@ -95,7 +96,7 @@ fn placeholders(template: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-fn without_comments(text: &str) -> String {
+pub fn without_comments(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
     while let Some((before, after)) = rest.split_once("<!--") {

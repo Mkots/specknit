@@ -50,6 +50,7 @@ impl Report for CheckReport {
     }
 }
 
+// [impl:core/fr-016#1]
 pub fn check(project: &Project) -> Result<CheckReport> {
     let mut checks = tools();
     checks.extend(installed_files(project));

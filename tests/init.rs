@@ -2,6 +2,7 @@ mod common;
 
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 
 use common::{code, specknit, stderr, stdout};
 
@@ -14,6 +15,7 @@ fn init(dir: &Path, args: &[&str]) -> String {
     stdout(&output)
 }
 
+// [test:core/fr-012#1]
 #[test]
 fn scaffolds_a_fresh_directory_with_no_items() {
     let dir = tempfile::tempdir().unwrap();
@@ -34,6 +36,7 @@ fn a_second_run_changes_nothing() {
     assert!(init(dir.path(), &[]).contains(": 0 files written"));
 }
 
+// [test:core/fr-013#1]
 #[test]
 fn edited_files_are_kept_unless_forced() {
     let dir = tempfile::tempdir().unwrap();
@@ -87,6 +90,7 @@ fn converted_line_endings_are_not_an_edit() {
     assert!(!init(dir.path(), &[]).contains(SPEC_TEMPLATE));
 }
 
+// [test:core/fr-014#1]
 #[test]
 fn the_constitution_survives_force() {
     let dir = tempfile::tempdir().unwrap();
@@ -105,6 +109,30 @@ fn unknown_agents_are_refused_before_anything_is_written() {
     assert!(!dir.path().join(".specify").exists());
 }
 
+// [test:core/fr-015#1]
+#[test]
+fn git_does_not_see_the_lock_file() {
+    let dir = tempfile::tempdir().unwrap();
+    init(dir.path(), &[]);
+    let output = specknit(dir.path(), &["feature", "new", "Login"]);
+    assert_eq!(code(&output), 0, "{}", stderr(&output));
+    assert!(dir.path().join(".specify/feature.lock").exists());
+    let git = |args: &[&str]| {
+        let output = Command::new("git")
+            .args(args)
+            .current_dir(dir.path())
+            .output()
+            .expect("git runs");
+        assert!(output.status.success(), "{}", stderr(&output));
+        stdout(&output)
+    };
+    git(&["init"]);
+    let status = git(&["status", "--porcelain", "--untracked-files=all"]);
+    assert!(status.contains(".specify/feature.json"), "{status}");
+    assert!(!status.contains("feature.lock"), "{status}");
+}
+
+// [test:core/fr-016#1]
 #[test]
 fn check_tells_a_healthy_project_from_a_broken_one() {
     let dir = tempfile::tempdir().unwrap();

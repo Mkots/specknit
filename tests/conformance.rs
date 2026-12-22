@@ -51,6 +51,7 @@ fn exit_code_of(json: &str) -> i32 {
     }
 }
 
+// [test:core/fr-001#1]
 #[test]
 fn trace_prints_what_flashtrace_prints() {
     let official = std::env::var("FLASHTRACE_BIN").ok();
@@ -91,6 +92,7 @@ fn trace_prints_what_flashtrace_prints() {
     }
 }
 
+// [test:core/fr-002#1]
 #[test]
 fn trace_covers_the_whole_project_from_a_subdirectory() {
     let dir = tempfile::tempdir().unwrap();

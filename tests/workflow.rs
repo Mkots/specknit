@@ -24,6 +24,7 @@ fn trace(root: &Path) -> (i32, Value) {
     (code(&ours), serde_json::from_str(&stdout(&ours)).unwrap())
 }
 
+// [test:core/sc-001#1]
 #[test]
 fn a_feature_goes_from_init_to_covered_to_outdated() {
     let dir = tempfile::tempdir().unwrap();

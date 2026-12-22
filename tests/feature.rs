@@ -27,6 +27,7 @@ fn refused(dir: &Path, args: &[&str]) -> String {
     stderr(&output)
 }
 
+// [test:core/fr-017#1]
 #[test]
 fn a_new_feature_has_the_documented_json() {
     let dir = project();
@@ -87,6 +88,7 @@ fn an_id_in_the_description_does_not_become_an_item() {
     );
 }
 
+// [test:core/fr-018#1]
 #[test]
 fn numbers_continue_and_groups_stay_unique() {
     let dir = project();
@@ -106,16 +108,21 @@ fn numbers_continue_and_groups_stay_unique() {
     assert!(message.contains("20260319-143022-import"), "{message}");
 }
 
+// [test:core/fr-019#1]
 #[test]
-fn russian_descriptions_work_without_a_short_name() {
+fn cyrillic_descriptions_work_without_a_short_name() {
     let dir = project();
     let report = run(dir.path(), &["feature", "new", "Добавить вход по паролю"]);
     assert_eq!(report["group"], "vkhod-parolyu");
     let spec = fs::read_to_string(dir.path().join("specs/001-vkhod-parolyu/spec.md")).unwrap();
     assert!(spec.starts_with("# Feature Specification: Добавить вход по паролю\n"));
     assert_eq!(common::items(dir.path()).len(), 3);
+
+    let report = run(dir.path(), &["feature", "new", "Ґанок і її під'їзд"]);
+    assert_eq!(report["group"], "ganok-yiyi-pidyizd");
 }
 
+// [test:core/fr-021#1]
 #[test]
 fn setup_needs_its_prerequisite_and_never_overwrites() {
     let dir = project();
@@ -138,6 +145,7 @@ fn setup_needs_its_prerequisite_and_never_overwrites() {
     assert!(refused(dir.path(), &["plan", "setup"]).contains("/specknit-specify"));
 }
 
+// [test:core/fr-022#1]
 #[test]
 fn the_next_step_follows_the_documents() {
     let dir = project();
@@ -151,6 +159,11 @@ fn the_next_step_follows_the_documents() {
 
     write("spec.md", "# Login\n[NEEDS CLARIFICATION: how?]\n");
     assert_eq!(step(), "clarify");
+    write(
+        "spec.md",
+        "# Login\nReport a `[NEEDS CLARIFICATION: x]` marker.\n<!-- [NEEDS CLARIFICATION: y] -->\n",
+    );
+    assert_eq!(step(), "plan");
     write("spec.md", "# Login\n");
     assert_eq!(step(), "plan");
     run(dir.path(), &["plan", "setup"]);
@@ -165,6 +178,7 @@ fn the_next_step_follows_the_documents() {
     assert_eq!(step(), "converge");
 }
 
+// [test:core/fr-024#1]
 #[test]
 fn a_project_template_replaces_the_embedded_one() {
     let dir = project();
@@ -190,6 +204,7 @@ fn generated_files_pass_lint() {
     assert_eq!(code(&lint()), 0, "{}", stdout(&lint()));
 }
 
+// [test:core/fr-020#1]
 #[test]
 fn parallel_calls_share_neither_number_nor_group() {
     for _ in 0..5 {
@@ -226,6 +241,7 @@ fn activate(dir: &Path, feature_directory: &str) {
     fs::write(dir.join(".specify/feature.json"), json.to_string()).unwrap();
 }
 
+// [test:core/fr-023#1]
 #[test]
 fn the_active_feature_cannot_be_outside_specs() {
     let parent = tempfile::tempdir().unwrap();

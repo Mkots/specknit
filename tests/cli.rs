@@ -32,3 +32,50 @@ fn feature_commands_need_an_initialized_project() {
     assert_eq!(code(&output), 2);
     assert!(stderr(&output).contains("specknit init"));
 }
+
+// [test:core/fr-026#1]
+#[test]
+fn every_command_except_init_prints_json() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(code(&specknit(dir.path(), &["init"])), 0);
+    for args in [
+        &["feature", "new", "Login"][..],
+        &["feature", "status"],
+        &["plan", "setup"],
+        &["tasks", "setup"],
+        &["check"],
+        &["lint"],
+        &["trace"],
+        &["trace", "--feature", "login"],
+    ] {
+        let output = specknit(dir.path(), &[args, &["--json"]].concat());
+        let json: serde_json::Value = serde_json::from_str(&stdout(&output))
+            .unwrap_or_else(|error| panic!("{args:?}: {error}: {}", stderr(&output)));
+        assert!(json.is_object(), "{args:?}: {json}");
+    }
+}
+
+// [test:core/fr-027#1]
+#[test]
+fn exit_codes_tell_clean_defects_and_failure_apart() {
+    let dir = tempfile::tempdir().unwrap();
+    let commands = ["lint", "trace", "check"];
+    assert_eq!(code(&specknit(dir.path(), &["init"])), 0);
+    for command in commands {
+        assert_eq!(code(&specknit(dir.path(), &[command])), 0, "{command}");
+    }
+
+    // a requirement without an ID, one without code, and two equal groups
+    let spec = "- **FR-001**: Sign in.\n\n`req:login/fr-002#1`\n\nNeeds: impl\n";
+    for feature in ["001-login", "002-login"] {
+        std::fs::create_dir_all(dir.path().join("specs").join(feature)).unwrap();
+    }
+    std::fs::write(dir.path().join("specs/001-login/spec.md"), spec).unwrap();
+    for command in commands {
+        assert_eq!(code(&specknit(dir.path(), &[command])), 1, "{command}");
+    }
+
+    let output = specknit(dir.path(), &["trace", "--feature", "nope"]);
+    assert_eq!((code(&output), stdout(&output).as_str()), (2, ""));
+    assert!(stderr(&output).starts_with("error: "), "{output:?}");
+}

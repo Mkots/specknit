@@ -174,6 +174,7 @@ fn relative(root: &Path, path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
+// [impl:core/fr-011#1]
 fn lint_groups(project: &Project) -> Result<Vec<Finding>> {
     let specs = project.specs_dir();
     let mut owners: BTreeMap<String, String> = BTreeMap::new();
@@ -286,6 +287,9 @@ impl Document {
         if self.is_feature_spec() {
             self.lint_requirements(findings);
         }
+        if self.feature_dir().is_some() {
+            self.lint_needs(findings);
+        }
     }
 
     /// Checks the items flashtrace does see.
@@ -295,6 +299,7 @@ impl Document {
             .and_then(|dir| ident::group_for_dir(dir).ok());
         for item in &self.items {
             let key = &item.key;
+            // [impl:core/fr-009#1]
             if self.hidden[item.line] || self.is_tool_file() {
                 findings.push(self.finding(
                     Rule::SampleId,
@@ -304,6 +309,7 @@ impl Document {
                 continue;
             }
             let path = key.split_once(':').map_or("", |(_, path)| path);
+            // [impl:core/fr-010#1]
             if let Some(group) = &group
                 && !path.starts_with(&format!("{group}/"))
             {
@@ -401,6 +407,7 @@ impl Document {
         }
     }
 
+    // [impl:core/fr-007#1]
     /// Checks the `FR-` and `SC-` entries of a feature's `spec.md`.
     fn lint_requirements(&self, findings: &mut Vec<Finding>) {
         for (index, line) in self.lines.iter().enumerate() {
@@ -453,8 +460,18 @@ impl Document {
             }
             findings.push(finding);
         }
+    }
+
+    // [impl:core/fr-008#1]
+    /// Checks that every requirement and design item of a feature asks for work.
+    /// A design item without needs would satisfy the requirement it takes over.
+    fn lint_needs(&self, findings: &mut Vec<Finding>) {
         for (position, item) in self.items.iter().enumerate() {
-            if item.has_needs || self.hidden[item.line] || !item.key.starts_with("req:") {
+            let is_spec_item = item
+                .key
+                .split_once(':')
+                .is_some_and(|(kind, _)| SPEC_KINDS.contains(&kind));
+            if item.has_needs || self.hidden[item.line] || !is_spec_item {
                 continue;
             }
             let end = self
@@ -496,6 +513,7 @@ fn regex(pattern: &str) -> Regex {
 
 static HEADING: LazyLock<Regex> = LazyLock::new(|| regex(r"^#{1,6}\s"));
 static BULLET: LazyLock<Regex> = LazyLock::new(|| regex(r"^\s*[-*+]\s+\S"));
+// [impl:core/fr-005#1]
 /// A keyword line in any spelling: indented, a bullet, bold, wrong case.
 static KEYWORD: LazyLock<Regex> = LazyLock::new(|| {
     regex(
@@ -559,6 +577,7 @@ fn looks_like_id(text: &str) -> bool {
             .is_some_and(|(_, revision)| NUMERIC_START.is_match(revision))
 }
 
+// [impl:core/fr-004#1]
 /// The ID, valid or not, that makes up a whole line apart from Markdown markup.
 fn id_on_its_own(line: &str) -> Option<&str> {
     let start = LINE_MARKER.find(line).map_or(0, |marker| marker.end());
@@ -569,6 +588,7 @@ fn id_on_its_own(line: &str) -> Option<&str> {
     looks_like_id(text).then_some(text)
 }
 
+// [impl:core/fr-006#1]
 /// Explains a line that was meant as a forwarding but is not one.
 fn malformed_forward(line: &str) -> Option<String> {
     if VALID_FORWARD.is_match(line) {

@@ -70,6 +70,7 @@ fn a_missing_root_is_an_error() {
     assert!(lint(&Project::at("does/not/exist")).is_err());
 }
 
+// [test:core/fr-004#1]
 #[test]
 fn malformed_ids() {
     for id in [
@@ -100,6 +101,7 @@ fn valid_ids_that_define_nothing() {
     }
 }
 
+// [test:core/fr-005#1]
 #[test]
 fn malformed_keywords() {
     for needs in [
@@ -114,6 +116,16 @@ fn malformed_keywords() {
     ] {
         let text = VALID.replace("Needs: impl, test", needs);
         assert_silent_skip(&text, 1, Rule::MalformedKeyword, 7);
+    }
+    for line in ["  Covers: feat:auth#1", "**Tags**: security"] {
+        let text = format!("{VALID}\n{line}\n");
+        assert_eq!(flashtrace(&text), flashtrace(VALID), "{line}");
+        let report = lint_files(&[(SPEC, &text)]);
+        assert_eq!(
+            rules(&report),
+            [(Rule::MalformedKeyword, Some(9))],
+            "{line}"
+        );
     }
 }
 
@@ -131,6 +143,25 @@ fn a_requirement_without_needs() {
     assert_silent_skip(&text, 1, Rule::MissingNeeds, 3);
 }
 
+// [test:core/fr-008#1]
+/// The design item takes over the requirement and then asks for nothing, so
+/// flashtrace is satisfied without any code or test.
+#[test]
+fn a_design_item_without_needs() {
+    let plan = "\
+### Password store
+
+`dsn:login/fr-001#1`
+
+`[req:login/fr-001#1 --> dsn:login/fr-001#1]`
+";
+    assert_eq!(flashtrace(&format!("{VALID}\n{plan}")), (2, true));
+    let report = lint_files(&[(SPEC, VALID), ("specs/001-login/plan.md", plan)]);
+    assert_eq!(rules(&report), [(Rule::MissingNeeds, Some(3))]);
+    assert_eq!(report.findings[0].file, "specs/001-login/plan.md");
+}
+
+// [test:core/fr-007#1]
 #[test]
 fn requirements_without_an_id() {
     for text in [
@@ -179,6 +210,7 @@ fn mentions_of_requirements_need_no_id() {
     assert_eq!(rules(&report), []);
 }
 
+// [test:core/fr-006#1]
 #[test]
 fn malformed_forwards() {
     for forward in [
@@ -209,6 +241,7 @@ Needs: impl, test
     assert_eq!(rules(&report), []);
 }
 
+// [test:core/fr-009#1]
 #[test]
 fn sample_ids_in_fences_and_comments() {
     for (open, close) in [("```markdown", "```"), ("<!--", "-->")] {
@@ -232,12 +265,14 @@ fn sample_ids_in_hidden_tool_directories() {
     }
 }
 
+// [test:core/fr-010#1]
 #[test]
 fn an_id_from_another_feature() {
     let report = lint_files(&[("specs/002-logout/spec.md", VALID)]);
     assert_eq!(rules(&report), [(Rule::WrongGroup, Some(3))]);
 }
 
+// [test:core/fr-011#1]
 #[test]
 fn features_with_the_same_group() {
     let report = lint_files(&[(SPEC, VALID), ("specs/002-login/plan.md", "# Plan\n")]);

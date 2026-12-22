@@ -4,7 +4,9 @@
 use std::fs::{self, File};
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::sync::LazyLock;
 
+use regex::Regex;
 use serde::Serialize;
 
 use crate::error::{Error, Result};
@@ -93,6 +95,7 @@ impl Report for FeatureReport {
     }
 }
 
+// [impl:core/fr-017#1]
 /// Creates the next feature directory with its `spec.md` and makes it active.
 pub fn new(
     project: &Project,
@@ -130,6 +133,7 @@ pub fn new(
     status_of(project, &dir)
 }
 
+// [impl:core/fr-020#1]
 /// Waits for other `feature new` calls in this project. Released on drop; the
 /// empty file stays, since removing it would let two callers lock two files.
 fn lock(project: &Project) -> Result<File> {
@@ -171,6 +175,7 @@ pub fn tasks_setup(project: &Project) -> Result<FeatureReport> {
     )
 }
 
+// [impl:core/fr-021#1]
 fn setup(
     project: &Project,
     file: &str,
@@ -233,6 +238,7 @@ fn has_artifact(dir: &Path, name: &str) -> bool {
     }
 }
 
+// [impl:core/fr-022#1]
 fn next_step(project: &Project, dir: &Path) -> Result<NextStep> {
     // The text of a document, or None if it is missing or not filled in yet.
     let finished = |file: &str, template: Template| -> Result<Option<String>> {
@@ -245,7 +251,7 @@ fn next_step(project: &Project, dir: &Path) -> Result<NextStep> {
     let Some(spec) = finished("spec.md", templates::SPEC)? else {
         return Ok(NextStep::Specify);
     };
-    if spec.contains("[NEEDS CLARIFICATION") {
+    if has_open_question(&spec) {
         return Ok(NextStep::Clarify);
     }
     if finished("plan.md", templates::PLAN)?.is_none() {
@@ -263,6 +269,15 @@ fn next_step(project: &Project, dir: &Path) -> Result<NextStep> {
     } else {
         NextStep::Converge
     })
+}
+
+/// Whether a clarification marker is left. One that is quoted as code or sits in
+/// a comment is text about markers.
+fn has_open_question(spec: &str) -> bool {
+    static CODE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?s)```.*?```|`[^`\n]*`").expect("the pattern is a valid constant")
+    });
+    templates::without_comments(&CODE.replace_all(spec, "")).contains("[NEEDS CLARIFICATION")
 }
 
 #[derive(serde::Deserialize)]
@@ -294,6 +309,7 @@ pub fn active(project: &Project) -> Result<Option<PathBuf>> {
         .transpose()
 }
 
+// [impl:core/fr-023#1]
 /// Resolves a configured feature directory, absolute or relative to the
 /// project root, to `specs/<name>`. Links are followed first, so none can lead
 /// out of `specs/`.
@@ -369,6 +385,7 @@ fn number_of(name: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
+// [impl:core/fr-018#1]
 /// A name the user chose is used as it is, or refused.
 fn requested_slug(specs: &Path, name: &str) -> Result<(String, String)> {
     let slug = join_words(&words(name));
@@ -452,6 +469,7 @@ fn words(text: &str) -> Vec<String> {
     ascii.split_whitespace().map(str::to_string).collect()
 }
 
+// [impl:core/fr-019#1]
 fn transliterate(c: char) -> Option<&'static str> {
     Some(match c {
         'а' => "a",

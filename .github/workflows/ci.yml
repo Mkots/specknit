@@ -31,3 +31,14 @@ jobs:
       - run: cargo test --locked
         env:
           FLASHTRACE_BIN: flashtrace
+      # specknit is specified with specknit: specs/001-core
+      - run: cargo install --path . --locked --debug
+      - run: specknit lint
+      - run: specknit trace
+      - run: flashtrace
+      - name: Installed templates and skills match assets/
+        run: |
+          specknit init --force
+          specknit check
+          git add --all --intent-to-add
+          git diff --exit-code

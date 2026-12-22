@@ -19,6 +19,10 @@ pub const MANIFEST: &str = ".specify/specknit.json";
 /// Holds the project's own text, so it is created once and never overwritten.
 pub const CONSTITUTION: &str = ".specify/memory/constitution.md";
 
+// [impl:core/fr-015#1]
+/// Keeps the lock of `feature new` out of the project's history.
+const LOCAL_IGNORES: (&str, &str) = (".specify/.gitignore", "/feature.lock\n");
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Manifest {
     /// The specknit version that wrote the files.
@@ -75,6 +79,7 @@ impl Report for InitReport {
     }
 }
 
+// [impl:core/fr-012#1]
 /// Install [`templates::all`] and the agent's [`skills::Agent::files`] into
 /// `root`, creating it if missing.
 pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
@@ -100,10 +105,12 @@ pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
         unchanged: Vec::new(),
         kept: Vec::new(),
     };
-    for (path, content) in templates.chain(skills) {
+    let ignores = std::iter::once((LOCAL_IGNORES.0.to_string(), LOCAL_IGNORES.1));
+    for (path, content) in ignores.chain(templates).chain(skills) {
         let target = root.join(&path);
         let shipped = hash(content.as_bytes());
         let found = read_optional(&target)?.map(|bytes| hash(&bytes));
+        // [impl:core/fr-013#1]
         let unedited = found.is_none() || manifest.files.get(&path) == found.as_ref();
         if found.as_ref() == Some(&shipped) {
             report.unchanged.push(path.clone());
@@ -117,6 +124,7 @@ pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
         manifest.files.insert(path, shipped);
     }
 
+    // [impl:core/fr-014#1]
     let constitution = root.join(CONSTITUTION);
     if constitution.exists() {
         report.unchanged.push(CONSTITUTION.to_string());
