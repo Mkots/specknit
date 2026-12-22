@@ -4,6 +4,7 @@
 
 mod common;
 
+use common::Sandbox;
 use flashtrace::analyze::{analyze, is_clean, summarize};
 use flashtrace::parse_markdown::parse_markdown;
 use specknit::lint::{LintReport, Rule, Severity, lint};
@@ -23,13 +24,11 @@ Needs: impl, test
 ";
 
 fn lint_files(files: &[(&str, &str)]) -> LintReport {
-    let root = tempfile::tempdir().unwrap();
+    let sandbox = Sandbox::new();
     for (path, text) in files {
-        let path = root.path().join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
+        sandbox.write(path, text);
     }
-    lint(&Project::at(root.path())).unwrap()
+    lint(&Project::at(sandbox.path())).unwrap()
 }
 
 fn rules(report: &LintReport) -> Vec<(Rule, Option<usize>)> {
@@ -332,18 +331,13 @@ fn the_json_report_is_stable() {
 
 #[test]
 fn the_command_prints_findings_and_sets_the_exit_code() {
-    let dir = tempfile::tempdir().unwrap();
-    let output = common::specknit(dir.path(), &["lint"]);
-    assert_eq!(
-        (common::code(&output), common::stdout(&output).trim()),
-        (0, "ok")
-    );
+    let sandbox = Sandbox::new();
+    let result = sandbox.run(&["lint"]);
+    assert_eq!(result.assert_code(0).stdout().trim(), "ok");
 
-    std::fs::create_dir_all(dir.path().join("specs/001-login")).unwrap();
-    std::fs::write(dir.path().join(SPEC), "- **FR-001**: Sign in.\n").unwrap();
-    let output = common::specknit(dir.path(), &["lint"]);
-    assert_eq!(common::code(&output), 1);
-    let text = common::stdout(&output);
+    sandbox.write(SPEC, "- **FR-001**: Sign in.\n");
+    let result = sandbox.run(&["lint"]);
+    let text = result.assert_code(1).stdout();
     assert!(
         text.starts_with("specs/001-login/spec.md:1: error: "),
         "{text}"
@@ -353,8 +347,6 @@ fn the_command_prints_findings_and_sets_the_exit_code() {
         "{text}"
     );
 
-    let output = common::specknit(dir.path(), &["lint", "--json"]);
-    assert_eq!(common::code(&output), 1);
-    let json: serde_json::Value = serde_json::from_str(&common::stdout(&output)).unwrap();
+    let json = sandbox.run(&["lint", "--json"]).assert_code(1).json();
     assert_eq!(json["findings"][0]["rule"], "missing-id");
 }

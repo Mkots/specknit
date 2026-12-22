@@ -1,28 +1,168 @@
 //! Helpers for tests that drive the binary. Use with `mod common;`.
 #![allow(dead_code)]
 
-use std::path::Path;
+use std::fmt;
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output};
 
-/// Run `specknit` in `dir`.
-pub fn specknit(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_specknit"))
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("specknit runs")
+use serde_json::Value;
+use tempfile::TempDir;
+
+/// A temporary directory of its own for one test, removed when dropped.
+pub struct Sandbox {
+    dir: TempDir,
 }
 
-pub fn stdout(output: &Output) -> String {
-    String::from_utf8(output.stdout.clone()).expect("stdout is UTF-8")
+impl Sandbox {
+    /// An empty directory, not a specknit project yet.
+    pub fn new() -> Self {
+        let dir = tempfile::tempdir().expect("a temporary directory can be created");
+        Self { dir }
+    }
+
+    /// A project set up by the real `specknit init`.
+    #[track_caller]
+    pub fn initialized() -> Self {
+        let sandbox = Self::new();
+        sandbox.run(&["init"]).assert_code(0);
+        sandbox
+    }
+
+    pub fn path(&self) -> &Path {
+        self.dir.path()
+    }
+
+    // No closures around `panic!` below: `track_caller` does not reach into
+    // them, and a failure would point here instead of at the test.
+
+    /// Write a file and create the directories above it.
+    #[track_caller]
+    pub fn write(&self, relative_path: impl AsRef<Path>, contents: impl AsRef<[u8]>) {
+        let path = self.resolve(relative_path.as_ref());
+        let parent = path.parent().expect("a file has a parent directory");
+        if let Err(error) = std::fs::create_dir_all(parent) {
+            panic!("cannot create {}: {error}", parent.display());
+        }
+        if let Err(error) = std::fs::write(&path, contents) {
+            panic!("cannot write {}: {error}", path.display());
+        }
+    }
+
+    /// Run `specknit` in the sandbox directory.
+    #[track_caller]
+    pub fn run(&self, args: &[&str]) -> CliResult {
+        self.run_in("", args)
+    }
+
+    /// Run `specknit` in an existing directory of the sandbox.
+    #[track_caller]
+    pub fn run_in(&self, subdir: impl AsRef<Path>, args: &[&str]) -> CliResult {
+        let dir = self.resolve(subdir.as_ref());
+        CliResult::of(env!("CARGO_BIN_EXE_specknit"), args, dir)
+    }
+
+    /// Run another program, such as git, in the sandbox directory.
+    #[track_caller]
+    pub fn run_program(&self, program: &str, args: &[&str]) -> CliResult {
+        CliResult::of(program, args, self.path().to_path_buf())
+    }
+
+    /// Joining an absolute path or `..` would leave the sandbox.
+    #[track_caller]
+    fn resolve(&self, relative_path: &Path) -> PathBuf {
+        assert!(
+            relative_path
+                .components()
+                .all(|part| matches!(part, Component::Normal(_) | Component::CurDir)),
+            "{} is not a path inside the sandbox",
+            relative_path.display()
+        );
+        self.path().join(relative_path)
+    }
 }
 
-pub fn stderr(output: &Output) -> String {
-    String::from_utf8(output.stderr.clone()).expect("stderr is UTF-8")
+/// A finished command, usually `specknit`. Its `Display` form has all that is needed to
+/// understand a failure, so pass it to `assert!` as the message.
+pub struct CliResult {
+    program: String,
+    args: Vec<String>,
+    dir: PathBuf,
+    output: Output,
 }
 
-pub fn code(output: &Output) -> i32 {
-    output.status.code().expect("the process exited")
+impl CliResult {
+    #[track_caller]
+    fn of(program: &str, args: &[&str], dir: PathBuf) -> Self {
+        assert!(dir.is_dir(), "{} is not a directory", dir.display());
+        match Command::new(program).args(args).current_dir(&dir).output() {
+            Ok(output) => Self {
+                program: program.to_string(),
+                args: args.iter().map(ToString::to_string).collect(),
+                dir,
+                output,
+            },
+            Err(error) => panic!("cannot run {program}: {error}"),
+        }
+    }
+
+    /// The exit code, for comparing two commands. Use `assert_code` when the
+    /// expected code is known.
+    #[track_caller]
+    pub fn code(&self) -> i32 {
+        match self.output.status.code() {
+            Some(code) => code,
+            None => panic!("the process was killed\n{self}"),
+        }
+    }
+
+    #[track_caller]
+    pub fn assert_code(&self, expected: i32) -> &Self {
+        assert!(
+            self.output.status.code() == Some(expected),
+            "expected exit code {expected}\n{self}"
+        );
+        self
+    }
+
+    #[track_caller]
+    pub fn stdout(&self) -> &str {
+        match std::str::from_utf8(&self.output.stdout) {
+            Ok(value) => value,
+            Err(error) => panic!("stdout is not UTF-8: {error}\n{self}"),
+        }
+    }
+
+    #[track_caller]
+    pub fn stderr(&self) -> &str {
+        match std::str::from_utf8(&self.output.stderr) {
+            Ok(value) => value,
+            Err(error) => panic!("stderr is not UTF-8: {error}\n{self}"),
+        }
+    }
+
+    /// Parse stdout, whatever the exit code is.
+    #[track_caller]
+    pub fn json(&self) -> Value {
+        match serde_json::from_slice(&self.output.stdout) {
+            Ok(value) => value,
+            Err(error) => panic!("stdout is not JSON: {error}\n{self}"),
+        }
+    }
+}
+
+impl fmt::Display for CliResult {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "command: {} {:?}\ndirectory: {}\nstatus: {}\n--- stdout\n{}\n--- stderr\n{}",
+            self.program,
+            self.args,
+            self.dir.display(),
+            self.output.status,
+            String::from_utf8_lossy(&self.output.stdout),
+            String::from_utf8_lossy(&self.output.stderr),
+        )
+    }
 }
 
 /// The IDs of every item flashtrace finds in Markdown files below `dir`.

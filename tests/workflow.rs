@@ -3,52 +3,39 @@
 
 mod common;
 
-use std::path::Path;
-use std::process::Command;
-
-use common::{code, specknit, stdout};
-use serde_json::Value;
+use common::{CliResult, Sandbox};
 
 /// Trace with specknit, and check the official binary agrees when present.
-fn trace(root: &Path) -> (i32, Value) {
-    let ours = specknit(root, &["trace", "--json"]);
+fn trace(project: &Sandbox) -> CliResult {
+    let ours = project.run(&["trace", "--json"]);
     if let Ok(bin) = std::env::var("FLASHTRACE_BIN") {
-        let theirs = Command::new(bin)
-            .arg("--json")
-            .current_dir(root)
-            .output()
-            .expect("FLASHTRACE_BIN runs");
-        assert_eq!(stdout(&ours), stdout(&theirs));
-        assert_eq!(code(&ours), code(&theirs));
+        let theirs = project.run_program(&bin, &["--json"]);
+        assert_eq!(ours.stdout(), theirs.stdout());
+        assert_eq!(ours.code(), theirs.code());
     }
-    (code(&ours), serde_json::from_str(&stdout(&ours)).unwrap())
+    ours
 }
 
 // [test:core/sc-001#1]
 #[test]
 fn a_feature_goes_from_init_to_covered_to_outdated() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
+    let project = Sandbox::initialized();
 
     // no template or skill leaks a sample ID
-    assert_eq!(code(&specknit(root, &["init"])), 0);
-    let (exit, report) = trace(root);
-    assert_eq!((exit, &report["summary"]["items"]), (0, &Value::from(0)));
+    let report = trace(&project).assert_code(0).json();
+    assert_eq!(report["summary"]["items"], 0);
 
-    let created = specknit(
-        root,
-        &[
-            "feature",
-            "new",
-            "Sign in",
-            "--short-name",
-            "login",
-            "--json",
-        ],
-    );
-    let feature: Value = serde_json::from_str(&stdout(&created)).unwrap();
+    let created = project.run(&[
+        "feature",
+        "new",
+        "Sign in",
+        "--short-name",
+        "login",
+        "--json",
+    ]);
+    let feature = created.assert_code(0).json();
     assert_eq!(feature["group"], "login");
-    let spec = root.join(feature["spec_file"].as_str().unwrap());
+    let spec = feature["spec_file"].as_str().unwrap();
 
     // N requirements are N items, each missing its code and test
     let requirements = |second_revision: u32| {
@@ -59,10 +46,10 @@ fn a_feature_goes_from_init_to_covered_to_outdated() {
              System MUST lock after 5 failures.\n\nNeeds: impl, test\n"
         )
     };
-    std::fs::write(&spec, requirements(1)).unwrap();
-    assert_eq!(code(&specknit(root, &["lint"])), 0);
-    let (exit, report) = trace(root);
-    assert_eq!((exit, &report["summary"]["items"]), (1, &Value::from(2)));
+    project.write(spec, requirements(1));
+    project.run(&["lint"]).assert_code(0);
+    let report = trace(&project).assert_code(1).json();
+    assert_eq!(report["summary"]["items"], 2);
     let missing: Vec<&str> = report["items"]
         .as_array()
         .unwrap()
@@ -81,28 +68,23 @@ fn a_feature_goes_from_init_to_covered_to_outdated() {
     );
 
     // implemented and tagged: everything is deep-covered
-    std::fs::write(
-        root.join("login.py"),
+    project.write(
+        "login.py",
         "# [impl:login/fr-001#1]\n# [impl:login/fr-002#1]\n",
-    )
-    .unwrap();
-    std::fs::write(
-        root.join("test_login.py"),
+    );
+    project.write(
+        "test_login.py",
         "# [test:login/fr-001#1]\n# [test:login/fr-002#1]\n",
-    )
-    .unwrap();
-    let (exit, report) = trace(root);
-    assert_eq!(exit, 0);
+    );
+    let report = trace(&project).assert_code(0).json();
     for item in report["items"].as_array().unwrap() {
         assert_eq!(item["deepCovered"], true, "{item}");
     }
-    let output = specknit(root, &["trace", "--feature", "login"]);
-    assert_eq!(code(&output), 0);
+    project.run(&["trace", "--feature", "login"]).assert_code(0);
 
     // a changed requirement points at the outdated code and test
-    std::fs::write(&spec, requirements(2)).unwrap();
-    let (exit, report) = trace(root);
-    assert_eq!(exit, 1);
+    project.write(spec, requirements(2));
+    let report = trace(&project).assert_code(1).json();
     let unwanted: Vec<&str> = report["items"]
         .as_array()
         .unwrap()

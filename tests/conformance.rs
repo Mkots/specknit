@@ -4,9 +4,8 @@
 mod common;
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
 
-use common::{code, specknit, stderr, stdout};
+use common::Sandbox;
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/conformance")
@@ -27,15 +26,15 @@ fn copy_dir(from: &Path, to: &Path) {
 
 /// Every case, copied out of the repository so that its ignore rules do not
 /// apply to it.
-fn cases() -> Vec<(String, tempfile::TempDir)> {
+fn cases() -> Vec<(String, Sandbox)> {
     let mut cases: Vec<_> = std::fs::read_dir(fixtures().join("cases"))
         .unwrap()
         .map(|entry| {
             let path = entry.unwrap().path();
-            let dir = tempfile::tempdir().unwrap();
-            copy_dir(&path, dir.path());
+            let sandbox = Sandbox::new();
+            copy_dir(&path, sandbox.path());
             let name = path.file_name().unwrap().to_str().unwrap().to_string();
-            (name, dir)
+            (name, sandbox)
         })
         .collect();
     cases.sort_by(|a, b| a.0.cmp(&b.0));
@@ -58,31 +57,27 @@ fn trace_prints_what_flashtrace_prints() {
     let update = std::env::var_os("UPDATE_EXPECTED").is_some();
     let cases = cases();
     assert!(!cases.is_empty());
-    for (name, dir) in &cases {
+    for (name, sandbox) in &cases {
         let mut codes = Vec::new();
         for (flag, extension) in [("--json", "json"), ("-v", "txt")] {
             let expected_file = fixtures().join(format!("expected/{name}.{extension}"));
-            let ours = specknit(dir.path(), &["trace", flag]);
-            assert_eq!(stderr(&ours), "", "{name} {flag}");
-            codes.push(code(&ours));
+            let ours = sandbox.run(&["trace", flag]);
+            assert_eq!(ours.stderr(), "", "{name} {flag}");
+            codes.push(ours.code());
             if let Some(bin) = &official {
-                let theirs: Output = Command::new(bin)
-                    .arg(flag)
-                    .current_dir(dir.path())
-                    .output()
-                    .expect("FLASHTRACE_BIN runs");
+                let theirs = sandbox.run_program(bin, &[flag]);
                 if update {
-                    std::fs::write(&expected_file, &theirs.stdout).unwrap();
+                    std::fs::write(&expected_file, theirs.stdout()).unwrap();
                 }
-                assert_eq!(stdout(&ours), stdout(&theirs), "{name} {flag}");
-                assert_eq!(code(&ours), code(&theirs), "{name} {flag}");
+                assert_eq!(ours.stdout(), theirs.stdout(), "{name} {flag}");
+                assert_eq!(ours.code(), theirs.code(), "{name} {flag}");
             }
             let expected = std::fs::read_to_string(&expected_file)
                 .unwrap_or_else(|error| panic!("{}: {error}", expected_file.display()));
             // the text report spells paths natively
             let ours = match extension {
-                "txt" if cfg!(windows) => stdout(&ours).replace('\\', "/"),
-                _ => stdout(&ours),
+                "txt" if cfg!(windows) => ours.stdout().replace('\\', "/"),
+                _ => ours.stdout().to_string(),
             };
             assert_eq!(ours, expected, "{name} {flag}");
         }
@@ -95,11 +90,10 @@ fn trace_prints_what_flashtrace_prints() {
 // [test:core/fr-002#1]
 #[test]
 fn trace_covers_the_whole_project_from_a_subdirectory() {
-    let dir = tempfile::tempdir().unwrap();
-    copy_dir(&fixtures().join("cases/clean"), dir.path());
-    std::fs::create_dir(dir.path().join(".specify")).unwrap();
-    let output = specknit(&dir.path().join("src"), &["trace", "--json"]);
-    assert_eq!(code(&output), 0);
-    let report: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
+    let project = Sandbox::new();
+    copy_dir(&fixtures().join("cases/clean"), project.path());
+    std::fs::create_dir(project.path().join(".specify")).unwrap();
+    let result = project.run_in("src", &["trace", "--json"]);
+    let report = result.assert_code(0).json();
     assert_eq!(report["summary"]["items"], 3);
 }
