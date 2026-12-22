@@ -169,11 +169,11 @@ fn a_project_template_replaces_the_embedded_one() {
     let dir = project();
     let overrides = dir.path().join(".specify/templates/overrides");
     fs::create_dir_all(&overrides).unwrap();
-    fs::write(overrides.join("spec-template.md"), "[GROUP] $ARGUMENTS").unwrap();
+    fs::write(overrides.join("spec-template.md"), "<group> $ARGUMENTS").unwrap();
     run(
         dir.path(),
-        &["feature", "new", "about [GROUP]", "--short-name", "login"],
+        &["feature", "new", "about <group>", "--short-name", "login"],
     );
     let spec = fs::read_to_string(dir.path().join("specs/001-login/spec.md")).unwrap();
-    assert_eq!(spec, "login about [GROUP]");
+    assert_eq!(spec, "login about <group>");
 }

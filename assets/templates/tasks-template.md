@@ -85,15 +85,15 @@ Examples of foundational tasks (adjust based on your project):
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T010 [P] [US1] Contract test for [endpoint] in tests/contract/test_[name].py (req:[GROUP]/fr-001#1)
-- [ ] T011 [P] [US1] Integration test for [user journey] in tests/integration/test_[name].py (req:[GROUP]/fr-002#1)
+- [ ] T010 [P] [US1] Contract test for [endpoint] in tests/contract/test_[name].py (req:<group>/fr-001#1)
+- [ ] T011 [P] [US1] Integration test for [user journey] in tests/integration/test_[name].py (req:<group>/fr-002#1)
 
 ### Implementation for User Story 1
 
 - [ ] T012 [P] [US1] Create [Entity1] model in src/models/[entity1].py
 - [ ] T013 [P] [US1] Create [Entity2] model in src/models/[entity2].py
-- [ ] T014 [US1] Implement [Service] in src/services/[service].py (depends on T012, T013) (req:[GROUP]/fr-001#1)
-- [ ] T015 [US1] Implement [endpoint/feature] in src/[location]/[file].py (req:[GROUP]/fr-002#1)
+- [ ] T014 [US1] Implement [Service] in src/services/[service].py (depends on T012, T013) (req:<group>/fr-001#1)
+- [ ] T015 [US1] Implement [endpoint/feature] in src/[location]/[file].py (req:<group>/fr-002#1)
 - [ ] T016 [US1] Add validation and error handling
 - [ ] T017 [US1] Add logging for user story 1 operations
 

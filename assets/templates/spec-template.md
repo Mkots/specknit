@@ -103,7 +103,7 @@
 
 #### FR-001: [Short title]
 
-`req:[GROUP]/fr-001#1`
+`req:<group>/fr-001#1`
 
 System MUST [specific capability, e.g., "allow users to create accounts"]
 
@@ -111,7 +111,7 @@ Needs: impl, test
 
 #### FR-002: [Short title]
 
-`req:[GROUP]/fr-002#1`
+`req:<group>/fr-002#1`
 
 Users MUST be able to [key interaction, e.g., "reset their password"]
 
@@ -137,7 +137,7 @@ Needs: impl, test
 
 #### SC-001: [Short title]
 
-`req:[GROUP]/sc-001#1`
+`req:<group>/sc-001#1`
 
 [Testable metric, e.g., "Search results appear within 1 second for 10,000 records"]
 

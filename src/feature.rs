@@ -480,7 +480,7 @@ fn render(template: &str, feature: &str, group: &str, title: &str, description: 
             ("[###-feature-name]", feature),
             ("[###-feature]", feature),
             ("[DATE]", &today),
-            ("[GROUP]", group),
+            ("<group>", group),
             ("$ARGUMENTS", description),
         ],
     )
