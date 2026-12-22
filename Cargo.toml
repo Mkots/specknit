@@ -21,10 +21,13 @@ clap = { version = "4", features = ["derive"] }
 # Pinned exactly: pre-1.0, no stability promise. Only src/trace.rs and src/lint.rs may use it.
 flashtrace = "=0.15.1"
 jiff = "1.1.1"
+proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 regex = "1"
+roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+syn = { version = "3", default-features = false, features = ["full", "parsing", "printing"] }
 
 [dev-dependencies]
 tempfile = "3"

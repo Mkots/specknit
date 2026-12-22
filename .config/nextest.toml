@@ -1,0 +1,4 @@
+[profile.default.junit]
+# Read by `specknit verify`.
+path = "junit.xml"
+report-skipped = "all"

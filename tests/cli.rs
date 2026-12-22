@@ -8,7 +8,9 @@ fn help_lists_every_command() {
     let output = specknit(dir.path(), &["--help"]);
     assert_eq!(code(&output), 0);
     let help = stdout(&output);
-    for command in ["init", "check", "feature", "plan", "tasks", "lint", "trace"] {
+    for command in [
+        "init", "check", "feature", "plan", "tasks", "lint", "trace", "verify",
+    ] {
         assert!(help.contains(command), "{command} missing in {help}");
     }
 }
@@ -38,6 +40,18 @@ fn feature_commands_need_an_initialized_project() {
 fn every_command_except_init_prints_json() {
     let dir = tempfile::tempdir().unwrap();
     assert_eq!(code(&specknit(dir.path(), &["init"])), 0);
+    for (file, content) in [
+        ("Cargo.toml", "[package]\nname = \"app\"\n"),
+        ("src/lib.rs", ""),
+        (
+            "run.xml",
+            "<testsuites timestamp=\"2999-01-01T00:00:00Z\"/>",
+        ),
+    ] {
+        let path = dir.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
     for args in [
         &["feature", "new", "Login"][..],
         &["feature", "status"],
@@ -47,6 +61,7 @@ fn every_command_except_init_prints_json() {
         &["lint"],
         &["trace"],
         &["trace", "--feature", "login"],
+        &["verify", "--results", "run.xml"],
     ] {
         let output = specknit(dir.path(), &[args, &["--json"]].concat());
         let json: serde_json::Value = serde_json::from_str(&stdout(&output))
