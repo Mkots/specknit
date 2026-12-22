@@ -38,7 +38,7 @@ jobs:
       - run: flashtrace
       - name: Installed templates and skills match assets/
         run: |
-          specknit init
+          specknit init --force
           specknit check
           git add --all --intent-to-add
           git diff --exit-code
