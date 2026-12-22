@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": false,
+  "items": [
+    {
+      "id": "impl:login/fr-001#2.1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "login.rs",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:login/fr-001#2.4",
+          "location": {
+            "file": "spec.md",
+            "line": 3,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "impl:login/fr-001#2.4.1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "login.rs",
+        "line": 2,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:login/fr-001#2.4",
+          "location": {
+            "file": "spec.md",
+            "line": 3,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "test:login/fr-001#7",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "login.rs",
+        "line": 3,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:login/fr-001#2.4",
+          "location": {
+            "file": "spec.md",
+            "line": 3,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "doc:login/fr-001#2",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "login.rs",
+        "line": 4,
+        "character": 4
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "unwanted-item",
+          "ref": "doc:login/fr-001#2",
+          "message": "unwanted: no item needs doc:login/fr-001#2"
+        }
+      ],
+      "wantedBy": []
+    },
+    {
+      "id": "req:login/fr-001#2.4",
+      "title": "FR-001: Password login",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 3,
+        "character": 1
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": false,
+      "needs": [
+        {
+          "ref": "impl:login/fr-001#2.x",
+          "resolvedTo": [
+            "impl:login/fr-001#2.1",
+            "impl:login/fr-001#2.4.1"
+          ]
+        },
+        {
+          "ref": "test:login/fr-001#x",
+          "resolvedTo": [
+            "test:login/fr-001#7"
+          ]
+        },
+        {
+          "ref": "doc:login/fr-001#3.*",
+          "resolvedTo": []
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "uncovered-need",
+          "ref": "doc:login/fr-001#3.*",
+          "existingRevisions": [
+            "2"
+          ],
+          "message": "uncovered: needs doc:login/fr-001#3.*, which does not exist (revision mismatch: existing revision(s) of doc:login/fr-001: 2)"
+        }
+      ],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [],
+  "problems": [],
+  "summary": {
+    "items": 5,
+    "specItems": 1,
+    "codeItems": 4,
+    "okItems": 3,
+    "defectiveItems": 2,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

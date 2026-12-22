@@ -29,4 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # On Linux, also hold the golden reports against the official binary.
+      # Keep the version equal to the pin in Cargo.toml.
+      - if: runner.os == 'Linux'
+        run: |
+          cargo install flashtrace --version 0.15.1 --locked
+          echo "FLASHTRACE_BIN=flashtrace" >> "$GITHUB_ENV"
       - run: cargo test --locked

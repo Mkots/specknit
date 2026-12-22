@@ -1,0 +1,17 @@
+✘ req:login/fr-001#1  spec.md:5  [defective]
+    needs impl:login/fr-001#1  ✘ missing
+    needs test:login/fr-001#1  ✘ missing
+    • invalid: "9bad" in the Needs list of req:login/fr-001#1 is not a valid ID and is ignored  spec.md:7
+    • uncovered: needs impl:login/fr-001#1, which does not exist
+    • uncovered: needs test:login/fr-001#1, which does not exist
+
+⚠ need tag [>>test] has no preceding item tag in this file  login.rs:1
+⚠ item req:login/cell#1 defined inside a table; a table cell is not an item definition  spec.md:3
+
+Summary
+  items       1  (1 from specs, 0 from code)
+  ok          0
+  defective   1
+  problems    2
+
+not ok

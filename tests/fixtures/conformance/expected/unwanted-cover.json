@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": false,
+  "items": [
+    {
+      "id": "impl:login/fr-001#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "login.go",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:login/fr-001#1",
+          "location": {
+            "file": "spec.md",
+            "line": 3,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "req:login/fr-001#1",
+      "title": "FR-001: Password login",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 3,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:login/fr-001#1",
+          "resolvedTo": [
+            "impl:login/fr-001#1"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "dsn:login/hash#1",
+      "title": "Hashing",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 11,
+        "character": 1
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [
+        {
+          "ref": "req:login/fr-001#1",
+          "status": "unwanted"
+        }
+      ],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "unwanted-cover",
+          "ref": "req:login/fr-001#1",
+          "message": "unwanted: covers req:login/fr-001#1, but req:login/fr-001#1 does not need dsn:login/hash#1"
+        }
+      ],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [],
+  "problems": [],
+  "summary": {
+    "items": 3,
+    "specItems": 2,
+    "codeItems": 1,
+    "okItems": 2,
+    "defectiveItems": 1,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": false,
+  "items": [
+    {
+      "id": "req:login/fr-001#2",
+      "title": "FR-001: Password login",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "specs/001-login/spec.md",
+        "line": 3,
+        "character": 1
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": false,
+      "needs": [
+        {
+          "ref": "impl:login/fr-001#2",
+          "resolvedTo": []
+        },
+        {
+          "ref": "test:login/fr-001#2",
+          "resolvedTo": []
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "uncovered-need",
+          "ref": "impl:login/fr-001#2",
+          "existingRevisions": [
+            "1"
+          ],
+          "message": "uncovered: needs impl:login/fr-001#2, which does not exist (revision mismatch: existing revision(s) of impl:login/fr-001: 1)"
+        },
+        {
+          "kind": "uncovered-need",
+          "ref": "test:login/fr-001#2",
+          "existingRevisions": [
+            "1"
+          ],
+          "message": "uncovered: needs test:login/fr-001#2, which does not exist (revision mismatch: existing revision(s) of test:login/fr-001: 1)"
+        }
+      ],
+      "wantedBy": []
+    },
+    {
+      "id": "impl:login/fr-001#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "src/login.rs",
+        "line": 1,
+        "character": 4
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "unwanted-item",
+          "ref": "impl:login/fr-001#1",
+          "message": "unwanted: no item needs impl:login/fr-001#1"
+        }
+      ],
+      "wantedBy": []
+    },
+    {
+      "id": "test:login/fr-001#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "tests/test_login.py",
+        "line": 1,
+        "character": 3
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "unwanted-item",
+          "ref": "test:login/fr-001#1",
+          "message": "unwanted: no item needs test:login/fr-001#1"
+        }
+      ],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [],
+  "problems": [],
+  "summary": {
+    "items": 3,
+    "specItems": 1,
+    "codeItems": 2,
+    "okItems": 0,
+    "defectiveItems": 3,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

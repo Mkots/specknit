@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": false,
+  "items": [
+    {
+      "id": "impl:login/fr-001#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "login.ts",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:login/fr-001#1",
+          "location": {
+            "file": "spec.md",
+            "line": 3,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "req:login/fr-001#1",
+      "title": "FR-001: Password login",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 3,
+        "character": 1
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": false,
+      "needs": [
+        {
+          "ref": "impl:login/fr-001#1",
+          "resolvedTo": [
+            "impl:login/fr-001#1"
+          ]
+        },
+        {
+          "ref": "test:login/fr-001#1",
+          "resolvedTo": []
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "uncovered-need",
+          "ref": "test:login/fr-001#1",
+          "message": "uncovered: needs test:login/fr-001#1, which does not exist"
+        }
+      ],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [],
+  "problems": [],
+  "summary": {
+    "items": 2,
+    "specItems": 1,
+    "codeItems": 1,
+    "okItems": 1,
+    "defectiveItems": 1,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

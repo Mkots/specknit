@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": false,
+  "items": [
+    {
+      "id": "req:x/a#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 1,
+        "character": 1
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": false,
+      "needs": [
+        {
+          "ref": "impl:x/a#1",
+          "resolvedTo": []
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "cyclic-forwarding",
+          "ref": "req:x/b#1",
+          "location": {
+            "file": "spec.md",
+            "line": 5,
+            "character": 1
+          },
+          "message": "cyclic: forwards to req:x/b#1, closing the cycle req:x/a#1 --> req:x/b#1 --> req:x/c#1 --> req:x/a#1, so the forwarding has no effect"
+        },
+        {
+          "kind": "uncovered-need",
+          "ref": "impl:x/a#1",
+          "message": "uncovered: needs impl:x/a#1, which does not exist"
+        }
+      ],
+      "wantedBy": []
+    },
+    {
+      "id": "req:x/b#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 7,
+        "character": 1
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": false,
+      "needs": [
+        {
+          "ref": "impl:x/b#1",
+          "resolvedTo": []
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "cyclic-forwarding",
+          "ref": "req:x/c#1",
+          "location": {
+            "file": "spec.md",
+            "line": 11,
+            "character": 1
+          },
+          "message": "cyclic: forwards to req:x/c#1, closing the cycle req:x/a#1 --> req:x/b#1 --> req:x/c#1 --> req:x/a#1, so the forwarding has no effect"
+        },
+        {
+          "kind": "uncovered-need",
+          "ref": "impl:x/b#1",
+          "message": "uncovered: needs impl:x/b#1, which does not exist"
+        }
+      ],
+      "wantedBy": []
+    },
+    {
+      "id": "req:x/c#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 13,
+        "character": 1
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": false,
+      "needs": [
+        {
+          "ref": "impl:x/c#1",
+          "resolvedTo": []
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "cyclic-forwarding",
+          "ref": "req:x/a#1",
+          "location": {
+            "file": "spec.md",
+            "line": 17,
+            "character": 1
+          },
+          "message": "cyclic: forwards to req:x/a#1, closing the cycle req:x/a#1 --> req:x/b#1 --> req:x/c#1 --> req:x/a#1, so the forwarding has no effect"
+        },
+        {
+          "kind": "uncovered-need",
+          "ref": "impl:x/c#1",
+          "message": "uncovered: needs impl:x/c#1, which does not exist"
+        }
+      ],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [
+    {
+      "from": "req:x/a#1",
+      "to": "req:x/b#1",
+      "location": {
+        "file": "spec.md",
+        "line": 5,
+        "character": 1
+      },
+      "effective": false,
+      "voidedBy": "cycle"
+    },
+    {
+      "from": "req:x/b#1",
+      "to": "req:x/c#1",
+      "location": {
+        "file": "spec.md",
+        "line": 11,
+        "character": 1
+      },
+      "effective": false,
+      "voidedBy": "cycle"
+    },
+    {
+      "from": "req:x/c#1",
+      "to": "req:x/a#1",
+      "location": {
+        "file": "spec.md",
+        "line": 17,
+        "character": 1
+      },
+      "effective": false,
+      "voidedBy": "cycle"
+    }
+  ],
+  "problems": [],
+  "summary": {
+    "items": 3,
+    "specItems": 3,
+    "codeItems": 0,
+    "okItems": 0,
+    "defectiveItems": 3,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}
