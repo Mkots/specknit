@@ -87,7 +87,9 @@ Then run `specknit lint` again to confirm that the new tasks add no finding.
 
 ## Report
 
-- **Tasks appended**: how many, in which phase, and the counts by severity. Suggest `/specknit-implement`, then `/specknit-converge` again.
+Make the report complete on its own: repeat the findings instead of referring to the table above.
+
+- **Tasks appended**: the ID and a one-line description of each, the phase, and the counts by severity. Suggest `/specknit-implement`, then `/specknit-converge` again.
 - **Converged**: only when there are no findings, the tests pass, and both `specknit lint` and `specknit trace --feature <group>` report nothing for this feature. Say that the implementation satisfies the spec, plan and tasks, and list what you checked.
 
 <!-- Adapted from GitHub Spec Kit 1.5.1. MIT License, Copyright GitHub, Inc. https://github.com/github/spec-kit/blob/main/LICENSE -->

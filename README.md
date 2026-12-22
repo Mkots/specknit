@@ -24,13 +24,19 @@ Then, in Claude Code:
 
 1. `/specknit-constitution` sets the project's principles (optional).
 2. `/specknit-specify <what you want to build>` writes the spec. Each requirement gets an ID.
-3. `/specknit-clarify` resolves open questions (optional).
+3. `/specknit-clarify` resolves open questions, and `/specknit-checklist <area>` tests how well the requirements are
+   written (both optional).
 4. `/specknit-plan` and `/specknit-tasks` write the plan and the task list.
 5. `/specknit-analyze` checks the documents against each other (optional).
 6. `/specknit-implement` writes code and tests and tags them with the requirement IDs.
-7. `/specknit-converge` turns whatever is still untraced into new tasks.
+7. `/specknit-converge` compares the code with the documents and adds what is missing as new tasks. Repeat steps 6 and 7
+   until it finds nothing.
 
-`specknit trace` shows where you stand at any point.
+Claude Code asks before it runs `specknit`; allow `specknit` commands for the project to avoid repeated questions.
+
+`specknit trace` shows where you stand at any point. It exits `1` until the code and tests exist. To see how a changed
+requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2` and run `specknit trace` or
+`flashtrace` again: both list the code and test written for the old revision.
 
 ## Commands
 
