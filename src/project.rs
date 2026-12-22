@@ -33,6 +33,7 @@ impl Project {
         })
     }
 
+    // [impl:core/fr-002#1]
     /// Like [`Project::find`], falling back to `start` itself, for commands
     /// that also work on a tree `specknit init` never touched.
     pub fn find_or_at(start: &Path) -> Self {

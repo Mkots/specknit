@@ -17,6 +17,7 @@ pub trait Report: Serialize {
     }
 }
 
+// [impl:core/fr-026#1]
 /// Print a report and return its outcome.
 pub fn emit<R: Report>(report: &R, json: bool) -> Outcome {
     let text = if json {

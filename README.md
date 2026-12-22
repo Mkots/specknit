@@ -64,6 +64,15 @@ raise the number after `#`: the trace then lists the code and tests that were wr
 
 A tag proves that a test exists, not that it passes, so run your tests in CI as well.
 
+## Developing specknit
+
+specknit is specified with itself: the requirements are in `specs/001-core/spec.md`, the principles in
+`.specify/memory/constitution.md`. CI runs `specknit lint`, `specknit trace` and the official `flashtrace` on this
+repository, so a change of behaviour starts in the spec.
+
+Edit templates and skills in `assets/`, never the installed copies in `.specify/templates/` and `.claude/skills/`. After
+a change, run `cargo run -- init` to update the copies. Test fixtures are hidden from the trace by `.ignore`.
+
 ## License
 
 MIT. Templates and skills are adapted from Spec Kit (MIT, Copyright GitHub, Inc.); see `LICENSE-spec-kit` next to them.

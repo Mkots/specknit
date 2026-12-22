@@ -1,0 +1,21 @@
+{
+  "version": "0.1.0",
+  "agent": "claude",
+  "files": {
+    ".claude/skills/specknit-analyze/SKILL.md": "5c23f8958236d166f74329da83a42ef62147ebb0fe762f3ce239ff5935ea20e2",
+    ".claude/skills/specknit-checklist/SKILL.md": "9fcb95e225d7a3706013f3ad3c723fe4852a72d8f3cad3979cc449e0598b8304",
+    ".claude/skills/specknit-clarify/SKILL.md": "e40a796ea73d9fbe90a2bc58296643d6633c3c8db27a18c37109c293477f807a",
+    ".claude/skills/specknit-constitution/SKILL.md": "69bc940dd7ceeefdaea1250510a77271d169d7a939e9fb36f28a8a26b809a0bb",
+    ".claude/skills/specknit-converge/SKILL.md": "4a7ea866af66b53a3124d7cd37da3393cdc78297664dd47ffddbbdfbdeb789fd",
+    ".claude/skills/specknit-implement/SKILL.md": "01e28c8000b792aa0e055e9586ea40adbd6bc7933ed8de18a2bedd85135840e3",
+    ".claude/skills/specknit-plan/SKILL.md": "3b2ffc75eabdbbf9fce70e11c1b3a641cc886e753feb2181ed78a3b4ce308699",
+    ".claude/skills/specknit-specify/SKILL.md": "2c8504c2371cdddb25f5ee50a79e1044cba54bb224c80f092e669ff300a4ad29",
+    ".claude/skills/specknit-tasks/SKILL.md": "cf76a72a8bf8790e19c27081bf4ea08ccac633bccb9ab60a91008210aab72a11",
+    ".specify/.gitignore": "f74b940922089878763d4cc23058f319c094df8f6ce1ab540cce6d3311d0f91c",
+    ".specify/templates/checklist-template.md": "67f699c7288fb5dace3c380f6abf3820872bb687ac54d83851b48b3a0cb10ddc",
+    ".specify/templates/constitution-template.md": "ce7549540fa45543cca797a150201d868e64495fdff39dc38246fb17bd4024b3",
+    ".specify/templates/plan-template.md": "56f55dc672a5ea22433f65261fee6a68cb59101f9dfbff08896cae2070177bb8",
+    ".specify/templates/spec-template.md": "1e1ec4c356f580e133f229b623c9bd1245097b89232f7e0fd09a7a9da73e8af9",
+    ".specify/templates/tasks-template.md": "802783631e2a08d294e759aaa1b54a3d0b4e5b970184249b6657f1b29d993f62"
+  }
+}

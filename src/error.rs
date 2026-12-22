@@ -51,6 +51,7 @@ pub enum Outcome {
     Defects,
 }
 
+// [impl:core/fr-027#1]
 impl From<Outcome> for ExitCode {
     fn from(outcome: Outcome) -> Self {
         match outcome {

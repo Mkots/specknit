@@ -15,6 +15,7 @@ const NAMES: [&str; 9] = [
     "checklist",
 ];
 
+// [test:core/fr-025#1]
 #[test]
 fn claude_gets_the_nine_core_skills() {
     let paths: Vec<&str> = agent("claude")

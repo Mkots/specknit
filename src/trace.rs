@@ -37,6 +37,7 @@ pub struct Options {
     pub json: bool,
 }
 
+// [impl:core/fr-001#1]
 /// Trace the project and print the report. Reported paths are relative to
 /// `cwd`, as flashtrace does it.
 pub fn run(project: &Project, cwd: &Path, options: &Options) -> Result<Outcome> {
@@ -223,6 +224,7 @@ struct ViewInfo {
 }
 
 impl FeatureView {
+    // [impl:core/fr-003#1]
     fn new(mut document: ReportDocument, scope: Scope, verbose: bool) -> Self {
         let index = document
             .items

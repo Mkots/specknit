@@ -42,6 +42,7 @@ fn json(root: &Path, feature: &str) -> (i32, Value) {
     (code(&output), report)
 }
 
+// [test:core/fr-003#1]
 #[test]
 fn a_complete_feature_is_clean_and_the_rest_is_counted() {
     let dir = project();
