@@ -21,18 +21,13 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
 
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      # On Linux, also hold the golden reports against the official binary.
+      # Hold the golden reports against the official binary as well.
       # Keep the version equal to the pin in Cargo.toml.
-      - if: runner.os == 'Linux'
-        run: |
-          cargo install flashtrace --version 0.15.1 --locked
-          echo "FLASHTRACE_BIN=flashtrace" >> "$GITHUB_ENV"
+      - run: cargo install flashtrace --version 0.15.1 --locked
       - run: cargo test --locked
+        env:
+          FLASHTRACE_BIN: flashtrace

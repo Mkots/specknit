@@ -11,4 +11,4 @@ expected files with the matching official binary and review the diff:
     FLASHTRACE_BIN=flashtrace UPDATE_EXPECTED=1 cargo test --test conformance
 
 With `FLASHTRACE_BIN` alone, the test also checks that the expected files still
-match that binary. CI does this on Linux.
+match that binary. CI does this.
