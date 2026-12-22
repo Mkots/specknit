@@ -18,7 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
-# Pinned exactly: pre-1.0, no stability promise. Only src/trace.rs may use it.
+# Pinned exactly: pre-1.0, no stability promise. Only src/trace.rs and src/lint.rs may use it.
 flashtrace = "=0.15.1"
 regex = "1"
 serde = { version = "1", features = ["derive"] }

@@ -22,13 +22,35 @@ pub trait Agent: Sync {
 
 pub struct Claude;
 
+macro_rules! claude_skills {
+    ($($name:literal),+ $(,)?) => {
+        &[$(SkillFile {
+            path: concat!(".claude/skills/specknit-", $name, "/SKILL.md"),
+            content: include_str!(concat!("../assets/skills/specknit-", $name, "/SKILL.md")),
+        }),+]
+    };
+}
+
+/// The core skills in workflow order.
+const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
+    "constitution",
+    "specify",
+    "clarify",
+    "plan",
+    "tasks",
+    "analyze",
+    "implement",
+    "converge",
+    "checklist",
+];
+
 impl Agent for Claude {
     fn name(&self) -> &'static str {
         "claude"
     }
 
     fn files(&self) -> &'static [SkillFile] {
-        &[]
+        CLAUDE_SKILLS
     }
 }
 

@@ -1,0 +1,86 @@
+---
+name: specknit-implement
+description: Carry out the tasks in tasks.md, tag the code and tests with requirement IDs, and finish only when lint, trace and tests pass.
+argument-hint: "tasks or phases to run (optional)"
+---
+
+## User input
+
+```text
+$ARGUMENTS
+```
+
+Take the user input into account before you start (if it is not empty).
+
+## Goal
+
+Carry out `tasks.md` phase by phase. The feature is finished only when the project's tests, `specknit lint` and `specknit trace` all pass.
+
+## Steps
+
+### 1. Load the feature
+
+```sh
+specknit feature status --json
+```
+
+If `tasks.md` is not in `artifacts`, suggest `/specknit-tasks` and stop. Read `tasks_file`, `plan_file`, `spec_file`, the constitution, and the other design documents that exist.
+
+### 2. Check the checklists
+
+If the feature has a `checklists/` directory, count the checked and unchecked items in each file and show a table. If any item is unchecked, ask whether to go on, and wait for the answer. Do not change the checklists.
+
+### 3. Prepare the project
+
+Run `specknit lint` and fix findings in the documents first: a requirement that flashtrace cannot see cannot be covered. Make sure that the ignore files (`.gitignore` and those of the tools in the plan) cover build output, dependencies and secrets. Add missing patterns only.
+
+### 4. Work through the tasks
+
+- Finish a phase before you start the next one. Tasks marked `[P]` can run together if they touch different files.
+- Write the tests of a story first, and see them fail for the right reason.
+- Mark a task `[X]` in `tasks.md` as soon as it is done, and not before.
+- If a task fails, stop the tasks that depend on it and report the cause.
+- If the spec turns out to be wrong or incomplete, stop and ask. Do not change a requirement silently to match the code.
+
+### 5. Tag code and tests
+
+Put a tag in a comment directly above the code that implements a requirement, and above the test that checks it. Use the comment syntax of the language:
+
+```text
+// [impl:<group>/fr-001#1]
+# [test:<group>/fr-001#1]
+```
+
+- Take the group, number and revision from the ID in `spec.md`: a need for `impl` of `req:<group>/fr-001#1` is met by `impl:<group>/fr-001#1`. With a design item, the revision is the one of the `dsn:` ID.
+- **Tag each ID exactly once in the whole project.** A second tag with the same ID is a duplicate defect. Choose the main entry point of the behaviour and the most representative test. The task marked `(tag)` tells you where. Other functions and tests stay untagged.
+- One function or test may carry several different tags, each on its own comment line.
+- Tag only what the item needs. An `impl` or `test` tag that no item needs is an unwanted defect.
+- Tag source files, not Markdown. For a file format without comments, such as JSON, tag the code that reads it.
+- Add the tag when the behaviour is there and the test checks it. A tag on a stub, or on an empty or skipped test, makes the trace lie.
+- When you update code after a revision change, review the code and the test against the new text, change them where needed, and only then raise the revision in the tag.
+
+After each phase, run `specknit trace --feature <group>` and check that the requirements of this phase are covered.
+
+### 6. Final gate
+
+```sh
+specknit lint
+specknit trace
+```
+
+Run both, and the full test suite of the project. All must succeed. Fix defects by cause:
+
+| Defect | Usual cause | Fix |
+|--------|-------------|-----|
+| uncovered, item does not exist | code or test missing, or not tagged | finish the work, then tag it |
+| uncovered, revision mismatch | the requirement changed after the code | review the code, then update the tag |
+| unwanted | typo in the tag, requirement removed, or need not declared | correct or remove the tag |
+| duplicate | same ID tagged twice | keep the main one |
+
+Never make a check pass by deleting a requirement, weakening its `Needs:` line, or tagging code that does not do the work. If the remaining defects belong to another feature, leave them, and name them in the report. If something stays open, say that the feature is **not finished**.
+
+## Report
+
+Give the tasks done and open, the test result, the exit codes of `specknit lint` and `specknit trace`, the requirements covered out of the total, and anything that differs from the plan. Suggest `/specknit-converge` to check the result against the spec.
+
+<!-- Adapted from GitHub Spec Kit 1.5.1. MIT License, Copyright GitHub, Inc. https://github.com/github/spec-kit/blob/main/LICENSE -->
