@@ -2,6 +2,7 @@ mod common;
 
 use std::fs;
 use std::path::Path;
+use std::process::{Command, Stdio};
 
 use common::{code, specknit, stderr, stdout};
 use serde_json::{Value, json};
@@ -187,4 +188,89 @@ fn generated_files_pass_lint() {
     run(dir.path(), &["plan", "setup"]);
     run(dir.path(), &["tasks", "setup"]);
     assert_eq!(code(&lint()), 0, "{}", stdout(&lint()));
+}
+
+#[test]
+fn parallel_calls_share_neither_number_nor_group() {
+    for _ in 0..5 {
+        let dir = project();
+        // the first two differ in name but not in their group, `f-2fa`
+        let names = ["2fa", "f-2fa", "a", "b", "c", "d"];
+        let children = names.map(|name| {
+            Command::new(env!("CARGO_BIN_EXE_specknit"))
+                .args(["feature", "new", "Something", "--short-name", name])
+                .current_dir(dir.path())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap()
+        });
+        let succeeded = children.map(|mut child| child.wait().unwrap().success());
+        assert!(succeeded[0] != succeeded[1], "{succeeded:?}");
+        assert!(succeeded[2..].iter().all(|ok| *ok), "{succeeded:?}");
+
+        let mut features: Vec<String> = fs::read_dir(dir.path().join("specs"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        features.sort();
+        let numbers: Vec<&str> = features.iter().map(|name| &name[..3]).collect();
+        assert_eq!(numbers, ["001", "002", "003", "004", "005"]);
+        let active = run(dir.path(), &["feature", "status"]);
+        assert_eq!(active["feature"], features[4].as_str());
+    }
+}
+
+fn activate(dir: &Path, feature_directory: &str) {
+    let json = json!({ "feature_directory": feature_directory });
+    fs::write(dir.join(".specify/feature.json"), json.to_string()).unwrap();
+}
+
+#[test]
+fn the_active_feature_cannot_be_outside_specs() {
+    let parent = tempfile::tempdir().unwrap();
+    let outside = parent.path().join("001-other");
+    fs::create_dir(&outside).unwrap();
+    fs::write(outside.join("spec.md"), "# Other\n").unwrap();
+    let root = parent.path().join("project");
+    fs::create_dir(&root).unwrap();
+    assert_eq!(code(&specknit(&root, &["init"])), 0);
+    run(&root, &["feature", "new", "Login"]);
+
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut values = vec![
+        "../001-other".to_string(),
+        "specs/../../001-other".to_string(),
+        "../missing".to_string(),
+        outside.to_str().unwrap().to_string(),
+        "specs".to_string(),
+        ".".to_string(),
+    ];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&outside, root.join("specs/002-link")).unwrap();
+        values.push("specs/002-link".to_string());
+    }
+    for value in values {
+        activate(&root, &value);
+        let message = refused(&root, &["plan", "setup"]);
+        assert!(message.contains("not a directory in specs/"), "{message}");
+    }
+    assert!(!outside.join("plan.md").exists());
+}
+
+#[test]
+fn the_active_feature_may_be_spelled_in_other_ways() {
+    let dir = project();
+    let expected = run(dir.path(), &["feature", "new", "Login"]);
+    let absolute = dir.path().join("specs/001-login");
+    for value in [
+        "specs/001-login/",
+        "./specs/x/../001-login",
+        absolute.to_str().unwrap(),
+    ] {
+        fs::create_dir_all(dir.path().join("specs/x")).unwrap();
+        activate(dir.path(), value);
+        assert_eq!(run(dir.path(), &["feature", "status"]), expected, "{value}");
+    }
 }

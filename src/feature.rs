@@ -1,7 +1,7 @@
 //! The feature lifecycle: `feature new`, `feature status`, `plan setup` and
 //! `tasks setup`.
 
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
@@ -104,6 +104,9 @@ pub fn new(
     if description.is_empty() {
         return Err(Error::usage("the feature description is empty"));
     }
+    // Different names can share a number or a group (`2fa` and `f-2fa`), so
+    // choosing them, creating the directory and activating it are one step.
+    let _lock = lock(project)?;
     let specs = project.specs_dir();
     let (slug, group) = match short_name {
         Some(name) => requested_slug(&specs, name)?,
@@ -114,7 +117,6 @@ pub fn new(
     let feature = format!("{:03}-{slug}", next_number(&specs)?);
     let dir = specs.join(&feature);
     fs::create_dir_all(&specs).map_err(Error::io("create", &specs))?;
-    // Fails if the directory exists, so two parallel calls cannot share one.
     fs::create_dir(&dir).map_err(Error::io("create", &dir))?;
 
     let title = if description.chars().count() <= 80 {
@@ -126,6 +128,20 @@ pub fn new(
     write(&dir.join("spec.md"), &text)?;
     set_active(project, &feature)?;
     status_of(project, &dir)
+}
+
+/// Waits for other `feature new` calls in this project. Released on drop; the
+/// empty file stays, since removing it would let two callers lock two files.
+fn lock(project: &Project) -> Result<File> {
+    let path = project.specify_dir().join("feature.lock");
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .map_err(Error::io("open", &path))?;
+    file.lock().map_err(Error::io("lock", &path))?;
+    Ok(file)
 }
 
 /// The state of the active feature.
@@ -254,7 +270,8 @@ struct FeatureJson {
     feature_directory: Option<String>,
 }
 
-/// The active feature's directory, if one is set. It need not exist.
+/// The active feature's directory, if one is set: `specs/<name>` in this
+/// project, anything else is refused. It need not exist.
 pub fn active(project: &Project) -> Result<Option<PathBuf>> {
     let from_env = std::env::var(FEATURE_ENV).ok().filter(|v| !v.is_empty());
     let value = match from_env {
@@ -271,10 +288,45 @@ pub fn active(project: &Project) -> Result<Option<PathBuf>> {
             }
         }
     };
-    // `join` keeps an absolute path as it is; `components` drops a trailing slash.
-    Ok(value
+    value
         .filter(|value| !value.is_empty())
-        .map(|value| project.root().join(value).components().collect()))
+        .map(|value| feature_dir(project, &value))
+        .transpose()
+}
+
+/// Resolves a configured feature directory, absolute or relative to the
+/// project root, to `specs/<name>`. Links are followed first, so none can lead
+/// out of `specs/`.
+fn feature_dir(project: &Project, value: &str) -> Result<PathBuf> {
+    let specs = project.specs_dir();
+    // `join` keeps an absolute path as it is
+    let dir = project.root().join(value);
+    let (real_dir, real_specs) = match (dir.canonicalize(), specs.canonicalize()) {
+        (Ok(dir), Ok(specs)) => (dir, specs),
+        _ => (normalize(&dir), normalize(&specs)),
+    };
+    match real_dir.file_name() {
+        Some(name) if real_dir.parent() == Some(&real_specs) => Ok(specs.join(name)),
+        _ => Err(Error::usage(format!(
+            "the active feature {value} is not a directory in specs/ of this project; \
+             correct .specify/feature.json or {FEATURE_ENV}"
+        ))),
+    }
+}
+
+/// Resolves `.` and `..` by name, for paths that do not exist.
+fn normalize(path: &Path) -> PathBuf {
+    let mut normalized = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normalized.pop();
+            }
+            _ => normalized.push(part),
+        }
+    }
+    normalized
 }
 
 fn active_dir(project: &Project) -> Result<PathBuf> {

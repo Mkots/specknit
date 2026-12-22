@@ -2,7 +2,7 @@
 name = "specknit"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "Spec-driven development with requirements traceable by flashtrace"
 license = "MIT"
 repository = "https://github.com/Mkots/specknit"

@@ -142,6 +142,26 @@ fn requirements_without_an_id() {
     }
 }
 
+/// The requirement above is covered, so the trace is clean while the second
+/// one is in nobody's report.
+#[test]
+fn a_requirement_that_borrows_another_ones_id() {
+    for (id, items) in [
+        ("- `req:login/fr-001#1`", 1),
+        ("req:login/fr-001#1", 1),
+        ("`dsn:login/fr-002#1`", 2),
+        ("`req:login/fr-003#1`", 2),
+    ] {
+        for label in ["FR-002", "SC-002"] {
+            let text = format!("{VALID}\n#### {label}: Lockout\n\n{id}\n\nNeeds: test\n");
+            let report = lint_files(&[(SPEC, &text)]);
+            assert_eq!(rules(&report), [(Rule::MissingId, Some(9))], "{text}");
+            assert_eq!(report.findings[0].severity, Severity::Error);
+            assert_eq!(flashtrace(&text).0, items, "{text}");
+        }
+    }
+}
+
 #[test]
 fn a_success_criterion_without_an_id_is_only_a_warning() {
     let report = lint_files(&[(SPEC, "- **SC-001**: Users like it.\n")]);

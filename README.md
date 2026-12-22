@@ -9,7 +9,7 @@ Status: MVP. Claude Code is the only supported agent.
 
 ## Try it
 
-Requires Rust 1.88 or newer.
+Requires Rust 1.89 or newer.
 
 ```sh
 cargo install --git https://github.com/Mkots/specknit   # or, in a clone: cargo install --path .

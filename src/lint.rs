@@ -411,24 +411,41 @@ impl Document {
                 continue;
             };
             let next = (index + 1..self.lines.len()).find(|&i| !self.lines[i].trim().is_empty());
-            // a broken ID is reported as such, not as a missing one
-            let has_id = next.is_some_and(|next| {
-                self.items.iter().any(|item| item.line == next)
-                    || id_on_its_own(&self.lines[next]).is_some()
-            });
-            if has_id {
+            let label = &m["label"];
+            let name = label.to_ascii_lowercase();
+            let item = next.and_then(|next| self.items.iter().find(|item| item.line == next));
+            if item.is_some_and(|item| is_requirement_named(&item.key, &name)) {
                 continue;
             }
-            let label = &m["label"];
+            // a broken or misplaced ID is reported as such, not as a missing one
+            let explained = item.is_none()
+                && next.is_some_and(|next| {
+                    findings.iter().any(|finding| {
+                        finding.file == self.path
+                            && matches!(finding.rule, Rule::MalformedId | Rule::MisplacedId)
+                            && finding.line == Some(next + 1)
+                    })
+                });
+            if explained {
+                continue;
+            }
+            let found = item.map(|item| item.key.as_str()).or_else(|| {
+                // a reference to an item that is defined elsewhere
+                next.and_then(|next| id_on_its_own(&self.lines[next]))
+            });
             let mut finding = self.finding(
                 Rule::MissingId,
                 index,
-                format!(
-                    "{label} has no ID, so flashtrace does not see it; put `req:<group>/{}#1` alone on the next line",
-                    label.to_ascii_lowercase()
-                ),
+                match found {
+                    Some(found) => format!(
+                        "{label} is followed by {found} instead of an ID of its own, so flashtrace does not see it; put `req:<group>/{name}#1` alone on the next line"
+                    ),
+                    None => format!(
+                        "{label} has no ID, so flashtrace does not see it; put `req:<group>/{name}#1` alone on the next line"
+                    ),
+                },
             );
-            if label.starts_with("SC") {
+            if found.is_none() && label.starts_with("SC") {
                 // success criteria that cannot be tested stay prose
                 finding.severity = Severity::Warning;
                 finding.message =
@@ -464,6 +481,13 @@ impl Document {
             }
         }
     }
+}
+
+/// Whether an item's key is `req:<group>/<name>`.
+fn is_requirement_named(key: &str, name: &str) -> bool {
+    key.strip_prefix("req:")
+        .and_then(|path| path.rsplit('/').next())
+        .is_some_and(|last| last.eq_ignore_ascii_case(name))
 }
 
 fn regex(pattern: &str) -> Regex {
