@@ -49,6 +49,7 @@ requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2
 | `specknit plan setup`, `specknit tasks setup` | Create the document from its template |
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
+| `specknit verify [--results FILE]` | Check that the tagged tests passed in the last test run (Rust with cargo-nextest) |
 
 All except `init` accept `--json`. Exit codes are flashtrace's: `0` clean, `1` defects found, `2` could not run.
 
@@ -62,13 +63,40 @@ alone on a line in backticks (`req:login/fr-001#1`), the statement, and a line `
 the tags `[impl:login/fr-001#1]` and `[test:login/fr-001#1]` in comments. When the meaning of a requirement changes,
 raise the number after `#`: the trace then lists the code and tests that were written for the old revision.
 
-A tag proves that a test exists, not that it passes, so run your tests in CI as well.
+A tag proves that a test exists, not that it passes. For that, see the next section.
+
+## Test results
+
+`specknit verify` combines the trace with the results of a test run. So far it supports Rust tests that run with
+[cargo-nextest](https://nexte.st), because `cargo test` has no stable output for programs. Tell nextest to write a report
+in `.config/nextest.toml`:
+
+```toml
+[profile.default.junit]
+path = "junit.xml"
+```
+
+Then run the tests and verify:
+
+```sh
+cargo nextest run --no-fail-fast
+specknit verify
+```
+
+- A requirement counts only if the test at its tag passed. A failed, skipped or missing test is a defect. A test that
+  passed after a retry counts, but is named.
+- A tag belongs to the test function that follows it. If several tests check one requirement, put them into a module and
+  place the tag in front of the `mod` line: then all of them have to pass.
+- Results that are older than a source file are refused. Files that `.gitignore` or `.ignore` hides, such as fixtures,
+  are not compared.
+- Only `test` tags are checked, and tagged tests in other languages are reported as not supported.
 
 ## Developing specknit
 
-specknit is specified with itself: the requirements are in `specs/001-core/spec.md`, the principles in
-`.specify/memory/constitution.md`. CI runs `specknit lint`, `specknit trace` and the official `flashtrace` on this
-repository, so a change of behaviour starts in the spec.
+specknit is specified with itself: the requirements are in `specs/`, the principles in
+`.specify/memory/constitution.md`. CI runs `specknit lint`, `specknit trace`, `specknit verify` and the official
+`flashtrace` on this repository, so a change of behaviour starts in the spec. `specknit verify` needs the tests to run
+with `cargo nextest run`; `cargo test` works too, but leaves no results.
 
 Edit templates and skills in `assets/`, never the installed copies in `.specify/templates/` and `.claude/skills/`. After
 a change, run `cargo run -- init` to update the copies. Test fixtures are hidden from the trace by `.ignore`.

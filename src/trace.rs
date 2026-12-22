@@ -7,7 +7,7 @@
 //! would turn other features' code into `unwanted` items.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use flashtrace::analyze::{Summary, analyze, is_clean};
 use flashtrace::defects::Problem;
@@ -71,6 +71,7 @@ fn outcome(clean: bool) -> Outcome {
 }
 
 struct Traced {
+    files: Vec<String>,
     items: Vec<Item>,
     forwards: Vec<Forward>,
     problems: Vec<Problem>,
@@ -104,9 +105,51 @@ fn trace(project: &Project) -> Result<Traced> {
     }
     analyze(&mut items, &mut forwards, &mut problems);
     Ok(Traced {
+        files,
         items,
         forwards,
         problems,
+    })
+}
+
+/// What `specknit verify` holds against the results of a test run.
+pub struct Evidence {
+    pub test_tags: Vec<TestTag>,
+    /// Every file that was traced.
+    pub files: Vec<PathBuf>,
+    /// Defective items and problems of the project.
+    pub defects: usize,
+}
+
+/// A tag of the kind `test` in code.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TestTag {
+    pub id: String,
+    /// Relative to the working directory, as in the trace.
+    pub file: String,
+    pub line: usize,
+    /// The requirements and design items that need this test.
+    pub wanted_by: Vec<String>,
+}
+
+pub fn evidence(project: &Project, cwd: &Path) -> Result<Evidence> {
+    let traced = trace(project)?;
+    let document = traced.document(cwd);
+    let test_tags = document
+        .items
+        .iter()
+        .filter(|item| item.origin == "code" && item.id.starts_with("test:"))
+        .map(|item| TestTag {
+            id: item.id.clone(),
+            file: item.location.file.clone(),
+            line: item.location.line,
+            wanted_by: item.wanted_by.iter().map(|by| by.id.clone()).collect(),
+        })
+        .collect();
+    Ok(Evidence {
+        test_tags,
+        files: traced.files.iter().map(PathBuf::from).collect(),
+        defects: document.summary.defective_items + document.summary.problems,
     })
 }
 

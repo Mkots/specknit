@@ -28,13 +28,17 @@ jobs:
       # Hold the golden reports against the official binary as well.
       # Keep the version equal to the pin in Cargo.toml.
       - run: cargo install flashtrace --version 0.15.1 --locked
-      - run: cargo test --locked
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - run: cargo nextest run --locked --no-fail-fast
         env:
           FLASHTRACE_BIN: flashtrace
-      # specknit is specified with specknit: specs/001-core
+      # specknit is specified with specknit: specs/
       - run: cargo install --path . --locked --debug
       - run: specknit lint
       - run: specknit trace
+      - run: specknit verify
       - run: flashtrace
       - name: Installed templates and skills match assets/
         run: |

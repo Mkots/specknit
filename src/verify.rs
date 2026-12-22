@@ -1,0 +1,223 @@
+//! `specknit verify`: the trace, backed by the results of a test run.
+//!
+//! flashtrace proves that a test exists for a requirement. This command adds
+//! that the test passed. It reads the report of a run and starts none itself.
+
+use std::path::{Path, PathBuf};
+
+use jiff::Timestamp;
+use serde::Serialize;
+
+use crate::error::{Error, Outcome, Result};
+use crate::junit::{self, Status, TestRun};
+use crate::output::Report;
+use crate::project::Project;
+use crate::rust_tests::{self, RustTests, is_at};
+use crate::trace::{self, TestTag};
+
+#[derive(Debug, Serialize)]
+pub struct VerifyReport {
+    pub ok: bool,
+    pub results: PathBuf,
+    pub tags: Vec<TagReport>,
+    pub summary: Summary,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Summary {
+    pub tags: usize,
+    pub verified: usize,
+    /// Defective items and problems that `specknit trace` reports.
+    pub trace_defects: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TagReport {
+    #[serde(flatten)]
+    pub tag: TestTag,
+    pub verified: bool,
+    pub tests: Vec<TestReport>,
+    /// Why no test belongs to the tag.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TestReport {
+    pub suite: String,
+    pub name: String,
+    pub status: Status,
+}
+
+/// Check the project against `results`, by default where nextest writes them.
+pub fn verify(project: &Project, cwd: &Path, results: Option<&Path>) -> Result<VerifyReport> {
+    let evidence = trace::evidence(project, cwd)?;
+    let rust = RustTests::load(project.root())?;
+    let results = match results {
+        Some(path) => cwd.join(path),
+        None => rust.default_report(),
+    };
+    let run = junit::read(&results, rust_tests::HINT)?;
+    // the report itself can be among the traced files
+    let traced = evidence.files.iter();
+    let traced = traced.filter(|file| !file.starts_with(&rust.target_directory));
+    refuse_outdated(project, &run, traced.chain(&rust.sources))?;
+
+    let tags: Vec<TagReport> = evidence
+        .test_tags
+        .into_iter()
+        .map(|tag| check_tag(tag, cwd, &rust, &run))
+        .collect();
+    let summary = Summary {
+        tags: tags.len(),
+        verified: tags.iter().filter(|tag| tag.verified).count(),
+        trace_defects: evidence.defects,
+    };
+    Ok(VerifyReport {
+        // [impl:verify/fr-002#1]
+        ok: summary.verified == summary.tags && summary.trace_defects == 0,
+        results,
+        tags,
+        summary,
+    })
+}
+
+// [impl:verify/fr-006#1]
+/// A report says nothing about code that was changed after the run started.
+fn refuse_outdated<'a>(
+    project: &Project,
+    run: &TestRun,
+    files: impl Iterator<Item = &'a PathBuf>,
+) -> Result<()> {
+    // documents that change while the work is tracked, not what is tested
+    let documents = ["specs", ".specify", ".claude"].map(|dir| project.root().join(dir));
+    for file in files {
+        if documents.iter().any(|dir| file.starts_with(dir)) {
+            continue;
+        }
+        // Cargo.lock need not exist
+        let Ok(modified) = std::fs::metadata(file).and_then(|data| data.modified()) else {
+            continue;
+        };
+        if Timestamp::try_from(modified).is_ok_and(|modified| modified > run.started) {
+            return Err(Error::usage(format!(
+                "the test results are older than {}; run the tests again",
+                file.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+// [impl:verify/fr-001#1]
+fn check_tag(tag: TestTag, cwd: &Path, rust: &RustTests, run: &TestRun) -> TagReport {
+    let selections = match rust.select(&cwd.join(&tag.file), tag.line) {
+        Ok(selections) => selections,
+        Err(reason) => {
+            return TagReport {
+                tag,
+                verified: false,
+                tests: Vec::new(),
+                reason: Some(reason),
+            };
+        }
+    };
+    let mut tests = Vec::new();
+    for selection in selections {
+        let results: Vec<_> = run
+            .results
+            .iter()
+            .filter(|r| r.suite == selection.binary && is_at(&r.name, &selection.path))
+            .collect();
+        let missing = selection
+            .tests
+            .iter()
+            .filter(|test| !results.iter().any(|result| is_at(&result.name, test)))
+            .map(|test| (test, Status::NotRun));
+        let found = results.iter().map(|result| (&result.name, result.status));
+        tests.extend(found.chain(missing).map(|(name, status)| TestReport {
+            suite: selection.binary.clone(),
+            name: name.clone(),
+            status,
+        }));
+    }
+    let reason = tests
+        .is_empty()
+        .then(|| "there is no test at the tag".to_string());
+    TagReport {
+        verified: reason.is_none() && tests.iter().all(TestReport::passed),
+        tag,
+        tests,
+        reason,
+    }
+}
+
+impl TestReport {
+    fn passed(&self) -> bool {
+        matches!(self.status, Status::Passed | Status::Flaky)
+    }
+
+    fn line(&self) -> String {
+        let status = match self.status {
+            Status::Passed => "passed",
+            Status::Flaky => "flaky, passed when repeated",
+            Status::Failed => "failed",
+            Status::Skipped => "skipped",
+            Status::NotRun => "did not run",
+        };
+        format!("    • {} {}: {status}", self.suite, self.name)
+    }
+}
+
+impl Report for VerifyReport {
+    fn text(&self) -> String {
+        let mut lines = Vec::new();
+        for report in &self.tags {
+            let shown: Vec<String> = report
+                .tests
+                .iter()
+                .filter(|test| test.status != Status::Passed)
+                .map(TestReport::line)
+                .collect();
+            if report.verified && shown.is_empty() {
+                continue;
+            }
+            let tag = &report.tag;
+            let mark = if report.verified { "⚠" } else { "✘" };
+            lines.push(format!("{mark} {}  {}:{}", tag.id, tag.file, tag.line));
+            for id in &tag.wanted_by {
+                lines.push(format!("    needed by {id}"));
+            }
+            if let Some(reason) = &report.reason {
+                lines.push(format!("    • {reason}"));
+            }
+            lines.extend(shown);
+            lines.push(String::new());
+        }
+        let Summary {
+            tags,
+            verified,
+            trace_defects,
+        } = self.summary;
+        lines.push("Summary".to_string());
+        lines.push(format!("  test tags   {tags}"));
+        lines.push(format!("  verified    {verified}"));
+        lines.push(format!("  unverified  {}", tags - verified));
+        if trace_defects > 0 {
+            lines.push(format!(
+                "  trace       {trace_defects} defects; run `specknit trace` to see them"
+            ));
+        }
+        lines.push(String::new());
+        lines.push(if self.ok { "ok" } else { "not ok" }.to_string());
+        lines.join("\n")
+    }
+
+    fn outcome(&self) -> Outcome {
+        if self.ok {
+            Outcome::Clean
+        } else {
+            Outcome::Defects
+        }
+    }
+}

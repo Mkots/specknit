@@ -8,7 +8,7 @@ use clap::{Args, Parser, Subcommand};
 use crate::error::{Error, Outcome, Result};
 use crate::output::emit;
 use crate::project::Project;
-use crate::{check, feature, init, lint, trace};
+use crate::{check, feature, init, lint, trace, verify};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -41,6 +41,8 @@ enum Command {
     Lint(JsonArgs),
     /// Run flashtrace over the whole project
     Trace(TraceArgs),
+    /// Check that the tagged tests passed in the last test run
+    Verify(VerifyArgs),
 }
 
 #[derive(Debug, Args)]
@@ -104,6 +106,16 @@ struct TraceArgs {
     json: bool,
 }
 
+#[derive(Debug, Args)]
+struct VerifyArgs {
+    /// JUnit report of the test run [default: target/nextest/default/junit.xml]
+    #[arg(long, value_name = "FILE")]
+    results: Option<PathBuf>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    json: bool,
+}
+
 /// Parse the process arguments and run the command. clap itself exits with
 /// `2` on a usage error.
 pub fn run() -> ExitCode {
@@ -163,6 +175,11 @@ fn dispatch(command: Command, cwd: &Path) -> Result<Outcome> {
                 json: args.json,
             };
             trace::run(&project, cwd, &options)
+        }
+        Command::Verify(args) => {
+            let project = Project::find_or_at(cwd);
+            let report = verify::verify(&project, cwd, args.results.as_deref())?;
+            Ok(emit(&report, args.json))
         }
     }
 }
