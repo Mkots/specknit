@@ -58,12 +58,13 @@ impl Sandbox {
     #[track_caller]
     pub fn run_in(&self, subdir: impl AsRef<Path>, args: &[&str]) -> CliResult {
         let dir = self.resolve(subdir.as_ref());
-        assert!(dir.is_dir(), "{} is not a directory", dir.display());
-        CliResult {
-            args: args.iter().map(ToString::to_string).collect(),
-            output: specknit(&dir, args),
-            dir,
-        }
+        CliResult::of(env!("CARGO_BIN_EXE_specknit"), args, dir)
+    }
+
+    /// Run another program, such as git, in the sandbox directory.
+    #[track_caller]
+    pub fn run_program(&self, program: &str, args: &[&str]) -> CliResult {
+        CliResult::of(program, args, self.path().to_path_buf())
     }
 
     /// Joining an absolute path or `..` would leave the sandbox.
@@ -80,15 +81,40 @@ impl Sandbox {
     }
 }
 
-/// A finished `specknit` command. Its `Display` form has all that is needed to
+/// A finished command, usually `specknit`. Its `Display` form has all that is needed to
 /// understand a failure, so pass it to `assert!` as the message.
 pub struct CliResult {
+    program: String,
     args: Vec<String>,
     dir: PathBuf,
     output: Output,
 }
 
 impl CliResult {
+    #[track_caller]
+    fn of(program: &str, args: &[&str], dir: PathBuf) -> Self {
+        assert!(dir.is_dir(), "{} is not a directory", dir.display());
+        match Command::new(program).args(args).current_dir(&dir).output() {
+            Ok(output) => Self {
+                program: program.to_string(),
+                args: args.iter().map(ToString::to_string).collect(),
+                dir,
+                output,
+            },
+            Err(error) => panic!("cannot run {program}: {error}"),
+        }
+    }
+
+    /// The exit code, for comparing two commands. Use `assert_code` when the
+    /// expected code is known.
+    #[track_caller]
+    pub fn code(&self) -> i32 {
+        match self.output.status.code() {
+            Some(code) => code,
+            None => panic!("the process was killed\n{self}"),
+        }
+    }
+
     #[track_caller]
     pub fn assert_code(&self, expected: i32) -> &Self {
         assert!(
@@ -128,7 +154,8 @@ impl fmt::Display for CliResult {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "command: specknit {:?}\ndirectory: {}\nstatus: {}\n--- stdout\n{}\n--- stderr\n{}",
+            "command: {} {:?}\ndirectory: {}\nstatus: {}\n--- stdout\n{}\n--- stderr\n{}",
+            self.program,
             self.args,
             self.dir.display(),
             self.output.status,
@@ -136,27 +163,6 @@ impl fmt::Display for CliResult {
             String::from_utf8_lossy(&self.output.stderr),
         )
     }
-}
-
-/// Run `specknit` in `dir`.
-pub fn specknit(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_specknit"))
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("specknit runs")
-}
-
-pub fn stdout(output: &Output) -> String {
-    String::from_utf8(output.stdout.clone()).expect("stdout is UTF-8")
-}
-
-pub fn stderr(output: &Output) -> String {
-    String::from_utf8(output.stderr.clone()).expect("stderr is UTF-8")
-}
-
-pub fn code(output: &Output) -> i32 {
-    output.status.code().expect("the process exited")
 }
 
 /// The IDs of every item flashtrace finds in Markdown files below `dir`.
