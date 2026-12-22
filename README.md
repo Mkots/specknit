@@ -74,7 +74,11 @@ in `.config/nextest.toml`:
 ```toml
 [profile.default.junit]
 path = "junit.xml"
+report-skipped = "all"
 ```
+
+The last line needs nextest 0.9.143 or newer. It lists the tests that did not run, including those that macros generate
+and specknit cannot see in the source.
 
 Then run the tests and verify:
 

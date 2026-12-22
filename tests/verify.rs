@@ -242,6 +242,29 @@ mod the_right_test {
         };
         assert_eq!(verify(dir.path(), &case(PASSED)).0, 0);
         assert_eq!(verify(dir.path(), &case(FAILED)).0, 1);
+
+        let (exit, report) = verify(dir.path(), &case(PASSED)[..1]);
+        assert_eq!(exit, 1);
+        let missing = ("app::it", "sum (1 of 2 cases)", "not-run");
+        assert_eq!(tests(&report, 0)[1], missing);
+    }
+
+    #[test]
+    fn is_not_a_module_of_the_same_name() {
+        let function = "#[test]\nfn works() {}\n";
+        let module = "mod works {\n    #[test]\n    fn other() {}\n}\n";
+        let (first, second) = (tag("test", 1), tag("test", 2));
+        let test = format!("{first}{function}{second}{module}");
+        let dir = project(2, &[("tests/it.rs", test)]);
+        for (function, module) in [(PASSED, FAILED), (FAILED, PASSED)] {
+            let results = [
+                ("app::it", "works", function),
+                ("app::it", "works::other", module),
+            ];
+            let (_, report) = verify(dir.path(), &results);
+            assert_eq!(report["tags"][0]["verified"], function == PASSED);
+            assert_eq!(report["tags"][1]["verified"], module == PASSED);
+        }
     }
 }
 

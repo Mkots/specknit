@@ -5,7 +5,7 @@
 //! its root file, which gives the binary and module path of each file, and the
 //! function or module at the tag completes the name.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -17,7 +17,7 @@ use crate::error::{Error, Result};
 
 /// Shown when there are no usable results.
 pub const HINT: &str = "Run `cargo nextest run --no-fail-fast`, with these lines in .config/nextest.toml:\n  \
-     [profile.default.junit]\n  path = \"junit.xml\"";
+     [profile.default.junit]\n  path = \"junit.xml\"\n  report-skipped = \"all\"";
 
 pub struct RustTests {
     targets: Vec<Target>,
@@ -33,21 +33,62 @@ struct Target {
     binary: String,
     /// Module path of each file. `#[path]` can include a file twice.
     files: HashMap<PathBuf, Vec<String>>,
-    /// Full names of the test functions.
-    tests: Vec<String>,
+    tests: Vec<TestFunction>,
+    /// Full names of the modules.
+    modules: HashSet<String>,
     /// Module and path of files that `syn` cannot parse, whose tests are
     /// therefore unknown.
     unparsed: Vec<(String, PathBuf)>,
 }
 
 /// The tests one tag stands for, in one test binary.
-#[derive(Debug, PartialEq, Eq)]
 pub struct Selection {
     pub binary: String,
-    /// A test function or a module.
+    names: Names,
+    /// Tests that the source defines there. Macros can add more.
+    pub tests: Vec<TestFunction>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TestFunction {
     pub path: String,
-    /// Tests that the source defines at `path`. Macros can add more.
-    pub tests: Vec<String>,
+    /// How many results it has at least: one for each `#[case]`.
+    pub cases: usize,
+    names: Names,
+}
+
+/// Which names in the results belong to a function or module.
+#[derive(Debug, Clone)]
+enum Names {
+    /// A function that shares its name with a module, which owns the longer
+    /// names.
+    Only(String),
+    /// A function. A parameterized one gives names like `sum::case_1`.
+    AtOrBelow(String),
+    /// A module.
+    Below(String),
+}
+
+impl Names {
+    fn contain(&self, test: &str) -> bool {
+        match self {
+            Names::Only(path) => test == path,
+            Names::AtOrBelow(path) => is_at(test, path),
+            Names::Below(path) => test != path && is_at(test, path),
+        }
+    }
+}
+
+impl Selection {
+    pub fn contains(&self, test: &str) -> bool {
+        self.names.contain(test)
+    }
+}
+
+impl TestFunction {
+    pub fn produces(&self, test: &str) -> bool {
+        self.names.contain(test)
+    }
 }
 
 #[derive(Deserialize)]
@@ -101,10 +142,14 @@ impl RustTests {
                     binary: binary_id(&package.name, target),
                     files: HashMap::new(),
                     tests: Vec::new(),
+                    modules: HashSet::new(),
                     unparsed: Vec::new(),
                 };
                 let dir = target.src_path.parent().unwrap_or(root);
                 found.add_file(&target.src_path, dir, "");
+                for index in 0..found.tests.len() {
+                    found.tests[index].names = found.function(&found.tests[index].path);
+                }
                 sources.extend(found.files.keys().cloned());
                 targets.push(found);
             }
@@ -131,7 +176,7 @@ impl RustTests {
             let line = error.span().start().line;
             format!("the file cannot be parsed: {error} (line {line})")
         })?;
-        let inner = path_at(&parsed.items, line)
+        let (inner, is_module) = path_at(&parsed.items, line)
             .ok_or("the tag is not at a test function or a module of tests")?;
         let file = real(file);
         let mut selections = Vec::new();
@@ -141,10 +186,15 @@ impl RustTests {
                 if let Some((_, file)) = target.unparsed.iter().find(|(m, _)| is_at(m, &path)) {
                     return Err(format!("{} cannot be parsed", file.display()));
                 }
+                let names = if is_module {
+                    Names::Below(path)
+                } else {
+                    target.function(&path)
+                };
                 selections.push(Selection {
                     binary: target.binary.clone(),
-                    tests: target.tests_at(&path),
-                    path,
+                    tests: target.tests_in(&names),
+                    names,
                 });
             }
         }
@@ -195,7 +245,13 @@ impl Target {
             match item {
                 Item::Fn(function) if function.attrs.iter().any(is_test) => {
                     let name = function.sig.ident.to_string();
-                    self.tests.push(join(module, &name));
+                    let path = join(module, &name);
+                    let cases = function.attrs.iter().filter(|a| is_case(a)).count();
+                    self.tests.push(TestFunction {
+                        cases: cases.max(1),
+                        names: Names::AtOrBelow(path.clone()),
+                        path,
+                    });
                 }
                 Item::Mod(child) => self.add_module(child, beside, dir, module),
                 _ => {}
@@ -206,6 +262,7 @@ impl Target {
     fn add_module(&mut self, child: &ItemMod, beside: &Path, dir: &Path, module: &str) {
         let name = child.ident.to_string();
         let path = join(module, &name);
+        self.modules.insert(path.clone());
         let file_name = name.trim_start_matches("r#");
         let explicit = child.attrs.iter().find_map(path_attribute);
         if let Some((_, items)) = &child.content {
@@ -231,17 +288,25 @@ impl Target {
         }
     }
 
+    /// Names of the function at `path`, once all modules are known.
+    fn function(&self, path: &str) -> Names {
+        if self.modules.contains(path) {
+            Names::Only(path.to_string())
+        } else {
+            Names::AtOrBelow(path.to_string())
+        }
+    }
+
     // [impl:verify/fr-004#1]
-    /// The tests with this name or inside the module of this name.
-    fn tests_at(&self, path: &str) -> Vec<String> {
-        let tests = self.tests.iter().filter(|test| is_at(test, path));
+    fn tests_in(&self, names: &Names) -> Vec<TestFunction> {
+        let tests = self.tests.iter().filter(|test| names.contain(&test.path));
         tests.cloned().collect()
     }
 }
 
 /// `sum::case_1` is at `sum`, and so is `sum` itself; `summary` is not. The
 /// empty path is the crate.
-pub fn is_at(test: &str, path: &str) -> bool {
+fn is_at(test: &str, path: &str) -> bool {
     path.is_empty()
         || test
             .strip_prefix(path)
@@ -261,10 +326,23 @@ fn real(path: &Path) -> PathBuf {
     path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// `#[test]`, `#[tokio::test]` and the like, and `#[rstest]`.
+/// `#[test]`, `#[tokio::test]` and the like, `#[rstest]` and `#[test_case]`.
 fn is_test(attribute: &Attribute) -> bool {
     let last = attribute.path().segments.last();
-    last.is_some_and(|name| name.ident == "test" || name.ident == "rstest")
+    last.is_some_and(|name| {
+        ["test", "rstest", "test_case"]
+            .iter()
+            .any(|t| name.ident == t)
+    })
+}
+
+/// `#[case(1)]` and `#[case::name(1)]` of rstest, and `#[test_case(1)]`.
+fn is_case(attribute: &Attribute) -> bool {
+    let segments = &attribute.path().segments;
+    segments.first().is_some_and(|name| name.ident == "case")
+        || segments
+            .last()
+            .is_some_and(|name| name.ident == "test_case")
 }
 
 fn path_attribute(attribute: &Attribute) -> Option<String> {
@@ -281,19 +359,20 @@ fn path_attribute(attribute: &Attribute) -> Option<String> {
 }
 
 // [impl:verify/fr-003#1]
-/// The function or module that contains `line` or is the next item after it.
-fn path_at(items: &[Item], line: usize) -> Option<String> {
+/// The function or module that contains `line` or is the next item after it,
+/// and whether it is a module.
+fn path_at(items: &[Item], line: usize) -> Option<(String, bool)> {
     // the span starts at the first attribute or doc comment
     let item = items.iter().find(|item| item.span().end().line >= line)?;
     match item {
-        Item::Fn(function) => Some(function.sig.ident.to_string()),
+        Item::Fn(function) => Some((function.sig.ident.to_string(), false)),
         Item::Mod(module) => {
             let name = module.ident.to_string();
             match &module.content {
                 Some((brace, items)) if line > brace.span.open().start().line => {
-                    path_at(items, line).map(|inner| join(&name, &inner))
+                    path_at(items, line).map(|(inner, is_module)| (join(&name, &inner), is_module))
                 }
-                _ => Some(name),
+                _ => Some((name, true)),
             }
         }
         _ => None,
@@ -304,7 +383,7 @@ fn path_at(items: &[Item], line: usize) -> Option<String> {
 mod tests {
     use super::*;
 
-    fn at(source: &str, line: usize) -> Option<String> {
+    fn at(source: &str, line: usize) -> Option<(String, bool)> {
         path_at(&syn::parse_file(source).unwrap().items, line)
     }
 
@@ -332,18 +411,19 @@ mod outside;
 // 19
 ";
         let expected = [
-            (1, Some("first")),
-            (4, Some("first")),
-            (6, Some("first")),
-            (8, Some("inner")),
-            (10, Some("inner::second")),
+            (1, Some(("first", false))),
+            (4, Some(("first", false))),
+            (6, Some(("first", false))),
+            (8, Some(("inner", true))),
+            (10, Some(("inner::second", false))),
             (13, None),
             (15, None),
-            (17, Some("outside")),
+            (17, Some(("outside", true))),
             (19, None),
         ];
         for (line, path) in expected {
-            assert_eq!(at(source, line).as_deref(), path, "line {line}");
+            let path = path.map(|(path, is_module)| (path.to_string(), is_module));
+            assert_eq!(at(source, line), path, "line {line}");
         }
     }
 

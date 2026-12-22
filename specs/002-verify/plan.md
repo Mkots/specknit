@@ -50,7 +50,9 @@ the binary and the module path of every file. In the tagged file, `syn` finds th
 ### Tests that are missing from the report
 
 nextest leaves out ignored tests and tests that a filter excluded. The adapter therefore lists the test functions it
-finds in the source and reports each one without a result. A name is a prefix: `sum::case_1` belongs to `sum`.
+finds in the source and reports each one without a result. A parameterized
+test needs a result for each `#[case]` or `#[test_case]`. Tests that other macros generate are not visible in the
+source, so the documented configuration tells nextest to list skipped tests too (`report-skipped = "all"`).
 
 ### Age of the results
 

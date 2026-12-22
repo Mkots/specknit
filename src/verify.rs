@@ -12,7 +12,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::junit::{self, Status, TestRun};
 use crate::output::Report;
 use crate::project::Project;
-use crate::rust_tests::{self, RustTests, is_at};
+use crate::rust_tests::{self, RustTests};
 use crate::trace::{self, TestTag};
 
 #[derive(Debug, Serialize)]
@@ -127,17 +127,28 @@ fn check_tag(tag: TestTag, cwd: &Path, rust: &RustTests, run: &TestRun) -> TagRe
         let results: Vec<_> = run
             .results
             .iter()
-            .filter(|r| r.suite == selection.binary && is_at(&r.name, &selection.path))
+            .filter(|r| r.suite == selection.binary && selection.contains(&r.name))
             .collect();
-        let missing = selection
-            .tests
-            .iter()
-            .filter(|test| !results.iter().any(|result| is_at(&result.name, test)))
-            .map(|test| (test, Status::NotRun));
-        let found = results.iter().map(|result| (&result.name, result.status));
+        let missing = selection.tests.iter().filter_map(|test| {
+            let found = results.iter().filter(|r| test.produces(&r.name)).count();
+            let name = match found {
+                0 => test.path.clone(),
+                _ if found < test.cases => {
+                    format!(
+                        "{} ({} of {} cases)",
+                        test.path,
+                        test.cases - found,
+                        test.cases
+                    )
+                }
+                _ => return None,
+            };
+            Some((name, Status::NotRun))
+        });
+        let found = results.iter().map(|r| (r.name.clone(), r.status));
         tests.extend(found.chain(missing).map(|(name, status)| TestReport {
             suite: selection.binary.clone(),
-            name: name.clone(),
+            name,
             status,
         }));
     }
