@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml runs the same checks before it publishes
+  workflow_call:
 
 permissions:
   contents: read
@@ -11,26 +13,34 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
+# The names of the jobs are required by the ruleset of main, see CONTRIBUTING.md.
 jobs:
   lint:
+    name: lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets --locked -- -D warnings
 
   test:
+    name: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       # Hold the golden reports against the official binary as well.
       # Keep the version equal to the pin in Cargo.toml.
       - run: cargo install flashtrace --version 0.15.1 --locked
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
-          tool: nextest
+          tool: nextest@0.9.154
+          fallback: none
       - run: cargo nextest run --locked --no-fail-fast
         env:
           FLASHTRACE_BIN: flashtrace
@@ -46,3 +56,46 @@ jobs:
           specknit check
           git add --all --intent-to-add
           git diff --exit-code
+
+  msrv:
+    name: minimum Rust version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the version that Cargo.toml promises
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          rustup toolchain install "$version" --profile minimal
+          rustup default "$version"
+      - run: cargo test --locked
+
+  package:
+    name: package ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
+      # flashtrace brings an allocator written in C
+      - run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - run: scripts/package.sh "$TARGET"
+      - run: scripts/smoke-test.sh dist/*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

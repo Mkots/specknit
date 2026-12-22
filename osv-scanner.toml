@@ -1,0 +1,7 @@
+# Exceptions for `osv-scanner`. SECURITY.md says when one is allowed. Each needs
+# a reason and an end date of at most 90 days from now:
+#
+# [[IgnoredVulns]]
+# id = "RUSTSEC-0000-0000"
+# ignoreUntil = 2027-01-31
+# reason = "Why it does not affect specknit, or what blocks the update"

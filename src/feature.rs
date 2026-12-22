@@ -1,6 +1,7 @@
 //! The feature lifecycle: `feature new`, `feature status`, `plan setup` and
 //! `tasks setup`.
 
+use std::env::VarError;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -10,6 +11,7 @@ use regex::Regex;
 use serde::Serialize;
 
 use crate::error::{Error, Result};
+use crate::files;
 use crate::ident;
 use crate::output::Report;
 use crate::project::Project;
@@ -119,8 +121,8 @@ pub fn new(
 
     let feature = format!("{:03}-{slug}", next_number(&specs)?);
     let dir = specs.join(&feature);
-    fs::create_dir_all(&specs).map_err(Error::io("create", &specs))?;
-    fs::create_dir(&dir).map_err(Error::io("create", &dir))?;
+    // Refuse a bad destination before the first change.
+    files::target(project.root(), &project.feature_json())?;
 
     let title = if description.chars().count() <= 80 {
         description.clone()
@@ -128,7 +130,7 @@ pub fn new(
         title_from_slug(&slug)
     };
     let text = render(&template, &feature, &group, &title, &description);
-    write(&dir.join("spec.md"), &text)?;
+    files::create_dir_with(project.root(), &dir, "spec.md", &text)?;
     set_active(project, &feature)?;
     status_of(project, &dir)
 }
@@ -137,7 +139,7 @@ pub fn new(
 /// Waits for other `feature new` calls in this project. Released on drop; the
 /// empty file stays, since removing it would let two callers lock two files.
 fn lock(project: &Project) -> Result<File> {
-    let path = project.specify_dir().join("feature.lock");
+    let path = files::target(project.root(), &project.specify_dir().join("feature.lock"))?;
     let file = File::options()
         .create(true)
         .truncate(false)
@@ -193,12 +195,17 @@ fn setup(
         )));
     }
     let path = dir.join(file);
-    let created = !path.exists();
+    let mut created = !path.try_exists().map_err(Error::io("read", &path))?;
     if created {
         let template = templates::resolve(project, template)?;
         let title = spec_title(&dir).unwrap_or_else(|| title_from_slug(&current.group));
         let text = render(&template, &current.feature, &current.group, &title, "");
-        write(&path, &text)?;
+        created = files::create(project.root(), &path, &text)?;
+    } else if !path.is_file() {
+        return Err(Error::usage(format!(
+            "{}/{file} exists and is not a file",
+            current.feature_directory
+        )));
     }
     let mut status = status_of(project, &dir)?;
     status.created = Some(created);
@@ -285,24 +292,35 @@ struct FeatureJson {
     feature_directory: Option<String>,
 }
 
+// [impl:core/fr-030#1]
 /// The active feature's directory, if one is set: `specs/<name>` in this
 /// project, anything else is refused. It need not exist.
 pub fn active(project: &Project) -> Result<Option<PathBuf>> {
-    let from_env = std::env::var(FEATURE_ENV).ok().filter(|v| !v.is_empty());
-    let value = match from_env {
-        Some(value) => Some(value),
-        None => {
-            let path = project.feature_json();
-            match read_optional(&path)? {
-                Some(text) => {
-                    serde_json::from_str::<FeatureJson>(&text)
-                        .map_err(|error| Error::usage(format!("{}: {error}", path.display())))?
-                        .feature_directory
-                }
-                None => None,
-            }
+    let from_env = match std::env::var(FEATURE_ENV) {
+        Ok(value) => Some(value).filter(|value| !value.is_empty()),
+        Err(VarError::NotPresent) => None,
+        Err(VarError::NotUnicode(_)) => {
+            return Err(Error::usage(format!("{FEATURE_ENV} is not valid UTF-8")));
         }
     };
+    let value =
+        match from_env {
+            Some(value) => Some(value),
+            None => {
+                let path = project.feature_json();
+                match read_optional(&path)? {
+                    Some(text) => serde_json::from_str::<FeatureJson>(&text)
+                        .map_err(|error| {
+                            Error::usage(format!(
+                                "{}: {error}; expected {{\"feature_directory\": \"specs/<name>\"}}",
+                                path.display()
+                            ))
+                        })?
+                        .feature_directory,
+                    None => None,
+                }
+            }
+        };
     value
         .filter(|value| !value.is_empty())
         .map(|value| feature_dir(project, &value))
@@ -359,7 +377,16 @@ fn active_dir(project: &Project) -> Result<PathBuf> {
 
 fn set_active(project: &Project, feature: &str) -> Result<()> {
     let json = serde_json::json!({ "feature_directory": format!("specs/{feature}") });
-    write(&project.feature_json(), &format!("{json}\n"))
+    files::replace(
+        project.root(),
+        &project.feature_json(),
+        &format!("{json}\n"),
+    )
+    .map_err(|error| {
+        Error::Io(format!(
+            "specs/{feature} was created, but could not be made the active feature: {error}"
+        ))
+    })
 }
 
 fn next_number(specs: &Path) -> Result<u64> {
@@ -574,10 +601,6 @@ fn read_optional(path: &Path) -> Result<Option<String>> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(Error::io("read", path)(error)),
     }
-}
-
-fn write(path: &Path, text: &str) -> Result<()> {
-    fs::write(path, text).map_err(Error::io("write", path))
 }
 
 #[cfg(test)]

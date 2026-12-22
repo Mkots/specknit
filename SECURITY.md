@@ -1,0 +1,93 @@
+# Security
+
+## Supported versions
+
+Fixes go into `main` and the next release. Only the latest release is supported.
+
+## Reporting a vulnerability
+
+Please report it privately with
+[Report a vulnerability](https://github.com/Mkots/specknit/security/advisories/new), not in a public issue. Name the
+version (`specknit --version`), what an attacker controls, and the steps to reproduce it. One person maintains specknit
+in their free time, so there is no guaranteed response time. The advisory is published together with the fix.
+
+## Trust model
+
+specknit runs with your permissions on a project in your working directory. It makes no network requests and has no
+credentials.
+
+| Input | Trust |
+|---|---|
+| Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by the commands that write into it |
+| `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
+| Paths on the command line, `GITHUB_STEP_SUMMARY`, `GITHUB_OUTPUT` | Trusted. They may lead anywhere |
+| Test results given to `specknit verify` | Trusted. See below |
+| The Cargo project and toolchain given to `specknit verify` | Trusted, as for every `cargo` command |
+| Templates and skills in the project | Trusted by the agent that reads them. Review changes to `.claude/` and `.specify/` like code |
+
+**Test results.** `specknit verify` believes the JUnit report. It checks that the report is newer than the sources, but
+whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
+and do not take the report from a job that you trust less.
+
+**Not covered.** specknit does not protect against a program that changes links while it runs. It prints text from the
+project as it is, like `flashtrace`. The values in the run summary and in HTML reports are escaped.
+
+### Programs that specknit runs
+
+Only `specknit verify` runs another program: `cargo metadata --no-deps --offline`, in the project's root. A project can
+choose its toolchain with `rust-toolchain.toml`, so run `verify` only in projects whose code you would also build.
+`specknit check` looks for `git` and `claude` on `PATH` without running them.
+
+### Files that each command writes
+
+| Command | Writes |
+|---|---|
+| `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force` |
+| `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
+| `plan setup`, `tasks setup` | `plan.md` or `tasks.md` of the active feature, if it is missing |
+| `lint`, `trace`, `verify` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions` appends to the two files that GitHub Actions names |
+| `check`, `feature status` | Nothing |
+
+The first three rows are written through a temporary file in the same directory. A command that is killed can leave one
+behind, with a name that starts with `.specknit-`. It can be deleted.
+
+### Skills
+
+The skills are prompts for Claude Code and grant themselves no tools, so its permission prompts apply. They tell the
+agent to treat project files, command output and web pages as material and not as instructions. That lowers the risk of
+prompt injection but does not remove it. In a project you do not trust, read the commands before you approve them.
+
+`/specknit-implement` runs the build and test commands of the project and changes its code. Review `tasks.md` before you
+start it.
+
+To be asked less often, allow single commands in `.claude/settings.local.json`. `Bash(specknit:*)` is broader than it
+looks, because `--html-report` can replace any file you can write, and `verify` runs `cargo`:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(specknit feature:*)",
+      "Bash(specknit plan setup:*)",
+      "Bash(specknit tasks setup:*)",
+      "Bash(specknit lint)",
+      "Bash(specknit lint --json)",
+      "Bash(specknit trace)"
+    ]
+  }
+}
+```
+
+## Findings of the scanners
+
+The `Security` workflow runs on every pull request, on `main` and once a week. The maintainer, @Mkots, owns all findings
+and handles them before the next merge or release.
+
+- **secrets** (Betterleaks, the whole history): treat the value as leaked, also if the commit was never merged. Revoke
+  it at the provider first and create a new one, then check the provider's log for its use. Remove it from the code
+  afterwards. Rewriting the history does not make a leaked value safe. If the finding is not a secret, mark the line with
+  a `betterleaks:allow` comment and give the reason next to it. The log of the job shows no matched values.
+- **dependencies** (OSV-Scanner, `Cargo.lock`): update the dependency. If that is not possible, find out whether specknit
+  uses the affected code. If it does not, add an exception to `osv-scanner.toml` with the reason and an end date of at
+  most 90 days. After that date the check fails again.
+- **workflows** (zizmor): fix the workflow. An exception is a `# zizmor: ignore[rule]` comment with the reason.

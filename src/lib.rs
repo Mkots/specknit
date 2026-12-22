@@ -8,6 +8,7 @@ pub mod check;
 pub mod cli;
 pub mod error;
 pub mod feature;
+pub mod files;
 pub mod ident;
 pub mod init;
 pub mod junit;

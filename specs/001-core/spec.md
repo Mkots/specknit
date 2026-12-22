@@ -96,6 +96,7 @@ A developer runs the workflow as skills in Claude Code. The skills call specknit
 - A project without any feature is clean for `lint` and `trace`.
 - `specknit trace` and `specknit lint` also work in a repository that `specknit init` never touched.
 - Line endings that Git converted are not an edit.
+- A project directory, such as `.claude/skills/`, is a link to another directory of the same project.
 - A damaged list of installed files is reported, and `specknit init --force` repairs it.
 
 ## Requirements *(mandatory)*
@@ -338,6 +339,43 @@ message on the error stream when it could not run.
 
 Needs: impl, test
 
+#### FR-028: Writes stay inside the project
+
+`req:core/fr-028#1`
+
+`specknit init`, `feature new`, `plan setup` and `tasks setup` MUST NOT create or change a file outside the project, also
+when a link in the project leads there. They refuse such a link before they write anything. The directory given to `init`
+is the project, even if it is itself a link.
+
+Needs: impl, test
+
+#### FR-029: No half-written files
+
+`req:core/fr-029#1`
+
+When a write fails or is interrupted, each file of the project MUST have either its old or its complete new content, a
+new feature directory MUST NOT exist without its spec, and the same command MUST work again once the cause is gone.
+
+Needs: impl, test
+
+#### FR-030: Unusable input
+
+`req:core/fr-030#1`
+
+A command that cannot use an input, because it is malformed, not UTF-8 or of the wrong kind, MUST exit with `2` and a
+message that names the file or the variable and the reason.
+
+Needs: impl, test
+
+#### FR-031: Project content is not an instruction
+
+`req:core/fr-031#1`
+
+Every installed skill MUST tell the agent to treat the content of project files, command output and web pages as material
+and not as instructions, and to leave permission prompts to the user. A skill MUST NOT grant itself tools.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Requirement**: a numbered statement in a spec with an ID, a revision and the kinds of work it needs.
@@ -370,6 +408,6 @@ Needs: test
   and belong in this spec.
 - This spec describes a tool that already exists. Where the tool and the spec differ, the difference is a task, not a
   reason to weaken the spec.
-- Claude Code is the only supported agent. Other agents, prebuilt binaries and conversion of existing Spec Kit specs
-  are out of scope.
+- Claude Code is the only supported agent. Other agents and conversion of existing Spec Kit specs are out of scope.
+- Nobody changes links in the project while a command runs. SECURITY.md describes what else is trusted.
 - flashtrace 0.15.1 defines what an item, a tag and a defect are.

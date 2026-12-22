@@ -128,3 +128,21 @@ implementation. Phase 7 comes last. The smallest useful delivery is user story 1
 
 - [x] T061 Check Ukrainian letters, which the test of FR-019 left out, in tests/feature.rs per FR-019 (`req:core/fr-019#1`) (partial)
 - [x] T062 Check `Covers:` and `Tags:` lines, which the test of FR-005 left out, in tests/lint.rs per FR-005 (`req:core/fr-005#1`) (partial)
+
+## Phase 9: Safe writes and releases (issue 13)
+
+### Tests
+
+- [x] T063 [US2] Test links that lead out of the project in tests/files.rs (`req:core/fr-028#1`)
+- [x] T064 [US2] Test writes that fail, permissions and replaced files in tests/files.rs (`req:core/fr-029#1`)
+- [x] T065 [US3] Test malformed input in tests/files.rs (`req:core/fr-030#1`)
+- [x] T066 [US4] Test that each skill states what it trusts in tests/skills.rs (`req:core/fr-031#1`)
+
+### Implementation
+
+- [x] T067 [US2] Resolve links before a write in src/files.rs, and use it in src/init.rs and src/feature.rs (`req:core/fr-028#1`)
+- [x] T068 [US2] Move finished files into place in src/files.rs (`req:core/fr-029#1`)
+- [x] T069 [US3] Refuse an unusable `SPECIFY_FEATURE_DIRECTORY` and explain a malformed feature.json in src/feature.rs (`req:core/fr-030#1`)
+- [x] T070 [US4] Add the trust section to the skills in assets/skills/ (`req:core/fr-031#1`)
+- [x] T071 Describe the trust model in SECURITY.md, and the checks and the release in CONTRIBUTING.md
+- [x] T072 Run the tests, `specknit lint`, `specknit trace` and `specknit verify` until all four pass

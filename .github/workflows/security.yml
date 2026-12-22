@@ -1,0 +1,60 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # New advisories concern an unchanged Cargo.lock, too.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The names of the jobs are required by the ruleset of main. SECURITY.md says
+# what to do about a finding.
+jobs:
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    env:
+      BETTERLEAKS: github.com/betterleaks/betterleaks/v2@v2.0.3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Go checks the source against its public checksum database.
+      - run: go install "$BETTERLEAKS"
+      # The whole history that leads to this commit, so also every commit of a pull request.
+      - run: '"$(go env GOPATH)/bin/betterleaks" git . --revision HEAD --include merges --redact --no-banner'
+
+  dependencies:
+    name: dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: osv-scanner@2.8.1
+          fallback: none
+      - run: osv-scanner scan source --config osv-scanner.toml --lockfile Cargo.lock
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: zizmor@1.33.1
+          fallback: none
+      # The read-only token lets it compare the pinned actions with their repositories.
+      - run: zizmor .github
+        env:
+          GH_TOKEN: ${{ github.token }}
