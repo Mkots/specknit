@@ -1,0 +1,179 @@
+//! Command line: argument definitions, dispatch, exit codes.
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use clap::{Args, Parser, Subcommand};
+
+use crate::error::{Error, Outcome, Result};
+use crate::output::emit;
+use crate::project::Project;
+use crate::{check, feature, init, lint, trace};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "specknit",
+    version,
+    about = "Spec-driven development with requirements traceable by flashtrace",
+    after_help = "Exit codes: 0 clean, 1 defects found, 2 usage error"
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Scaffold .specify/ and the agent skills
+    Init(InitArgs),
+    /// Report required tools and project health
+    Check(JsonArgs),
+    /// Create a feature or show the active one
+    #[command(subcommand)]
+    Feature(FeatureCommand),
+    /// Work with the active feature's plan.md
+    #[command(subcommand)]
+    Plan(SetupCommand),
+    /// Work with the active feature's tasks.md
+    #[command(subcommand)]
+    Tasks(SetupCommand),
+    /// Catch what flashtrace skips silently
+    Lint(JsonArgs),
+    /// Run flashtrace over the whole project
+    Trace(TraceArgs),
+}
+
+#[derive(Debug, Args)]
+struct JsonArgs {
+    /// Print JSON instead of text
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Debug, Args)]
+struct InitArgs {
+    /// Project directory, created if missing
+    #[arg(default_value = ".")]
+    dir: PathBuf,
+    /// Agent to install skills for
+    #[arg(long, default_value = "claude")]
+    agent: String,
+    /// Overwrite files that were edited by hand
+    #[arg(long)]
+    force: bool,
+}
+
+#[derive(Debug, Subcommand)]
+enum FeatureCommand {
+    /// Allocate the number, directory and ID group, and create spec.md
+    New(FeatureNewArgs),
+    /// Show the active feature, its artifacts and the next step
+    Status(JsonArgs),
+}
+
+#[derive(Debug, Args)]
+struct FeatureNewArgs {
+    /// What the feature is, in plain words
+    #[arg(required = true)]
+    description: Vec<String>,
+    /// Use this short name instead of deriving one from the description
+    #[arg(long, value_name = "NAME")]
+    short_name: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Debug, Subcommand)]
+enum SetupCommand {
+    /// Check prerequisites and create the file from its template
+    Setup(JsonArgs),
+}
+
+#[derive(Debug, Args)]
+struct TraceArgs {
+    /// Show one feature only (group, directory name or path); the whole
+    /// project is still analyzed
+    #[arg(long, value_name = "FEATURE")]
+    feature: Option<String>,
+    /// List every item with its trace edges, not only the defective ones
+    #[arg(short, long, conflicts_with = "json")]
+    verbose: bool,
+    /// Print flashtrace's JSON report
+    #[arg(long)]
+    json: bool,
+}
+
+/// Parse the process arguments and run the command. clap itself exits with
+/// `2` on a usage error.
+pub fn run() -> ExitCode {
+    let command = Cli::parse().command;
+    let result = std::env::current_dir()
+        .map_err(Error::io("resolve", Path::new(".")))
+        .and_then(|cwd| dispatch(command, &cwd));
+    match result {
+        Ok(outcome) => outcome.into(),
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn dispatch(command: Command, cwd: &Path) -> Result<Outcome> {
+    match command {
+        Command::Init(args) => {
+            let options = init::Options {
+                agent: args.agent,
+                force: args.force,
+            };
+            Ok(emit(&init::init(&cwd.join(args.dir), &options)?, false))
+        }
+        Command::Check(args) => {
+            let project = Project::find_or_at(cwd);
+            Ok(emit(&check::check(&project)?, args.json))
+        }
+        Command::Feature(FeatureCommand::New(args)) => {
+            let project = Project::require(cwd)?;
+            let description = args.description.join(" ");
+            let report = feature::new(&project, &description, args.short_name.as_deref())?;
+            Ok(emit(&report, args.json))
+        }
+        Command::Feature(FeatureCommand::Status(args)) => {
+            let project = Project::require(cwd)?;
+            Ok(emit(&feature::status(&project)?, args.json))
+        }
+        Command::Plan(SetupCommand::Setup(args)) => {
+            let project = Project::require(cwd)?;
+            Ok(emit(&feature::plan_setup(&project)?, args.json))
+        }
+        Command::Tasks(SetupCommand::Setup(args)) => {
+            let project = Project::require(cwd)?;
+            Ok(emit(&feature::tasks_setup(&project)?, args.json))
+        }
+        Command::Lint(args) => {
+            let project = Project::find_or_at(cwd);
+            Ok(emit(&lint::lint(&project)?, args.json))
+        }
+        Command::Trace(args) => {
+            let project = Project::find_or_at(cwd);
+            let options = trace::Options {
+                feature: args.feature,
+                verbose: args.verbose,
+                json: args.json,
+            };
+            trace::run(&project, cwd, &options)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn the_command_definition_is_consistent() {
+        Cli::command().debug_assert();
+    }
+}

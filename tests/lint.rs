@@ -2,11 +2,12 @@
 //! about it, and the linter must not. If a new flashtrace version starts to
 //! report a case itself, the first check fails and the rule can go.
 
-use std::path::Path;
+mod common;
 
 use flashtrace::analyze::{analyze, is_clean, summarize};
 use flashtrace::parse_markdown::parse_markdown;
-use specknit::lint::{Report, Rule, Severity, lint};
+use specknit::lint::{LintReport, Rule, Severity, lint};
+use specknit::project::Project;
 
 const SPEC: &str = "specs/001-login/spec.md";
 
@@ -21,17 +22,17 @@ System MUST let users sign in.
 Needs: impl, test
 ";
 
-fn lint_files(files: &[(&str, &str)]) -> Report {
+fn lint_files(files: &[(&str, &str)]) -> LintReport {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in files {
         let path = root.path().join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
-    lint(root.path()).unwrap()
+    lint(&Project::at(root.path())).unwrap()
 }
 
-fn rules(report: &Report) -> Vec<(Rule, Option<usize>)> {
+fn rules(report: &LintReport) -> Vec<(Rule, Option<usize>)> {
     let findings = report.findings.iter();
     findings.map(|f| (f.rule, f.line)).collect()
 }
@@ -57,7 +58,6 @@ fn a_valid_spec_is_clean() {
     let report = lint_files(&[(SPEC, VALID)]);
     assert_eq!(rules(&report), []);
     assert!(report.ok);
-    assert_eq!(report.files, 1);
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn an_empty_project_is_clean() {
 
 #[test]
 fn a_missing_root_is_an_error() {
-    assert!(lint(Path::new("does/not/exist")).is_err());
+    assert!(lint(&Project::at("does/not/exist")).is_err());
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn an_id_from_another_feature() {
 fn features_with_the_same_group() {
     let report = lint_files(&[(SPEC, VALID), ("specs/002-login/plan.md", "# Plan\n")]);
     assert_eq!(rules(&report), [(Rule::GroupCollision, None)]);
-    assert_eq!(report.findings[0].path, "specs/002-login");
+    assert_eq!(report.findings[0].file, "specs/002-login");
     assert!(report.findings[0].message.contains("specs/001-login"));
 }
 
@@ -241,7 +241,7 @@ fn references_are_not_definitions() {
 fn ignored_files_are_not_linted() {
     let broken = VALID.replace("login/", "001-login/");
     let report = lint_files(&[(".gitignore", "drafts/\n"), ("drafts/a.md", &broken)]);
-    assert_eq!((report.files, report.ok), (0, true));
+    assert_eq!(rules(&report), []);
 }
 
 #[test]
@@ -261,14 +261,42 @@ fn the_json_report_is_stable() {
     assert!(message.as_str().unwrap().contains("req:<group>/fr-001#1"));
     let expected = serde_json::json!({
         "ok": false,
-        "files": 1,
         "findings": [{
             "rule": "missing-id",
             "severity": "error",
-            "path": SPEC,
+            "file": SPEC,
             "line": 1,
             "message": null,
         }],
     });
     assert_eq!(json, expected);
+}
+
+#[test]
+fn the_command_prints_findings_and_sets_the_exit_code() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = common::specknit(dir.path(), &["lint"]);
+    assert_eq!(
+        (common::code(&output), common::stdout(&output).trim()),
+        (0, "ok")
+    );
+
+    std::fs::create_dir_all(dir.path().join("specs/001-login")).unwrap();
+    std::fs::write(dir.path().join(SPEC), "- **FR-001**: Sign in.\n").unwrap();
+    let output = common::specknit(dir.path(), &["lint"]);
+    assert_eq!(common::code(&output), 1);
+    let text = common::stdout(&output);
+    assert!(
+        text.starts_with("specs/001-login/spec.md:1: error: "),
+        "{text}"
+    );
+    assert!(
+        text.ends_with("[missing-id]\nnot ok: 1 error(s), 0 warning(s)\n"),
+        "{text}"
+    );
+
+    let output = common::specknit(dir.path(), &["lint", "--json"]);
+    assert_eq!(common::code(&output), 1);
+    let json: serde_json::Value = serde_json::from_str(&common::stdout(&output)).unwrap();
+    assert_eq!(json["findings"][0]["rule"], "missing-id");
 }

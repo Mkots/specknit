@@ -9,15 +9,16 @@
 //! itself, so both tools always look at the same things.
 
 use std::collections::{BTreeMap, HashSet};
-use std::fmt;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use regex::Regex;
 use serde::Serialize;
 
+use crate::error::{Error, Outcome, Result};
 use crate::ident::{self, Id};
+use crate::output::Report;
+use crate::project::Project;
 
 /// Kinds that are defined in Markdown. An ID of any other kind on a line of
 /// its own may well be a reference to something defined in code.
@@ -73,58 +74,64 @@ pub enum Severity {
 pub struct Finding {
     pub rule: Rule,
     pub severity: Severity,
-    /// Relative to the linted root, with forward slashes.
-    pub path: String,
+    /// Relative to the project root, with `/` separators.
+    pub file: String,
     /// 1-based; `None` when the finding is about a directory.
     pub line: Option<usize>,
     pub message: String,
 }
 
-impl fmt::Display for Finding {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.path)?;
-        if let Some(line) = self.line {
-            write!(f, ":{line}")?;
-        }
-        let severity = match self.severity {
-            Severity::Error => "error",
-            Severity::Warning => "warning",
-        };
-        write!(f, ": {severity}[{}]: {}", self.rule.as_str(), self.message)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Report {
+pub struct LintReport {
     /// No errors; warnings are allowed.
     pub ok: bool,
-    /// Number of Markdown files read.
-    pub files: usize,
     pub findings: Vec<Finding>,
 }
 
-impl fmt::Display for Report {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Report for LintReport {
+    fn text(&self) -> String {
+        let mut lines = Vec::new();
+        let mut errors = 0;
         for finding in &self.findings {
-            writeln!(f, "{finding}")?;
+            let line = finding
+                .line
+                .map_or(String::new(), |line| format!(":{line}"));
+            let severity = match finding.severity {
+                Severity::Error => {
+                    errors += 1;
+                    "error"
+                }
+                Severity::Warning => "warning",
+            };
+            lines.push(format!(
+                "{}{line}: {severity}: {} [{}]",
+                finding.file,
+                finding.message,
+                finding.rule.as_str()
+            ));
         }
-        let errors = self
-            .findings
-            .iter()
-            .filter(|finding| finding.severity == Severity::Error)
-            .count();
-        write!(
-            f,
-            "{} files, {errors} errors, {} warnings",
-            self.files,
-            self.findings.len() - errors
-        )
+        let warnings = self.findings.len() - errors;
+        let verdict = if self.ok { "ok" } else { "not ok" };
+        lines.push(if self.findings.is_empty() {
+            verdict.to_string()
+        } else {
+            format!("{verdict}: {errors} error(s), {warnings} warning(s)")
+        });
+        lines.join("\n")
+    }
+
+    fn outcome(&self) -> Outcome {
+        if self.ok {
+            Outcome::Clean
+        } else {
+            Outcome::Defects
+        }
     }
 }
 
-/// Lints every Markdown file flashtrace would read below `root`.
-pub fn lint(root: &Path) -> io::Result<Report> {
-    let root = std::path::absolute(root)?;
+/// Lints every Markdown file flashtrace would read in the project.
+pub fn lint(project: &Project) -> Result<LintReport> {
+    let root = std::path::absolute(project.root()).map_err(Error::io("resolve", project.root()))?;
     let mut documents = Vec::new();
     for path in markdown_files(&root)? {
         documents.push(Document::read(&root, &path)?);
@@ -135,24 +142,23 @@ pub fn lint(root: &Path) -> io::Result<Report> {
         .map(|item| item.key.clone())
         .collect();
 
-    let mut findings = lint_groups(&root)?;
+    let mut findings = lint_groups(project)?;
     for document in &documents {
         document.lint(&defined, &mut findings);
     }
-    findings.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
-    Ok(Report {
+    findings.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+    Ok(LintReport {
         ok: findings
             .iter()
             .all(|finding| finding.severity != Severity::Error),
-        files: documents.len(),
         findings,
     })
 }
 
 /// The files flashtrace reads as specifications, in its order.
-fn markdown_files(root: &Path) -> io::Result<Vec<PathBuf>> {
+fn markdown_files(root: &Path) -> Result<Vec<PathBuf>> {
     let files = flashtrace::files::collect_files(&[root.to_string_lossy().into_owned()])
-        .map_err(|error| io::Error::new(io::ErrorKind::NotFound, error.to_string()))?;
+        .map_err(|error| Error::usage(error.to_string()))?;
     Ok(files
         .into_iter()
         .filter(|file| {
@@ -168,11 +174,12 @@ fn relative(root: &Path, path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
-fn lint_groups(root: &Path) -> io::Result<Vec<Finding>> {
+fn lint_groups(project: &Project) -> Result<Vec<Finding>> {
+    let specs = project.specs_dir();
     let mut owners: BTreeMap<String, String> = BTreeMap::new();
     let mut findings = Vec::new();
-    for feature in ident::feature_groups(&root.join("specs"))? {
-        let path = relative(root, &feature.dir);
+    for feature in ident::feature_groups(&specs).map_err(Error::io("read", &specs))? {
+        let file = relative(project.root(), &feature.dir);
         let (rule, message) = match feature.group {
             Err(error) => (Rule::InvalidGroup, error.to_string()),
             Ok(group) => match owners.get(&group) {
@@ -181,7 +188,7 @@ fn lint_groups(root: &Path) -> io::Result<Vec<Finding>> {
                     format!("the ID group \"{group}\" already belongs to {owner}; rename one"),
                 ),
                 None => {
-                    owners.insert(group, path);
+                    owners.insert(group, file);
                     continue;
                 }
             },
@@ -189,7 +196,7 @@ fn lint_groups(root: &Path) -> io::Result<Vec<Finding>> {
         findings.push(Finding {
             rule,
             severity: Severity::Error,
-            path,
+            file,
             line: None,
             message,
         });
@@ -214,10 +221,8 @@ struct Document {
 }
 
 impl Document {
-    fn read(root: &Path, path: &Path) -> io::Result<Self> {
-        let bytes = std::fs::read(path).map_err(|error| {
-            io::Error::new(error.kind(), format!("{}: {error}", path.display()))
-        })?;
+    fn read(root: &Path, path: &Path) -> Result<Self> {
+        let bytes = std::fs::read(path).map_err(Error::io("read", path))?;
         Ok(Self::parse(
             relative(root, path),
             &String::from_utf8_lossy(&bytes),
@@ -266,7 +271,7 @@ impl Document {
         Finding {
             rule,
             severity: Severity::Error,
-            path: self.path.clone(),
+            file: self.path.clone(),
             line: Some(line + 1),
             message,
         }
@@ -438,7 +443,7 @@ impl Document {
                 .map_or(self.lines.len(), |next| next.line);
             // a broken keyword line in the item's body already explains it
             let explained = findings.iter().any(|finding| {
-                finding.path == self.path
+                finding.file == self.path
                     && matches!(finding.rule, Rule::MalformedKeyword | Rule::EmptyKeyword)
                     && finding
                         .line
