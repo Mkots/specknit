@@ -28,11 +28,10 @@ fn project() -> tempfile::TempDir {
         "specs/002-billing/spec.md",
         &requirement("billing", 1),
     );
-    write(
-        root,
-        "src/app.rs",
-        "// [impl:login/fr-001#1]\n// [test:login/fr-001#1]\n// [impl:billing/fr-001#1]\n",
-    );
+    // written out whole, the tags would be items of this repository
+    let tags = ["impl:login", "test:login", "impl:billing"];
+    let code = tags.map(|tag| format!("// [{tag}/fr-001#1]\n")).concat();
+    write(root, "src/app.rs", &code);
     dir
 }
 
