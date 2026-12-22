@@ -1,0 +1,66 @@
+//! The embedded agent skills, checked with the parser that flashtrace uses.
+
+use flashtrace::parse_markdown::parse_markdown;
+use specknit::skills::agent;
+
+const NAMES: [&str; 9] = [
+    "constitution",
+    "specify",
+    "clarify",
+    "plan",
+    "tasks",
+    "analyze",
+    "implement",
+    "converge",
+    "checklist",
+];
+
+#[test]
+fn claude_gets_the_nine_core_skills() {
+    let paths: Vec<&str> = agent("claude")
+        .unwrap()
+        .files()
+        .iter()
+        .map(|file| file.path)
+        .collect();
+    let expected = NAMES.map(|name| format!(".claude/skills/specknit-{name}/SKILL.md"));
+    assert_eq!(paths, expected);
+}
+
+#[test]
+fn frontmatter_name_matches_the_directory() {
+    for (file, name) in agent("claude").unwrap().files().iter().zip(NAMES) {
+        let start = format!("---\nname: specknit-{name}\ndescription: ");
+        assert!(file.content.starts_with(&start), "{}", file.path);
+        assert!(file.content.contains("$ARGUMENTS"), "{}", file.path);
+    }
+}
+
+/// `.claude/` is scanned like any other directory, so a sample ID in a skill
+/// would show up as a requirement of the user's project.
+#[test]
+fn no_skill_defines_a_flashtrace_item() {
+    for file in agent("claude").unwrap().files() {
+        assert_eq!(trace_entries(file.content), 0, "{}", file.path);
+    }
+}
+
+/// The samples become items once an agent fills in the group, which also
+/// shows that the test above can fail.
+#[test]
+fn requirement_samples_are_valid_once_the_group_is_filled_in() {
+    let files = agent("claude").unwrap().files();
+    let specify = files[1].content.replace("<group>", "login");
+    assert_eq!(trace_entries(&specify), 1);
+    // The design item and its forwarding.
+    let plan = files[3].content.replace("<group>", "login");
+    assert_eq!(trace_entries(&plan), 2);
+}
+
+/// Items, forwardings and problems that flashtrace reads from `text`.
+fn trace_entries(text: &str) -> usize {
+    let mut problems = Vec::new();
+    let mut forwards = Vec::new();
+    let items = parse_markdown("SKILL.md", text, &mut problems, &mut forwards);
+    items.len() + forwards.len() + problems.len()
+}

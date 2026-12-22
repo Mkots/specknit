@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": true,
+  "items": [
+    {
+      "id": "req:login/fr-002#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 3,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "req:login/fenced#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 10,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "req:login/commented#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 14,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [],
+  "problems": [],
+  "summary": {
+    "items": 3,
+    "specItems": 3,
+    "codeItems": 0,
+    "okItems": 3,
+    "defectiveItems": 0,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

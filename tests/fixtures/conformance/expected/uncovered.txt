@@ -1,0 +1,14 @@
+✔ impl:login/fr-001#1  login.ts:1  [deep-covered]
+    wanted by req:login/fr-001#1  spec.md:3
+
+✘ req:login/fr-001#1 "FR-001: Password login"  spec.md:3  [defective]
+    needs impl:login/fr-001#1  ✔ login.ts:1
+    needs test:login/fr-001#1  ✘ missing
+    • uncovered: needs test:login/fr-001#1, which does not exist
+
+Summary
+  items       2  (1 from specs, 1 from code)
+  ok          1
+  defective   1
+
+not ok

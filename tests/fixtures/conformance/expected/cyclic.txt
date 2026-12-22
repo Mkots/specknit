@@ -1,0 +1,19 @@
+✘ req:x/a#1  spec.md:1  [defective]
+    needs impl:x/a#1  ✘ missing
+    • cyclic: forwards to req:x/b#1, closing the cycle req:x/a#1 --> req:x/b#1 --> req:x/c#1 --> req:x/a#1, so the forwarding has no effect  spec.md:5
+    • uncovered: needs impl:x/a#1, which does not exist
+✘ req:x/b#1  spec.md:7  [defective]
+    needs impl:x/b#1  ✘ missing
+    • cyclic: forwards to req:x/c#1, closing the cycle req:x/a#1 --> req:x/b#1 --> req:x/c#1 --> req:x/a#1, so the forwarding has no effect  spec.md:11
+    • uncovered: needs impl:x/b#1, which does not exist
+✘ req:x/c#1  spec.md:13  [defective]
+    needs impl:x/c#1  ✘ missing
+    • cyclic: forwards to req:x/a#1, closing the cycle req:x/a#1 --> req:x/b#1 --> req:x/c#1 --> req:x/a#1, so the forwarding has no effect  spec.md:17
+    • uncovered: needs impl:x/c#1, which does not exist
+
+Summary
+  items       3  (3 from specs, 0 from code)
+  ok          0
+  defective   3
+
+not ok

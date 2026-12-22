@@ -1,0 +1,16 @@
+✔ req:login/fr-001#1 "FR-001: Password login"  specs/001-login/spec.md:3  [deep-covered]
+    needs impl:login/fr-001#1  ✔ src/login.rs:1
+    needs test:login/fr-001#1  ✔ tests/test_login.py:1
+
+✔ impl:login/fr-001#1  src/login.rs:1  [deep-covered]
+    wanted by req:login/fr-001#1  specs/001-login/spec.md:3
+
+✔ test:login/fr-001#1  tests/test_login.py:1  [deep-covered]
+    wanted by req:login/fr-001#1  specs/001-login/spec.md:3
+
+Summary
+  items       3  (1 from specs, 2 from code)
+  ok          3
+  defective   0
+
+ok

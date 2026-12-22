@@ -1,0 +1,15 @@
+✔ impl:login/fr-001#1  login.go:1  [deep-covered]
+    wanted by req:login/fr-001#1  spec.md:3
+
+✔ req:login/fr-001#1 "FR-001: Password login"  spec.md:3  [deep-covered]
+    needs impl:login/fr-001#1  ✔ login.go:1
+✘ dsn:login/hash#1 "Hashing"  spec.md:11  [defective]
+    covers req:login/fr-001#1  ✔ spec.md:3
+    • unwanted: covers req:login/fr-001#1, but req:login/fr-001#1 does not need dsn:login/hash#1
+
+Summary
+  items       3  (2 from specs, 1 from code)
+  ok          2
+  defective   1
+
+not ok

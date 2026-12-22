@@ -1,0 +1,164 @@
+//! `specknit init`: scaffolds `.specify/` and the agent skills.
+//!
+//! A manifest keeps the hash of every file as it was written. A file whose
+//! content still matches is safe to update; any other was edited by the user.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::error::{Error, Result};
+use crate::output::Report;
+use crate::{skills, templates};
+
+pub const MANIFEST: &str = ".specify/specknit.json";
+/// Holds the project's own text, so it is created once and never overwritten.
+pub const CONSTITUTION: &str = ".specify/memory/constitution.md";
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Manifest {
+    /// The specknit version that wrote the files.
+    pub version: String,
+    pub agent: String,
+    /// SHA-256 by path relative to the project root.
+    pub files: BTreeMap<String, String>,
+}
+
+impl Manifest {
+    pub fn load(root: &Path) -> Result<Option<Self>> {
+        let path = root.join(MANIFEST);
+        match read_optional(&path)? {
+            Some(bytes) => serde_json::from_slice(&bytes)
+                .map(Some)
+                .map_err(|error| Error::usage(format!("{MANIFEST}: {error}"))),
+            None => Ok(None),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Options {
+    pub agent: String,
+    /// Overwrite files the user edited.
+    pub force: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct InitReport {
+    pub root: PathBuf,
+    pub agent: String,
+    /// Paths relative to the root, with `/` separators.
+    pub written: Vec<String>,
+    pub unchanged: Vec<String>,
+    /// Edited by the user and therefore left alone.
+    pub kept: Vec<String>,
+}
+
+impl Report for InitReport {
+    fn text(&self) -> String {
+        let mut lines = vec![format!(
+            "Initialized {}: {} files written, {} unchanged",
+            self.root.display(),
+            self.written.len(),
+            self.unchanged.len()
+        )];
+        if !self.kept.is_empty() {
+            lines.push("Kept because they were edited (--force overwrites them):".to_string());
+            lines.extend(self.kept.iter().map(|path| format!("  {path}")));
+        }
+        lines.push("Next: run /specknit-constitution, then /specknit-specify".to_string());
+        lines.join("\n")
+    }
+}
+
+/// Install [`templates::all`] and the agent's [`skills::Agent::files`] into
+/// `root`, creating it if missing.
+pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
+    let agent = skills::agent(&options.agent)?;
+    // --force also repairs an unreadable manifest.
+    let mut manifest = match Manifest::load(root) {
+        Err(_) if options.force => Manifest::default(),
+        manifest => manifest?.unwrap_or_default(),
+    };
+    let templates = templates::all()
+        .iter()
+        .map(|file| (format!(".specify/templates/{}", file.name), file.content));
+    let skills = agent
+        .files()
+        .iter()
+        .map(|file| (file.path.to_string(), file.content));
+
+    fs::create_dir_all(root).map_err(Error::io("create", root))?;
+    let mut report = InitReport {
+        root: std::path::absolute(root).map_err(Error::io("resolve", root))?,
+        agent: options.agent.clone(),
+        written: Vec::new(),
+        unchanged: Vec::new(),
+        kept: Vec::new(),
+    };
+    for (path, content) in templates.chain(skills) {
+        let target = root.join(&path);
+        let shipped = hash(content.as_bytes());
+        let found = read_optional(&target)?.map(|bytes| hash(&bytes));
+        let unedited = found.is_none() || manifest.files.get(&path) == found.as_ref();
+        if found.as_ref() == Some(&shipped) {
+            report.unchanged.push(path.clone());
+        } else if unedited || options.force {
+            write(&target, content)?;
+            report.written.push(path.clone());
+        } else {
+            report.kept.push(path);
+            continue;
+        }
+        manifest.files.insert(path, shipped);
+    }
+
+    let constitution = root.join(CONSTITUTION);
+    if constitution.exists() {
+        report.unchanged.push(CONSTITUTION.to_string());
+    } else {
+        write(&constitution, templates::CONSTITUTION.content)?;
+        report.written.push(CONSTITUTION.to_string());
+    }
+
+    manifest.version = env!("CARGO_PKG_VERSION").to_string();
+    manifest.agent = options.agent.clone();
+    let json = serde_json::to_string_pretty(&manifest).expect("a manifest is plain data");
+    write(&root.join(MANIFEST), &format!("{json}\n"))?;
+    Ok(report)
+}
+
+/// Ignores the line endings, which Git may rewrite on checkout.
+pub fn hash(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    for (i, line) in bytes.split(|&b| b == b'\n').enumerate() {
+        if i > 0 {
+            hasher.update(b"\n");
+        }
+        hasher.update(line.strip_suffix(b"\r").unwrap_or(line));
+    }
+    hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(Error::io("read", path)(error)),
+    }
+}
+
+fn write(path: &Path, text: &str) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(Error::io("create", parent))?;
+    }
+    fs::write(path, text).map_err(Error::io("write", path))
+}

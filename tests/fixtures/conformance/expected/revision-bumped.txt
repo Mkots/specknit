@@ -1,0 +1,18 @@
+✘ req:login/fr-001#2 "FR-001: Password login"  specs/001-login/spec.md:3  [defective]
+    needs impl:login/fr-001#2  ✘ missing
+    needs test:login/fr-001#2  ✘ missing
+    • uncovered: needs impl:login/fr-001#2, which does not exist (revision mismatch: existing revision(s) of impl:login/fr-001: 1)
+    • uncovered: needs test:login/fr-001#2, which does not exist (revision mismatch: existing revision(s) of test:login/fr-001: 1)
+
+✘ impl:login/fr-001#1  src/login.rs:1  [defective]
+    • unwanted: no item needs impl:login/fr-001#1
+
+✘ test:login/fr-001#1  tests/test_login.py:1  [defective]
+    • unwanted: no item needs test:login/fr-001#1
+
+Summary
+  items       3  (1 from specs, 2 from code)
+  ok          0
+  defective   3
+
+not ok

@@ -1,0 +1,24 @@
+✔ impl:login/fr-001#1  login.js:1  [deep-covered]
+    wanted by dsn:login/fr-001#1  plan.md:3
+✔ test:login/fr-001#1  login.js:2  [deep-covered]
+    wanted by dsn:login/fr-001#1  plan.md:3
+
+✔ dsn:login/fr-001#1 "Lockout counter"  plan.md:3  [deep-covered]
+    needs impl:login/fr-001#1  ✔ login.js:1
+    needs test:login/fr-001#1  ✔ login.js:2
+
+✘ req:login/fr-001#2 "FR-001: Password login"  spec.md:3  [defective]
+    needs impl:login/fr-001#2  ✘ missing
+    needs test:login/fr-001#2  ✘ missing
+    • uncovered: needs impl:login/fr-001#2, which does not exist (revision mismatch: existing revision(s) of impl:login/fr-001: 1)
+    • uncovered: needs test:login/fr-001#2, which does not exist (revision mismatch: existing revision(s) of test:login/fr-001: 1)
+
+⚠ forwarding from req:login/fr-001#1, which does not exist (revision mismatch: existing revision(s) of req:login/fr-001: 2)  plan.md:9
+
+Summary
+  items       4  (2 from specs, 2 from code)
+  ok          3
+  defective   1
+  problems    1
+
+not ok

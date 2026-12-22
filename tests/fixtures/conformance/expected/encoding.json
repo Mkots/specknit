@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": true,
+  "items": [
+    {
+      "id": "req:login/caf#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 1,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [],
+  "problems": [],
+  "summary": {
+    "items": 1,
+    "specItems": 1,
+    "codeItems": 0,
+    "okItems": 1,
+    "defectiveItems": 0,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

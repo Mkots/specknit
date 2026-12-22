@@ -1,0 +1,203 @@
+//! `specknit check`: required tools and project health.
+
+use serde::Serialize;
+
+use crate::error::{Error, Outcome, Result};
+use crate::init::Manifest;
+use crate::output::Report;
+use crate::project::Project;
+use crate::{feature, ident, init, templates};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Check {
+    pub name: String,
+    pub ok: bool,
+    /// A failed optional check does not fail the command.
+    pub required: bool,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CheckReport {
+    pub ok: bool,
+    pub checks: Vec<Check>,
+}
+
+impl Report for CheckReport {
+    fn text(&self) -> String {
+        let mut lines: Vec<String> = self
+            .checks
+            .iter()
+            .map(|check| {
+                let mark = match (check.ok, check.required) {
+                    (true, _) => "ok",
+                    (false, true) => "FAIL",
+                    (false, false) => "warn",
+                };
+                format!("{mark:<5} {}: {}", check.name, check.detail)
+            })
+            .collect();
+        lines.push(if self.ok { "ok" } else { "not ok" }.to_string());
+        lines.join("\n")
+    }
+
+    fn outcome(&self) -> Outcome {
+        if self.ok {
+            Outcome::Clean
+        } else {
+            Outcome::Defects
+        }
+    }
+}
+
+pub fn check(project: &Project) -> Result<CheckReport> {
+    let mut checks = tools();
+    checks.extend(installed_files(project));
+    checks.push(constitution(project)?);
+    checks.push(id_groups(project)?);
+    checks.push(active_feature(project));
+    Ok(CheckReport {
+        ok: checks.iter().all(|check| check.ok || !check.required),
+        checks,
+    })
+}
+
+fn passed(name: &str, detail: impl Into<String>) -> Check {
+    Check {
+        name: name.to_string(),
+        ok: true,
+        required: true,
+        detail: detail.into(),
+    }
+}
+
+fn problem(name: &str, detail: impl Into<String>) -> Check {
+    Check {
+        ok: false,
+        ..passed(name, detail)
+    }
+}
+
+/// Worth knowing, but nothing is broken.
+fn note(name: &str, detail: impl Into<String>) -> Check {
+    Check {
+        required: false,
+        ..problem(name, detail)
+    }
+}
+
+/// flashtrace is linked in, so no tool is strictly required.
+fn tools() -> Vec<Check> {
+    [("git", "version control"), ("claude", "running the skills")]
+        .into_iter()
+        .map(|(tool, purpose)| {
+            if on_path(tool) {
+                passed(tool, "found")
+            } else {
+                note(tool, format!("not on PATH, needed for {purpose}"))
+            }
+        })
+        .collect()
+}
+
+fn on_path(tool: &str) -> bool {
+    std::env::var_os("PATH").is_some_and(|path| {
+        std::env::split_paths(&path).any(|dir| {
+            ["", ".exe", ".cmd"]
+                .iter()
+                .any(|extension| dir.join(format!("{tool}{extension}")).is_file())
+        })
+    })
+}
+
+fn installed_files(project: &Project) -> Vec<Check> {
+    const NAME: &str = "files";
+    let manifest = match Manifest::load(project.root()) {
+        Ok(Some(manifest)) => manifest,
+        Ok(None) => {
+            let detail = format!("{} is missing; run `specknit init`", init::MANIFEST);
+            return vec![problem(NAME, detail)];
+        }
+        Err(error) => {
+            let detail = format!(
+                "{error}; `specknit init --force` rewrites it, and resets edited templates and skills"
+            );
+            return vec![problem(NAME, detail)];
+        }
+    };
+    let mut checks = Vec::new();
+    let mut unedited = 0;
+    for (path, hash) in &manifest.files {
+        match std::fs::read(project.root().join(path)) {
+            Err(_) => checks.push(problem(
+                NAME,
+                format!("{path} is missing; run `specknit init`"),
+            )),
+            Ok(bytes) if init::hash(&bytes) == *hash => unedited += 1,
+            Ok(_) => checks.push(note(NAME, format!("{path} was edited; `init` keeps it"))),
+        }
+    }
+    checks.push(passed(NAME, format!("{unedited} installed and unedited")));
+    if manifest.version != env!("CARGO_PKG_VERSION") {
+        checks.push(note(
+            NAME,
+            format!(
+                "installed by specknit {}; run `specknit init` to update",
+                manifest.version
+            ),
+        ));
+    }
+    checks
+}
+
+fn constitution(project: &Project) -> Result<Check> {
+    const NAME: &str = "constitution";
+    let Ok(text) = std::fs::read_to_string(project.root().join(init::CONSTITUTION)) else {
+        let detail = format!("{} is missing; run `specknit init`", init::CONSTITUTION);
+        return Ok(problem(NAME, detail));
+    };
+    let template = templates::resolve(project, templates::CONSTITUTION)?;
+    Ok(if templates::has_placeholders(&template, &text) {
+        note(NAME, "not filled in; run /specknit-constitution")
+    } else {
+        passed(NAME, "filled in")
+    })
+}
+
+fn id_groups(project: &Project) -> Result<Check> {
+    const NAME: &str = "ID groups";
+    let specs = project.specs_dir();
+    let features = ident::feature_groups(&specs).map_err(Error::io("read", &specs))?;
+    let mut problems = Vec::new();
+    for (i, feature) in features.iter().enumerate() {
+        match &feature.group {
+            Err(error) => problems.push(error.to_string()),
+            Ok(group) => {
+                if let Some(first) = features[..i].iter().find(|f| f.group == feature.group) {
+                    problems.push(format!(
+                        "{} and {} share the group \"{group}\"",
+                        first.dir.file_name().unwrap_or_default().display(),
+                        feature.dir.file_name().unwrap_or_default().display()
+                    ));
+                }
+            }
+        }
+    }
+    Ok(if problems.is_empty() {
+        passed(NAME, format!("unique, features: {}", features.len()))
+    } else {
+        problem(NAME, problems.join("; "))
+    })
+}
+
+fn active_feature(project: &Project) -> Check {
+    const NAME: &str = "active feature";
+    match feature::active(project) {
+        Ok(None) => note(NAME, "none yet; run /specknit-specify"),
+        Ok(Some(_)) => match feature::status(project) {
+            Ok(report) => passed(NAME, report.feature_directory),
+            Err(error) => problem(NAME, error.to_string()),
+        },
+        Err(error) => problem(NAME, error.to_string()),
+    }
+}

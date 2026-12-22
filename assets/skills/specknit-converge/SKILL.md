@@ -1,0 +1,95 @@
+---
+name: specknit-converge
+description: Compare the code with the spec, plan and tasks after implementation, and append the remaining work to tasks.md as new tasks.
+argument-hint: "areas to focus on (optional)"
+---
+
+## User input
+
+```text
+$ARGUMENTS
+```
+
+Take the user input into account before you start (if it is not empty).
+
+## Goal
+
+Find what the active feature still lacks, and append it to `tasks.md`, so that `/specknit-implement` can finish it. Run this after `/specknit-implement`. It judges the current state of the code, not a diff.
+
+The **only** file you may change is `tasks.md`, and only by appending one new phase at the end. Do not edit the spec, the plan, existing tasks or any code. If nothing is missing, leave `tasks.md` exactly as it is.
+
+## Steps
+
+### 1. Load the feature
+
+```sh
+specknit feature status --json
+```
+
+If `spec.md`, `plan.md` or `tasks.md` is not in `artifacts`, name the skill that creates it and stop. Read these files and the constitution. Skip the constitution checks if it is still the unfilled template.
+
+### 2. Collect the trace defects
+
+```sh
+specknit lint --json
+specknit trace --feature <group> --json
+```
+
+Exit code `1` means that there are defects, and `2` that the command could not run; stop on `2`. Every lint finding and every defect of this feature becomes a finding:
+
+| Report | Gap type | Remaining work |
+|--------|----------|----------------|
+| need not covered, no such item | `missing` | implement or test it and add the tag; if the work exists, only add the tag |
+| need not covered, revision mismatch | `partial` | review the code and test against the new revision, then update the tag |
+| unwanted item | `unrequested` | correct the tag, or justify or remove the code |
+| duplicate | `contradicts` | keep one canonical tag |
+| cycle, or forwarding to an item that does not exist | `contradicts` | correct the design item in `plan.md` |
+| lint finding | `contradicts` | correct the entry, so that flashtrace sees it |
+
+Look at the code before you decide between missing work and a missing tag. List defects of other features separately, and add no tasks for them.
+
+### 3. Check the behaviour
+
+A tag proves a link, not correctness. For each requirement, acceptance scenario, plan decision and MUST principle, read the tagged code and its test, and the files that the plan and tasks name. A checked box in `tasks.md` is not evidence. Look for:
+
+- `missing`: the work is absent
+- `partial`: it covers only a part, for example the happy path of a requirement that also names an error case, or a test that does not check the stated behaviour
+- `contradicts`: the code conflicts with the spec, the plan or a principle
+- `unrequested`: code that nothing asks for. Propose to justify or remove it; do not remove it yourself
+
+Run the project's tests. A failing test is a finding. Stay within what the documents define.
+
+### 4. Rate and show the findings
+
+CRITICAL: breaks a MUST principle or blocks a P1 story. HIGH: a gap in a functional requirement or acceptance scenario. MEDIUM: a partial gap in secondary behaviour, or unrequested code without a clear reason. LOW: polish.
+
+Show the table before you write anything:
+
+| ID | Gap type | Severity | Source | Evidence | Remaining work |
+|----|----------|----------|--------|----------|----------------|
+
+### 5. Append the tasks
+
+If there are findings, add one section at the end of `tasks.md`:
+
+```markdown
+## Phase <N>: Convergence
+
+- [ ] T042 Handle an expired session in src/auth/session.py per FR-003 (`req:<group>/fr-003#1`) (missing)
+```
+
+- `<N>` is the highest phase number plus one. Task IDs continue after the highest existing one, and none is reused.
+- Put CRITICAL and HIGH first. Each task names the action, the file, the source (`FR-003`, `US1/AC2`, `plan: storage`, `Constitution II`) and the gap type.
+- Keep a requirement ID on the task line. Alone on a line, it would define a second item.
+- If an earlier convergence phase exists, leave it and add a new one below.
+
+Then run `specknit lint` again to confirm that the new tasks add no finding.
+
+## Report
+
+Make the report complete on its own: repeat the findings instead of referring to the table above.
+
+- **Tasks appended**: the ID and a one-line description of each, the phase, and the counts by severity. Suggest `/specknit-implement`, then `/specknit-converge` again.
+- **Converged**: only when there are no findings, the tests pass, and both `specknit lint` and `specknit trace --feature <group>` report nothing for this feature. Say that the implementation satisfies the spec, plan and tasks, and list what you checked.
+
+<!-- Adapted from GitHub Spec Kit 1.5.1. MIT License, Copyright GitHub, Inc. https://github.com/github/spec-kit/blob/main/LICENSE -->

@@ -1,0 +1,3 @@
+# Templates, fixtures and golden reports are compared byte for byte.
+* text=auto eol=lf
+/tests/fixtures/conformance/cases/encoding/** -text

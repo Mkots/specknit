@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": true,
+  "items": [
+    {
+      "id": "impl:login/fr-001#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "login.js",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "dsn:login/fr-001#1",
+          "location": {
+            "file": "plan.md",
+            "line": 3,
+            "character": 1
+          }
+        },
+        {
+          "id": "req:login/fr-001#1",
+          "location": {
+            "file": "spec.md",
+            "line": 3,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "test:login/fr-001#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "login.js",
+        "line": 2,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "dsn:login/fr-001#1",
+          "location": {
+            "file": "plan.md",
+            "line": 3,
+            "character": 1
+          }
+        },
+        {
+          "id": "req:login/fr-001#1",
+          "location": {
+            "file": "spec.md",
+            "line": 3,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "dsn:login/fr-001#1",
+      "title": "Lockout counter",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "plan.md",
+        "line": 3,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:login/fr-001#1",
+          "resolvedTo": [
+            "impl:login/fr-001#1"
+          ]
+        },
+        {
+          "ref": "test:login/fr-001#1",
+          "resolvedTo": [
+            "test:login/fr-001#1"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [
+        {
+          "id": "req:login/fr-001#1",
+          "location": {
+            "file": "spec.md",
+            "line": 3,
+            "character": 1
+          }
+        }
+      ],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "req:login/fr-001#1",
+      "title": "FR-001: Password login",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 3,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:login/fr-001#1",
+          "resolvedTo": [
+            "impl:login/fr-001#1"
+          ]
+        },
+        {
+          "ref": "test:login/fr-001#1",
+          "resolvedTo": [
+            "test:login/fr-001#1"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": "dsn:login/fr-001#1",
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [
+    {
+      "from": "req:login/fr-001#1",
+      "to": "dsn:login/fr-001#1",
+      "location": {
+        "file": "plan.md",
+        "line": 9,
+        "character": 1
+      },
+      "effective": true
+    }
+  ],
+  "problems": [],
+  "summary": {
+    "items": 4,
+    "specItems": 2,
+    "codeItems": 2,
+    "okItems": 4,
+    "defectiveItems": 0,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

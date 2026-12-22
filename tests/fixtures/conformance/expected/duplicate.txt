@@ -1,0 +1,17 @@
+✘ impl:login/fr-001#1  a.rs:1  [defective]
+    wanted by req:login/fr-001#1  spec.md:3
+    • duplicate: ID impl:login/fr-001#1 is defined 2 times
+
+✘ impl:login/fr-001#1  b.rs:1  [defective]
+    wanted by req:login/fr-001#1  spec.md:3
+    • duplicate: ID impl:login/fr-001#1 is defined 2 times
+
+✔ req:login/fr-001#1 "FR-001: Password login"  spec.md:3  [deep-covered]
+    needs impl:login/fr-001#1  ✘ a.rs:1
+
+Summary
+  items       3  (1 from specs, 2 from code)
+  ok          1
+  defective   2
+
+not ok

@@ -1,0 +1,22 @@
+✔ impl:login/fr-001#2.1  login.rs:1  [deep-covered]
+    wanted by req:login/fr-001#2.4  spec.md:3
+✔ impl:login/fr-001#2.4.1  login.rs:2  [deep-covered]
+    wanted by req:login/fr-001#2.4  spec.md:3
+✔ test:login/fr-001#7  login.rs:3  [deep-covered]
+    wanted by req:login/fr-001#2.4  spec.md:3
+✘ doc:login/fr-001#2  login.rs:4  [defective]
+    • unwanted: no item needs doc:login/fr-001#2
+
+✘ req:login/fr-001#2.4 "FR-001: Password login"  spec.md:3  [defective]
+    needs impl:login/fr-001#2.x (→ impl:login/fr-001#2.1)  ✔ login.rs:1
+    needs impl:login/fr-001#2.x (→ impl:login/fr-001#2.4.1)  ✔ login.rs:2
+    needs test:login/fr-001#x (→ test:login/fr-001#7)  ✔ login.rs:3
+    needs doc:login/fr-001#3.*  ✘ missing
+    • uncovered: needs doc:login/fr-001#3.*, which does not exist (revision mismatch: existing revision(s) of doc:login/fr-001: 2)
+
+Summary
+  items       5  (1 from specs, 4 from code)
+  ok          3
+  defective   2
+
+not ok

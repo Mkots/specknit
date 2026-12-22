@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": false,
+  "items": [
+    {
+      "id": "req:login/fr-001#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 5,
+        "character": 1
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": false,
+      "needs": [
+        {
+          "ref": "impl:login/fr-001#1",
+          "resolvedTo": []
+        },
+        {
+          "ref": "test:login/fr-001#1",
+          "resolvedTo": []
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "invalid-reference",
+          "ref": "9bad",
+          "location": {
+            "file": "spec.md",
+            "line": 7,
+            "character": 14
+          },
+          "message": "invalid: \"9bad\" in the Needs list of req:login/fr-001#1 is not a valid ID and is ignored"
+        },
+        {
+          "kind": "uncovered-need",
+          "ref": "impl:login/fr-001#1",
+          "message": "uncovered: needs impl:login/fr-001#1, which does not exist"
+        },
+        {
+          "kind": "uncovered-need",
+          "ref": "test:login/fr-001#1",
+          "message": "uncovered: needs test:login/fr-001#1, which does not exist"
+        }
+      ],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [],
+  "problems": [
+    {
+      "location": {
+        "file": "login.rs",
+        "line": 1,
+        "character": 4
+      },
+      "message": "need tag [>>test] has no preceding item tag in this file"
+    },
+    {
+      "location": {
+        "file": "spec.md",
+        "line": 3,
+        "character": 3
+      },
+      "message": "item req:login/cell#1 defined inside a table; a table cell is not an item definition"
+    }
+  ],
+  "summary": {
+    "items": 1,
+    "specItems": 1,
+    "codeItems": 0,
+    "okItems": 0,
+    "defectiveItems": 1,
+    "shallowCoveredItems": 0,
+    "problems": 2
+  }
+}

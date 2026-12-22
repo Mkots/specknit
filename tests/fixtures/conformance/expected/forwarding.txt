@@ -1,0 +1,20 @@
+✔ impl:login/fr-001#1  login.js:1  [deep-covered]
+    wanted by dsn:login/fr-001#1  plan.md:3
+    wanted by req:login/fr-001#1  spec.md:3
+✔ test:login/fr-001#1  login.js:2  [deep-covered]
+    wanted by dsn:login/fr-001#1  plan.md:3
+    wanted by req:login/fr-001#1  spec.md:3
+
+✔ dsn:login/fr-001#1 "Lockout counter"  plan.md:3  [deep-covered]
+    needs impl:login/fr-001#1  ✔ login.js:1
+    needs test:login/fr-001#1  ✔ login.js:2
+
+✔ req:login/fr-001#1 "FR-001: Password login"  spec.md:3  [deep-covered]
+    → dsn:login/fr-001#1  ✔ plan.md:3
+
+Summary
+  items       4  (2 from specs, 2 from code)
+  ok          4
+  defective   0
+
+ok

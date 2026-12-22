@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": false,
+  "items": [
+    {
+      "id": "dsn:login/hash#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 1,
+        "character": 1
+      },
+      "status": "defective",
+      "defective": true,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [
+        {
+          "ref": "req:login/gone#1",
+          "status": "orphaned"
+        }
+      ],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [
+        {
+          "kind": "orphaned-cover",
+          "ref": "req:login/gone#1",
+          "message": "orphaned: covers req:login/gone#1, which does not exist"
+        }
+      ],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [],
+  "problems": [],
+  "summary": {
+    "items": 1,
+    "specItems": 1,
+    "codeItems": 0,
+    "okItems": 0,
+    "defectiveItems": 1,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

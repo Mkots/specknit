@@ -1,0 +1,10 @@
+✔ req:login/fr-002#1  spec.md:3  [deep-covered]
+✔ req:login/fenced#1  spec.md:10  [deep-covered]
+✔ req:login/commented#1  spec.md:14  [deep-covered]
+
+Summary
+  items       3  (3 from specs, 0 from code)
+  ok          3
+  defective   0
+
+ok
