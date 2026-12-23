@@ -1,0 +1,1437 @@
+{
+  "config": {
+    "argv": [
+      "/opt/node22/bin/node",
+      "/fixture/node_modules/.bin/playwright",
+      "test",
+      "--reporter=json"
+    ],
+    "configFile": "/fixture/packages/e2e/playwright.config.ts",
+    "rootDir": "/fixture/packages/e2e/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 2
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/fixture/packages/e2e/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "id": "desktop",
+        "name": "desktop",
+        "testDir": "/fixture/packages/e2e/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      },
+      {
+        "outputDir": "/fixture/packages/e2e/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "id": "mobile",
+        "name": "mobile",
+        "testDir": "/fixture/packages/e2e/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/fixture/packages/e2e/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "name": "desktop",
+        "testDir": "/fixture/packages/e2e/tests",
+        "snapshotDir": "/fixture/packages/e2e/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {},
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "webServer": [],
+        "__projectId": "desktop"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/fixture/packages/e2e/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "name": "mobile",
+        "testDir": "/fixture/packages/e2e/tests",
+        "snapshotDir": "/fixture/packages/e2e/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {},
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "webServer": [],
+        "__projectId": "mobile"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.66.1",
+    "workers": 2,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "outcomes.spec.ts",
+      "file": "outcomes.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "passed",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:28.277Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "mobile",
+              "projectName": "mobile",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:28.287Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "bac7195f1102b9e735ec-b1202f2801554e3f8d3b",
+          "file": "outcomes.spec.ts",
+          "line": 4,
+          "column": 1
+        },
+        {
+          "title": "failed",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 5,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:8:13",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 13,
+                      "line": 8
+                    },
+                    "snippet": " \u001b[90m  6 |\u001b[39m \u001b[90m// [test:e2e/failed#1]\u001b[39m\n \u001b[90m  7 |\u001b[39m test(\u001b[32m'failed'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m   expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m })\n \u001b[90m 10 |\u001b[39m\n \u001b[90m 11 |\u001b[39m \u001b[90m// [test:e2e/mobile#1]\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 13,
+                        "line": 8
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   6 | // [test:e2e/failed#1]\n   7 | test('failed', () => {\n>  8 |   expect(1).toBe(2)\n     |             ^\n   9 | })\n  10 |\n  11 | // [test:e2e/mobile#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:8:13"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:28.300Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-failed-desktop/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 13,
+                    "line": 8
+                  }
+                },
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:8:13",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 13,
+                      "line": 8
+                    },
+                    "snippet": " \u001b[90m  6 |\u001b[39m \u001b[90m// [test:e2e/failed#1]\u001b[39m\n \u001b[90m  7 |\u001b[39m test(\u001b[32m'failed'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m   expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m })\n \u001b[90m 10 |\u001b[39m\n \u001b[90m 11 |\u001b[39m \u001b[90m// [test:e2e/mobile#1]\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 13,
+                        "line": 8
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   6 | // [test:e2e/failed#1]\n   7 | test('failed', () => {\n>  8 |   expect(1).toBe(2)\n     |             ^\n   9 | })\n  10 |\n  11 | // [test:e2e/mobile#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:8:13"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 1,
+                  "startTime": "2026-12-23T00:54:28.620Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-failed-desktop-retry1/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 13,
+                    "line": 8
+                  }
+                }
+              ],
+              "status": "unexpected"
+            },
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "mobile",
+              "projectName": "mobile",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "failed",
+                  "duration": 6,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:8:13",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 13,
+                      "line": 8
+                    },
+                    "snippet": " \u001b[90m  6 |\u001b[39m \u001b[90m// [test:e2e/failed#1]\u001b[39m\n \u001b[90m  7 |\u001b[39m test(\u001b[32m'failed'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m   expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m })\n \u001b[90m 10 |\u001b[39m\n \u001b[90m 11 |\u001b[39m \u001b[90m// [test:e2e/mobile#1]\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 13,
+                        "line": 8
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   6 | // [test:e2e/failed#1]\n   7 | test('failed', () => {\n>  8 |   expect(1).toBe(2)\n     |             ^\n   9 | })\n  10 |\n  11 | // [test:e2e/mobile#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:8:13"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:28.307Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-failed-mobile/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 13,
+                    "line": 8
+                  }
+                },
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 1,
+                  "status": "failed",
+                  "duration": 5,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:8:13",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 13,
+                      "line": 8
+                    },
+                    "snippet": " \u001b[90m  6 |\u001b[39m \u001b[90m// [test:e2e/failed#1]\u001b[39m\n \u001b[90m  7 |\u001b[39m test(\u001b[32m'failed'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m   expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m })\n \u001b[90m 10 |\u001b[39m\n \u001b[90m 11 |\u001b[39m \u001b[90m// [test:e2e/mobile#1]\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 13,
+                        "line": 8
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   6 | // [test:e2e/failed#1]\n   7 | test('failed', () => {\n>  8 |   expect(1).toBe(2)\n     |             ^\n   9 | })\n  10 |\n  11 | // [test:e2e/mobile#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:8:13"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 1,
+                  "startTime": "2026-12-23T00:54:28.632Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-failed-mobile-retry1/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 13,
+                    "line": 8
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "bac7195f1102b9e735ec-5b07a6357f403bd24667",
+          "file": "outcomes.spec.ts",
+          "line": 7,
+          "column": 1
+        },
+        {
+          "title": "fails on mobile",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:28.961Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "mobile",
+              "projectName": "mobile",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 1,
+                  "status": "failed",
+                  "duration": 7,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"desktop\"\u001b[39m\nReceived: \u001b[31m\"mobile\"\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"desktop\"\u001b[39m\nReceived: \u001b[31m\"mobile\"\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:13:29",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 29,
+                      "line": 13
+                    },
+                    "snippet": " \u001b[90m 11 |\u001b[39m \u001b[90m// [test:e2e/mobile#1]\u001b[39m\n \u001b[90m 12 |\u001b[39m test(\u001b[32m'fails on mobile'\u001b[39m\u001b[33m,\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   expect(info\u001b[33m.\u001b[39mproject\u001b[33m.\u001b[39mname)\u001b[33m.\u001b[39mtoBe(\u001b[32m'desktop'\u001b[39m)\n \u001b[90m    |\u001b[39m                             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m })\n \u001b[90m 15 |\u001b[39m\n \u001b[90m 16 |\u001b[39m \u001b[90m// [test:e2e/skipped#1]\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 29,
+                        "line": 13
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"desktop\"\u001b[39m\nReceived: \u001b[31m\"mobile\"\u001b[39m\n\n  11 | // [test:e2e/mobile#1]\n  12 | test('fails on mobile', ({}, info) => {\n> 13 |   expect(info.project.name).toBe('desktop')\n     |                             ^\n  14 | })\n  15 |\n  16 | // [test:e2e/skipped#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:13:29"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:28.959Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-fails-on-mobile-mobile/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 29,
+                    "line": 13
+                  }
+                },
+                {
+                  "workerIndex": 6,
+                  "parallelIndex": 1,
+                  "status": "failed",
+                  "duration": 6,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"desktop\"\u001b[39m\nReceived: \u001b[31m\"mobile\"\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"desktop\"\u001b[39m\nReceived: \u001b[31m\"mobile\"\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:13:29",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 29,
+                      "line": 13
+                    },
+                    "snippet": " \u001b[90m 11 |\u001b[39m \u001b[90m// [test:e2e/mobile#1]\u001b[39m\n \u001b[90m 12 |\u001b[39m test(\u001b[32m'fails on mobile'\u001b[39m\u001b[33m,\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   expect(info\u001b[33m.\u001b[39mproject\u001b[33m.\u001b[39mname)\u001b[33m.\u001b[39mtoBe(\u001b[32m'desktop'\u001b[39m)\n \u001b[90m    |\u001b[39m                             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m })\n \u001b[90m 15 |\u001b[39m\n \u001b[90m 16 |\u001b[39m \u001b[90m// [test:e2e/skipped#1]\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 29,
+                        "line": 13
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"desktop\"\u001b[39m\nReceived: \u001b[31m\"mobile\"\u001b[39m\n\n  11 | // [test:e2e/mobile#1]\n  12 | test('fails on mobile', ({}, info) => {\n> 13 |   expect(info.project.name).toBe('desktop')\n     |                             ^\n  14 | })\n  15 |\n  16 | // [test:e2e/skipped#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:13:29"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 1,
+                  "startTime": "2026-12-23T00:54:29.300Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-fails-on-mobile-mobile-retry1/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 29,
+                    "line": 13
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "bac7195f1102b9e735ec-f3a42f5e2b601b2390e0",
+          "file": "outcomes.spec.ts",
+          "line": 12,
+          "column": 1
+        },
+        {
+          "title": "skipped",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [
+                {
+                  "type": "skip",
+                  "location": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "line": 17,
+                    "column": 6
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 0,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:28.985Z",
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "line": 17,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            },
+            {
+              "timeout": 30000,
+              "annotations": [
+                {
+                  "type": "skip",
+                  "location": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "line": 17,
+                    "column": 6
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "mobile",
+              "projectName": "mobile",
+              "results": [
+                {
+                  "workerIndex": 8,
+                  "parallelIndex": 1,
+                  "status": "skipped",
+                  "duration": 0,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:29.653Z",
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "line": 17,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "bac7195f1102b9e735ec-eb49610aef7237ab0efc",
+          "file": "outcomes.spec.ts",
+          "line": 17,
+          "column": 6
+        },
+        {
+          "title": "skipped on mobile",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:28.986Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 30000,
+              "annotations": [
+                {
+                  "type": "skip",
+                  "description": "not on phones",
+                  "location": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "line": 21,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "mobile",
+              "projectName": "mobile",
+              "results": [
+                {
+                  "workerIndex": 8,
+                  "parallelIndex": 1,
+                  "status": "skipped",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:29.653Z",
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "not on phones",
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "line": 21,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "bac7195f1102b9e735ec-a7662f59194b92d396d0",
+          "file": "outcomes.spec.ts",
+          "line": 20,
+          "column": 1
+        },
+        {
+          "title": "flaky",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 3,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:26:22",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 22,
+                      "line": 26
+                    },
+                    "snippet": " \u001b[90m 24 |\u001b[39m \u001b[90m// [test:e2e/flaky#1]\u001b[39m\n \u001b[90m 25 |\u001b[39m test(\u001b[32m'flaky'\u001b[39m\u001b[33m,\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 26 |\u001b[39m   expect(info\u001b[33m.\u001b[39mretry)\u001b[33m.\u001b[39mtoBe(\u001b[35m1\u001b[39m)\n \u001b[90m    |\u001b[39m                      \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 27 |\u001b[39m })\n \u001b[90m 28 |\u001b[39m\n \u001b[90m 29 |\u001b[39m \u001b[90m// [test:e2e/expected#1]\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 22,
+                        "line": 26
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\n  24 | // [test:e2e/flaky#1]\n  25 | test('flaky', ({}, info) => {\n> 26 |   expect(info.retry).toBe(1)\n     |                      ^\n  27 | })\n  28 |\n  29 | // [test:e2e/expected#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:26:22"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:28.990Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-flaky-desktop/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 22,
+                    "line": 26
+                  }
+                },
+                {
+                  "workerIndex": 7,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 1,
+                  "startTime": "2026-12-23T00:54:29.302Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "flaky"
+            },
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "mobile",
+              "projectName": "mobile",
+              "results": [
+                {
+                  "workerIndex": 8,
+                  "parallelIndex": 1,
+                  "status": "failed",
+                  "duration": 5,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:26:22",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 22,
+                      "line": 26
+                    },
+                    "snippet": " \u001b[90m 24 |\u001b[39m \u001b[90m// [test:e2e/flaky#1]\u001b[39m\n \u001b[90m 25 |\u001b[39m test(\u001b[32m'flaky'\u001b[39m\u001b[33m,\u001b[39m ({}\u001b[33m,\u001b[39m info) \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 26 |\u001b[39m   expect(info\u001b[33m.\u001b[39mretry)\u001b[33m.\u001b[39mtoBe(\u001b[35m1\u001b[39m)\n \u001b[90m    |\u001b[39m                      \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 27 |\u001b[39m })\n \u001b[90m 28 |\u001b[39m\n \u001b[90m 29 |\u001b[39m \u001b[90m// [test:e2e/expected#1]\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 22,
+                        "line": 26
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\n  24 | // [test:e2e/flaky#1]\n  25 | test('flaky', ({}, info) => {\n> 26 |   expect(info.retry).toBe(1)\n     |                      ^\n  27 | })\n  28 |\n  29 | // [test:e2e/expected#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:26:22"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:29.675Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-flaky-mobile/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 22,
+                    "line": 26
+                  }
+                },
+                {
+                  "workerIndex": 10,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 1,
+                  "startTime": "2026-12-23T00:54:29.981Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "flaky"
+            }
+          ],
+          "id": "bac7195f1102b9e735ec-0c3f5e169840866b8d16",
+          "file": "outcomes.spec.ts",
+          "line": 25,
+          "column": 1
+        },
+        {
+          "title": "expected to fail",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [
+                {
+                  "type": "fail",
+                  "location": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "line": 30,
+                    "column": 6
+                  }
+                }
+              ],
+              "expectedStatus": "failed",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 7,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 3,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:31:13",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 13,
+                      "line": 31
+                    },
+                    "snippet": " \u001b[90m 29 |\u001b[39m \u001b[90m// [test:e2e/expected#1]\u001b[39m\n \u001b[90m 30 |\u001b[39m test\u001b[33m.\u001b[39mfail(\u001b[32m'expected to fail'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 31 |\u001b[39m   expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 32 |\u001b[39m })\n \u001b[90m 33 |\u001b[39m\n \u001b[90m 34 |\u001b[39m test\u001b[33m.\u001b[39mdescribe(\u001b[32m'suite'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 13,
+                        "line": 31
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  29 | // [test:e2e/expected#1]\n  30 | test.fail('expected to fail', () => {\n> 31 |   expect(1).toBe(2)\n     |             ^\n  32 | })\n  33 |\n  34 | test.describe('suite', () => {\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:31:13"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:29.326Z",
+                  "annotations": [
+                    {
+                      "type": "fail",
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "line": 30,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-expected-to-fail-desktop/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 13,
+                    "line": 31
+                  }
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 30000,
+              "annotations": [
+                {
+                  "type": "fail",
+                  "location": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "line": 30,
+                    "column": 6
+                  }
+                }
+              ],
+              "expectedStatus": "failed",
+              "projectId": "mobile",
+              "projectName": "mobile",
+              "results": [
+                {
+                  "workerIndex": 10,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 3,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:31:13",
+                    "location": {
+                      "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                      "column": 13,
+                      "line": 31
+                    },
+                    "snippet": " \u001b[90m 29 |\u001b[39m \u001b[90m// [test:e2e/expected#1]\u001b[39m\n \u001b[90m 30 |\u001b[39m test\u001b[33m.\u001b[39mfail(\u001b[32m'expected to fail'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 31 |\u001b[39m   expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 32 |\u001b[39m })\n \u001b[90m 33 |\u001b[39m\n \u001b[90m 34 |\u001b[39m test\u001b[33m.\u001b[39mdescribe(\u001b[32m'suite'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 13,
+                        "line": 31
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  29 | // [test:e2e/expected#1]\n  30 | test.fail('expected to fail', () => {\n> 31 |   expect(1).toBe(2)\n     |             ^\n  32 | })\n  33 |\n  34 | test.describe('suite', () => {\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:31:13"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T00:54:30.004Z",
+                  "annotations": [
+                    {
+                      "type": "fail",
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "line": 30,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/fixture/packages/e2e/test-results/outcomes-expected-to-fail-mobile/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                    "column": 13,
+                    "line": 31
+                  }
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "bac7195f1102b9e735ec-a9a8624864cd4eaf695e",
+          "file": "outcomes.spec.ts",
+          "line": 30,
+          "column": 6
+        }
+      ],
+      "suites": [
+        {
+          "title": "suite",
+          "file": "outcomes.spec.ts",
+          "line": 34,
+          "column": 6,
+          "specs": [],
+          "suites": [
+            {
+              "title": "",
+              "file": "outcomes.spec.ts",
+              "line": 35,
+              "column": 8,
+              "specs": [
+                {
+                  "title": "in a suite without a title",
+                  "ok": true,
+                  "tags": [],
+                  "tests": [
+                    {
+                      "timeout": 30000,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "desktop",
+                      "projectName": "desktop",
+                      "results": [
+                        {
+                          "workerIndex": 7,
+                          "parallelIndex": 0,
+                          "status": "passed",
+                          "duration": 1,
+                          "errors": [],
+                          "stdout": [],
+                          "stderr": [],
+                          "retry": 0,
+                          "startTime": "2026-12-23T00:54:29.334Z",
+                          "annotations": [],
+                          "attachments": []
+                        }
+                      ],
+                      "status": "expected"
+                    },
+                    {
+                      "timeout": 30000,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "mobile",
+                      "projectName": "mobile",
+                      "results": [
+                        {
+                          "workerIndex": 10,
+                          "parallelIndex": 0,
+                          "status": "passed",
+                          "duration": 0,
+                          "errors": [],
+                          "stdout": [],
+                          "stderr": [],
+                          "retry": 0,
+                          "startTime": "2026-12-23T00:54:30.011Z",
+                          "annotations": [],
+                          "attachments": []
+                        }
+                      ],
+                      "status": "expected"
+                    }
+                  ],
+                  "id": "bac7195f1102b9e735ec-37afb7c361459a83cd5a",
+                  "file": "outcomes.spec.ts",
+                  "line": 37,
+                  "column": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "serial",
+          "file": "outcomes.spec.ts",
+          "line": 41,
+          "column": 15,
+          "specs": [
+            {
+              "title": "first",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "line": 41,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:43:15",
+                        "location": {
+                          "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                          "column": 15,
+                          "line": 43
+                        },
+                        "snippet": " \u001b[90m 41 |\u001b[39m test\u001b[33m.\u001b[39mdescribe\u001b[33m.\u001b[39mserial(\u001b[32m'serial'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 42 |\u001b[39m   test(\u001b[32m'first'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 43 |\u001b[39m     expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 44 |\u001b[39m   })\n \u001b[90m 45 |\u001b[39m\n \u001b[90m 46 |\u001b[39m   \u001b[90m// [test:e2e/stopped#1]\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                            "column": 15,
+                            "line": 43
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  41 | test.describe.serial('serial', () => {\n  42 |   test('first', () => {\n> 43 |     expect(1).toBe(2)\n     |               ^\n  44 |   })\n  45 |\n  46 |   // [test:e2e/stopped#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:43:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T00:54:29.336Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                            "line": 41,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/fixture/packages/e2e/test-results/outcomes-serial-first-desktop/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 15,
+                        "line": 43
+                      }
+                    },
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 6,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:43:15",
+                        "location": {
+                          "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                          "column": 15,
+                          "line": 43
+                        },
+                        "snippet": " \u001b[90m 41 |\u001b[39m test\u001b[33m.\u001b[39mdescribe\u001b[33m.\u001b[39mserial(\u001b[32m'serial'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 42 |\u001b[39m   test(\u001b[32m'first'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 43 |\u001b[39m     expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 44 |\u001b[39m   })\n \u001b[90m 45 |\u001b[39m\n \u001b[90m 46 |\u001b[39m   \u001b[90m// [test:e2e/stopped#1]\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                            "column": 15,
+                            "line": 43
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  41 | test.describe.serial('serial', () => {\n  42 |   test('first', () => {\n> 43 |     expect(1).toBe(2)\n     |               ^\n  44 |   })\n  45 |\n  46 |   // [test:e2e/stopped#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:43:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T00:54:29.648Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                            "line": 41,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/fixture/packages/e2e/test-results/outcomes-serial-first-desktop-retry1/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 15,
+                        "line": 43
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "line": 41,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:43:15",
+                        "location": {
+                          "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                          "column": 15,
+                          "line": 43
+                        },
+                        "snippet": " \u001b[90m 41 |\u001b[39m test\u001b[33m.\u001b[39mdescribe\u001b[33m.\u001b[39mserial(\u001b[32m'serial'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 42 |\u001b[39m   test(\u001b[32m'first'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 43 |\u001b[39m     expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 44 |\u001b[39m   })\n \u001b[90m 45 |\u001b[39m\n \u001b[90m 46 |\u001b[39m   \u001b[90m// [test:e2e/stopped#1]\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                            "column": 15,
+                            "line": 43
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  41 | test.describe.serial('serial', () => {\n  42 |   test('first', () => {\n> 43 |     expect(1).toBe(2)\n     |               ^\n  44 |   })\n  45 |\n  46 |   // [test:e2e/stopped#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:43:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T00:54:30.015Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                            "line": 41,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/fixture/packages/e2e/test-results/outcomes-serial-first-mobile/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 15,
+                        "line": 43
+                      }
+                    },
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 5,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:43:15",
+                        "location": {
+                          "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                          "column": 15,
+                          "line": 43
+                        },
+                        "snippet": " \u001b[90m 41 |\u001b[39m test\u001b[33m.\u001b[39mdescribe\u001b[33m.\u001b[39mserial(\u001b[32m'serial'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 42 |\u001b[39m   test(\u001b[32m'first'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 43 |\u001b[39m     expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 44 |\u001b[39m   })\n \u001b[90m 45 |\u001b[39m\n \u001b[90m 46 |\u001b[39m   \u001b[90m// [test:e2e/stopped#1]\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                            "column": 15,
+                            "line": 43
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  41 | test.describe.serial('serial', () => {\n  42 |   test('first', () => {\n> 43 |     expect(1).toBe(2)\n     |               ^\n  44 |   })\n  45 |\n  46 |   // [test:e2e/stopped#1]\n    at /fixture/packages/e2e/tests/outcomes.spec.ts:43:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T00:54:30.320Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                            "line": 41,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/fixture/packages/e2e/test-results/outcomes-serial-first-mobile-retry1/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "column": 15,
+                        "line": 43
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "bac7195f1102b9e735ec-1aa64a5e5b747acdb9c2",
+              "file": "outcomes.spec.ts",
+              "line": 42,
+              "column": 3
+            },
+            {
+              "title": "second",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "line": 41,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T00:54:29.341Z",
+                      "annotations": [],
+                      "attachments": []
+                    },
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T00:54:29.679Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/fixture/packages/e2e/tests/outcomes.spec.ts",
+                        "line": 41,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T00:54:30.020Z",
+                      "annotations": [],
+                      "attachments": []
+                    },
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-23T00:54:30.348Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "bac7195f1102b9e735ec-e1c0680059732d33f751",
+              "file": "outcomes.spec.ts",
+              "line": 47,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-23T00:54:27.951Z",
+    "duration": 2405.551,
+    "expected": 8,
+    "skipped": 5,
+    "unexpected": 5,
+    "flaky": 2
+  }
+}

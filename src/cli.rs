@@ -1,5 +1,6 @@
 //! Command line: argument definitions, dispatch, exit codes.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -11,6 +12,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::output::{Report, emit};
 use crate::project::Project;
 use crate::publish::{Destinations, Publish, publish};
+use crate::runners::{RUNNERS, Registry};
 use crate::{check, feature, init, lint, trace, verify};
 
 #[derive(Debug, Parser)]
@@ -161,9 +163,17 @@ struct TraceArgs {
 
 #[derive(Debug, Args)]
 struct VerifyArgs {
-    /// JUnit report of the test run [default: target/nextest/default/junit.xml]
+    /// Test runner that wrote the report: nextest, vitest or playwright
+    /// [default: nextest]
+    #[arg(long, value_name = "NAME")]
+    runner: Option<String>,
+    /// Report of the test run, instead of those in specknit.toml
+    /// [default for nextest: target/nextest/default/junit.xml]
     #[arg(long, value_name = "FILE")]
     results: Option<PathBuf>,
+    /// Workspace that the report is about [default: the root of the project]
+    #[arg(long, value_name = "DIR")]
+    root: Option<PathBuf>,
     /// Print JSON instead of text
     #[arg(long)]
     json: bool,
@@ -171,13 +181,40 @@ struct VerifyArgs {
     publish: PublishArgs,
 }
 
-/// Parse the process arguments and run the command. clap itself exits with
-/// `2` on a usage error.
+impl VerifyArgs {
+    // [impl:runners/fr-001#1]
+    /// The report that the options name, or else the configured ones.
+    fn inputs(&self, project: &Project, cwd: &Path, config: &Config) -> Vec<verify::Input> {
+        let configured = &config.verify.reports;
+        let named = self.runner.is_some() || self.results.is_some() || self.root.is_some();
+        if named || configured.is_empty() {
+            let root = self.root.as_ref().map(|path| cwd.join(path));
+            return vec![verify::Input {
+                runner: self.runner.clone(),
+                results: self.results.as_ref().map(|path| cwd.join(path)),
+                root: root.unwrap_or_else(|| project.root().to_path_buf()),
+            }];
+        }
+        let inputs = configured.iter().map(|report| verify::Input {
+            runner: Some(report.runner.clone()),
+            results: report
+                .results
+                .as_ref()
+                .map(|path| project.root().join(path)),
+            root: match &report.root {
+                Some(path) => project.root().join(path),
+                None => project.root().to_path_buf(),
+            },
+        });
+        inputs.collect()
+    }
+}
+
+/// Run the command of this process.
 pub fn run() -> ExitCode {
-    let cli = Cli::parse();
     let result = std::env::current_dir()
         .map_err(Error::io("resolve", Path::new(".")))
-        .and_then(|cwd| dispatch(cli.command, cli.profile, &cwd));
+        .and_then(|cwd| run_with(std::env::args_os(), &cwd, RUNNERS));
     match result {
         Ok(outcome) => outcome.into(),
         Err(error) => {
@@ -187,7 +224,14 @@ pub fn run() -> ExitCode {
     }
 }
 
-fn dispatch(command: Command, profile: Profile, cwd: &Path) -> Result<Outcome> {
+/// Parse the arguments, of which the first is the name of the program, and run
+/// the command. clap itself exits with `2` on a usage error.
+pub fn run_with(
+    args: impl IntoIterator<Item = OsString>,
+    cwd: &Path,
+    runners: &Registry,
+) -> Result<Outcome> {
+    let Cli { profile, command } = Cli::parse_from(args);
     match command {
         Command::Init(args) => {
             let options = init::Options {
@@ -198,7 +242,7 @@ fn dispatch(command: Command, profile: Profile, cwd: &Path) -> Result<Outcome> {
         }
         Command::Check(args) => {
             let project = Project::find_or_at(cwd);
-            let config = Config::load(&project, profile)?;
+            let config = Config::load(&project, profile, runners)?;
             Ok(emit(&check::check(&project, config)?, args.json))
         }
         Command::Feature(FeatureCommand::New(args)) => {
@@ -221,7 +265,7 @@ fn dispatch(command: Command, profile: Profile, cwd: &Path) -> Result<Outcome> {
         }
         Command::Lint(args) => {
             let project = Project::find_or_at(cwd);
-            let config = Config::load(&project, profile);
+            let config = Config::load(&project, profile, runners);
             args.publish.publish(cwd, config, |config| {
                 let owners = codeowners(&project, config);
                 let result = lint::lint(&project, config.lint.fail_on);
@@ -236,7 +280,7 @@ fn dispatch(command: Command, profile: Profile, cwd: &Path) -> Result<Outcome> {
                 verbose: args.verbose,
                 json: args.json,
             };
-            let config = Config::load(&project, profile);
+            let config = Config::load(&project, profile, runners);
             args.publish.publish(cwd, config, |config| {
                 let owners = codeowners(&project, config);
                 trace::run(&project, cwd, &options, owners.as_ref())
@@ -244,10 +288,11 @@ fn dispatch(command: Command, profile: Profile, cwd: &Path) -> Result<Outcome> {
         }
         Command::Verify(args) => {
             let project = Project::find_or_at(cwd);
-            let config = Config::load(&project, profile);
+            let config = Config::load(&project, profile, runners);
             args.publish.publish(cwd, config, |config| {
                 let owners = codeowners(&project, config);
-                let result = verify::verify(&project, cwd, args.results.as_deref());
+                let inputs = args.inputs(&project, cwd, config);
+                let result = verify::verify(&project, cwd, runners, &inputs);
                 let result = result.map(|report| report.with_owners(cwd, owners.as_ref()));
                 printed(result, args.json)
             })

@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block details -%}
-<p class="muted">Test results: <code>{{ report.results }}</code></p>
+{% for source in report.sources -%}
+<p class="muted">Test results of {{ source.runner }}: <code>{{ source.results }}</code></p>
+{% endfor -%}
 {% if report.summary.trace_defects > 0 -%}
 <p class="defects">The trace has defects. <code>specknit trace</code> lists them.</p>
 {% endif -%}
@@ -18,7 +20,7 @@
 <td><code>{{ tag.file }}:{{ tag.line }}</code></td>
 <td>{% if tag.reason is defined %}<span class="error">{{ tag.reason }}</span>{% endif %}<ul>
 {% for test in tag.tests -%}
-<li><code>{{ test.suite }} {{ test.name }}</code> <span class="{{ test.status }}">{{ test.status | replace("-", " ") }}</span></li>
+<li><code>{{ test.suite }} {{ test.name }}{% if test.context is defined %} [{{ test.context }}]{% endif %}</code> <span class="{{ test.status }}">{{ test.status | replace("-", " ") }}</span></li>
 {% endfor -%}
 </ul></td>
 {% if not verified and report.codeowners is defined -%}

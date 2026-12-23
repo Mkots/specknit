@@ -5,15 +5,18 @@
 //! [`Config`], in which each setting has its effective value.
 
 use std::io::ErrorKind;
+use std::ops::Range;
 use std::path::{Component, Path};
 
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
+use toml::Spanned;
 
 use crate::codeowners::Format;
 use crate::error::{Error, Result};
 use crate::lint::Severity;
 use crate::project::Project;
+use crate::runners::{self, Registry};
 
 /// The settings of one profile, after inheritance and defaults.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -23,6 +26,7 @@ pub struct Config {
     pub profile: Profile,
     pub lint: Lint,
     pub reports: Reports,
+    pub verify: Verify,
 }
 
 // [impl:config/fr-002#1]
@@ -71,7 +75,22 @@ pub struct Codeowners {
     pub path: Option<String>,
 }
 
-/// The whole file. `lint` and `reports` are shared by the profiles. They
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Verify {
+    /// Empty if nothing is configured, which means the default of the
+    /// default runner.
+    pub reports: Vec<TestReport>,
+}
+
+/// Results of a test run. The paths are relative to the root of the project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TestReport {
+    pub runner: String,
+    pub results: Option<String>,
+    pub root: Option<String>,
+}
+
+/// The whole file. The other tables are shared by the profiles. They
 /// repeat the fields of [`Layer`], because serde cannot combine `flatten`
 /// with `deny_unknown_fields`.
 #[derive(Debug, Default, Deserialize)]
@@ -79,6 +98,7 @@ pub struct Codeowners {
 struct ConfigFile {
     lint: LintLayer,
     reports: ReportsLayer,
+    verify: VerifyLayer,
     profiles: Profiles,
 }
 
@@ -95,6 +115,7 @@ struct Profiles {
 struct Layer {
     lint: LintLayer,
     reports: ReportsLayer,
+    verify: VerifyLayer,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -124,6 +145,33 @@ struct CodeownersLayer {
     path: Option<RepositoryPath>,
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct VerifyLayer {
+    reports: Option<Vec<TestReportLayer>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TestReportLayer {
+    runner: Spanned<String>,
+    results: Option<ProjectPath>,
+    root: Option<ProjectPath>,
+}
+
+/// A path that stays inside the project.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+struct ProjectPath(String);
+
+impl TryFrom<String> for ProjectPath {
+    type Error = String;
+
+    fn try_from(path: String) -> std::result::Result<Self, String> {
+        inside("project", path).map(Self)
+    }
+}
+
 /// A path that stays inside the repository.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(try_from = "String")]
@@ -133,20 +181,24 @@ impl TryFrom<String> for RepositoryPath {
     type Error = String;
 
     fn try_from(path: String) -> std::result::Result<Self, String> {
-        let inside = |part| matches!(part, Component::Normal(_) | Component::CurDir);
-        if path.is_empty() || !Path::new(&path).components().all(inside) {
-            return Err(format!(
-                "invalid path `{path}`, expected a path inside the repository, relative to its root"
-            ));
-        }
-        Ok(Self(path))
+        inside("repository", path).map(Self)
     }
+}
+
+fn inside(place: &str, path: String) -> std::result::Result<String, String> {
+    let inside = |part| matches!(part, Component::Normal(_) | Component::CurDir);
+    if path.is_empty() || !Path::new(&path).components().all(inside) {
+        return Err(format!(
+            "invalid path `{path}`, expected a path inside the {place}, relative to its root"
+        ));
+    }
+    Ok(path)
 }
 
 impl Config {
     /// Read the project's file and resolve it for `profile`. Without a file,
     /// every setting has its default.
-    pub fn load(project: &Project, profile: Profile) -> Result<Self> {
+    pub fn load(project: &Project, profile: Profile, runners: &Registry) -> Result<Self> {
         let path = project.config_file();
         let text = match std::fs::read_to_string(&path) {
             Ok(text) => Some(text),
@@ -154,7 +206,7 @@ impl Config {
             Err(error) => return Err(Error::io("read", &path)(error)),
         };
         let file = match &text {
-            Some(text) => parse(&path, text)?,
+            Some(text) => parse(&path, text, runners)?,
             None => ConfigFile::default(),
         };
         let path = text.map(|_| path.display().to_string());
@@ -194,6 +246,14 @@ impl Config {
                 .or(shared.path.as_ref())
                 .map(|path| path.0.clone()),
         };
+        // [impl:runners/fr-002#1]
+        let own = selected.verify.reports.as_ref();
+        let reports = own.or(file.verify.reports.as_ref()).into_iter().flatten();
+        let reports = reports.map(|report| TestReport {
+            runner: report.runner.get_ref().clone(),
+            results: report.results.as_ref().map(|path| path.0.clone()),
+            root: report.root.as_ref().map(|path| path.0.clone()),
+        });
         Self {
             path,
             profile,
@@ -206,20 +266,35 @@ impl Config {
                 },
                 codeowners,
             },
+            verify: Verify {
+                reports: reports.collect(),
+            },
         }
     }
 }
 
 // [impl:config/fr-006#1]
-fn parse(path: &Path, text: &str) -> Result<ConfigFile> {
-    toml::from_str(text).map_err(|error| {
-        let place = error.span().map_or(String::new(), |span| {
+fn parse(path: &Path, text: &str, runners: &Registry) -> Result<ConfigFile> {
+    let refused = |span: Option<Range<usize>>, message: &str| {
+        let place = span.map_or(String::new(), |span| {
             let before = &text[..span.start];
             let line = before.matches('\n').count() + 1;
             let column = before.chars().rev().take_while(|c| *c != '\n').count() + 1;
             format!(":{line}:{column}")
         });
-        let message = error.message().replace('\n', ", ");
         Error::usage(format!("{}{place}: {message}", path.display()))
-    })
+    };
+    let file: ConfigFile = toml::from_str(text)
+        .map_err(|error| refused(error.span(), &error.message().replace('\n', ", ")))?;
+    let profiles = &file.profiles;
+    for layer in [&file.verify, &profiles.local.verify, &profiles.ci.verify] {
+        for report in layer.reports.iter().flatten() {
+            let name = report.runner.get_ref();
+            if runners::find(runners, name).is_none() {
+                let message = runners::unknown(runners, name);
+                return Err(refused(Some(report.runner.span()), &message));
+            }
+        }
+    }
+    Ok(file)
 }
