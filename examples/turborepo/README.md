@@ -45,8 +45,8 @@ A requirement needs several tests here. FR-001 names the test in the app explici
   run, and specknit refuses results that are older than the sources.
 - **Do not make `specknit` a Turborepo task.** On a cache hit, the outputs and the summary for GitHub Actions would be
   missing.
-- **Run the tests of all packages.** With `--filter` or `--affected`, reports are missing or outdated, and
-  `specknit verify`, which looks at the whole repository, does not pass.
+- **Run the tests of all packages.** With `--filter` or `--affected`, reports can be missing or outdated, and
+  then `specknit verify`, which looks at the whole repository, does not pass.
 - **Use `--continue`**, so that a failed package does not keep the others from writing their reports.
 
 [`.github/workflows/verify.yml`](.github/workflows/verify.yml) shows the steps in CI. `specknit verify` also runs after a

@@ -6,7 +6,8 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use common::Sandbox;
-use serde_json::Value;
+use jiff::{SignedDuration, Timestamp};
+use serde_json::{Value, json};
 
 const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/turborepo");
 /// What working with the example leaves in it.
@@ -149,7 +150,136 @@ fn generated_files_are_no_evidence() {
     project.write(".gitignore", "node_modules/\n");
     project.run(&["trace"]).assert_code(1);
     let detail = generated(&project);
-    for dir in ["e2e/test-results (1)", "apps/web/.turbo (1)"] {
+    for dir in [
+        "e2e/test-results (1)",
+        "apps/web/.turbo (1)",
+        "packages/greeting/reports (1)",
+    ] {
         assert!(detail.contains(dir), "{detail}");
+    }
+}
+
+const PACKAGES: [&str; 2] = ["apps/web", "packages/greeting"];
+
+/// What Vitest writes for a package of the example, reduced to what matters.
+fn vitest(project: &Sandbox, package: &str, by_name: &str, started: Timestamp) {
+    let test = |title: &str, status: &str| {
+        json!({
+            "ancestorTitles": [], "title": title, "fullName": title,
+            "status": status, "failureMessages": [],
+        })
+    };
+    let report = json!({
+        "startTime": started.as_millisecond(),
+        "testResults": [{
+            "name": project.path().join(package).join("src/index.test.ts"),
+            "status": by_name,
+            "assertionResults": [
+                test("greets by name", by_name),
+                test("greets without a name", "passed"),
+            ],
+        }],
+    });
+    let file = Path::new(package).join("reports/vitest.json");
+    project.write(file, report.to_string());
+}
+
+/// What Playwright writes for the example, reduced to what matters.
+fn playwright(project: &Sandbox, on_phone: &str) {
+    let test = |name: &str, status: &str| json!({ "projectName": name, "expectedStatus": "passed", "status": status, "results": [] });
+    let report = json!({
+        "config": { "rootDir": project.path().join("e2e/tests") },
+        "suites": [{
+            "title": "greeting.spec.ts",
+            "specs": [{
+                "title": "greets the world",
+                "file": "greeting.spec.ts",
+                "tests": [test("desktop", "expected"), test("phone", on_phone)],
+            }],
+        }],
+        "stats": { "startTime": after_the_sources().to_string() },
+    });
+    project.write("e2e/reports/playwright.json", report.to_string());
+}
+
+fn after_the_sources() -> Timestamp {
+    Timestamp::now() + SignedDuration::from_mins(1)
+}
+
+/// The example after a run in which every test passed.
+fn tested() -> Sandbox {
+    let project = example();
+    for package in PACKAGES {
+        vitest(&project, package, "passed", after_the_sources());
+    }
+    playwright(&project, "expected");
+    project
+}
+
+/// The IDs that `verify` does not accept, the same in every directory.
+fn unverified(project: &Sandbox, code: i32) -> Vec<String> {
+    let mut found = ["", "apps/web", "e2e/tests"].map(|dir| {
+        let result = project.run_in(dir, &["--profile", "ci", "verify", "--json"]);
+        let report = result.assert_code(code).json();
+        let tags = report["tags"].as_array().unwrap();
+        assert_eq!(tags.len(), 4, "{result}");
+        let tags = tags.iter().filter(|tag| tag["verified"] == false);
+        let mut ids: Vec<_> = tags
+            .map(|tag| tag["id"].as_str().unwrap().to_string())
+            .collect();
+        ids.sort();
+        ids
+    });
+    assert!(found.iter().all(|ids| *ids == found[0]), "{found:?}");
+    std::mem::take(&mut found[0])
+}
+
+// [test:monorepo/fr-004#1]
+mod results_of_several_packages {
+    use super::*;
+
+    #[test]
+    fn passed_tests_verify_every_requirement() {
+        assert!(unverified(&tested(), 0).is_empty());
+    }
+
+    #[test]
+    fn a_failure_stays_in_its_package() {
+        // both packages have `greets by name` in `src/index.test.ts`
+        let project = tested();
+        vitest(&project, "apps/web", "failed", after_the_sources());
+        assert_eq!(unverified(&project, 1), ["test:greeting/fr-001-page#1"]);
+
+        let project = tested();
+        vitest(&project, "packages/greeting", "failed", after_the_sources());
+        assert_eq!(unverified(&project, 1), ["test:greeting/fr-001#1"]);
+    }
+
+    #[test]
+    fn a_failure_in_one_browser_counts() {
+        let project = tested();
+        playwright(&project, "unexpected");
+        assert_eq!(unverified(&project, 1), ["test:greeting/fr-002-page#1"]);
+    }
+
+    #[test]
+    fn a_missing_or_outdated_report_is_no_result() {
+        for package in PACKAGES {
+            let report = Path::new(package).join("reports/vitest.json");
+            let missing = tested();
+            std::fs::remove_file(missing.path().join(&report)).unwrap();
+            // such as one from Turborepo's cache
+            let outdated = tested();
+            let before = Timestamp::now() - SignedDuration::from_hours(1);
+            vitest(&outdated, package, "passed", before);
+            for project in [missing, outdated] {
+                for dir in ["", "apps/web"] {
+                    let result = project.run_in(dir, &["verify"]);
+                    let stderr = result.assert_code(2).stderr();
+                    assert!(stderr.contains(report.to_str().unwrap()), "{result}");
+                    assert_eq!(result.stdout(), "", "{result}");
+                }
+            }
+        }
     }
 }

@@ -123,5 +123,5 @@ Needs: test
 ## Assumptions
 
 - There is one project for the whole repository. Nested projects are out of scope.
-- `verify` reads the reports as described in `specs/006-*`. This feature adds no reader and no plugin for Turborepo.
+- `verify` reads the reports as described in `specs/006-runners/`. This feature adds no reader and no plugin for Turborepo.
 - Paths in the output of `trace` and `verify` start at the working directory, as flashtrace prints them.
