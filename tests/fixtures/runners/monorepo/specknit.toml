@@ -1,0 +1,14 @@
+[[verify.reports]]
+runner = "vitest"
+results = "reports/cart.json"
+root = "packages/cart"
+
+[[verify.reports]]
+runner = "vitest"
+results = "reports/orders.json"
+root = "packages/orders"
+
+[[verify.reports]]
+runner = "playwright"
+results = "reports/e2e.json"
+root = "packages/e2e"

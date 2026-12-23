@@ -638,3 +638,127 @@ fn unescape(raw: &str) -> String {
 fn push(units: &mut Vec<u16>, c: char) {
     units.extend_from_slice(c.encode_utf16(&mut [0; 2]));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DIALECT: Dialect = Dialect {
+        tests: &["test", "it"],
+        suites: &["describe"],
+        modifiers: &["only", "skip"],
+        conditions: &["skipIf"],
+        generators: &["each"],
+        untitled_suites: true,
+    };
+
+    /// The titles at a line, or the start of the reason.
+    fn at(source: &str, line: usize) -> Result<String, String> {
+        let language = tree_sitter_typescript::LANGUAGE_TSX.into();
+        select(source, &language, &DIALECT, line).map(|(names, _)| match names {
+            Names::Only(path) => path.join(SEPARATOR),
+            Names::Below(path) | Names::AtOrBelow(path) => path.join(SEPARATOR) + " > *",
+        })
+    }
+
+    #[test]
+    fn a_tag_belongs_to_the_declaration_around_or_after_it() {
+        let source = "\
+// 1
+import { x } from 'y'
+// 3
+describe('outer', { retry: 1 }, async () => {
+  // 5
+  beforeEach(() => {})
+  /* 7 */
+  it.only('first', async () => {
+    // 9
+  })
+  if (x) {
+    // 12
+    test.skipIf(x)(`second`, function () {})
+  }
+  test.skip(x, 'a reason')
+  // 16
+}) // 17
+// 18
+test.describe.skip('other', () => it('third', () => {}))
+// 20
+";
+        let nothing = "the tag is not at a test or a suite of tests";
+        for (line, expected) in [
+            (1, Err(nothing)),
+            (3, Ok("outer > *")),
+            (4, Ok("outer > *")),
+            (5, Err(nothing)),
+            (7, Ok("outer > first")),
+            (9, Ok("outer > first")),
+            (11, Err(nothing)),
+            (12, Ok("outer > second")),
+            (15, Err(nothing)),
+            (16, Err(nothing)),
+            (18, Ok("other > *")),
+            (20, Err(nothing)),
+        ] {
+            let expected = expected.map(str::to_string).map_err(str::to_string);
+            assert_eq!(at(source, line), expected, "line {line}");
+        }
+    }
+
+    #[test]
+    fn functions_can_have_other_names() {
+        for source in [
+            "import { test as base } from 'x'\nbase('works', () => {})",
+            "export const mine = test.extend<Fixtures>({})\nmine('works', () => {})",
+            "import { it as a } from 'x'\nconst b = a.extend({}).extend({})\nb.only('works', f)",
+            "test.extend({})('works', () => {})",
+        ] {
+            let line = source.lines().count();
+            assert_eq!(at(source, line), Ok("works".into()), "{source}");
+        }
+        assert!(at("/x/.test('works')", 1).is_err());
+        assert!(at("other('works', () => {})", 1).is_err());
+    }
+
+    #[test]
+    fn a_title_that_is_computed_is_not_guessed() {
+        for source in [
+            "test(name, () => {})",
+            "test('a' + 'b', () => {})",
+            "test(`a ${b}`, () => {})",
+            "test.skip(name, () => {})",
+            "test.each([1])('a', () => {})",
+            "test.each`a\n${1}`('a', () => {})",
+            "describe.each([1])('a', () => {})",
+            "describe('a', body)",
+            "[1].forEach((n) => { test('a', () => {}) })",
+            "function shared() { test('a', () => {}) }",
+        ] {
+            let reason = at(source, 1).unwrap_err();
+            assert!(
+                reason.starts_with("only a run can name"),
+                "{source}: {reason}"
+            );
+        }
+        let nested = "describe(name, () => {\n  test('a', () => {})\n})";
+        assert!(at(nested, 2).is_err());
+        let untitled = "test.describe(() => {\n  test('a', () => {})\n})";
+        assert_eq!(at(untitled, 2), Ok("a".into()));
+        assert!(at(untitled, 1).unwrap_err().contains("no title"));
+        assert!(at("test('a', () => {", 1).unwrap_err().contains("parsed"));
+    }
+
+    #[test]
+    fn titles_are_what_javascript_makes_of_them() {
+        for (raw, value) in [
+            ("a", "a"),
+            (r"\'a\' \\ \n", "'a' \\ \n"),
+            (r"\x41\u0042\u{43}", "ABC"),
+            (r"\ud83e\udd80 \u{1F980}", "🦀 🦀"),
+            ("a\\\nb", "ab"),
+            ("a\r\nb", "a\nb"),
+        ] {
+            assert_eq!(unescape(raw), value, "{raw}");
+        }
+    }
+}

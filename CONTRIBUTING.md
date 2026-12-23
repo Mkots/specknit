@@ -29,6 +29,24 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 
 `cargo run -- verify` needs results that are newer than the sources, so run the tests again after each change.
 
+## Add a test runner
+
+`specknit verify` knows test runners through adapters in `src/runners/`. The verdict, the age check, the command line and
+the reports are shared and need no change. A new runner takes:
+
+1. **An adapter** that implements `Runner` and `TestSources` from `src/runners/mod.rs`:
+   - `TestSources::select` goes from the file and line of a tag to the suite and names of its tests. If a name is only
+     known during a run, it returns `Unresolved::Here` with the reason. It never guesses. For a file of another language
+     or workspace it returns `Unresolved::Elsewhere`.
+   - `Runner::read` turns a report into a `TestRun`: when the run started, and one case for each execution of a test. It
+     refuses a report without a start, and one with a status it does not know. It never decides whether a requirement is
+     verified.
+   - Reuse `js_tests.rs` for JavaScript and TypeScript, and `junit.rs` for JUnit XML.
+2. **An entry** in `RUNNERS` in the same file. `--runner` and `specknit.toml` accept its name from then on. Add it to the
+   help text in `src/cli.rs` and to the table in the README.
+3. **Tests**: describe the runner with an `Example` from `tests/common/adapter.rs` and call `check`, as in
+   `tests/runners.rs`. Add reports of real runs to `tests/fixtures/runners/`.
+
 ## Rules for main
 
 `.github/rulesets/main.json` is the ruleset of `main`. Changes arrive by pull request, all checks have to pass, and
@@ -54,6 +72,9 @@ version in a comment. These versions are raised by hand:
 - `flashtrace` in `Cargo.toml`, `ci.yml` and this file, together with the conformance fixtures, see
   `tests/fixtures/conformance/README.md`
 - nextest, OSV-Scanner, zizmor and Betterleaks in the workflows and in this file
+- Vitest and Playwright in `tests/fixtures/runners/package.json`, together with the reports next to it
+
+`tree-sitter` stays below 0.27 until the minimum Rust version is 1.90 or newer.
 
 The minimum Rust version is `rust-version` in `Cargo.toml`. Raising it is a minor release and is also noted in the
 README.

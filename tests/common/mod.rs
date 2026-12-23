@@ -1,6 +1,8 @@
 //! Helpers for tests that drive the binary. Use with `mod common;`.
 #![allow(dead_code)]
 
+pub mod adapter;
+
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output};

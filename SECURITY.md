@@ -20,14 +20,15 @@ credentials.
 |---|---|
 | Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by the commands that write into it |
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
-| `specknit.toml` | Sets the policy of `lint` and can turn on the report to GitHub Actions. The only path it names is that of `CODEOWNERS`, which is read and must be inside the repository. Whoever changes it can weaken the CI profile, so review it like a workflow |
+| `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow |
 | `CODEOWNERS` | Not trusted. It is read only if `specknit.toml` enables it. A link out of the repository is not followed, and owners are shown as text |
 | Paths on the command line, `GITHUB_STEP_SUMMARY`, `GITHUB_OUTPUT` | Trusted. They may lead anywhere |
 | Test results given to `specknit verify` | Trusted. See below |
 | The Cargo project and toolchain given to `specknit verify` | Trusted, as for every `cargo` command |
+| JavaScript and TypeScript tests | Not trusted. They are parsed and never run |
 | Templates and skills in the project | Trusted by the agent that reads them. Review changes to `.claude/` and `.specify/` like code |
 
-**Test results.** `specknit verify` believes the JUnit report. It checks that the report is newer than the sources, but
+**Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
 whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
 and do not take the report from a job that you trust less.
 
@@ -36,7 +37,8 @@ project as it is, like `flashtrace`. The values in the run summary and in HTML r
 
 ### Programs that specknit runs
 
-Only `specknit verify` runs another program: `cargo metadata --no-deps --offline`, in the project's root. A project can
+Only `specknit verify` runs another program: `cargo metadata --no-deps --offline`, in the root of the workspace, and
+only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run `verify` only in projects whose code you would also build.
 `specknit check` looks for `git` and `claude` on `PATH` without running them.
 
