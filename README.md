@@ -78,7 +78,7 @@ requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2
 | `specknit context [--feature X] [--task T012 ...]` | Collect what an agent needs for its tasks, see [Several agents](#several-agents) |
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
-| `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results) |
+| `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
 | `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](#review-a-change) |
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](#focused-test-runs) |
 | `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](#scenarios) |
@@ -269,6 +269,61 @@ specknit verify
 
 A tag for several tests goes in front of the `mod` line.
 
+### Execution evidence
+
+A tagged test can pass although it never reaches the code, for example because it returns early. The coverage of the whole
+suite does not show that if another test runs the code. For Rust, `specknit verify` can compare each test with the code
+that is linked to its requirement. This is off by default.
+
+**Collect.** Copy [`scripts/evidence/`](scripts/evidence) into your project and run it in the root of the workspace. It
+runs `cargo nextest run` with the arguments you give it:
+
+```sh
+rustup component add llvm-tools
+scripts/evidence/collect.sh --no-fail-fast
+specknit verify --evidence target/specknit/evidence
+```
+
+```text
+app/fr-001#1   app::it returns_early   passed   miss
+  miss      src/lib.rs:1   double
+app/fr-001#1   app::it starts_the_program   passed   hit
+  hit       src/lib.rs:1   double
+
+Summary
+  ...
+  execution   1 hit, 1 miss, 0 unknown of 2: 50.0%
+```
+
+- A **hit** means that the test, or a program it started, ran the body of at least one linked function. It does not mean
+  that the test checks the result. That is still for a reviewer to see.
+- A **miss** means that all linked functions were measured and none ran.
+- Everything else is **unknown**, with the reason: evidence that is missing or of another run, a test that did not pass, a
+  function that was not compiled, or a tag that is not immediately before a function. Only comments and attributes may be
+  between them.
+- If a test is repeated, only the attempt that passed counts. A tag in front of a module stands for each of its tests.
+
+**Hold a minimum.** Gaps do not change the exit code. With `--min-hit-percent 80`, `verify` exits `1` if fewer than 80%
+of the pairs of a test and a requirement have a hit. Misses and unknown results count as pairs without a hit. The
+settings can also be in [`specknit.toml`](#configuration), for example only for CI:
+
+```toml
+[profiles.ci.verify.evidence]
+path = "target/specknit/evidence"
+min_hit_percent = 80
+```
+
+**Cost.** The recipe needs cargo-nextest 0.9.116 or newer and nothing experimental. It compiles the workspace a second time
+with instrumentation, but not the dependencies. For specknit with 343 tests on 4 cores, the tests took as long as without
+it (about 20 seconds), the export about 8 seconds more, and the evidence about 260 MB. It replaces the evidence of the
+previous run.
+
+**Limits.** A process that is killed, or that replaces itself with another program, leaves no profile, so code that only it
+ran looks like a miss. So does code in a program that the recipe did not build. A `const fn` can run at compile time, so it
+is unknown instead of a miss. The recipe sets Cargo's target runner and `RUSTC_WORKSPACE_WRAPPER`, and replaces those that
+you use. It is tested on Linux. specknit reads only `RUN/*/attempt` and `RUN/*/coverage.json` in the directory, so another
+recipe can write them too.
+
 ### Vitest and Playwright
 
 Write a JSON report, keep it out of Git, and name it:
@@ -398,6 +453,8 @@ enabled = true
 | `reports.codeowners.path` | The file to use, relative to the root of the repository | the platform's locations |
 | `approvals` | Who has to approve which files, see [Approvals](#approvals). The same in both profiles | not enabled |
 | `verify.reports` | A list of tables with `runner`, `results` and `root`, see [Several reports](#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | nextest's default report |
+| `verify.evidence.path` | The directory with [execution evidence](#execution-evidence), relative to the root of the project | none |
+| `verify.evidence.min_hit_percent` | The smallest share of hits, from 0 to 100 with up to two decimals. Needs a `path` | none, gaps are only shown |
 
 The profile is `local` unless you pass `--profile ci`, also in CI. A workflow opts in, and the same command reproduces
 the result on your computer:

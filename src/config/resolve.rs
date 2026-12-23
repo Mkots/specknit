@@ -2,7 +2,9 @@
 //! first, then the shared tables, then the default.
 
 use super::file::ConfigFile;
-use super::{Codeowners, Config, GithubActions, Lint, Profile, Reports, TestReport, Verify};
+use super::{
+    Codeowners, Config, Evidence, GithubActions, Lint, Profile, Reports, TestReport, Verify,
+};
 use crate::lint::Severity;
 
 impl Config {
@@ -35,6 +37,16 @@ impl Config {
             results: report.results.as_ref().map(|path| path.0.clone()),
             root: report.root.as_ref().map(|path| path.0.clone()),
         });
+        let (own, shared) = (&selected.verify.evidence, &file.verify.evidence);
+        let evidence = Evidence {
+            path: own
+                .path
+                .as_ref()
+                .or(shared.path.as_ref())
+                .map(|path| path.0.clone()),
+            min_hit_percent: own.min_hit_percent.or(shared.min_hit_percent),
+        };
+        let is_set = evidence.path.is_some() || evidence.min_hit_percent.is_some();
         Self {
             path,
             profile,
@@ -49,6 +61,7 @@ impl Config {
             },
             verify: Verify {
                 reports: reports.collect(),
+                evidence: is_set.then_some(evidence),
             },
             approvals: None,
         }

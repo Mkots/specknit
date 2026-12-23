@@ -102,6 +102,8 @@ pub enum Unresolved {
 /// One run of a test runner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestRun {
+    /// What the runner calls this run, if the report says so.
+    pub id: Option<String>,
     pub started: Timestamp,
     pub cases: Vec<TestCase>,
 }
@@ -116,6 +118,8 @@ pub struct TestCase {
     /// The project or browser it ran in, if the report says so.
     pub context: Option<String>,
     pub status: Status,
+    /// The number of the attempt that made it pass, from 1, if the report tells.
+    pub passing_attempt: Option<usize>,
 }
 
 /// What a test belongs to, as the runner identifies it.

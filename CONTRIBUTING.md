@@ -20,6 +20,7 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 |---|---|
 | lint | `cargo fmt --all --check`, `cargo clippy --all-targets --locked -- -D warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked` |
 | test | `FLASHTRACE_BIN=flashtrace cargo nextest run --locked --no-fail-fast`, then `cargo run -- --profile ci lint`, and the same with `trace` and `verify`, and `flashtrace` |
+| execution evidence | `rustup component add llvm-tools`, `scripts/evidence/collect.sh --locked --no-fail-fast`, then `cargo run -- verify --evidence target/specknit/evidence` |
 | installed copies | `cargo run -- init --force`, which must leave no difference in Git |
 | minimum Rust version | `cargo +1.89 test --locked` |
 | package (Linux) | `scripts/package.sh x86_64-unknown-linux-musl` and `scripts/smoke-test.sh dist/*.tar.gz`. Needs the Rust target and `musl-tools` |
@@ -70,7 +71,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`) |
 | `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, and how it is shown (`report`) |
-| `verify/` | test reports (`source`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`) |
+| `verify/` | test reports (`source`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), what each test executed (`execution/`) |
 | `runners/` | the adapters of test runners, see below |
 | `codeowners/` | lookup of owners, with one module for each dialect |
 | `output.rs` | text and JSON on stdout |
@@ -128,6 +129,7 @@ version in a comment. These versions are raised by hand:
 
 - `flashtrace` in `Cargo.toml`, `ci.yml` and this file, together with the conformance fixtures, see
   `tests/fixtures/conformance/README.md`
+- the evidence in `tests/fixtures/evidence/`, if nextest or `llvm-cov` changes its format, see the README there
 - nextest, OSV-Scanner, zizmor and Betterleaks in the workflows and in this file
 - Vitest and Playwright in `tests/fixtures/runners/package.json`, together with the reports next to it
 

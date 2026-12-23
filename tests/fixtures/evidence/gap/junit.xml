@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="2" skipped="0" failures="0" errors="0" uuid="c9fd1b47-173e-4b39-b44d-79f929de566d" timestamp="2026-12-23T19:17:00.983+00:00" time="0.028">
+    <testsuite name="app::it" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="doubles::calls_the_code" classname="app::it" timestamp="2026-12-23T19:17:00.984+00:00" time="0.025"/>
+        <testcase name="doubles::returns_early" classname="app::it" timestamp="2026-12-23T19:17:00.985+00:00" time="0.026"/>
+    </testsuite>
+</testsuites>

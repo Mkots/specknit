@@ -19,6 +19,7 @@ use crate::files;
 use crate::lint::Severity;
 use crate::project::Project;
 use crate::runners::Registry;
+use crate::verify::execution::Percent;
 use file::ConfigFile;
 
 /// The settings of one profile, after inheritance and defaults.
@@ -75,6 +76,17 @@ pub struct Verify {
     /// Empty if nothing is configured, which means the default of the
     /// default runner.
     pub reports: Vec<TestReport>,
+    /// Left out unless configured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<Evidence>,
+}
+
+/// What the tests executed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Evidence {
+    /// A directory, relative to the root of the project.
+    pub path: Option<String>,
+    pub min_hit_percent: Option<Percent>,
 }
 
 /// Results of a test run. The paths are relative to the root of the project.
@@ -105,6 +117,18 @@ impl Config {
                 return Err(Error::usage(format!(
                     "{}: reports.codeowners is enabled for the profile {} without a format, \
                      expected `format = \"github\"` or `format = \"gitlab\"`",
+                    path.unwrap_or_default(),
+                    profile.as_str()
+                )));
+            }
+        }
+        for profile in [Profile::Local, Profile::Ci] {
+            let config = Self::resolve(path.clone(), &file, profile);
+            let evidence = config.verify.evidence;
+            if evidence.is_some_and(|evidence| evidence.path.is_none()) {
+                return Err(Error::usage(format!(
+                    "{}: verify.evidence has a `min_hit_percent` for the profile {} without \
+                     a `path`, the directory with the evidence",
                     path.unwrap_or_default(),
                     profile.as_str()
                 )));

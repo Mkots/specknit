@@ -19,6 +19,7 @@ mod view;
 
 use std::path::{Path, PathBuf};
 
+use flashtrace::paths::display_relative;
 use flashtrace::report::report;
 use flashtrace::report_json::serialize_report_document;
 
@@ -64,6 +65,11 @@ pub struct Trace {
     /// Set when the trace is limited to one feature.
     view: Option<FeatureView>,
     cwd: PathBuf,
+}
+
+/// A path as the trace shows it to someone in `cwd`.
+pub fn shown(cwd: &Path, file: &Path) -> String {
+    display_relative(cwd, &file.to_string_lossy())
 }
 
 // [impl:core/fr-001#1]

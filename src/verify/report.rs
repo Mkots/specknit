@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use super::execution::Execution;
 use super::source::Source;
 use crate::approval;
 use crate::codeowners::{self, Codeowners, Ownership};
@@ -28,6 +29,9 @@ pub struct VerifyReport {
     /// Set when approvals are enforced or were asked for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approvals: Option<approval::Report>,
+    /// Set when there is evidence of what the tests executed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub execution: Option<Execution>,
 }
 
 /// A report that the tags were checked against.
@@ -69,6 +73,20 @@ pub struct TestReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
     pub status: Status,
+    /// The attempt that passed, if the runner tells attempts apart.
+    #[serde(skip)]
+    pub attempt: Option<Attempt>,
+}
+
+/// Identifies one execution of a test, in the runner's own terms.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Attempt {
+    /// `None` if the report does not name the run.
+    pub run: Option<String>,
+    pub binary: String,
+    pub test: String,
+    /// From 1.
+    pub number: usize,
 }
 
 impl SourceReport {
@@ -102,6 +120,7 @@ impl VerifyReport {
             summary,
             codeowners: None,
             approvals: None,
+            execution: None,
         }
     }
 
@@ -109,6 +128,14 @@ impl VerifyReport {
     pub fn with_approvals(mut self, approvals: Option<approval::Report>) -> Self {
         self.ok &= approvals.as_ref().is_none_or(|approvals| approvals.ok);
         self.approvals = approvals;
+        self
+    }
+
+    // [impl:execution/fr-006#1]
+    /// Gaps only count as defects if there is a minimum.
+    pub fn with_execution(mut self, execution: Option<Execution>) -> Self {
+        self.ok &= execution.as_ref().is_none_or(|execution| execution.ok);
+        self.execution = execution;
         self
     }
 
@@ -129,7 +156,11 @@ impl TestReport {
     }
 
     fn status(&self) -> &'static str {
-        match self.status {
+        Self::describe(self.status)
+    }
+
+    pub(super) fn describe(status: Status) -> &'static str {
+        match status {
             Status::Passed => "passed",
             Status::Flaky => "flaky, passed when repeated",
             Status::Failed => "failed",
@@ -183,6 +214,9 @@ impl Report for VerifyReport {
                 lines.push(String::new());
             }
         }
+        if let Some(execution) = &self.execution {
+            lines.extend(execution.lines());
+        }
         let Summary {
             tags,
             verified,
@@ -199,6 +233,9 @@ impl Report for VerifyReport {
         }
         if let Some(approvals) = &self.approvals {
             lines.push(format!("  approvals   {}", approvals.summary()));
+        }
+        if let Some(execution) = &self.execution {
+            lines.push(format!("  execution   {}", execution.share()));
         }
         lines.push(String::new());
         lines.push(if self.ok { "ok" } else { "not ok" }.to_string());
@@ -234,6 +271,11 @@ impl Publish for VerifyReport {
             counts.push(("approved files", approvals.approved.len()));
             counts.push(("approval problems", approvals.problems.len()));
         }
+        if let Some(execution) = &self.execution {
+            counts.push(("executed", execution.summary.hits));
+            counts.push(("not executed", execution.summary.misses));
+            counts.push(("execution unknown", execution.summary.unknown));
+        }
         counts
     }
 
@@ -243,9 +285,15 @@ impl Publish for VerifyReport {
         let unverified = self.tags.iter().filter(|tag| !tag.verified);
         let approvals = self.approvals.iter();
         let approvals = approvals.flat_map(|approvals| &approvals.problems);
+        let execution = self.execution.iter().filter(|execution| !execution.ok);
+        let execution = execution.map(|execution| {
+            let share = publish::prose(&execution.share());
+            format!("Too few tests executed the code that is linked to their requirement: {share}")
+        });
         approvals
             .map(approval::Problem::entry)
             .chain(trace)
+            .chain(execution)
             .chain(unverified.map(TagReport::entry))
             .collect()
     }

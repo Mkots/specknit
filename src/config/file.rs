@@ -14,6 +14,7 @@ use crate::codeowners::Format;
 use crate::error::{Error, Result};
 use crate::lint::Severity;
 use crate::runners::{self, Registry};
+use crate::verify::execution::Percent;
 
 /// The whole file. The other tables are shared by the profiles. They
 /// repeat the fields of [`Layer`], because serde cannot combine `flatten`
@@ -106,6 +107,14 @@ pub struct CodeownersLayer {
 #[serde(default, deny_unknown_fields)]
 pub struct VerifyLayer {
     pub reports: Option<Vec<TestReportLayer>>,
+    pub evidence: EvidenceLayer,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct EvidenceLayer {
+    pub path: Option<ProjectPath>,
+    pub min_hit_percent: Option<Percent>,
 }
 
 #[derive(Debug, Deserialize)]

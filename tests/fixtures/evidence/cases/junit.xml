@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="12" skipped="0" failures="0" errors="0" uuid="64c258b1-2548-4de2-8190-7876662325ea" timestamp="2026-12-23T19:16:59.847+00:00" time="0.076">
+    <testsuite name="app::a" tests="11" skipped="0" errors="0" failures="0">
+        <testcase name="before_the_test" classname="app::a" timestamp="2026-12-23T19:16:59.850+00:00" time="0.023"/>
+        <testcase name="calls_the_code" classname="app::a" timestamp="2026-12-23T19:16:59.849+00:00" time="0.023"/>
+        <testcase name="constant" classname="app::a" timestamp="2026-12-23T19:16:59.849+00:00" time="0.023"/>
+        <testcase name="elsewhere" classname="app::a" timestamp="2026-12-23T19:16:59.849+00:00" time="0.023"/>
+        <testcase name="generic" classname="app::a" timestamp="2026-12-23T19:16:59.873+00:00" time="0.015"/>
+        <testcase name="is_never_awaited" classname="app::a" timestamp="2026-12-23T19:16:59.873+00:00" time="0.017"/>
+        <testcase name="in_a_macro" classname="app::a" timestamp="2026-12-23T19:16:59.873+00:00" time="0.017"/>
+        <testcase name="same" classname="app::a" timestamp="2026-12-23T19:16:59.873+00:00" time="0.018"/>
+        <testcase name="without_code" classname="app::a" timestamp="2026-12-23T19:16:59.891+00:00" time="0.013"/>
+        <testcase name="starts_the_program" classname="app::a" timestamp="2026-12-23T19:16:59.890+00:00" time="0.019"/>
+        <testcase name="skips_the_code_when_repeated" classname="app::a" timestamp="2026-12-23T19:16:59.908+00:00" time="0.014">
+            <flakyFailure timestamp="2026-12-23T19:16:59.889+00:00" time="0.016" message="thread &apos;skips_the_code_when_repeated&apos; (15435) panicked at tests/a.rs:23:9" type="test failure with exit code 101">thread &apos;skips_the_code_when_repeated&apos; (15435) panicked at tests/a.rs:23:9:
+assertion `left == right` failed
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+                <system-out>
+running 1 test
+test skips_the_code_when_repeated ... FAILED
+
+failures:
+
+failures:
+    skips_the_code_when_repeated
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+</system-out>
+                <system-err>
+thread &apos;skips_the_code_when_repeated&apos; (15435) panicked at tests/a.rs:23:9:
+assertion `left == right` failed
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</system-err>
+            </flakyFailure>
+        </testcase>
+    </testsuite>
+    <testsuite name="app::b" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="same" classname="app::b" timestamp="2026-12-23T19:16:59.891+00:00" time="0.018"/>
+    </testsuite>
+</testsuites>
