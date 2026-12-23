@@ -147,6 +147,9 @@ enabled = true
 |---|---|---|
 | `lint.fail_on` | `"error"`: only errors make `lint` fail. `"warning"`: warnings do too | `"error"` |
 | `reports.github_actions.enabled` | `true` has the effect of `--github-actions`, see [Reports](#reports) | `false` |
+| `reports.codeowners.enabled` | `true` shows who owns the findings, see [Code owners](#code-owners) | `false` |
+| `reports.codeowners.format` | `"github"` or `"gitlab"`. Required to enable the lookup | none |
+| `reports.codeowners.path` | The file to use, relative to the root of the repository | the platform's locations |
 
 The profile is `local` unless you pass `--profile ci`, also in CI. A workflow opts in, and the same command reproduces
 the result on your computer:
@@ -202,6 +205,29 @@ If `specknit.toml` is broken, only the destinations given as options record the 
   if: ${{ always() && steps.specknit_verify.outputs.outcome == 'defects' }}
   run: echo "See the verification report in the run summary."
 ```
+
+### Code owners
+
+With a `CODEOWNERS` file, the reports can show whom to contact about a finding:
+
+```toml
+[reports.codeowners]
+enabled = true
+format = "github"
+
+[profiles.ci.reports.codeowners]
+format = "gitlab"
+```
+
+- `lint` shows the owners of the file with the finding, `trace` those of the spec or code with the defect, and `verify`
+  those of the test's source file. They are in the HTML reports and in the `--json` output of `lint` and `verify`. What
+  `trace` prints stays the same as flashtrace's output.
+- Without `path`, GitHub's order is `.github/`, the root, `docs/`, and GitLab's is the root, `docs/`, `.gitlab/`. All
+  paths start at the root of the repository, also if the project is a subdirectory of it. A profile inherits `path`, so
+  if you set it and the profiles differ in `format`, set it in both.
+- On GitHub the last matching rule counts. On GitLab that applies in each section, and the report names the section.
+- A missing file or a line that the platform would ignore gives a warning on the error stream and in the reports.
+- Owners are shown as written in the file. They never change the outcome or the exit code.
 
 ## Developing specknit
 

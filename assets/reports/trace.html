@@ -3,12 +3,15 @@
 {% if report.problems -%}
 <h2>Problems</h2>
 <table>
-<thead><tr><th>Place</th><th>Message</th></tr></thead>
+<thead><tr><th>Place</th><th>Message</th>{% if report.codeowners is defined %}<th>Owners</th>{% endif %}</tr></thead>
 <tbody>
 {% for problem in report.problems -%}
 <tr>
 <td><code>{{ problem.location.file }}:{{ problem.location.line }}</code></td>
 <td>{{ problem.message }}</td>
+{% if report.codeowners is defined -%}
+<td>{% set ownership = report.owners[problem.location.file] %}{% set place = problem.location.file %}{% include "owners.html" %}</td>
+{% endif -%}
 </tr>
 {% endfor -%}
 </tbody>
@@ -19,7 +22,7 @@
 {% if loop.first -%}
 <h2>{{ heading }}</h2>
 <table>
-<thead><tr><th>Item</th><th>Status</th><th>Place</th><th>Links and defects</th></tr></thead>
+<thead><tr><th>Item</th><th>Status</th><th>Place</th><th>Links and defects</th>{% if defective and report.codeowners is defined %}<th>Owners</th>{% endif %}</tr></thead>
 <tbody>
 {% endif -%}
 <tr>
@@ -43,6 +46,9 @@
 <li>needed by <code>{{ wanting.id }}</code> <span class="muted"><code>{{ wanting.location.file }}:{{ wanting.location.line }}</code></span></li>
 {% endfor -%}
 </ul></td>
+{% if defective and report.codeowners is defined -%}
+<td>{% set ownership = report.owners[item.location.file] %}{% set place = item.location.file %}{% include "owners.html" %}</td>
+{% endif -%}
 </tr>
 {% if loop.last -%}
 </tbody>

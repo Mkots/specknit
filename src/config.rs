@@ -5,11 +5,12 @@
 //! [`Config`], in which each setting has its effective value.
 
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
+use crate::codeowners::Format;
 use crate::error::{Error, Result};
 use crate::lint::Severity;
 use crate::project::Project;
@@ -51,11 +52,23 @@ pub struct Lint {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Reports {
     pub github_actions: GithubActions,
+    pub codeowners: Codeowners,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GithubActions {
     pub enabled: bool,
+}
+
+/// Whether and how reports show owners, see [`crate::codeowners`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Codeowners {
+    pub enabled: bool,
+    /// Always set when `enabled` is.
+    pub format: Option<Format>,
+    /// Relative to the root of the repository. Without it, the platform's
+    /// locations are searched.
+    pub path: Option<String>,
 }
 
 /// The whole file. `lint` and `reports` are shared by the profiles. They
@@ -94,12 +107,40 @@ struct LintLayer {
 #[serde(default, deny_unknown_fields)]
 struct ReportsLayer {
     github_actions: GithubActionsLayer,
+    codeowners: CodeownersLayer,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct GithubActionsLayer {
     enabled: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct CodeownersLayer {
+    enabled: Option<bool>,
+    format: Option<Format>,
+    path: Option<RepositoryPath>,
+}
+
+/// A path that stays inside the repository.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+struct RepositoryPath(String);
+
+impl TryFrom<String> for RepositoryPath {
+    type Error = String;
+
+    fn try_from(path: String) -> std::result::Result<Self, String> {
+        let inside = |part| matches!(part, Component::Normal(_) | Component::CurDir);
+        if path.is_empty() || !Path::new(&path).components().all(inside) {
+            return Err(format!(
+                "invalid path `{path}`, expected a path inside the repository, relative to its root"
+            ));
+        }
+        Ok(Self(path))
+    }
 }
 
 impl Config {
@@ -117,18 +158,42 @@ impl Config {
             None => ConfigFile::default(),
         };
         let path = text.map(|_| path.display().to_string());
-        Ok(Self::resolve(path, file, profile))
+        // a mistake in the other profile counts as well
+        for profile in [Profile::Local, Profile::Ci] {
+            let config = Self::resolve(path.clone(), &file, profile);
+            let codeowners = &config.reports.codeowners;
+            if codeowners.enabled && codeowners.format.is_none() {
+                return Err(Error::usage(format!(
+                    "{}: reports.codeowners is enabled for the profile {} without a format, \
+                     expected `format = \"github\"` or `format = \"gitlab\"`",
+                    path.unwrap_or_default(),
+                    profile.as_str()
+                )));
+            }
+        }
+        Ok(Self::resolve(path, &file, profile))
     }
 
     // [impl:config/fr-003#1]
-    fn resolve(path: Option<String>, file: ConfigFile, profile: Profile) -> Self {
+    fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
         let selected = match profile {
-            Profile::Local => file.profiles.local,
-            Profile::Ci => file.profiles.ci,
+            Profile::Local => &file.profiles.local,
+            Profile::Ci => &file.profiles.ci,
         };
         let fail_on = selected.lint.fail_on.or(file.lint.fail_on);
         let github_actions = selected.reports.github_actions.enabled;
         let github_actions = github_actions.or(file.reports.github_actions.enabled);
+        // [impl:codeowners/fr-001#1]
+        let (own, shared) = (&selected.reports.codeowners, &file.reports.codeowners);
+        let codeowners = Codeowners {
+            enabled: own.enabled.or(shared.enabled).unwrap_or(false),
+            format: own.format.or(shared.format),
+            path: own
+                .path
+                .as_ref()
+                .or(shared.path.as_ref())
+                .map(|path| path.0.clone()),
+        };
         Self {
             path,
             profile,
@@ -139,6 +204,7 @@ impl Config {
                 github_actions: GithubActions {
                     enabled: github_actions.unwrap_or(false),
                 },
+                codeowners,
             },
         }
     }

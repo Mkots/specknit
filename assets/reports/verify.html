@@ -9,7 +9,7 @@
 {% if loop.first -%}
 <h2>{{ heading }}</h2>
 <table>
-<thead><tr><th>Tag</th><th>Needed by</th><th>Place</th><th>Tests</th></tr></thead>
+<thead><tr><th>Tag</th><th>Needed by</th><th>Place</th><th>Tests</th>{% if not verified and report.codeowners is defined %}<th>Owners</th>{% endif %}</tr></thead>
 <tbody>
 {% endif -%}
 <tr>
@@ -21,6 +21,9 @@
 <li><code>{{ test.suite }} {{ test.name }}</code> <span class="{{ test.status }}">{{ test.status | replace("-", " ") }}</span></li>
 {% endfor -%}
 </ul></td>
+{% if not verified and report.codeowners is defined -%}
+<td>{% set ownership = tag.ownership %}{% set place = tag.file %}{% include "owners.html" %}</td>
+{% endif -%}
 </tr>
 {% if loop.last -%}
 </tbody>

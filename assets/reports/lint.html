@@ -3,7 +3,7 @@
 {% if report.findings -%}
 <h2>Findings</h2>
 <table>
-<thead><tr><th>Severity</th><th>Place</th><th>Rule</th><th>Message</th></tr></thead>
+<thead><tr><th>Severity</th><th>Place</th><th>Rule</th><th>Message</th>{% if report.codeowners is defined %}<th>Owners</th>{% endif %}</tr></thead>
 <tbody>
 {% for finding in report.findings -%}
 <tr>
@@ -11,6 +11,9 @@
 <td><code>{{ finding.file }}{% if finding.line is not none %}:{{ finding.line }}{% endif %}</code></td>
 <td><code>{{ finding.rule }}</code></td>
 <td>{{ finding.message }}</td>
+{% if report.codeowners is defined -%}
+<td>{% set ownership = finding.ownership %}{% set place = finding.file %}{% include "owners.html" %}</td>
+{% endif -%}
 </tr>
 {% endfor -%}
 </tbody>

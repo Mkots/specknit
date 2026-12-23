@@ -51,6 +51,16 @@ dd { margin: 0; font-size: 1.25rem; font-weight: 600; }
 {% endfor -%}
 </dl>
 {% endif -%}
+{% if report is not none and report.codeowners is defined -%}
+<p class="muted">Owners: {% if report.codeowners.file is not none %}<code>{{ report.codeowners.file }}</code>{% else %}no CODEOWNERS file{% endif %}, format <code>{{ report.codeowners.format }}</code></p>
+{% if report.codeowners.diagnostics -%}
+<ul>
+{% for diagnostic in report.codeowners.diagnostics -%}
+<li class="warning"><code>{{ report.codeowners.file or "CODEOWNERS" }}{% if diagnostic.line is not none %}:{{ diagnostic.line }}{% endif %}</code> {{ diagnostic.message }}</li>
+{% endfor -%}
+</ul>
+{% endif -%}
+{% endif -%}
 {% block details %}{% endblock %}
 </body>
 </html>

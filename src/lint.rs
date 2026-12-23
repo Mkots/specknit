@@ -15,6 +15,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
+use crate::codeowners::{self, Codeowners, Ownership};
 use crate::error::{Error, Outcome, Result};
 use crate::ident::{self, Id};
 use crate::output::Report;
@@ -90,6 +91,8 @@ pub struct Finding {
     /// 1-based; `None` when the finding is about a directory.
     pub line: Option<usize>,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ownership: Option<Ownership>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -97,6 +100,9 @@ pub struct LintReport {
     /// No finding is serious enough to fail.
     pub ok: bool,
     pub findings: Vec<Finding>,
+    /// Set when owners were looked up.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub codeowners: Option<codeowners::Source>,
 }
 
 impl Report for LintReport {
@@ -176,6 +182,19 @@ impl Publish for LintReport {
 }
 
 impl LintReport {
+    // [impl:codeowners/fr-008#1]
+    /// Add the owners of each finding.
+    pub fn with_owners(mut self, project: &Project, owners: Option<&Codeowners>) -> Self {
+        for finding in &mut self.findings {
+            // a feature directory belongs to the owners of its spec
+            let spec = finding.line.is_none().then_some("/spec.md");
+            let file = format!("{}{}", finding.file, spec.unwrap_or_default());
+            finding.ownership = owners.and_then(|owners| owners.of(project.root(), &file));
+        }
+        self.codeowners = owners.map(|owners| owners.source.clone());
+        self
+    }
+
     fn of(&self, severity: Severity) -> impl Iterator<Item = &Finding> {
         self.findings.iter().filter(move |f| f.severity == severity)
     }
@@ -205,7 +224,11 @@ pub fn lint(project: &Project, fail_on: Severity) -> Result<LintReport> {
         Severity::Error => findings.iter().all(|f| f.severity != Severity::Error),
         Severity::Warning => findings.is_empty(),
     };
-    Ok(LintReport { ok, findings })
+    Ok(LintReport {
+        ok,
+        findings,
+        codeowners: None,
+    })
 }
 
 /// The files flashtrace reads as specifications, in its order.
@@ -253,6 +276,7 @@ fn lint_groups(project: &Project) -> Result<Vec<Finding>> {
             file,
             line: None,
             message,
+            ownership: None,
         });
     }
     Ok(findings)
@@ -328,6 +352,7 @@ impl Document {
             file: self.path.clone(),
             line: Some(line + 1),
             message,
+            ownership: None,
         }
     }
 
