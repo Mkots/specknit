@@ -18,11 +18,11 @@ mod view;
 use std::path::{Path, PathBuf};
 
 use flashtrace::report::report;
-use flashtrace::report_json::report_json;
+use flashtrace::report_json::serialize_report_document;
 
 use crate::codeowners::Codeowners;
 use crate::error::Result;
-use crate::output::{print_line, to_json};
+use crate::output::{Printed, print_line, to_json};
 use crate::project::Project;
 use analysis::Analysis;
 use scope::Scope;
@@ -46,10 +46,13 @@ pub fn run(
     cwd: &Path,
     options: &Options,
     owners: Option<&Codeowners>,
-) -> Result<TraceReport> {
+) -> Result<Printed<TraceReport>> {
     let trace = trace(project, cwd, options.feature.as_deref())?;
-    trace.print(options.verbose, options.json)?;
-    Ok(trace.into_report(owners))
+    let written = trace.print(options.verbose, options.json);
+    Ok(Printed {
+        report: trace.into_report(owners),
+        written,
+    })
 }
 
 /// The finished analysis of a project, not shown yet.
@@ -81,25 +84,25 @@ pub fn trace(project: &Project, cwd: &Path, feature: Option<&str>) -> Result<Tra
 }
 
 impl Trace {
-    /// Print to stdout. For the whole project, flashtrace does it.
+    /// Print to stdout. The text for the whole project is only available from a
+    /// function of flashtrace that prints it and ignores failed writes, so
+    /// they go unnoticed there.
     pub fn print(&self, verbose: bool, json: bool) -> Result<()> {
-        let Analysis {
-            items,
-            forwards,
-            problems,
-            ..
-        } = &self.analysis;
         match &self.view {
             Some(view) if json => print_line(&to_json(view)?),
             Some(view) => print_line(&view.text(verbose)),
             None if json => {
-                report_json(items, forwards, problems, &self.cwd, FLASHTRACE_VERSION);
+                let document = self.analysis.document(&self.cwd);
+                print_line(&serialize_report_document(&document))
             }
             None => {
+                let Analysis {
+                    items, problems, ..
+                } = &self.analysis;
                 report(items, problems, &self.cwd, verbose);
+                Ok(())
             }
         }
-        Ok(())
     }
 
     /// The same result for the other destinations.

@@ -81,6 +81,8 @@ requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2
 `lint`, `trace` and `verify` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
 
 All except `init` accept `--json`. `--profile ci` selects the CI profile, see [Configuration](#configuration). Exit codes are flashtrace's: `0` clean, `1` defects found, `2` could not run.
+If the output cannot be written, a clean result becomes `2` as well. The exception is the
+text of `specknit trace` for the whole project: flashtrace prints it and ignores the failure. `--json` does not.
 
 `trace` without `--feature` prints exactly what `flashtrace` prints. With `--feature`, the whole project is still
 analyzed, but the report and the exit code cover one feature; defects elsewhere are only counted.

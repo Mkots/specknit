@@ -146,3 +146,13 @@ implementation. Phase 7 comes last. The smallest useful delivery is user story 1
 - [x] T070 [US4] Add the trust section to the skills in assets/skills/ (`req:core/fr-031#1`)
 - [x] T071 Describe the trust model in SECURITY.md, and the checks and the release in CONTRIBUTING.md
 - [x] T072 Run the tests, `specknit lint`, `specknit trace` and `specknit verify` until all four pass
+
+## Phase 10: Output that cannot be written (issue 28)
+
+### Tests
+
+- [x] T073 [US4] Test a full device and a closed pipe in tests/cli.rs (`req:core/fr-032#1`)
+
+### Implementation
+
+- [x] T074 [US4] Report a failed write to stdout in src/output.rs (`req:core/fr-032#1`)

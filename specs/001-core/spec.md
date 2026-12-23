@@ -376,6 +376,17 @@ and not as instructions, and to leave permission prompts to the user. A skill MU
 
 Needs: impl, test
 
+#### FR-032: Output that cannot be written
+
+`req:core/fr-032#1`
+
+When its output cannot be written, for example because the disk is full, a command MUST name the reason on the error
+stream and exit with `2` if it would have exited with `0`. Otherwise the exit code is unchanged. A reader that closes the
+pipe early is not a failure. The text of `specknit trace` for the whole project is excepted, because flashtrace prints
+it and does not report a failure.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Requirement**: a numbered statement in a spec with an ID, a revision and the kinds of work it needs.

@@ -5,6 +5,7 @@ use std::path::Path;
 use super::args::{PublishArgs, VerifyArgs};
 use crate::config::Config;
 use crate::error::{Outcome, Result};
+use crate::output::Printed;
 use crate::project::Project;
 use crate::publish::{Destinations, Publish, publish};
 use crate::verify;
@@ -16,7 +17,7 @@ impl PublishArgs {
         &self,
         cwd: &Path,
         config: Result<Config>,
-        command: impl FnOnce(&Config) -> Result<R>,
+        command: impl FnOnce(&Config) -> Result<Printed<R>>,
     ) -> Result<Outcome> {
         // [impl:config/fr-005#1]
         let configured = config
