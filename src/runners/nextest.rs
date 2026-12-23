@@ -1,0 +1,43 @@
+//! cargo-nextest: Rust tests, reported as JUnit XML.
+
+use std::path::Path;
+
+use super::rust_tests::{self, RustTests};
+use super::{Runner, Suite, TestCase, TestRun, TestSources, junit};
+use crate::error::Result;
+
+pub struct Nextest;
+
+impl Runner for Nextest {
+    fn name(&self) -> &'static str {
+        "nextest"
+    }
+
+    fn hint(&self) -> &'static str {
+        "Run `cargo nextest run --no-fail-fast`, with these lines in .config/nextest.toml:\n  \
+         [profile.default.junit]\n  path = \"junit.xml\"\n  report-skipped = \"all\""
+    }
+
+    fn separator(&self) -> &'static str {
+        rust_tests::SEPARATOR
+    }
+
+    fn sources(&self, _project: &Path, root: &Path) -> Result<Box<dyn TestSources>> {
+        Ok(Box::new(RustTests::load(root)?))
+    }
+
+    /// A suite is a test binary, and a case is the module path of a test.
+    fn read(&self, report: &str, _root: &Path) -> std::result::Result<TestRun, String> {
+        let report = junit::parse(report)?;
+        let cases = report.results.into_iter().map(|result| TestCase {
+            suite: Suite::Name(result.suite),
+            path: rust_tests::split(&result.name),
+            context: None,
+            status: result.status,
+        });
+        Ok(TestRun {
+            started: report.started,
+            cases: cases.collect(),
+        })
+    }
+}
