@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use crate::error::{Error, Result};
 use crate::files::{self, normalize};
 use crate::project::Project;
+use crate::project::features::FeatureGroup;
 
 /// Overrides the active feature, as in Spec Kit.
 const FEATURE_ENV: &str = "SPECIFY_FEATURE_DIRECTORY";
@@ -100,6 +101,44 @@ pub fn active_dir(project: &Project) -> Result<PathBuf> {
         )));
     }
     Ok(dir)
+}
+
+// [impl:context/fr-001#1]
+/// The directory of the feature that the user named by ID group, directory
+/// name or path, or else the active one. Nothing becomes active by this.
+pub fn select(project: &Project, feature: Option<&str>) -> Result<PathBuf> {
+    let Some(feature) = feature else {
+        return active_dir(project);
+    };
+    let features = project.features()?;
+    let name = |feature: &FeatureGroup| {
+        let name = feature.dir.file_name().unwrap_or_default();
+        name.to_string_lossy().into_owned()
+    };
+    let wanted = feature.trim_end_matches(['/', '\\']);
+    let wanted = wanted.rsplit(['/', '\\']).next().unwrap_or(wanted);
+    let by_name = features.iter().find(|feature| name(feature) == wanted);
+    if let Some(found) = by_name {
+        return Ok(found.dir.clone());
+    }
+    let mut by_group = features
+        .iter()
+        .filter(|feature| feature.group.as_deref() == Ok(wanted));
+    match (by_group.next(), by_group.next()) {
+        (Some(found), None) => Ok(found.dir.clone()),
+        (Some(first), Some(second)) => Err(Error::usage(format!(
+            "{} and {} share the group \"{wanted}\"; name the directory",
+            name(first),
+            name(second)
+        ))),
+        (None, _) if features.is_empty() => Err(Error::usage(format!(
+            "unknown feature \"{feature}\"; specs/ has no features"
+        ))),
+        (None, _) => Err(Error::usage(format!(
+            "unknown feature \"{feature}\" (known: {})",
+            features.iter().map(name).collect::<Vec<_>>().join(", ")
+        ))),
+    }
 }
 
 pub fn set_active(project: &Project, feature: &str) -> Result<()> {

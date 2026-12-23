@@ -7,11 +7,13 @@
 //! would turn other features' code into `unwanted` items.
 //!
 //! [`trace`] computes the result, and [`Trace`] prints it or turns it into a
-//! report. [`evidence`] is what other commands need from the trace.
+//! report. [`evidence`] and [`Requirements`] are what other commands need from the
+//! trace.
 
 mod analysis;
 mod evidence;
 mod report;
+mod requirements;
 mod scope;
 mod view;
 
@@ -31,6 +33,7 @@ use view::FeatureView;
 pub use analysis::{FLASHTRACE_VERSION, files};
 pub use evidence::{Evidence, TestTag, evidence};
 pub use report::TraceReport;
+pub use requirements::{Link, Requirement, Requirements, can_be_traced, is_test, same_id};
 
 #[derive(Debug, Clone, Default)]
 pub struct Options {

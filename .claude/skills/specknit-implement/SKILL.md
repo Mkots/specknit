@@ -10,7 +10,7 @@ argument-hint: "tasks or phases to run (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty).
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -29,6 +29,14 @@ specknit feature status --json
 ```
 
 If `tasks.md` is not in `artifacts`, suggest `/specknit-tasks` and stop. Read `tasks_file`, `plan_file`, `spec_file`, the constitution, and the other design documents that exist.
+
+Then collect the context of your work, with one `--task` for each task that the user named, or without it for all open tasks:
+
+```sh
+specknit context --task T012 --json
+```
+
+It has the text of the tasks, the current revision and text of their requirements, the code and tests that are linked already, and the lines of the design to read. Act on `warnings`: do not run tasks at the same time that name the same file, finish an open phase first, and review a task with an outdated reference against the new text. Ask the user about `open_questions`. For what a task lists as `unknown`, look in the documents instead of guessing. Repeat the command when you start another task or the spec changed.
 
 By starting this skill the user asked for the tasks in `tasks.md`. A task that goes beyond the spec and the plan, such as publishing, deleting data or work outside the project, still needs their explicit consent.
 

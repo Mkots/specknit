@@ -1,0 +1,211 @@
+//! The tasks in `tasks.md`, with the metadata that their lines give.
+
+use std::path::Path;
+use std::sync::LazyLock;
+
+use regex::Regex;
+use serde::Serialize;
+
+use crate::lint::hidden_lines;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Task {
+    pub id: String,
+    pub done: bool,
+    /// The whole line after the ID, and the indented lines below it.
+    pub text: String,
+    /// In `tasks.md`.
+    pub line: usize,
+    /// Marked with `[P]`.
+    pub parallel: bool,
+    /// Such as `US1`.
+    pub story: Option<String>,
+    /// The heading of the phase.
+    pub phase: Option<String>,
+    /// Paths that the text names, as written.
+    pub files: Vec<String>,
+    pub requirements: Vec<Reference>,
+    /// What the line does not say: `phase`, `files` or `requirements`.
+    pub unknown: Vec<&'static str>,
+}
+
+/// A requirement that a task names.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Reference {
+    /// The ID without its revision.
+    #[serde(rename = "id")]
+    pub key: String,
+    /// `None` for a label such as `FR-001`.
+    pub revision: Option<String>,
+}
+
+fn regex(pattern: &str) -> Regex {
+    Regex::new(pattern).expect("the pattern is a valid constant")
+}
+
+// [impl:context/fr-003#1]
+/// Every task of the document. `group` completes labels such as `FR-001`, and
+/// `root` decides about names that could be a file.
+pub fn parse(text: &str, group: &str, root: &Path) -> Vec<Task> {
+    static TASK: LazyLock<Regex> =
+        LazyLock::new(|| regex(r"^\s*[-*]\s+\[([ xX])\]\s+(T\d+)\b[:.]?\s*(.*)$"));
+    static PHASE: LazyLock<Regex> = LazyLock::new(|| regex(r"^##\s+(.*\S)"));
+
+    let lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let mut phase: Option<String> = None;
+    let mut tasks: Vec<Task> = Vec::new();
+    // whether indented lines still belong to the last task
+    let mut open = false;
+    for (index, hidden) in hidden_lines(&lines).into_iter().enumerate() {
+        let line = &lines[index];
+        if hidden {
+            continue;
+        }
+        if let Some(m) = PHASE.captures(line) {
+            let heading = m[1].to_string();
+            let is_phase = heading.to_ascii_lowercase().starts_with("phase");
+            phase = is_phase.then_some(heading);
+            open = false;
+        } else if let Some(m) = TASK.captures(line) {
+            open = true;
+            tasks.push(Task {
+                id: m[2].to_string(),
+                done: &m[1] != " ",
+                text: m[3].trim().to_string(),
+                line: index + 1,
+                parallel: false,
+                story: None,
+                phase: phase.clone(),
+                files: Vec::new(),
+                requirements: Vec::new(),
+                unknown: Vec::new(),
+            });
+        } else if open && line.starts_with([' ', '\t']) && !line.trim().is_empty() {
+            let task = tasks.last_mut().expect("a task is open");
+            task.text += "\n";
+            task.text += line.trim();
+        } else {
+            open = false;
+        }
+    }
+    for task in &mut tasks {
+        task.read_metadata(group, root);
+    }
+    tasks
+}
+
+impl Task {
+    fn read_metadata(&mut self, group: &str, root: &Path) {
+        static MARKER: LazyLock<Regex> = LazyLock::new(|| regex(r"^\s*\[(P|US\d+)\]"));
+
+        let mut rest = self.text.as_str();
+        while let Some(m) = MARKER.captures(rest) {
+            match &m[1] {
+                "P" => self.parallel = true,
+                story => self.story = Some(story.to_string()),
+            }
+            rest = &rest[m[0].len()..];
+        }
+        self.files = files(rest, root);
+        self.requirements = references(rest, group);
+        let known = [
+            ("phase", self.phase.is_some()),
+            ("files", !self.files.is_empty()),
+            ("requirements", !self.requirements.is_empty()),
+        ];
+        let unknown = known.into_iter().filter(|(_, known)| !known);
+        self.unknown = unknown.map(|(name, _)| name).collect();
+    }
+}
+
+fn files(text: &str, root: &Path) -> Vec<String> {
+    let mut files: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        let word = word
+            .trim_start_matches(['`', '(', '"', '\''])
+            .trim_end_matches(['`', ')', '"', '\'', ',', ';', ':', '.']);
+        let word = word.strip_prefix("./").unwrap_or(word);
+        if word.is_empty() || word.contains([':', '#', '<', '>', '`']) || word.starts_with('/') {
+            continue;
+        }
+        let name = word.rsplit('/').next().unwrap_or(word);
+        let looks_like_path =
+            word.contains('/') && (name.is_empty() || name.trim_start_matches('.').contains('.'));
+        let is_path = looks_like_path || (word.contains(['/', '.']) && root.join(word).exists());
+        if is_path && !files.iter().any(|file| file == word) {
+            files.push(word.to_string());
+        }
+    }
+    files
+}
+
+fn references(text: &str, group: &str) -> Vec<Reference> {
+    static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
+        regex(
+            r"\b(?:(?P<key>(?:req|dsn):[A-Za-z][\w./-]*\w)(?:#(?P<revision>\d+(?:\.\d+)*))?|(?P<label>(?:FR|SC)-\d+)\b)",
+        )
+    });
+    let mut references: Vec<Reference> = Vec::new();
+    for m in REFERENCE.captures_iter(text) {
+        let reference = Reference {
+            key: match m.name("label") {
+                Some(label) => format!("req:{group}/{}", label.as_str().to_ascii_lowercase()),
+                None => m["key"].to_string(),
+            },
+            revision: m.name("revision").map(|m| m.as_str().to_string()),
+        };
+        // "per FR-003 (`req:.../fr-003#1`)" is one reference
+        match references.iter_mut().find(|r| r.key == reference.key) {
+            Some(found) if found.revision.is_none() => found.revision = reference.revision,
+            Some(found) if reference.revision.is_none() || found.revision == reference.revision => {
+            }
+            _ => references.push(reference),
+        }
+    }
+    references
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn task(line: &str) -> Task {
+        let text = format!("## Phase 1: Setup\n\n- [ ] T001 {line}\n");
+        parse(&text, "login", Path::new("/nowhere")).remove(0)
+    }
+
+    #[test]
+    fn metadata_is_read_from_the_line() {
+        let task = task(
+            "[P] [US2] Handle it in `app/[id]/page.tsx`, .github/ci.yml and/or e.g. b per FR-003 \
+             (`req:login/fr-003#2`). See https://example.com/a.html",
+        );
+        assert!(task.parallel);
+        assert_eq!(task.story.as_deref(), Some("US2"));
+        assert_eq!(task.phase.as_deref(), Some("Phase 1: Setup"));
+        assert_eq!(task.files, ["app/[id]/page.tsx", ".github/ci.yml"]);
+        let reference = Reference {
+            key: "req:login/fr-003".to_string(),
+            revision: Some("2".to_string()),
+        };
+        assert_eq!(task.requirements, [reference]);
+        assert!(task.unknown.is_empty());
+    }
+
+    #[test]
+    fn what_the_line_does_not_say_is_unknown() {
+        let task = task("Think about it");
+        assert_eq!(task.unknown, ["files", "requirements"]);
+    }
+
+    #[test]
+    fn examples_and_other_lists_are_no_tasks() {
+        let text =
+            "```\n- [ ] T001 a\n```\n<!--\n- [ ] T002 b\n-->\n- [ ] c\n- [X] T003 d\n  e\n\nf\n";
+        let tasks = parse(text, "login", Path::new("/nowhere"));
+        assert_eq!(tasks.len(), 1);
+        assert_eq!((tasks[0].line, tasks[0].done), (8, true));
+        assert_eq!(tasks[0].text, "d\ne");
+        assert_eq!(tasks[0].phase, None);
+    }
+}

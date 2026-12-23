@@ -15,13 +15,14 @@ use crate::project::Project;
 use crate::templates::{self, Template};
 
 /// What a feature directory may hold. Directories count once they have content.
-const ARTIFACTS: [&str; 8] = [
+const ARTIFACTS: [&str; 9] = [
     "spec.md",
     "plan.md",
     "research.md",
     "data-model.md",
     "quickstart.md",
     "contracts/",
+    "scenarios.md",
     "tasks.md",
     "checklists/",
 ];
@@ -66,7 +67,7 @@ pub struct FeatureReport {
     pub tasks_file: String,
     pub artifacts: Vec<String>,
     pub next_step: NextStep,
-    /// Only for `plan setup` and `tasks setup`: false if the file was there.
+    /// Only for the `setup` commands: false if the file was there.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created: Option<bool>,
 }

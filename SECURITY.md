@@ -26,6 +26,8 @@ credentials.
 | Test results given to `specknit verify` | Trusted. See below |
 | The Cargo project and toolchain given to `specknit verify` | Trusted, as for every `cargo` command |
 | JavaScript and TypeScript tests | Not trusted. They are parsed and never run |
+| `package.json` and `pnpm-workspace.yaml` | Not trusted. They are read for `specknit tests`, and their scripts are never run |
+| `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |
 | Templates and skills in the project | Trusted by the agent that reads them. Review changes to `.claude/` and `.specify/` like code |
 
 **Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
@@ -37,9 +39,16 @@ project as it is, like `flashtrace`. The values in the run summary and in HTML r
 
 ### Programs that specknit runs
 
-Only `specknit verify` runs another program: `cargo metadata --no-deps --offline`, in the root of the workspace, and
+`specknit verify`, `tests` and `scenarios` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
 only for the runner `nextest`, which is the default. A project can
-choose its toolchain with `rust-toolchain.toml`, so run `verify` only in projects whose code you would also build.
+choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
+
+`specknit review` and `tests` run `git` to read commits and the names of changed files. They do not fetch, and they
+change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
+filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
+The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
+them.
+
 `specknit check` looks for `git` and `claude` on `PATH` without running them.
 
 ### Files that each command writes
@@ -48,9 +57,10 @@ choose its toolchain with `rust-toolchain.toml`, so run `verify` only in project
 |---|---|
 | `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
-| `plan setup`, `tasks setup` | `plan.md` or `tasks.md` of the active feature, if it is missing |
+| `plan setup`, `tasks setup`, `scenarios setup` | `plan.md`, `tasks.md` or `scenarios.md` of the feature, if it is missing |
 | `lint`, `trace`, `verify` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
-| `check`, `feature status` | Nothing |
+| `check`, `feature status`, `context`, `scenarios` | Nothing |
+| `review`, `tests` | Nothing in the project, only a temporary directory |
 
 The first three rows are written through a temporary file in the same directory. A command that is killed can leave one
 behind, with a name that starts with `.specknit-`. It can be deleted.
@@ -74,6 +84,7 @@ looks, because `--html-report` can replace any file you can write, and `verify` 
       "Bash(specknit feature:*)",
       "Bash(specknit plan setup:*)",
       "Bash(specknit tasks setup:*)",
+      "Bash(specknit context:*)",
       "Bash(specknit lint)",
       "Bash(specknit lint --json)",
       "Bash(specknit trace)"

@@ -32,6 +32,13 @@ specknit verify
 
 `specknit check` reports missing templates and skills. `specknit init` in the root adds them; the example does without.
 
+While you change something, ask what it touches. Both commands need a commit to compare with:
+
+```sh
+specknit review --base main   # requirements that changed, and the code and tests linked to them
+specknit tests --base main    # the packages to test, the commands, and what is still open
+```
+
 A requirement needs several tests here. FR-001 names the test in the app explicitly, because an ID can be used only once:
 `Needs: impl, test, test:greeting/fr-001-page`.
 
@@ -46,7 +53,8 @@ A requirement needs several tests here. FR-001 names the test in the app explici
 - **Do not make `specknit` a Turborepo task.** On a cache hit, the outputs and the summary for GitHub Actions would be
   missing.
 - **Run the tests of all packages.** With `--filter` or `--affected`, reports can be missing or outdated, and
-  then `specknit verify`, which looks at the whole repository, does not pass.
+  then `specknit verify`, which looks at the whole repository, does not pass. For a quick check in between, use the
+  commands that `specknit tests` suggests.
 - **Use `--continue`**, so that a failed package does not keep the others from writing their reports.
 
 [`.github/workflows/verify.yml`](.github/workflows/verify.yml) shows the steps in CI. `specknit verify` also runs after a

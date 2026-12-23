@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub mod adapter;
+pub mod example;
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};

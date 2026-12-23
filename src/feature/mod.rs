@@ -1,7 +1,7 @@
-//! The feature lifecycle: `feature new`, `feature status`, `plan setup` and
-//! `tasks setup`.
+//! The feature lifecycle: `feature new`, `feature status`, and the `setup` of
+//! the plan, the tasks and the scenarios.
 //!
-//! [`new`], [`plan_setup`] and [`tasks_setup`] change the project, [`status`]
+//! [`new`], [`plan_setup`], [`tasks_setup`] and [`scenarios_setup`] change the project, [`status`]
 //! and [`active`] only read it.
 
 mod active;
@@ -14,12 +14,12 @@ use crate::files;
 use crate::project::Project;
 use crate::templates::{self, Template};
 
-use active::{active_dir, lock, set_active};
+use active::{lock, set_active};
 use documents::{render, spec_title, title_from_slug};
 use naming::{derived_slug, next_number, requested_slug};
 use workflow::status_of;
 
-pub use active::active;
+pub use active::{active, select};
 pub use workflow::{FeatureReport, NextStep};
 
 // [impl:core/fr-017#1]
@@ -60,15 +60,17 @@ pub fn new(
     status_of(project, &dir)
 }
 
-/// The state of the active feature.
-pub fn status(project: &Project) -> Result<FeatureReport> {
-    status_of(project, &active_dir(project)?)
+/// The state of a feature, by default the active one, see [`select`].
+pub fn status(project: &Project, feature: Option<&str>) -> Result<FeatureReport> {
+    status_of(project, &select(project, feature)?)
 }
 
-/// Creates `plan.md` for the active feature. An existing file is kept.
-pub fn plan_setup(project: &Project) -> Result<FeatureReport> {
+/// Creates `plan.md` for a feature, by default the active one. An existing
+/// file is kept.
+pub fn plan_setup(project: &Project, feature: Option<&str>) -> Result<FeatureReport> {
     setup(
         project,
+        feature,
         "plan.md",
         templates::PLAN,
         "spec.md",
@@ -76,10 +78,12 @@ pub fn plan_setup(project: &Project) -> Result<FeatureReport> {
     )
 }
 
-/// Creates `tasks.md` for the active feature. An existing file is kept.
-pub fn tasks_setup(project: &Project) -> Result<FeatureReport> {
+/// Creates `tasks.md` for a feature, by default the active one. An existing
+/// file is kept.
+pub fn tasks_setup(project: &Project, feature: Option<&str>) -> Result<FeatureReport> {
     setup(
         project,
+        feature,
         "tasks.md",
         templates::TASKS,
         "plan.md",
@@ -87,15 +91,30 @@ pub fn tasks_setup(project: &Project) -> Result<FeatureReport> {
     )
 }
 
+// [impl:scenarios/fr-001#1]
+/// Creates `scenarios.md` for a feature, by default the active one. An
+/// existing file is kept.
+pub fn scenarios_setup(project: &Project, feature: Option<&str>) -> Result<FeatureReport> {
+    setup(
+        project,
+        feature,
+        "scenarios.md",
+        templates::SCENARIOS,
+        "spec.md",
+        NextStep::Specify,
+    )
+}
+
 // [impl:core/fr-021#1]
 fn setup(
     project: &Project,
+    feature: Option<&str>,
     file: &str,
     template: Template,
     prerequisite: &str,
     prerequisite_step: NextStep,
 ) -> Result<FeatureReport> {
-    let dir = active_dir(project)?;
+    let dir = select(project, feature)?;
     let current = status_of(project, &dir)?;
     if !dir.join(prerequisite).is_file() {
         return Err(Error::usage(format!(

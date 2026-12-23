@@ -30,10 +30,10 @@ pub enum Command {
     /// Create a feature or show the active one
     #[command(subcommand)]
     Feature(FeatureCommand),
-    /// Work with the active feature's plan.md
+    /// Work with a feature's plan.md
     #[command(subcommand)]
     Plan(SetupCommand),
-    /// Work with the active feature's tasks.md
+    /// Work with a feature's tasks.md
     #[command(subcommand)]
     Tasks(SetupCommand),
     /// Catch what flashtrace skips silently
@@ -42,6 +42,36 @@ pub enum Command {
     Trace(TraceArgs),
     /// Check that the tagged tests passed in the last test run
     Verify(VerifyArgs),
+    /// Collect what an agent needs to work on tasks of a feature
+    Context(ContextArgs),
+    /// Show which requirements changed since a Git revision, and what is
+    /// linked to them
+    Review(BaseArgs),
+    /// Plan a focused test run for the changes since a Git revision, and show
+    /// what is left to check. Runs no tests
+    Tests(BaseArgs),
+    /// Show the outcomes in a feature's scenarios.md with their evidence
+    Scenarios(ScenariosArgs),
+}
+
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct ScenariosArgs {
+    #[command(subcommand)]
+    pub command: Option<SetupCommand>,
+    #[command(flatten)]
+    pub view: FeatureArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct BaseArgs {
+    /// Compare the working tree, uncommitted and untracked files included,
+    /// with the merge base of HEAD and this revision
+    #[arg(long, value_name = "REVISION", default_value = "origin/main")]
+    pub base: String,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]
@@ -90,8 +120,8 @@ pub struct InitArgs {
 pub enum FeatureCommand {
     /// Allocate the number, directory and ID group, and create spec.md
     New(FeatureNewArgs),
-    /// Show the active feature, its artifacts and the next step
-    Status(JsonArgs),
+    /// Show a feature, its artifacts and the next step
+    Status(FeatureArgs),
 }
 
 #[derive(Debug, Args)]
@@ -110,7 +140,26 @@ pub struct FeatureNewArgs {
 #[derive(Debug, Subcommand)]
 pub enum SetupCommand {
     /// Check prerequisites and create the file from its template
-    Setup(JsonArgs),
+    Setup(FeatureArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct FeatureArgs {
+    /// Feature to use (group, directory name or path) [default: the active one]
+    #[arg(long, value_name = "FEATURE")]
+    pub feature: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ContextArgs {
+    #[command(flatten)]
+    pub feature: FeatureArgs,
+    /// Task to work on, such as T012; can be repeated [default: all open tasks]
+    #[arg(long = "task", value_name = "ID")]
+    pub tasks: Vec<String>,
 }
 
 #[derive(Debug, Args)]

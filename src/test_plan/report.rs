@@ -1,0 +1,267 @@
+//! The plan, and how it is shown.
+
+use std::collections::BTreeMap;
+
+use serde::Serialize;
+
+use crate::git::Comparison;
+use crate::output::Report;
+use crate::project::Project;
+use crate::verify::{Input, InspectedReport, InspectedTag, Inspection, ReportState, TestState};
+use crate::workspace::Workspace;
+
+/// Never a verdict on the repository, whatever the results say.
+#[derive(Debug, Serialize)]
+pub struct TestPlan {
+    /// Always `true`.
+    pub partial: bool,
+    #[serde(flatten)]
+    pub comparison: Comparison,
+    pub packages: Vec<SelectedPackage>,
+    pub commands: Vec<SuggestedCommand>,
+    /// Changed files without a tag for a requirement.
+    pub unlinked_changes: Vec<String>,
+    pub full_suite: FullSuite,
+    pub reports: Vec<InspectedReport>,
+    pub checks: Vec<Check>,
+    pub summary: Summary,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SelectedPackage {
+    pub name: String,
+    pub dir: String,
+    pub scope: Scope,
+    pub reasons: Vec<Reason>,
+    /// Scripts that run its tests.
+    pub scripts: Vec<String>,
+    /// Configured reports that its tests should write.
+    pub reports: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Scope {
+    /// Changed itself, or has a test for a changed requirement or its code.
+    Direct,
+    /// Uses a changed package, so it might be affected.
+    Affected,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum Reason {
+    Changed {
+        files: Vec<String>,
+    },
+    Linked {
+        requirements: Vec<String>,
+        tests: Vec<String>,
+    },
+    DependsOn {
+        packages: Vec<String>,
+    },
+}
+
+#[derive(Debug, Serialize)]
+pub struct SuggestedCommand {
+    pub scope: Scope,
+    pub command: String,
+    pub packages: Vec<String>,
+    pub reports: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FullSuite {
+    pub recommended: bool,
+    pub reasons: Vec<String>,
+    pub command: Option<String>,
+}
+
+/// A tagged test and what is known about it.
+#[derive(Debug, Serialize)]
+pub struct Check {
+    #[serde(flatten)]
+    pub test: InspectedTag,
+    pub package: Option<String>,
+    /// Whether the plan covers it.
+    pub selected: bool,
+}
+
+/// Number of tagged tests by state.
+#[derive(Debug, Serialize)]
+pub struct Summary {
+    pub selected: BTreeMap<TestState, usize>,
+    pub outside: BTreeMap<TestState, usize>,
+}
+
+/// Add the reports that belong to each package.
+pub fn with_reports(
+    mut packages: Vec<SelectedPackage>,
+    inputs: &[Input],
+    project: &Project,
+) -> Vec<SelectedPackage> {
+    for package in &mut packages {
+        let dir = project.root().join(&package.dir);
+        let inputs = inputs.iter().filter(|input| input.root.starts_with(&dir));
+        let results = inputs.filter_map(|input| input.results.as_ref());
+        package.reports = results.map(|path| project.relative(path)).collect();
+    }
+    packages
+}
+
+impl TestPlan {
+    pub(super) fn new(
+        comparison: Comparison,
+        packages: Vec<SelectedPackage>,
+        commands: Vec<SuggestedCommand>,
+        unlinked_changes: Vec<String>,
+        full_suite: FullSuite,
+        inspection: Inspection,
+        workspace: Option<&Workspace>,
+    ) -> Self {
+        let mut summary = Summary {
+            selected: BTreeMap::new(),
+            outside: BTreeMap::new(),
+        };
+        let tags = inspection.tags.into_iter();
+        let checks = tags.map(|test| {
+            let package = workspace.and_then(|w| w.package_of(&test.tag.file));
+            let package = package.map(|package| package.name.clone());
+            let selected = package
+                .as_ref()
+                .is_some_and(|name| packages.iter().any(|package| package.name == *name));
+            let count = if selected {
+                &mut summary.selected
+            } else {
+                &mut summary.outside
+            };
+            *count.entry(test.state).or_default() += 1;
+            Check {
+                test,
+                package,
+                selected,
+            }
+        });
+        let checks = checks.collect();
+        Self {
+            partial: true,
+            comparison,
+            packages,
+            commands,
+            unlinked_changes,
+            full_suite,
+            reports: inspection.reports,
+            checks,
+            summary,
+        }
+    }
+}
+
+impl Reason {
+    fn text(&self) -> String {
+        match self {
+            Self::Changed { files } => format!("changed: {}", files.join(", ")),
+            Self::Linked {
+                requirements,
+                tests,
+            } => format!("{} for {}", tests.join(", "), requirements.join(", ")),
+            Self::DependsOn { packages } => format!("depends on {}", packages.join(", ")),
+        }
+    }
+}
+
+fn counts(states: &BTreeMap<TestState, usize>) -> String {
+    let counts = states
+        .iter()
+        .map(|(state, count)| format!("{count} {}", state.as_str()));
+    let counts: Vec<_> = counts.collect();
+    if counts.is_empty() {
+        "none".to_string()
+    } else {
+        counts.join(", ")
+    }
+}
+
+impl Report for TestPlan {
+    // [impl:test-plan/fr-006#1]
+    fn text(&self) -> String {
+        let merge_base = &self.comparison.merge_base;
+        let commit = merge_base.get(..12).unwrap_or(merge_base);
+        let base = &self.comparison.base;
+        let mut lines = vec![format!(
+            "Changed files: {}, compared with {commit}, the merge base with {base}",
+            self.comparison.changed_files.len()
+        )];
+        let mut part = |title: &str, entries: Vec<String>| {
+            if !entries.is_empty() {
+                lines.extend([String::new(), title.to_string()]);
+                lines.extend(entries);
+            }
+        };
+        for (scope, title) in [
+            (Scope::Direct, "Packages with changes or linked tests"),
+            (Scope::Affected, "Packages that might be affected"),
+        ] {
+            let mut entries = Vec::new();
+            for package in self.packages.iter().filter(|p| p.scope == scope) {
+                entries.push(format!("  {}  {}", package.name, package.dir));
+                let reasons = package.reasons.iter().map(Reason::text);
+                entries.extend(reasons.map(|reason| format!("    • {reason}")));
+            }
+            part(title, entries);
+        }
+        let mut entries = Vec::new();
+        for command in &self.commands {
+            entries.push(format!("  {}", command.command));
+            for report in &command.reports {
+                entries.push(format!("    writes {report}"));
+            }
+        }
+        part("Commands to run", entries);
+        let unlinked = self.unlinked_changes.iter();
+        let unlinked = unlinked.map(|file| format!("  {file}")).collect();
+        part("Changed files without a link to a requirement", unlinked);
+        if self.full_suite.recommended {
+            let reasons = self.full_suite.reasons.iter();
+            let reasons = reasons.map(|reason| format!("  • {reason}"));
+            let command = self.full_suite.command.iter();
+            let command = command.map(|command| format!("  {command}"));
+            part("Run the full suite", reasons.chain(command).collect());
+        }
+
+        let reports = self.reports.iter();
+        let reports = reports.filter(|report| report.state != ReportState::Current);
+        let reports = reports.filter_map(|report| {
+            let reason = report.reason.as_deref()?.lines().next()?;
+            Some(format!("  • {reason}"))
+        });
+        part("Reports that do not count", reports.collect());
+
+        let mut entries = vec![format!("  {}", counts(&self.summary.selected))];
+        let open = self.checks.iter().filter(|check| check.selected);
+        let open = open.filter(|check| check.test.state != TestState::Passed);
+        entries.extend(open.map(Check::text));
+        part("Selected tests", entries);
+        let outside = format!("  {}", counts(&self.summary.outside));
+        part("Tests outside of the selection", vec![outside]);
+        lines.push(String::new());
+        lines.push(
+            "This is a partial view. Run the full suite and `specknit verify` before the merge."
+                .to_string(),
+        );
+        lines.join("\n")
+    }
+}
+
+impl Check {
+    fn text(&self) -> String {
+        let InspectedTag {
+            tag, state, reason, ..
+        } = &self.test;
+        let reason = reason.as_ref();
+        let reason = reason.map_or(String::new(), |reason| format!(", {reason}"));
+        let state = state.as_str();
+        format!("  ✘ {}  {}:{}  {state}{reason}", tag.id, tag.file, tag.line)
+    }
+}
