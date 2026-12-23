@@ -1,5 +1,8 @@
 //! `specknit check`: required tools and project health.
 
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
 use serde::Serialize;
 
 use crate::codeowners::Format;
@@ -8,7 +11,11 @@ use crate::error::{Error, Outcome, Result};
 use crate::init::Manifest;
 use crate::output::Report;
 use crate::project::Project;
-use crate::{feature, ident, init, templates};
+use crate::{feature, ident, init, templates, trace};
+
+/// Directories that Turborepo and Playwright write to. Playwright copies
+/// source code, and with it tags, into the Markdown files there.
+const GENERATED: [&str; 3] = [".turbo", "playwright-report", "test-results"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Check {
@@ -61,6 +68,7 @@ pub fn check(project: &Project, config: Config) -> Result<CheckReport> {
     checks.push(constitution(project)?);
     checks.push(id_groups(project)?);
     checks.push(active_feature(project));
+    checks.push(generated_files(project)?);
     Ok(CheckReport {
         ok: checks.iter().all(|check| check.ok || !check.required),
         config,
@@ -231,4 +239,37 @@ fn active_feature(project: &Project) -> Check {
         },
         Err(error) => problem(NAME, error.to_string()),
     }
+}
+
+// [impl:monorepo/fr-003#1]
+/// Excluding the files here would give another verdict than flashtrace, so
+/// the project has to ignore them, and this check says where.
+fn generated_files(project: &Project) -> Result<Check> {
+    const NAME: &str = "generated files";
+    let root = std::path::absolute(project.root()).map_err(Error::io("resolve", project.root()))?;
+    let mut dirs: BTreeMap<PathBuf, usize> = BTreeMap::new();
+    for file in trace::files(project)? {
+        let file = file.strip_prefix(&root).unwrap_or(&file);
+        let dir = file.ancestors().skip(1).find(|dir| {
+            dir.file_name()
+                .is_some_and(|name| GENERATED.iter().any(|generated| name == *generated))
+        });
+        if let Some(dir) = dir {
+            *dirs.entry(dir.to_path_buf()).or_default() += 1;
+        }
+    }
+    if dirs.is_empty() {
+        return Ok(passed(NAME, "none are traced"));
+    }
+    let dirs: Vec<String> = dirs
+        .iter()
+        .map(|(dir, count)| format!("{} ({count})", dir.display()))
+        .collect();
+    Ok(note(
+        NAME,
+        format!(
+            "traced as if they were sources: {}; add the directories to .gitignore",
+            dirs.join(", ")
+        ),
+    ))
 }

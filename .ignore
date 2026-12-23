@@ -1,2 +1,4 @@
 # Read by flashtrace (and specknit trace): fixtures hold deliberately broken items.
 /tests/fixtures/
+# Projects of their own.
+/examples/

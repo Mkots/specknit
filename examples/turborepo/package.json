@@ -1,0 +1,15 @@
+{
+  "name": "specknit-turborepo-example",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "turbo run test --continue"
+  },
+  "devDependencies": {
+    "turbo": "2.11.17"
+  }
+}

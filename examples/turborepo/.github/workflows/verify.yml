@@ -1,0 +1,37 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Installs the version in package.json
+      - run: corepack enable
+      - run: cargo install --locked --git https://github.com/Mkots/specknit
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @example/e2e exec playwright install --with-deps chromium
+
+      - run: specknit --profile ci lint
+      - run: specknit --profile ci trace
+      # --force: a cached report is older than the sources of this checkout
+      - id: tests
+        run: pnpm exec turbo run test --continue --force
+      # Not a Turborepo task, so every run has its summary. It also runs after
+      # failed tests, and the job stays failed.
+      - if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: specknit --profile ci verify

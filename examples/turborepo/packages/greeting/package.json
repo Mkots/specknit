@@ -1,0 +1,12 @@
+{
+  "name": "@example/greeting",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run --reporter=default --reporter=json --outputFile.json=reports/vitest.json"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

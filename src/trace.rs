@@ -201,10 +201,19 @@ impl Traced {
     }
 }
 
+/// Every file that is traced, as an absolute path.
+pub fn files(project: &Project) -> Result<Vec<PathBuf>> {
+    Ok(collect(project)?.into_iter().map(PathBuf::from).collect())
+}
+
+fn collect(project: &Project) -> Result<Vec<String>> {
+    let root = project.root().to_string_lossy().into_owned();
+    collect_files(&[root]).map_err(|error| Error::usage(error.to_string()))
+}
+
 /// The main flow of the flashtrace CLI, which the crate keeps private.
 fn trace(project: &Project) -> Result<Traced> {
-    let root = project.root().to_string_lossy().into_owned();
-    let files = collect_files(&[root]).map_err(|error| Error::usage(error.to_string()))?;
+    let files = collect(project)?;
     let mut items = Vec::new();
     let mut forwards = Vec::new();
     let mut problems = Vec::new();
@@ -380,6 +389,7 @@ struct ViewInfo {
 
 impl FeatureView {
     // [impl:core/fr-003#1]
+    // [impl:monorepo/fr-002#1]
     fn new(mut document: ReportDocument, scope: Scope, verbose: bool) -> Self {
         let index = document
             .items
