@@ -7,6 +7,7 @@ use crate::lint::Severity;
 
 impl Config {
     // [impl:config/fr-003#1]
+    /// The settings that depend on the profile. The caller adds the approvals.
     pub(super) fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
         let selected = match profile {
             Profile::Local => &file.profiles.local,
@@ -49,6 +50,7 @@ impl Config {
             verify: Verify {
                 reports: reports.collect(),
             },
+            approvals: None,
         }
     }
 }

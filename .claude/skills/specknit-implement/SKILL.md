@@ -91,7 +91,7 @@ Run both, and the full test suite of the project. All must succeed. Fix defects 
 | unwanted | typo in the tag, requirement removed, or need not declared | correct or remove the tag |
 | duplicate | same ID tagged twice | keep the main one |
 
-Never make a check pass by deleting a requirement, weakening its `Needs:` line, or tagging code that does not do the work. If the remaining defects belong to another feature, leave them, and name them in the report. If something stays open, say that the feature is **not finished**.
+Never make a check pass by deleting a requirement, weakening its `Needs:` line, or tagging code that does not do the work. If the project requires approvals and `specknit check` misses one, leave the document as it is and name it in the report: only a person may run `specknit approve`, and neither the signatures nor `approvals` in `specknit.toml` are yours to change. If the remaining defects belong to another feature, leave them, and name them in the report. If something stays open, say that the feature is **not finished**.
 
 ## Report
 

@@ -26,7 +26,7 @@ pub enum Command {
     /// Scaffold .specify/ and the agent skills
     Init(InitArgs),
     /// Report required tools and project health
-    Check(JsonArgs),
+    Check(CheckArgs),
     /// Create a feature or show the active one
     #[command(subcommand)]
     Feature(FeatureCommand),
@@ -42,6 +42,9 @@ pub enum Command {
     Trace(TraceArgs),
     /// Check that the tagged tests passed in the last test run
     Verify(VerifyArgs),
+    /// Sign files that specknit.toml protects, after you reviewed them. Asks for
+    /// the password of your Minisign key
+    Approve(ApproveArgs),
     /// Collect what an agent needs to work on tasks of a feature
     Context(ContextArgs),
     /// Show which requirements changed since a Git revision, and what is
@@ -69,6 +72,36 @@ pub struct BaseArgs {
     /// with the merge base of HEAD and this revision
     #[arg(long, value_name = "REVISION", default_value = "origin/main")]
     pub base: String,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct CheckArgs {
+    #[command(flatten)]
+    pub json: JsonArgs,
+    #[command(flatten)]
+    pub approvals: TrustedBaseArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct TrustedBaseArgs {
+    /// Also enforce the approvals that specknit.toml of this revision demands,
+    /// and fail if they were changed or a protected file was deleted since
+    #[arg(long, value_name = "REVISION")]
+    pub trusted_base: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct ApproveArgs {
+    /// Files to approve
+    #[arg(required = true, value_name = "FILE")]
+    pub files: Vec<PathBuf>,
+    /// Minisign secret key, which has to be outside of the repository
+    /// [default: the key in $MINISIGN_CONFIG_DIR or ~/.minisign]
+    #[arg(long, value_name = "FILE")]
+    pub secret_key: Option<PathBuf>,
     /// Print JSON instead of text
     #[arg(long)]
     pub json: bool,
@@ -191,6 +224,8 @@ pub struct VerifyArgs {
     /// Workspace that the report is about [default: the root of the project]
     #[arg(long, value_name = "DIR")]
     pub root: Option<PathBuf>,
+    #[command(flatten)]
+    pub approvals: TrustedBaseArgs,
     /// Print JSON instead of text
     #[arg(long)]
     pub json: bool,

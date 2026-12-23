@@ -1,7 +1,7 @@
 //! What changed since a Git revision. Only reads: `git` is asked for objects
 //! and names, and nothing in the repository or its index is written.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, Write};
@@ -12,7 +12,7 @@ use serde::Serialize;
 use tempfile::TempDir;
 
 use crate::error::{Error, Result};
-use crate::project::Project;
+use crate::project::{CONFIG_FILE, Project};
 
 /// The working tree, held against the merge base of `HEAD` and a revision.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -38,16 +38,7 @@ impl Comparison {
     // [impl:review/fr-001#1]
     pub fn new(project: &Project, base: &str) -> Result<Self> {
         let root = project.root();
-        git(root, &["rev-parse", "--show-toplevel"])
-            .map_err(|error| error.within("the comparison needs a Git repository"))?;
-        let resolve = |revision: &str| {
-            let commit = format!("{revision}^{{commit}}");
-            let args = ["rev-parse", "--verify", "--quiet", "--end-of-options"];
-            git(root, &[&args[..], &[&commit]].concat()).map(|commit| line(&commit))
-        };
-        let head = resolve("HEAD")
-            .map_err(|_| Error::usage("the repository has no commit to compare with"))?;
-        let commit = resolve(base).map_err(|_| missing_base(base))?;
+        let (head, commit) = head_and(root, base)?;
         let Ok(merge_base) = git(root, &["merge-base", &commit, &head]) else {
             return Err(unrelated(root, base));
         };
@@ -134,6 +125,159 @@ impl Comparison {
 pub struct BaseTree {
     pub project: Project,
     _dir: TempDir,
+}
+
+/// A revision that a change cannot influence, and where the change began.
+#[derive(Debug)]
+pub struct TrustedBase {
+    /// The revision as the user named it.
+    pub name: String,
+    pub tip: Snapshot,
+    /// All of them, because a history can be made to have several.
+    pub merge_bases: Vec<Snapshot>,
+}
+
+/// The project in a commit.
+#[derive(Debug)]
+pub struct Snapshot {
+    pub commit: String,
+    /// Paths from the root of the project.
+    pub files: BTreeSet<String>,
+    root: PathBuf,
+}
+
+impl TrustedBase {
+    /// `cwd` is the directory from which the project was found. If it leads
+    /// to another project in the base, there is no result: a new root would
+    /// hide the settings of the old one.
+    pub fn load(project: &Project, cwd: &Path, revision: &str) -> Result<Self> {
+        let root = project.root();
+        let (head, tip) = head_and(root, revision)?;
+        refuse_ambiguous(root, revision)?;
+        let Ok(merge_bases) = git(root, &["merge-base", "--all", &tip, &head]) else {
+            return Err(unrelated(root, revision));
+        };
+        let prefix = |dir| git(dir, &["rev-parse", "--show-prefix"]);
+        let (prefix, start) = (prefix(root)?, prefix(cwd)?);
+        let trim = |prefix| {
+            String::from_utf8_lossy(prefix)
+                .trim_end_matches('\n')
+                .to_string()
+        };
+        let (prefix, start) = (trim(&prefix), trim(&start));
+        let snapshot = |commit: &str, all: &BTreeSet<String>| Snapshot {
+            commit: commit.to_string(),
+            files: all
+                .iter()
+                .filter_map(|file| file.strip_prefix(&prefix).map(str::to_string))
+                .collect(),
+            root: root.to_path_buf(),
+        };
+
+        let all = tree(root, &tip)?;
+        let before = project_prefix(&all, &start);
+        if before.as_ref().is_some_and(|before| *before != prefix) {
+            return Err(Error::usage(format!(
+                "the root of the project is `./{prefix}`, but `./{}` in {revision}; run the command in the root that {revision} has",
+                before.unwrap_or_default()
+            )));
+        }
+        let merge_bases = String::from_utf8_lossy(&merge_bases);
+        let merge_bases = merge_bases.lines().map(|commit| {
+            let files = tree(root, commit)?;
+            Ok(snapshot(commit, &files))
+        });
+        Ok(Self {
+            name: revision.to_string(),
+            merge_bases: merge_bases.collect::<Result<_>>()?,
+            tip: snapshot(&tip, &all),
+        })
+    }
+}
+
+impl Snapshot {
+    /// The text of a file, or `None` if the commit does not have it.
+    pub fn read_text(&self, file: &str) -> Result<Option<String>> {
+        if !self.files.contains(file) {
+            return Ok(None);
+        }
+        let object = format!("{}:./{file}", self.commit);
+        let content = git(&self.root, &["cat-file", "blob", &object])?;
+        let text = String::from_utf8(content);
+        text.map(Some)
+            .map_err(|_| Error::usage(format!("{}:{file} is not UTF-8", self.commit)))
+    }
+}
+
+/// Every file of a commit, from the root of the repository.
+fn tree(root: &Path, commit: &str) -> Result<BTreeSet<String>> {
+    let options = ["ls-tree", "-r", "-z", "--name-only", "--full-tree", commit];
+    let names = git(root, &options)?;
+    let names = names
+        .split(|byte| *byte == 0)
+        .filter(|name| !name.is_empty());
+    Ok(names
+        .map(|name| String::from_utf8_lossy(name).into_owned())
+        .collect())
+}
+
+/// What [`Project::find_or_at`] does, in the files of a commit. Prefixes are
+/// empty or end with `/`.
+fn project_prefix(files: &BTreeSet<String>, start: &str) -> Option<String> {
+    let ends = start.match_indices('/').map(|(at, _)| at + 1);
+    let dirs: Vec<&str> = std::iter::once(0)
+        .chain(ends)
+        .map(|end| &start[..end])
+        .collect();
+    let nearest = |marks: &dyn Fn(&str) -> bool| {
+        let dir = dirs.iter().rev().find(|dir| marks(dir));
+        dir.map(ToString::to_string)
+    };
+    nearest(&|dir| {
+        let specify = format!("{dir}.specify/");
+        let mut from = files.range(specify.clone()..);
+        from.next().is_some_and(|file| file.starts_with(&specify))
+    })
+    .or_else(|| nearest(&|dir| files.contains(&format!("{dir}{CONFIG_FILE}"))))
+}
+
+/// A tag comes before a branch of the same name, so whoever can push a tag
+/// could replace the base. Git only warns.
+fn refuse_ambiguous(root: &Path, revision: &str) -> Result<()> {
+    let name = revision.split(['^', '~', ':', '@']).next();
+    let name = name.unwrap_or_default();
+    if name.is_empty() || name.starts_with("refs/") {
+        return Ok(());
+    }
+    let places = ["refs/", "refs/tags/", "refs/heads/", "refs/remotes/"];
+    let names = places.map(|place| format!("{place}{name}"));
+    let found: Vec<_> = names
+        .iter()
+        .filter(|name| git(root, &["show-ref", "--verify", "--quiet", name]).is_ok())
+        .map(String::as_str)
+        .collect();
+    if found.len() > 1 {
+        return Err(Error::usage(format!(
+            "{revision} is ambiguous; use one of the full names: {}",
+            found.join(", ")
+        )));
+    }
+    Ok(())
+}
+
+/// The commits of `HEAD` and of `base`.
+fn head_and(root: &Path, base: &str) -> Result<(String, String)> {
+    git(root, &["rev-parse", "--show-toplevel"])
+        .map_err(|error| error.within("the comparison needs a Git repository"))?;
+    let resolve = |revision: &str| {
+        let commit = format!("{revision}^{{commit}}");
+        let args = ["rev-parse", "--verify", "--quiet", "--end-of-options"];
+        git(root, &[&args[..], &[&commit]].concat()).map(|commit| line(&commit))
+    };
+    let head = resolve("HEAD")
+        .map_err(|_| Error::usage("the repository has no commit to compare with"))?;
+    let commit = resolve(base).map_err(|_| missing_base(base))?;
+    Ok((head, commit))
 }
 
 fn missing_base(base: &str) -> Error {
