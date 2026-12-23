@@ -412,7 +412,12 @@ impl Reader<'_> {
             }
             _ => {}
         }
-        let declared = descendants(statement, |_| true)
+        self.undeclared(statement)
+    }
+
+    /// What is left if `node` is no declaration itself: it can contain some.
+    fn undeclared(&self, node: Node) -> What {
+        let declared = descendants(node, |_| true)
             .into_iter()
             .find(|node| self.declaration(*node).is_some());
         declared.map_or(What::Other, |node| What::Unknown(first_line(node)))
@@ -467,7 +472,9 @@ impl Reader<'_> {
                 _ => vec![Entry {
                     first_line: first_line(body),
                     last_line: last_line(body),
-                    what: self.declaration(body).unwrap_or(What::Other),
+                    what: self
+                        .declaration(body)
+                        .unwrap_or_else(|| self.undeclared(body)),
                 }],
             },
         })
@@ -740,6 +747,8 @@ test.describe.skip('other', () => it('third', () => {}))
                 "{source}: {reason}"
             );
         }
+        let inside = "describe('a', () => [1].forEach(() => test('b', () => {})))";
+        assert!(at(inside, 1).unwrap_err().contains("only a run can name"));
         let nested = "describe(name, () => {\n  test('a', () => {})\n})";
         assert!(at(nested, 2).is_err());
         let untitled = "test.describe(() => {\n  test('a', () => {})\n})";
