@@ -81,6 +81,9 @@ requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
 | `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](#review-a-change) |
+| `specknit query <ID, feature> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](#dependencies-between-features) |
+| `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](#before-and-after-a-change) |
+| `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](#matrix) |
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](#focused-test-runs) |
 | `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](#scenarios) |
 
@@ -101,6 +104,96 @@ the tags `[impl:login/fr-001#1]` and `[test:login/fr-001#1]` in comments. When t
 raise the number after `#`: the trace then lists the code and tests that were written for the old revision.
 
 A tag proves that a test exists, not that it passes. For that, see [Test results](#test-results).
+
+## Dependencies between features
+
+A requirement can rely on one of another feature. That is an ordinary flashtrace reference in its `Needs:` line, next to
+the code and test that it needs itself. Here the feature `permissions` relies on `auth`:
+
+```markdown
+#### FR-003: Roles
+
+`req:<permissions>/fr-003#1`
+
+System MUST derive the roles from the session.
+
+Needs: impl, test, req:auth/fr-001#*
+```
+
+- **Any revision**, `req:auth/fr-001#*`: the usual choice. The requirement relies on what the other one is about.
+- **Revision 2 only**, `req:auth/fr-001#2`: the requirement relies on the exact text, and a person has to look at each
+  change of it.
+- **No suffix**, `req:auth/fr-001`: takes over the revision of the requirement that has the reference. Do not use it
+  across features, because the two revisions have nothing to do with each other.
+
+Everything else that flashtrace accepts, such as `#1.x`, works too. When `auth/fr-001` goes from revision 2 to 3, the
+first reference still matches, and the second one is a defect in `specknit trace`. Compare the requirement with the new
+text, and change the number when it still holds. Changing the number only to get a clean trace defeats the purpose. Such a
+number is no approval, for that see [Approvals](#approvals).
+
+Nothing is declared in the other feature. `specknit query` shows both directions:
+
+```sh
+specknit query billing/fr-008
+```
+
+```text
+req:billing/fr-008#1 "FR-008: Receipts"  specs/003-billing/spec.md:13  [defective]
+    System MUST sign receipts with the session.
+  Implementation
+    • impl:billing/fr-008#1  src/billing.rs:2
+  Tests
+    • test:billing/fr-008#1  tests/billing.rs:2
+  Relies on
+    • req:billing/fr-008#1 needs req:auth/fr-001#2  specs/003-billing/spec.md:17  revision mismatch, requested #2, available #3
+```
+
+- `--upstream` walks on to everything that the requirement relies on, `--downstream` to everything that relies on it.
+  `--depth 1` stops at the direct ones and says if there is more. Each requirement appears once, also in a cycle.
+- `specknit query --file src/session.rs` finds the requirements of all features that a file has code or tests for.
+- A reference that matches says nothing about the other requirement's own code and tests. The output tells if they are
+  incomplete.
+- If the plan forwards a requirement to a design item, only the needs of the design item count. Repeat the reference
+  there. The output shows the way through the design.
+- A misspelled name is an error with suggestions, never a guess.
+
+With `--mermaid`, the walk is printed as a diagram, for a pull request or an issue. GitHub draws it inside of a fence with
+the language `mermaid`:
+
+```sh
+specknit query auth/fr-001 --downstream --mermaid
+```
+
+```mermaid
+flowchart LR
+    n0["req:auth/fr-001#35;3<br>FR-001: Session"]
+    n1["req:billing/fr-008#35;1<br>FR-008: Receipts"]
+    n2["req:permissions/fr-003#35;1<br>FR-003: Roles"]
+    n3["req:billing/fr-007#35;1<br>FR-007: Invoices"]
+    n3 -->|"needs req:permissions/fr-003#35;#42;"| n2
+    n1 -.->|"needs req:auth/fr-001#35;2<br>revision mismatch"| n0
+    n2 -->|"needs req:auth/fr-001#35;#42;"| n0
+```
+
+## Before and after a change
+
+`specknit impact` names the requirements that rely on something, and the tests that deserve a look:
+
+```sh
+specknit impact --requirement auth/fr-001   # before a change of the requirement
+specknit impact --file src/session.rs       # before a change of the code
+specknit impact --base origin/main          # what the current change can affect
+```
+
+- An effect is **explicit** if the definition of a requirement changes and references lead to it. It is only
+  **possible** if a file changes that has code for the requirement.
+- With `--base`, a requirement with `#*` is found although its reference still matches. References and requirements that
+  only the base has count too, and are marked.
+- Changed code without a tag is listed, because nothing can be said about it.
+- It is advice. The exit code is `0` whatever is affected.
+
+`review`, `context` and `tests` use the same links: a changed requirement names those that rely on it, a task shows what
+its requirements rely on, and the packages with tests of affected requirements are listed as possibly affected.
 
 ## Review a change
 
@@ -405,6 +498,23 @@ specknit tests --base origin/main
 
 The result is always partial and the exit code `0`. `specknit verify` after the full suite stays the gate.
 
+### Matrix
+
+`specknit matrix` has one row for each requirement, with its design, code, tests and the results of the last test run:
+
+```text
+Requirement               Design  Code    Tests   Results      Gaps
+req:auth/fr-001#3         -       linked  linked  passed       -
+req:permissions/fr-003#1  -       linked  linked  failed       failed test
+req:billing/fr-007#1      -       linked  linked  unavailable  unavailable result
+req:billing/fr-008#1      -       linked  linked  passed       broken dependency
+```
+
+Missing, outdated, failed and unavailable are told apart, and each gap is named: a test that passed does not hide code that
+was written for an older revision. If [approvals](#approvals) are enabled, they have a column of their own and are no gap.
+`--html-report FILE` writes the table as one file without external assets. The exit code is `0`; `trace` and `verify` give
+the verdict.
+
 ### Scenarios
 
 One requirement can have several outcomes. `specknit scenarios setup` creates `scenarios.md` in the feature, a table with
@@ -486,7 +596,7 @@ explains the setup, and CI runs it.
 
 ## Reports
 
-`lint`, `trace` and `verify` can publish the report they print. What they print stays the same.
+`lint`, `trace` and `verify` can publish the report they print, and [`matrix`](#matrix) can write it as HTML. What they print stays the same.
 
 `--html-report FILE` writes the full report as one HTML file without external assets. An existing file is replaced.
 `verify` does not count such a report as a changed source file.

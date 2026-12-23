@@ -66,8 +66,11 @@ directory is the entry point, and its submodules are private unless another modu
 | `check.rs` | `specknit check`, which asks the other modules |
 | `approval/` | who may approve what (`policy`), the protected files (`scan`), one signature (`signature`), `specknit approve` (`sign`), the comparison with a trusted base, findings (`report`) |
 | `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`) and for the project (`groups`), findings (`report`) |
-| `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), findings (`report`) |
+| `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
 | `review/` | requirements that changed since a revision, and how it is shown (`report`) |
+| `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
+| `impact/` | what follows from a change, and how it is shown (`report`) |
+| `matrix/` | the gaps of each requirement, and how they are shown (`report`) |
 | `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`) |
 | `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, and how it is shown (`report`) |
