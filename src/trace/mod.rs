@@ -48,7 +48,7 @@ pub fn run(
     owners: Option<&Codeowners>,
 ) -> Result<TraceReport> {
     let trace = trace(project, cwd, options.feature.as_deref())?;
-    trace.print(options.verbose, options.json);
+    trace.print(options.verbose, options.json)?;
     Ok(trace.into_report(owners))
 }
 
@@ -82,7 +82,7 @@ pub fn trace(project: &Project, cwd: &Path, feature: Option<&str>) -> Result<Tra
 
 impl Trace {
     /// Print to stdout. For the whole project, flashtrace does it.
-    pub fn print(&self, verbose: bool, json: bool) {
+    pub fn print(&self, verbose: bool, json: bool) -> Result<()> {
         let Analysis {
             items,
             forwards,
@@ -90,7 +90,7 @@ impl Trace {
             ..
         } = &self.analysis;
         match &self.view {
-            Some(view) if json => print_line(&to_json(view)),
+            Some(view) if json => print_line(&to_json(view)?),
             Some(view) => print_line(&view.text(verbose)),
             None if json => {
                 report_json(items, forwards, problems, &self.cwd, FLASHTRACE_VERSION);
@@ -99,6 +99,7 @@ impl Trace {
                 report(items, problems, &self.cwd, verbose);
             }
         }
+        Ok(())
     }
 
     /// The same result for the other destinations.

@@ -80,7 +80,7 @@ impl SourceReport {
 
 impl VerifyReport {
     /// The verdict on the tags, together with the defects of the trace.
-    pub fn new(sources: &[Source], tags: Vec<TagReport>, trace_defects: usize) -> Self {
+    pub(super) fn new(sources: &[Source], tags: Vec<TagReport>, trace_defects: usize) -> Self {
         let summary = Summary {
             tags: tags.len(),
             verified: tags.iter().filter(|tag| tag.verified).count(),

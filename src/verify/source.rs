@@ -31,7 +31,10 @@ impl Source {
         let runner = match &input.runner {
             Some(name) => runners::find(runners, name)
                 .ok_or_else(|| Error::usage(runners::unknown(runners, name)))?,
-            None => *runners.first().expect("there is a runner"),
+            None => runners
+                .first()
+                .copied()
+                .ok_or_else(|| Error::usage("there is no test runner to read results with"))?,
         };
         let tests = runner.sources(project.root(), &input.root)?;
         let results = input.results.clone().or_else(|| tests.default_report());
