@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% macro state(value) %}<span class="{{ value }}">{{ value | replace("-", " ") }}</span>{% endmacro %}
+{% macro place(link) %}<code>{{ link.id }}</code> <code class="muted">{{ link.file }}:{{ link.line }}</code>{% if link.outdated %} <span class="warning">outdated</span>{% endif %}{% endmacro %}
+{# A matrix has gaps and no outcome, so only a failure is named. #}
+{% block verdict %}{% if error is not none %}{{ super() }}{% endif %}{% endblock %}
+{% block outcome %}{% if error is not none %}{{ super() }}{% endif %}{% endblock %}
+{% block details -%}
+<style>
+.linked { color: var(--good); }
+.missing, .unavailable, .not-approved { color: var(--bad); }
+.outdated { color: var(--warn); }
+.not-needed, .no-test, .not-protected { color: var(--muted); }
+.approved { color: var(--good); }
+</style>
+<p class="muted">This is a view and no verdict. <code>specknit trace</code> and <code>specknit verify</code> give it.</p>
+{% for source in report.reports if source.state != "current" -%}
+<p class="warning">Test results that do not count: {{ source.reason }}</p>
+{% endfor -%}
+{% set approvals = report.rows and report.rows[0].approval is defined -%}
+{% if report.rows -%}
+<table>
+<thead><tr><th>Requirement</th><th>Design</th><th>Implementation</th><th>Tests</th><th>Results</th><th>Relies on</th>{% if approvals %}<th>Approval</th>{% endif %}<th>Gaps</th></tr></thead>
+<tbody>
+{% for row in report.rows -%}
+<tr>
+<td><code>{{ row.id }}</code>{% if row.title is not none %}<br>{{ row.title }}{% endif %}<br><code class="muted">{{ row.file }}:{{ row.line }}</code></td>
+<td>{{ state(row.design) }}<ul>
+{% for edge in row.design_items if edge.to is not none -%}
+<li><code>{{ edge.to.id }}</code> <code class="muted">{{ edge.to.file }}:{{ edge.to.line }}</code></li>
+{% endfor -%}
+</ul></td>
+<td>{{ state(row.implementation) }}<ul>
+{% for code in row.code -%}
+<li>{{ place(code) }}</li>
+{% endfor -%}
+</ul></td>
+<td>{{ state(row.tests) }}<ul>
+{% for test in row.tagged_tests -%}
+<li>{{ place(test) }}</li>
+{% endfor -%}
+</ul></td>
+<td>{{ state(row.results) }}<ul>
+{% for test in row.tagged_tests if row.tagged_tests | length > 1 or test.reason is not none -%}
+<li><code>{{ test.id }}</code> {{ test.result | replace("-", " ") }}{% if test.reason is not none %}: {{ test.reason }}{% endif %}</li>
+{% endfor -%}
+</ul></td>
+<td><ul>
+{% for edge in row.dependencies -%}
+<li><code>{{ edge.reference }}</code> {% if edge.resolution == "matched" %}<span class="ok">matches</span> <code>{{ edge.to.id }}</code>{% if not edge.to.deep_covered %} <span class="warning">with incomplete coverage</span>{% endif %}{% elif edge.resolution == "missing" %}<span class="error">does not exist</span>{% else %}<span class="error">revision mismatch</span>, available: {{ edge.available_revisions | join(", ") }}{% endif %}</li>
+{% endfor -%}
+</ul></td>
+{% if approvals -%}
+<td>{{ state(row.approval.state) }}{% if row.approval.signer is defined %} by {{ row.approval.signer }}{% endif %}{% if row.approval.reason is defined %}: {{ row.approval.reason }}{% endif %}</td>
+{% endif -%}
+<td>{% if row.gaps %}<span class="error">{{ row.gaps | join(", ") | replace("-", " ") }}</span>{% else %}<span class="ok">none</span>{% endif %}</td>
+</tr>
+{% endfor -%}
+</tbody>
+</table>
+{% else -%}
+<p>There are no requirements.</p>
+{% endif -%}
+{% endblock %}

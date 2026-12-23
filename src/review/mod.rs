@@ -12,23 +12,30 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::error::Result;
 use crate::git::Comparison;
 use crate::project::Project;
-use crate::trace::{Link, Requirement, Requirements, can_be_traced, same_id};
+use crate::trace::{Graph, Link, Requirement, Requirements, can_be_traced, same_id};
 
-pub use report::{Evidence, Kind, RequirementChange, ReviewReport, State, Version};
+pub use report::{ChangedNeed, Evidence, Kind, RequirementChange, ReviewReport, State, Version};
 
 /// Compare the working tree with the merge base of `HEAD` and `base`.
 pub fn review(project: &Project, base: &str) -> Result<ReviewReport> {
     let comparison = Comparison::new(project, base)?;
     let after = Requirements::load(project)?;
-    changes(project, comparison, &after)
+    Ok(compare(project, comparison, &after)?.review)
+}
+
+/// The changes, and the links between the items of both sides.
+pub struct Compared {
+    pub review: ReviewReport,
+    /// That of the working tree, see [`Graph::with_base`].
+    pub graph: Graph,
 }
 
 /// Like [`review`], for a project whose requirements are loaded already.
-pub fn changes(
+pub fn compare(
     project: &Project,
     comparison: Comparison,
     after: &Requirements,
-) -> Result<ReviewReport> {
+) -> Result<Compared> {
     let tree = comparison.base_tree(project, can_be_traced)?;
     let before = Requirements::load(&tree.project)?;
     let mut changes = Vec::new();
@@ -36,7 +43,40 @@ pub fn changes(
         changes.extend(change(old, new, &comparison, after));
     }
     changes.sort_by(|a, b| a.place().cmp(&b.place()));
-    Ok(ReviewReport::new(comparison, changes))
+    let graph = after.graph.with_base(&before.graph);
+    for change in &mut changes {
+        let id = &change.current().id;
+        let key = id.split_once('#').map_or(id.as_str(), |(key, _)| key);
+        if let Some(index) = graph.position(key) {
+            change.dependents = graph.dependents(index);
+        }
+    }
+    Ok(Compared {
+        review: ReviewReport::new(comparison, changes),
+        graph,
+    })
+}
+
+// [impl:test-plan/fr-003#1]
+/// Changed files, apart from documents, that have no tag and had none that is
+/// gone.
+pub fn unlinked_files(review: &ReviewReport, requirements: &Requirements) -> Vec<String> {
+    let is_linked = |file: &String| {
+        let mut removed = review.changes.iter().flat_map(|c| &c.removed_evidence);
+        requirements.tags.iter().any(|tag| tag.file == *file)
+            || removed.any(|evidence| evidence.file == *file)
+    };
+    let files = review.comparison.changed_files.keys();
+    let files = files.filter(|file| !is_document(file) && !is_linked(file));
+    files.cloned().collect()
+}
+
+/// Documents are covered by the links of the requirements in them.
+pub fn is_document(file: &str) -> bool {
+    let directories = ["specs/", ".specify/", ".claude/"];
+    let name = file.to_ascii_lowercase();
+    directories.iter().any(|dir| file.starts_with(dir))
+        || [".md", ".markdown"].iter().any(|end| name.ends_with(end))
 }
 
 type Pair<'a> = (Option<&'a Requirement>, Option<&'a Requirement>);
@@ -153,7 +193,34 @@ fn change(
         after: new.map(Version::of),
         removed_needs: difference(&old_needs, &new_needs),
         added_needs: difference(&new_needs, &old_needs),
+        changed_needs: old
+            .zip(new)
+            .map_or(Vec::new(), |(old, new)| changed_needs(old, new)),
+        dependents: Vec::new(),
         evidence: found,
         removed_evidence: removed,
     })
+}
+
+/// Needs that ask for another revision, such as a pin that was raised. Those
+/// without a revision of their own follow the requirement.
+fn changed_needs(old: &Requirement, new: &Requirement) -> Vec<ChangedNeed> {
+    let revision = |id: &str| id.split_once('#').map(|(_, revision)| revision.to_string());
+    let follows = |need: &str, item: &Requirement| revision(need) == revision(&item.id);
+    let mut changed = Vec::new();
+    for before in old.needs.iter().filter(|need| !new.needs.contains(need)) {
+        let same = |after: &&String| {
+            let key = |need: &str| need.split_once('#').map(|(key, _)| key.to_string());
+            key(after) == key(before) && !old.needs.contains(after)
+        };
+        if let Some(after) = new.needs.iter().find(same)
+            && !(follows(before, old) && follows(after, new))
+        {
+            changed.push(ChangedNeed {
+                before: before.clone(),
+                after: after.clone(),
+            });
+        }
+    }
+    changed
 }

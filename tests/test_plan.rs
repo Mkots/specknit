@@ -93,7 +93,7 @@ mod the_workspace {
     }
 }
 
-// [test:test-plan/fr-002#1]
+// [test:test-plan/fr-002#2]
 #[test]
 fn packages_are_selected_with_their_reasons() {
     let plan = plan(&changed());
@@ -343,4 +343,25 @@ fn the_text_never_claims_more_than_a_part() {
         assert!(text.contains(part), "{part} missing\n{result}");
     }
     assert_eq!(git(&project, &["status", "--porcelain"]).stdout(), before);
+}
+
+#[test]
+fn a_requirement_that_relies_on_a_changed_one_selects_its_tests() {
+    let project = repository();
+    project.write(
+        "specs/002-mail/spec.md",
+        "`req:mail/fr-001#1`\n\nMail.\n\nNeeds: test, req:greeting/fr-002#*\n",
+    );
+    let test = project.read("e2e/tests/greeting.spec.ts");
+    let test = test.replace("test:greeting/fr-002-page#1", "test:mail/fr-001#1");
+    project.write("e2e/tests/greeting.spec.ts", test);
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    let spec = "specs/001-greeting/spec.md";
+    edit(&project, spec, "greet the world", "greet everyone");
+    let plan = plan(&project);
+    let e2e = plan["packages"].as_array().unwrap().iter();
+    let e2e = e2e.filter(|package| package["name"] == "@example/e2e");
+    let reasons: Vec<_> = e2e.map(|package| package["reasons"].to_string()).collect();
+    assert!(reasons[0].contains("req:mail/fr-001#1"), "{reasons:?}");
 }

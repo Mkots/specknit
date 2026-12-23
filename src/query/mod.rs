@@ -1,0 +1,121 @@
+//! `specknit query`: requirements by ID, feature or file, and what they are
+//! linked to. It only reads, and it gives no verdict.
+
+mod mermaid;
+mod report;
+
+use std::path::{Path, PathBuf};
+
+use crate::error::{Error, Result};
+use crate::project::Project;
+use crate::trace::{Direction, Requirements, can_be_traced};
+
+pub use mermaid::diagram;
+pub use report::{FileReport, QueryReport, Subject};
+
+/// What to look up.
+#[derive(Debug, Clone)]
+pub enum Target {
+    /// An ID or the name of a feature.
+    Name(String),
+    Feature(String),
+    File(PathBuf),
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Options {
+    pub upstream: bool,
+    pub downstream: bool,
+    /// How many dependencies to follow. Without it, all of them.
+    pub depth: Option<usize>,
+}
+
+pub fn query(
+    project: &Project,
+    cwd: &Path,
+    target: &Target,
+    options: Options,
+) -> Result<QueryReport> {
+    let requirements = Requirements::load(project)?;
+    let mut file = None;
+    let (subject, found) = match target {
+        Target::Name(name) => by_name(project, &requirements, name)?,
+        Target::Feature(feature) => {
+            let (group, found) = requirements.of_feature(project, feature)?;
+            (Subject::Feature(group), found)
+        }
+        Target::File(path) => {
+            let path = requirements.file(project, cwd, path)?;
+            let found = served_by(&requirements, &path);
+            file = Some(file_report(&requirements, &path));
+            (Subject::File(path), found)
+        }
+    };
+    let walk = |wanted: bool, direction| {
+        let graph = &requirements.graph;
+        wanted.then(|| graph.traverse(&found, direction, options.depth))
+    };
+    Ok(QueryReport {
+        subject,
+        file,
+        upstream: walk(options.upstream, Direction::Upstream),
+        downstream: walk(options.downstream, Direction::Downstream),
+        requirements: found
+            .iter()
+            .map(|&index| requirements.items[index].clone())
+            .collect(),
+    })
+}
+
+/// An ID, or else a feature. A name that is both is an error.
+fn by_name(
+    project: &Project,
+    requirements: &Requirements,
+    name: &str,
+) -> Result<(Subject, Vec<usize>)> {
+    let named = requirements.named(name);
+    // The last part of a path would do for a feature, but `billing/auth` is a
+    // misspelled ID and not the feature `auth`.
+    let may_be_feature = !name.contains(['/', ':', '#']) || project.root().join(name).is_dir();
+    let feature = may_be_feature.then(|| requirements.of_feature(project, name));
+    match (named, feature) {
+        (Ok(_), Some(Ok(_))) => Err(Error::usage(format!(
+            "\"{name}\" is an ID and a feature; name the ID with its kind, or use --feature"
+        ))),
+        (Err(_), Some(Ok((group, found)))) => Ok((Subject::Feature(group), found)),
+        (Ok(found), _) => {
+            let id = requirements.items[found[0]].key.clone();
+            Ok((Subject::Item(id), found))
+        }
+        (Err(error), _) => Err(error),
+    }
+}
+
+// [impl:query/fr-003#1]
+/// The items that a file defines or has a tag for, as indexes. A design item
+/// is left out: the requirement that it belongs to has the same tags.
+pub fn served_by(requirements: &Requirements, file: &str) -> Vec<usize> {
+    let items = requirements.items.iter().enumerate();
+    let items = items.filter(|(index, item)| {
+        item.file == file
+            || (!requirements.graph.is_design(*index)
+                && item.links.iter().any(|link| link.file == file))
+    });
+    items.map(|(index, _)| index).collect()
+}
+
+fn file_report(requirements: &Requirements, file: &str) -> FileReport {
+    let tags = requirements.tags.iter().filter(|tag| tag.file == file);
+    let is_linked = |tag: &&crate::trace::Link| {
+        let mut links = requirements.items.iter().flat_map(|item| &item.links);
+        links.any(|link| (&link.id, &link.file, link.line) == (&tag.id, &tag.file, tag.line))
+    };
+    let (linked, unlinked): (Vec<_>, Vec<_>) = tags.partition(is_linked);
+    FileReport {
+        file: file.to_string(),
+        traced: requirements.files.contains(file),
+        supported: can_be_traced(Path::new(file)),
+        tags: linked.len() + unlinked.len(),
+        unlinked_tags: unlinked.into_iter().cloned().collect(),
+    }
+}

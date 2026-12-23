@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="generator" content="specknit">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ title }}: {{ label }}</title>
+<title>{{ title }}{% block verdict %}: {{ label }}{% endblock %}</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -41,7 +41,7 @@ dd { margin: 0; font-size: 1.25rem; font-weight: 600; }
 </head>
 <body>
 <h1>{{ title }}</h1>
-<p class="outcome {{ outcome }}">{{ label }}</p>
+{% block outcome %}<p class="outcome {{ outcome }}">{{ label }}</p>{% endblock %}
 {% if error is not none -%}
 <p>{{ error }}</p>
 {% else -%}

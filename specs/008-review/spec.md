@@ -76,10 +76,11 @@ Needs: impl, test
 
 #### FR-003: Linked code and tests
 
-`req:review/fr-003#1`
+`req:review/fr-003#2`
 
 The evidence of a requirement MUST include the code and tests that it needs directly or through forwarding to design
-items, also if the revisions do not match.
+items, also if the revisions do not match. The code and tests of other requirements that it relies on are theirs and MUST
+NOT be included.
 
 Needs: impl, test
 
@@ -119,6 +120,16 @@ Needs: impl, test
 
 If the configuration enables CODEOWNERS, the review MUST name the owners of the changed requirements and of their
 evidence.
+
+Needs: impl, test
+
+#### FR-008: Links to other requirements
+
+`req:review/fr-008#1`
+
+For each change the review MUST name the requirements that rely on it directly, with their references and whether these
+still match. It MUST show a need that asks for another revision than before, unless it only follows the revision of the
+requirement.
 
 Needs: impl, test
 

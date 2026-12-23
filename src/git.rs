@@ -50,6 +50,13 @@ impl Comparison {
         })
     }
 
+    /// The first line of a report about it.
+    pub fn heading(&self) -> String {
+        let commit = self.merge_base.get(..12).unwrap_or(&self.merge_base);
+        let base = &self.base;
+        format!("Working tree compared with {commit}, the merge base with {base}")
+    }
+
     // [impl:review/fr-002#1]
     /// The files of the merge base in a temporary directory, as far as
     /// `wanted` accepts their names. Ignore files always come along, those

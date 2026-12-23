@@ -147,7 +147,7 @@ fn the_old_side_is_read_like_the_new_one() {
     assert_eq!(after.stdout(), status.stdout());
 }
 
-// [test:review/fr-003#1]
+// [test:review/fr-003#2]
 #[test]
 fn evidence_is_found_through_design_items() {
     let project = repository();
@@ -364,4 +364,52 @@ fn owners_are_named_if_the_project_wants_it() {
     assert_eq!(owners[SPEC]["entries"][0]["owners"], json!(["@product"]));
     let app = &owners["apps/web/src/index.ts"];
     assert_eq!(app["entries"][0]["owners"], json!(["@web"]));
+}
+
+// [test:review/fr-008#1]
+#[test]
+fn requirements_that_rely_on_a_changed_one_are_named() {
+    let project = repository();
+    project.write(
+        "specs/002-mail/spec.md",
+        "`req:mail/fr-001#1`\n\nMail.\n\nNeeds: req:greeting/fr-001#*, req:greeting/fr-002#1\n",
+    );
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    edit(&project, SPEC, DROPPED, PRESERVED);
+    let mail = "specs/002-mail/spec.md";
+    edit(&project, mail, "fr-002#1", "fr-002#2");
+    let report = review(&project);
+    let changes = report["changes"].as_array().unwrap();
+    assert_eq!(changes.len(), 2, "{report:#}");
+    let dependents = &changes[0]["dependents"];
+    assert_eq!(dependents[0]["from"], "req:mail/fr-001#1");
+    assert_eq!(dependents[0]["reference"], "req:greeting/fr-001#*");
+    assert_eq!(dependents[0]["resolution"], "matched");
+    // the code of the greeting is not that of the mail
+    assert_eq!(changes[1]["evidence"], json!([]));
+    assert_eq!(
+        changes[1]["changed_needs"],
+        json!([{"before": "req:greeting/fr-002#1", "after": "req:greeting/fr-002#2"}])
+    );
+    let result = project.run(&["review", "--base", "main"]);
+    for part in [
+        "← req:mail/fr-001#1 needs req:greeting/fr-001#*",
+        "changed need: req:greeting/fr-002#1 -> req:greeting/fr-002#2",
+    ] {
+        assert!(
+            result.stdout().contains(part),
+            "{part} is missing\n{result}"
+        );
+    }
+
+    // needs without a revision follow that of the requirement
+    edit(
+        &project,
+        SPEC,
+        "`req:greeting/fr-001#1`",
+        "`req:greeting/fr-001#2`",
+    );
+    let report = review(&project);
+    assert_eq!(report["changes"][0]["changed_needs"], json!([]));
 }

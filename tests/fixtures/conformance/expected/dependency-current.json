@@ -1,0 +1,426 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.15.1",
+  "ok": true,
+  "items": [
+    {
+      "id": "req:auth/fr-001#2",
+      "title": "FR-001: Session",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "specs/001-auth/spec.md",
+        "line": 5,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:auth/fr-001#2",
+          "resolvedTo": [
+            "impl:auth/fr-001#2"
+          ]
+        },
+        {
+          "ref": "test:auth/fr-001#2",
+          "resolvedTo": [
+            "test:auth/fr-001#2"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:permissions/fr-003#1",
+          "location": {
+            "file": "specs/002-permissions/spec.md",
+            "line": 5,
+            "character": 1
+          }
+        },
+        {
+          "id": "req:billing/fr-008#1",
+          "location": {
+            "file": "specs/003-billing/spec.md",
+            "line": 13,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "req:permissions/fr-003#1",
+      "title": "FR-003: Roles",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "specs/002-permissions/spec.md",
+        "line": 5,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:permissions/fr-003#1",
+          "resolvedTo": [
+            "impl:permissions/fr-003#1"
+          ]
+        },
+        {
+          "ref": "test:permissions/fr-003#1",
+          "resolvedTo": [
+            "test:permissions/fr-003#1"
+          ]
+        },
+        {
+          "ref": "req:auth/fr-001#*",
+          "resolvedTo": [
+            "req:auth/fr-001#2"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:billing/fr-007#1",
+          "location": {
+            "file": "specs/003-billing/spec.md",
+            "line": 5,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "req:billing/fr-007#1",
+      "title": "FR-007: Invoices",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "specs/003-billing/spec.md",
+        "line": 5,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:billing/fr-007#1",
+          "resolvedTo": [
+            "impl:billing/fr-007#1"
+          ]
+        },
+        {
+          "ref": "test:billing/fr-007#1",
+          "resolvedTo": [
+            "test:billing/fr-007#1"
+          ]
+        },
+        {
+          "ref": "req:permissions/fr-003#*",
+          "resolvedTo": [
+            "req:permissions/fr-003#1"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "req:billing/fr-008#1",
+      "title": "FR-008: Receipts",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "specs/003-billing/spec.md",
+        "line": 13,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:billing/fr-008#1",
+          "resolvedTo": [
+            "impl:billing/fr-008#1"
+          ]
+        },
+        {
+          "ref": "test:billing/fr-008#1",
+          "resolvedTo": [
+            "test:billing/fr-008#1"
+          ]
+        },
+        {
+          "ref": "req:auth/fr-001#2",
+          "resolvedTo": [
+            "req:auth/fr-001#2"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "impl:auth/fr-001#2",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "src/auth.rs",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:auth/fr-001#2",
+          "location": {
+            "file": "specs/001-auth/spec.md",
+            "line": 5,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "impl:billing/fr-007#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "src/billing.rs",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:billing/fr-007#1",
+          "location": {
+            "file": "specs/003-billing/spec.md",
+            "line": 5,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "impl:billing/fr-008#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "src/billing.rs",
+        "line": 2,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:billing/fr-008#1",
+          "location": {
+            "file": "specs/003-billing/spec.md",
+            "line": 13,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "impl:permissions/fr-003#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "src/permissions.rs",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:permissions/fr-003#1",
+          "location": {
+            "file": "specs/002-permissions/spec.md",
+            "line": 5,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "test:auth/fr-001#2",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "tests/auth.rs",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:auth/fr-001#2",
+          "location": {
+            "file": "specs/001-auth/spec.md",
+            "line": 5,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "test:billing/fr-007#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "tests/billing.rs",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:billing/fr-007#1",
+          "location": {
+            "file": "specs/003-billing/spec.md",
+            "line": 5,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "test:billing/fr-008#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "tests/billing.rs",
+        "line": 2,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:billing/fr-008#1",
+          "location": {
+            "file": "specs/003-billing/spec.md",
+            "line": 13,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "test:permissions/fr-003#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "tests/permissions.rs",
+        "line": 1,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:permissions/fr-003#1",
+          "location": {
+            "file": "specs/002-permissions/spec.md",
+            "line": 5,
+            "character": 1
+          }
+        }
+      ]
+    }
+  ],
+  "forwards": [],
+  "problems": [],
+  "summary": {
+    "items": 12,
+    "specItems": 4,
+    "codeItems": 8,
+    "okItems": 12,
+    "defectiveItems": 0,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

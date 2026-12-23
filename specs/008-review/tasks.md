@@ -9,7 +9,7 @@
 ## Phase 1: Foundational
 
 - [x] T001 Compare with a merge base in src/git.rs (`req:review/fr-001#1`, `req:review/fr-002#1`)
-- [x] T002 Look up requirements with their evidence in src/trace/requirements.rs (`req:review/fr-003#1`)
+- [x] T002 Look up requirements with their evidence in src/trace/requirements.rs (`req:review/fr-003#2`)
 
 ## Phase 2: User Story 1 - Notice a changed requirement (P1)
 
@@ -19,7 +19,7 @@
 
 ## Phase 3: User Story 2 - Notice lost evidence (P1)
 
-- [x] T006 [US2] Test needs and evidence in tests/review.rs (`req:review/fr-003#1`, `req:review/fr-005#1`)
+- [x] T006 [US2] Test needs and evidence in tests/review.rs (`req:review/fr-003#2`, `req:review/fr-005#1`)
 - [x] T007 [US2] Compare the evidence in src/review/mod.rs (`req:review/fr-005#1`)
 
 ## Phase 4: Polish

@@ -2,9 +2,10 @@
 
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{ArgGroup, Args, Parser, Subcommand};
 
 use crate::config::Profile;
+use crate::query::Target;
 use crate::verify::execution::Percent;
 
 #[derive(Debug, Parser)]
@@ -54,8 +55,104 @@ pub enum Command {
     /// Plan a focused test run for the changes since a Git revision, and show
     /// what is left to check. Runs no tests
     Tests(BaseArgs),
+    /// Look up requirements by ID, feature or file, with their code, tests and
+    /// links to other requirements
+    Query(QueryArgs),
+    /// Show what a change of a requirement or a file can affect. Advice, no
+    /// verdict
+    Impact(ImpactArgs),
+    /// Show one row for each requirement, with its design, code, tests and
+    /// their results
+    Matrix(MatrixArgs),
     /// Show the outcomes in a feature's scenarios.md with their evidence
     Scenarios(ScenariosArgs),
+}
+
+#[derive(Debug, Args)]
+#[command(group = ArgGroup::new("target").required(true))]
+#[command(group = ArgGroup::new("direction").multiple(true))]
+pub struct QueryArgs {
+    /// ID, such as auth/fr-001 or dsn:auth/fr-001, or the name of a feature
+    #[arg(value_name = "ID|FEATURE", group = "target")]
+    pub name: Option<String>,
+    /// Feature to show (group, directory name or path)
+    #[arg(long, value_name = "FEATURE", group = "target")]
+    pub feature: Option<String>,
+    /// Show the requirements that a file is for
+    #[arg(long, value_name = "FILE", group = "target")]
+    pub file: Option<PathBuf>,
+    /// Follow the references to what the requirements rely on
+    #[arg(long, group = "direction")]
+    pub upstream: bool,
+    /// Follow the references back to what relies on the requirements
+    #[arg(long, group = "direction")]
+    pub downstream: bool,
+    /// How many dependencies to follow [default: all]
+    #[arg(long, value_name = "N", requires = "direction", value_parser = depth)]
+    pub depth: Option<usize>,
+    /// Print the result of --upstream or --downstream as a Mermaid flowchart
+    #[arg(long, requires = "direction", conflicts_with = "json")]
+    pub mermaid: bool,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+impl QueryArgs {
+    /// clap makes sure that there is exactly one.
+    pub fn target(&self) -> Target {
+        if let Some(name) = &self.name {
+            Target::Name(name.clone())
+        } else if let Some(feature) = &self.feature {
+            Target::Feature(feature.clone())
+        } else {
+            Target::File(self.file.clone().unwrap_or_default())
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+#[command(group = ArgGroup::new("change").required(true))]
+pub struct ImpactArgs {
+    /// Requirement that is going to change, such as auth/fr-001; can be
+    /// repeated
+    #[arg(long = "requirement", value_name = "ID", group = "change")]
+    pub requirements: Vec<String>,
+    /// File that is going to change; can be repeated
+    #[arg(long = "file", value_name = "FILE", group = "change")]
+    pub files: Vec<PathBuf>,
+    /// Everything that changed in the working tree, uncommitted and untracked
+    /// files included, since the merge base of HEAD and this revision
+    #[arg(long, value_name = "REVISION", group = "change")]
+    pub base: Option<String>,
+    /// How many dependencies to follow [default: all]
+    #[arg(long, value_name = "N", value_parser = depth)]
+    pub depth: Option<usize>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct MatrixArgs {
+    /// Show one feature only (group, directory name or path)
+    #[arg(long, value_name = "FEATURE")]
+    pub feature: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+    /// Also write the matrix as a standalone HTML file
+    #[arg(long, value_name = "FILE")]
+    pub html_report: Option<PathBuf>,
+}
+
+/// At least one step.
+fn depth(text: &str) -> Result<usize, String> {
+    match text.parse() {
+        Ok(0) => Err("the smallest depth is 1".to_string()),
+        Ok(depth) => Ok(depth),
+        Err(error) => Err(format!("{error}")),
+    }
 }
 
 #[derive(Debug, Args)]

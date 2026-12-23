@@ -8,7 +8,7 @@ use crate::codeowners::{self, Codeowners, Ownership};
 use crate::git::Comparison;
 use crate::output::Report;
 use crate::project::Project;
-use crate::trace::{Requirement, is_test};
+use crate::trace::{Edge, Requirement, is_test};
 
 /// The outcome is always clean: a change is something to look at, no defect.
 #[derive(Debug, Serialize)]
@@ -40,6 +40,26 @@ pub enum Kind {
     Evidence,
 }
 
+impl Kind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Added => "added",
+            Self::Removed => "removed",
+            Self::Revised => "revised",
+            Self::Edited => "edited at the same revision",
+            Self::Needs => "other needs at the same revision",
+            Self::Evidence => "unchanged, but evidence was removed",
+        }
+    }
+}
+
+/// A need that asks for another revision than before.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ChangedNeed {
+    pub before: String,
+    pub after: String,
+}
+
 #[derive(Debug, Serialize)]
 pub struct RequirementChange {
     pub kind: Kind,
@@ -48,8 +68,12 @@ pub struct RequirementChange {
     /// Without revisions. Empty for an added or removed requirement.
     pub removed_needs: Vec<String>,
     pub added_needs: Vec<String>,
+    /// Those that follow the revision of the requirement are left out.
+    pub changed_needs: Vec<ChangedNeed>,
     pub evidence: Vec<Evidence>,
     pub removed_evidence: Vec<Evidence>,
+    /// The references of other requirements to this one.
+    pub dependents: Vec<Edge>,
 }
 
 /// A requirement on one side of the comparison.
@@ -116,17 +140,6 @@ impl RequirementChange {
         (&version.file, version.line)
     }
 
-    fn heading(&self) -> &'static str {
-        match self.kind {
-            Kind::Added => "added",
-            Kind::Removed => "removed",
-            Kind::Revised => "revised",
-            Kind::Edited => "edited at the same revision",
-            Kind::Needs => "other needs at the same revision",
-            Kind::Evidence => "unchanged, but evidence was removed",
-        }
-    }
-
     fn advice(&self) -> &'static str {
         match self.kind {
             Kind::Added => "Check that the code and tests do what it says.",
@@ -151,7 +164,7 @@ impl RequirementChange {
             (Some(old), Some(new)) if old.id != new.id => format!("{} -> {}", old.id, new.id),
             _ => current.id.clone(),
         };
-        lines.push(format!("{id}{title}: {}", self.heading()));
+        lines.push(format!("{id}{title}: {}", self.kind.label()));
         match (&self.before, &self.after) {
             (Some(old), Some(new)) if old.file != new.file => {
                 lines.push(format!("    at {}, before {}", new.place(), old.place()));
@@ -191,8 +204,15 @@ impl RequirementChange {
                 }
             }
         }
+        for ChangedNeed { before, after } in &self.changed_needs {
+            lines.push(format!("    changed need: {before} -> {after}"));
+        }
         for evidence in self.evidence.iter().chain(&self.removed_evidence) {
             lines.push(format!("    • {}", evidence.text()));
+        }
+        // [impl:review/fr-008#1]
+        for edge in &self.dependents {
+            lines.push(format!("    ← {}", edge.text()));
         }
         lines.push(format!("    {}", self.advice()));
     }
@@ -255,14 +275,7 @@ impl ReviewReport {
 
 impl Report for ReviewReport {
     fn text(&self) -> String {
-        let Comparison {
-            base, merge_base, ..
-        } = &self.comparison;
-        let commit = merge_base.get(..12).unwrap_or(merge_base);
-        let mut lines = vec![
-            format!("Working tree compared with {commit}, the merge base with {base}"),
-            String::new(),
-        ];
+        let mut lines = vec![self.comparison.heading(), String::new()];
         for change in &self.changes {
             change.text(&mut lines);
             lines.push(String::new());

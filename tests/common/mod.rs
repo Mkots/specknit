@@ -31,6 +31,26 @@ impl Sandbox {
         sandbox
     }
 
+    /// A copy of a directory of this repository, whose ignore rules do not
+    /// apply to it.
+    pub fn copy_of(directory: impl AsRef<Path>) -> Self {
+        let sandbox = Self::new();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join(directory);
+        let mut directories = vec![source.clone()];
+        while let Some(directory) = directories.pop() {
+            for entry in std::fs::read_dir(&directory).expect("the directory exists") {
+                let path = entry.expect("the directory is readable").path();
+                if path.is_dir() {
+                    directories.push(path);
+                    continue;
+                }
+                let name = path.strip_prefix(&source).expect("it is in the directory");
+                sandbox.write(name, std::fs::read(&path).expect("the file is readable"));
+            }
+        }
+        sandbox
+    }
+
     pub fn path(&self) -> &Path {
         self.dir.path()
     }
@@ -190,6 +210,28 @@ impl fmt::Display for CliResult {
             String::from_utf8_lossy(&self.output.stderr),
         )
     }
+}
+
+/// Billing relies on permissions and these on authentication, in one of the
+/// `dependency-` cases that are compared with flashtrace.
+pub fn dependency_case(name: &str) -> Sandbox {
+    Sandbox::copy_of(format!(
+        "tests/fixtures/conformance/cases/dependency-{name}"
+    ))
+}
+
+/// One field of each entry of a list.
+#[track_caller]
+pub fn field<'a>(list: &'a Value, name: &str) -> Vec<&'a str> {
+    let entries = list.as_array().expect("it is a list").iter();
+    entries
+        .map(|entry| entry[name].as_str().expect("it is a text"))
+        .collect()
+}
+
+/// A tag in code, which written out would be an item of this repository.
+pub fn tag(id: &str) -> String {
+    format!("// [{id}]\n")
 }
 
 /// The IDs of every item flashtrace finds in Markdown files below `dir`.
