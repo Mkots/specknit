@@ -1,0 +1,112 @@
+//! `specknit trace`: flashtrace over the whole project.
+//!
+//! The only module that traces with the `flashtrace` crate. Without `--feature`
+//! the output is what the flashtrace binary prints for the same tree, byte for
+//! byte. With it, the whole project is still analyzed and the finished report
+//! is narrowed. Narrowing the input instead, as `flashtrace --tags` does,
+//! would turn other features' code into `unwanted` items.
+//!
+//! [`trace`] computes the result, and [`Trace`] prints it or turns it into a
+//! report. [`evidence`] is what other commands need from the trace.
+
+mod analysis;
+mod evidence;
+mod report;
+mod scope;
+mod view;
+
+use std::path::{Path, PathBuf};
+
+use flashtrace::report::report;
+use flashtrace::report_json::report_json;
+
+use crate::codeowners::Codeowners;
+use crate::error::Result;
+use crate::output::{print_line, to_json};
+use crate::project::Project;
+use analysis::Analysis;
+use scope::Scope;
+use view::FeatureView;
+
+pub use analysis::{FLASHTRACE_VERSION, files};
+pub use evidence::{Evidence, TestTag, evidence};
+pub use report::TraceReport;
+
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    /// Group, directory name or path of the only feature to show.
+    pub feature: Option<String>,
+    pub verbose: bool,
+    pub json: bool,
+}
+
+/// Trace the project, print the report and return it.
+pub fn run(
+    project: &Project,
+    cwd: &Path,
+    options: &Options,
+    owners: Option<&Codeowners>,
+) -> Result<TraceReport> {
+    let trace = trace(project, cwd, options.feature.as_deref())?;
+    trace.print(options.verbose, options.json);
+    Ok(trace.into_report(owners))
+}
+
+/// The finished analysis of a project, not shown yet.
+pub struct Trace {
+    analysis: Analysis,
+    /// Set when the trace is limited to one feature.
+    view: Option<FeatureView>,
+    cwd: PathBuf,
+}
+
+// [impl:core/fr-001#1]
+/// Trace the project. Reported paths are relative to `cwd`, as flashtrace does
+/// it. With `feature`, the result is limited to that one.
+pub fn trace(project: &Project, cwd: &Path, feature: Option<&str>) -> Result<Trace> {
+    let analysis = analysis::run(project)?;
+    let view = match feature {
+        Some(feature) => {
+            let document = analysis.document(cwd);
+            let scope = Scope::resolve(project, cwd, feature, &document)?;
+            Some(FeatureView::new(document, scope))
+        }
+        None => None,
+    };
+    Ok(Trace {
+        analysis,
+        view,
+        cwd: cwd.to_path_buf(),
+    })
+}
+
+impl Trace {
+    /// Print to stdout. For the whole project, flashtrace does it.
+    pub fn print(&self, verbose: bool, json: bool) {
+        let Analysis {
+            items,
+            forwards,
+            problems,
+            ..
+        } = &self.analysis;
+        match &self.view {
+            Some(view) if json => print_line(&to_json(view)),
+            Some(view) => print_line(&view.text(verbose)),
+            None if json => {
+                report_json(items, forwards, problems, &self.cwd, FLASHTRACE_VERSION);
+            }
+            None => {
+                report(items, problems, &self.cwd, verbose);
+            }
+        }
+    }
+
+    /// The same result for the other destinations.
+    pub fn into_report(self, owners: Option<&Codeowners>) -> TraceReport {
+        let (document, view) = match self.view {
+            Some(view) => (view.document, Some(view.view)),
+            None => (self.analysis.document(&self.cwd), None),
+        };
+        TraceReport::new(document, view, &self.cwd, owners)
+    }
+}

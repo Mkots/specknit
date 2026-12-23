@@ -1,8 +1,12 @@
 //! Locating the project and its fixed paths, which are Spec Kit's.
 
-use std::path::{Path, PathBuf};
+pub mod features;
+
+use std::path::{Component, Path, PathBuf};
 
 use crate::error::{Error, Result};
+
+use features::FeatureGroup;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Project {
@@ -84,22 +88,24 @@ impl Project {
         self.root.join("specs")
     }
 
-    /// Feature directories (`specs/<dir>/`) sorted by name; empty when there
-    /// is no `specs/`.
-    pub fn feature_dirs(&self) -> Result<Vec<PathBuf>> {
+    /// The features in `specs/`, sorted by name.
+    pub fn features(&self) -> Result<Vec<FeatureGroup>> {
         let specs = self.specs_dir();
-        if !specs.is_dir() {
-            return Ok(Vec::new());
-        }
-        let mut dirs = Vec::new();
-        for entry in std::fs::read_dir(&specs).map_err(Error::io("read", &specs))? {
-            let path = entry.map_err(Error::io("read", &specs))?.path();
-            if path.is_dir() {
-                dirs.push(path);
-            }
-        }
-        dirs.sort();
-        Ok(dirs)
+        features::feature_groups(&specs).map_err(Error::io("read", &specs))
+    }
+
+    /// `path` relative to the root, with `/` separators. A path outside of
+    /// the project stays as it is.
+    pub fn relative(&self, path: &Path) -> String {
+        let parts: Vec<_> = match path.strip_prefix(&self.root) {
+            Ok(inside) => inside
+                .components()
+                .filter(|part| matches!(part, Component::Normal(_)))
+                .map(|part| part.as_os_str().to_string_lossy())
+                .collect(),
+            Err(_) => return path.to_string_lossy().replace('\\', "/"),
+        };
+        parts.join("/")
     }
 }
 
@@ -114,21 +120,5 @@ mod tests {
         std::fs::create_dir_all(&nested).unwrap();
         std::fs::create_dir(dir.path().join(".specify")).unwrap();
         assert_eq!(Project::find(&nested), Some(Project::at(dir.path())));
-    }
-
-    #[test]
-    fn lists_feature_directories_in_order() {
-        let dir = tempfile::tempdir().unwrap();
-        let project = Project::at(dir.path());
-        assert!(project.feature_dirs().unwrap().is_empty());
-        for name in ["002-b", "001-a"] {
-            std::fs::create_dir_all(project.specs_dir().join(name)).unwrap();
-        }
-        std::fs::write(project.specs_dir().join("notes.md"), "").unwrap();
-        let specs = project.specs_dir();
-        assert_eq!(
-            project.feature_dirs().unwrap(),
-            [specs.join("001-a"), specs.join("002-b")]
-        );
     }
 }

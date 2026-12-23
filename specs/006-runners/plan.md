@@ -81,7 +81,7 @@ src/
     ├── junit.rs         # the JUnit format
     ├── vitest.rs        # Vitest's JSON
     ├── playwright.rs    # Playwright's JSON
-    └── js_tests.rs      # from a tag to JavaScript and TypeScript tests
+    └── js_tests/        # from a tag to JavaScript and TypeScript tests
 
 tests/
 ├── runners.rs

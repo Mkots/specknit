@@ -56,7 +56,7 @@ The integration tests copy the example and run specknit in it, so the example ca
 
 ```text
 src/check.rs                 # generated files
-src/trace.rs                 # list of traced files
+src/trace/                   # list of traced files
 examples/turborepo/          # the example
 tests/monorepo.rs
 .github/workflows/ci.yml     # job "monorepo example"

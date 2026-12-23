@@ -29,6 +29,39 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 
 `cargo run -- verify` needs results that are newer than the sources, so run the tests again after each change.
 
+## Find your way around the code
+
+A command goes through the same steps: `cli` parses the arguments, finds the `project` and loads the `config`. The
+command computes a report. `output` prints it, and `publish` writes it to the other destinations. The `mod.rs` of a
+directory is the entry point, and its submodules are private unless another module needs them.
+
+| Module in `src/` | Responsibility |
+|---|---|
+| `cli/` | arguments (`args`), options that override settings (`overrides`), dispatch and exit codes |
+| `project/` | root of the project and the repository, fixed paths, the features in `specs/` |
+| `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
+| `scaffold/` | `specknit init`, the manifest and what may be updated, the bundled templates and skills |
+| `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
+| `ident.rs` | the grammar of IDs and group names |
+| `check.rs` | `specknit check`, which asks the other modules |
+| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`) and for the project (`groups`), findings (`report`) |
+| `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), findings (`report`) |
+| `verify/` | test reports (`source`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`) |
+| `runners/` | the adapters of test runners, see below |
+| `codeowners/` | lookup of owners, with one module for each dialect |
+| `output.rs` | text and JSON on stdout |
+| `publish/` | HTML files (`html`), GitHub Actions (`github`), safe Markdown (`markdown`) |
+| `artifacts.rs` | recognizing files that specknit generated |
+| `files.rs`, `error.rs` | safe file operations; errors, outcomes and exit codes |
+
+Where a change goes:
+
+- **A lint rule**: a variant of `Rule` in `lint/report.rs`, and the check in `lint/rules.rs`, or in `lint/groups.rs` if it
+  compares features. A new pattern for a line belongs in `lint/syntax.rs`.
+- **A test runner**: an adapter in `runners/`, as described in the next section.
+- **A report destination**: a module in `publish/`, a field of `Destinations`, a call in `publish()`, and the option in
+  `cli/args.rs`. The commands do not change: they describe their findings with `Publish`.
+
 ## Add a test runner
 
 `specknit verify` knows test runners through adapters in `src/runners/`. The verdict, the age check, the command line and
@@ -41,9 +74,9 @@ the reports are shared and need no change. A new runner takes:
    - `Runner::read` turns a report into a `TestRun`: when the run started, and one case for each execution of a test. It
      refuses a report without a start, and one with a status it does not know. It never decides whether a requirement is
      verified.
-   - Reuse `js_tests.rs` for JavaScript and TypeScript, and `junit.rs` for JUnit XML.
+   - Reuse `js_tests/` for JavaScript and TypeScript, and `junit.rs` for JUnit XML.
 2. **An entry** in `RUNNERS` in the same file. `--runner` and `specknit.toml` accept its name from then on. Add it to the
-   help text in `src/cli.rs` and to the table in the README.
+   help text in `src/cli/args.rs` and to the table in the README.
 3. **Tests**: describe the runner with an `Example` from `tests/common/adapter.rs` and call `check`, as in
    `tests/runners.rs`. Add reports of real runs to `tests/fixtures/runners/`.
 

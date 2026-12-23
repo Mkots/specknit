@@ -1,0 +1,108 @@
+//! `specknit.toml`: settings that a project commits, with a profile for local
+//! work and one for CI.
+//!
+//! This is the only module that knows the file. Everything else gets a
+//! [`Config`], in which each setting has its effective value.
+
+mod file;
+mod resolve;
+
+use clap::ValueEnum;
+use serde::Serialize;
+
+pub use crate::codeowners::Settings as Codeowners;
+use crate::error::{Error, Result};
+use crate::files;
+use crate::lint::Severity;
+use crate::project::Project;
+use crate::runners::Registry;
+use file::ConfigFile;
+
+/// The settings of one profile, after inheritance and defaults.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Config {
+    /// The file that was read, if the project has one.
+    pub path: Option<String>,
+    pub profile: Profile,
+    pub lint: Lint,
+    pub reports: Reports,
+    pub verify: Verify,
+}
+
+// [impl:config/fr-002#1]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum Profile {
+    #[default]
+    Local,
+    Ci,
+}
+
+impl Profile {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::Ci => "ci",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Lint {
+    /// The lowest severity that makes the lint fail.
+    pub fail_on: Severity,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Reports {
+    pub github_actions: GithubActions,
+    pub codeowners: Codeowners,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GithubActions {
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Verify {
+    /// Empty if nothing is configured, which means the default of the
+    /// default runner.
+    pub reports: Vec<TestReport>,
+}
+
+/// Results of a test run. The paths are relative to the root of the project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TestReport {
+    pub runner: String,
+    pub results: Option<String>,
+    pub root: Option<String>,
+}
+
+impl Config {
+    /// Read the project's file and resolve it for `profile`. Without a file,
+    /// every setting has its default.
+    pub fn load(project: &Project, profile: Profile, runners: &Registry) -> Result<Self> {
+        let path = project.config_file();
+        let text = files::read_text_optional(&path)?;
+        let file = match &text {
+            Some(text) => file::parse(&path, text, runners)?,
+            None => ConfigFile::default(),
+        };
+        let path = text.map(|_| path.display().to_string());
+        // a mistake in the other profile counts as well
+        for profile in [Profile::Local, Profile::Ci] {
+            let config = Self::resolve(path.clone(), &file, profile);
+            let codeowners = &config.reports.codeowners;
+            if codeowners.enabled && codeowners.format.is_none() {
+                return Err(Error::usage(format!(
+                    "{}: reports.codeowners is enabled for the profile {} without a format, \
+                     expected `format = \"github\"` or `format = \"gitlab\"`",
+                    path.unwrap_or_default(),
+                    profile.as_str()
+                )));
+            }
+        }
+        Ok(Self::resolve(path, &file, profile))
+    }
+}

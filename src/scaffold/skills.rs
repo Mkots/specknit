@@ -26,7 +26,7 @@ macro_rules! claude_skills {
     ($($name:literal),+ $(,)?) => {
         &[$(SkillFile {
             path: concat!(".claude/skills/specknit-", $name, "/SKILL.md"),
-            content: include_str!(concat!("../assets/skills/specknit-", $name, "/SKILL.md")),
+            content: include_str!(concat!("../../assets/skills/specknit-", $name, "/SKILL.md")),
         }),+]
     };
 }

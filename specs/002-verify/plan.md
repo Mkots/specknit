@@ -75,7 +75,7 @@ tests/verify.rs
 .config/nextest.toml
 ```
 
-**Structure Decision**: Only `src/trace.rs` touches flashtrace, as the constitution demands.
+**Structure Decision**: Only `src/trace/` touches flashtrace, as the constitution demands.
 
 ## Complexity Tracking
 

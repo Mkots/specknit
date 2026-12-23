@@ -74,7 +74,7 @@ assets/reports/     # base.html and one template per command
 tests/reports.rs
 ```
 
-**Structure Decision**: The modules of the commands know what is worth showing, `src/publish.rs` knows how and where.
+**Structure Decision**: The modules of the commands know what is worth showing, `src/publish/` knows how and where.
 
 ## Complexity Tracking
 

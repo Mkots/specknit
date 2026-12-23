@@ -71,7 +71,7 @@ specknit.toml       # specknit's own policy
 tests/config.rs
 ```
 
-**Structure Decision**: `src/config.rs` is the only module that knows the file. The others get resolved values.
+**Structure Decision**: `src/config/` is the only module that knows the file. The others get resolved values.
 
 ## Complexity Tracking
 

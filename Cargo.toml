@@ -18,7 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
-# Pinned exactly: pre-1.0, no stability promise. Only src/trace.rs and src/lint.rs may use it.
+# Pinned exactly: pre-1.0, no stability promise. Only src/trace/ and src/lint/ may use it.
 flashtrace = "=0.15.1"
 jiff = "1.1.1"
 minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "multi_template", "serde"] }

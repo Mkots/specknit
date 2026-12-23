@@ -1,0 +1,145 @@
+//! `specknit.toml` as written: its tables, and what is refused in them.
+//!
+//! How the tables combine is up to [`super::resolve`].
+
+use std::ops::Range;
+use std::path::{Component, Path};
+
+use serde::Deserialize;
+use toml::Spanned;
+
+use crate::codeowners::Format;
+use crate::error::{Error, Result};
+use crate::lint::Severity;
+use crate::runners::{self, Registry};
+
+/// The whole file. The other tables are shared by the profiles. They
+/// repeat the fields of [`Layer`], because serde cannot combine `flatten`
+/// with `deny_unknown_fields`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ConfigFile {
+    pub lint: LintLayer,
+    pub reports: ReportsLayer,
+    pub verify: VerifyLayer,
+    pub profiles: Profiles,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Profiles {
+    pub local: Layer,
+    pub ci: Layer,
+}
+
+/// Settings as written. What is left out comes from the next layer.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Layer {
+    pub lint: LintLayer,
+    pub reports: ReportsLayer,
+    pub verify: VerifyLayer,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LintLayer {
+    pub fail_on: Option<Severity>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReportsLayer {
+    pub github_actions: GithubActionsLayer,
+    pub codeowners: CodeownersLayer,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GithubActionsLayer {
+    pub enabled: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CodeownersLayer {
+    pub enabled: Option<bool>,
+    pub format: Option<Format>,
+    pub path: Option<RepositoryPath>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct VerifyLayer {
+    pub reports: Option<Vec<TestReportLayer>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestReportLayer {
+    pub runner: Spanned<String>,
+    pub results: Option<ProjectPath>,
+    pub root: Option<ProjectPath>,
+}
+
+/// A path that stays inside the project.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub struct ProjectPath(pub String);
+
+impl TryFrom<String> for ProjectPath {
+    type Error = String;
+
+    fn try_from(path: String) -> std::result::Result<Self, String> {
+        inside("project", path).map(Self)
+    }
+}
+
+/// A path that stays inside the repository.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub struct RepositoryPath(pub String);
+
+impl TryFrom<String> for RepositoryPath {
+    type Error = String;
+
+    fn try_from(path: String) -> std::result::Result<Self, String> {
+        inside("repository", path).map(Self)
+    }
+}
+
+pub fn inside(place: &str, path: String) -> std::result::Result<String, String> {
+    let inside = |part| matches!(part, Component::Normal(_) | Component::CurDir);
+    if path.is_empty() || !Path::new(&path).components().all(inside) {
+        return Err(format!(
+            "invalid path `{path}`, expected a path inside the {place}, relative to its root"
+        ));
+    }
+    Ok(path)
+}
+
+// [impl:config/fr-006#1]
+pub fn parse(path: &Path, text: &str, runners: &Registry) -> Result<ConfigFile> {
+    let refused = |span: Option<Range<usize>>, message: &str| {
+        let place = span.map_or(String::new(), |span| {
+            let before = &text[..span.start];
+            let line = before.matches('\n').count() + 1;
+            let column = before.chars().rev().take_while(|c| *c != '\n').count() + 1;
+            format!(":{line}:{column}")
+        });
+        Error::usage(format!("{}{place}: {message}", path.display()))
+    };
+    let file: ConfigFile = toml::from_str(text)
+        .map_err(|error| refused(error.span(), &error.message().replace('\n', ", ")))?;
+    let profiles = &file.profiles;
+    for layer in [&file.verify, &profiles.local.verify, &profiles.ci.verify] {
+        for report in layer.reports.iter().flatten() {
+            let name = report.runner.get_ref();
+            if runners::find(runners, name).is_none() {
+                let message = runners::unknown(runners, name);
+                return Err(refused(Some(report.runner.span()), &message));
+            }
+        }
+    }
+    Ok(file)
+}
