@@ -34,14 +34,27 @@ impl Project {
     }
 
     // [impl:core/fr-002#1]
-    /// Like [`Project::find`], falling back to `start` itself, for commands
-    /// that also work on a tree `specknit init` never touched.
+    // [impl:config/fr-001#1]
+    /// Like [`Project::find`], for commands that also work on a tree
+    /// `specknit init` never touched. There, the nearest `specknit.toml`
+    /// marks the root, and without one it is `start` itself.
     pub fn find_or_at(start: &Path) -> Self {
-        Project::find(start).unwrap_or_else(|| Project::at(start))
+        Project::find(start).unwrap_or_else(|| {
+            start
+                .ancestors()
+                .map(Project::at)
+                .find(|project| project.config_file().exists())
+                .unwrap_or_else(|| Project::at(start))
+        })
     }
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// `specknit.toml`: the settings, see [`crate::config`].
+    pub fn config_file(&self) -> PathBuf {
+        self.root.join("specknit.toml")
     }
 
     /// `.specify/`

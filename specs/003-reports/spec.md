@@ -127,10 +127,11 @@ Needs: impl, test
 
 #### FR-007: Nothing changes without the options
 
-`req:reports/fr-007#1`
+`req:reports/fr-007#2`
 
-`--github-actions` and `--html-report` MUST NOT change what a command prints on the output stream. Without
-`--github-actions` the destinations are not touched, and with it a destination whose variable is not set is skipped.
+`--github-actions` and `--html-report` MUST NOT change what a command prints on the output stream. The
+destinations of GitHub Actions are not touched unless `--github-actions` or the project's configuration
+(`req:config/fr-005#1`) asks for it, and then a destination whose variable is not set is skipped.
 
 Needs: impl, test
 
@@ -174,6 +175,7 @@ Needs: impl, test
 
 ## Assumptions
 
+- Where a requirement says "with `--github-actions`", the setting of the configuration has the same effect.
 - Wrong arguments are rejected before a command starts, so they leave no summary and no outputs.
 - `--html-report` replaces an existing file, because the user named it.
 - Outputs beyond `ok` and `outcome` can follow when a workflow needs them. Until then, `--json` has the data.

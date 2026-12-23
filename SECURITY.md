@@ -20,6 +20,7 @@ credentials.
 |---|---|
 | Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by the commands that write into it |
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
+| `specknit.toml` | Sets the policy of `lint` and can turn on the report to GitHub Actions, but names no paths. Whoever changes it can weaken the CI profile, so review it like a workflow |
 | Paths on the command line, `GITHUB_STEP_SUMMARY`, `GITHUB_OUTPUT` | Trusted. They may lead anywhere |
 | Test results given to `specknit verify` | Trusted. See below |
 | The Cargo project and toolchain given to `specknit verify` | Trusted, as for every `cargo` command |
@@ -45,7 +46,7 @@ choose its toolchain with `rust-toolchain.toml`, so run `verify` only in project
 | `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup` | `plan.md` or `tasks.md` of the active feature, if it is missing |
-| `lint`, `trace`, `verify` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions` appends to the two files that GitHub Actions names |
+| `lint`, `trace`, `verify` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
 | `check`, `feature status` | Nothing |
 
 The first three rows are written through a temporary file in the same directory. A command that is killed can leave one

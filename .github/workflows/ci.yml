@@ -46,9 +46,9 @@ jobs:
           FLASHTRACE_BIN: flashtrace
       # specknit is specified with specknit: specs/
       - run: cargo install --path . --locked --debug
-      - run: specknit lint --github-actions
-      - run: specknit trace --github-actions
-      - run: specknit verify --github-actions
+      - run: specknit --profile ci lint
+      - run: specknit --profile ci trace
+      - run: specknit --profile ci verify
       - run: flashtrace
       - name: Installed templates and skills match assets/
         run: |
