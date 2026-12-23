@@ -37,7 +37,10 @@ fn walk(dir: &Path, prefix: &str, policy: &Policy, scan: &mut Scan) -> Result<()
         };
         let kind = entry.file_type().map_err(Error::io("read", &file))?;
         if kind.is_symlink() {
-            if policy.protects(&path) {
+            let document = path.strip_suffix(SUFFIX);
+            if document.is_some_and(|document| policy.protects(document)) {
+                problem(&path, "is a link; a signature has to be a regular file");
+            } else if policy.protects(&path) {
                 problem(&path, "is a link; only a regular file can be approved");
             } else if file.is_dir() && reached() && !in_node_modules(&path) {
                 problem(

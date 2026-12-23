@@ -32,7 +32,11 @@ pub fn approve(
     let mut documents = Vec::new();
     for path in paths {
         let path = project.relative(&files::normalize(path));
-        if let Some(problem) = found.problems.iter().find(|problem| problem.path == path) {
+        // Writing the signature would follow a link in its place.
+        let signature = format!("{path}{SUFFIX}");
+        let mut problems = found.problems.iter();
+        if let Some(problem) = problems.find(|found| found.path == path || found.path == signature)
+        {
             return Err(Error::usage(problem.line()));
         }
         if !found.files.contains(&path) {

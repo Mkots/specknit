@@ -131,7 +131,7 @@ Needs: impl, test
 `req:approval/fr-006#1`
 
 Protected files MUST be found also if ignore rules hide them. A link at a protected path or to a directory that may hold
-protected files is a failure, except below `node_modules`. So is a signature without its document. `check` MUST name
+protected files is a failure, except below `node_modules`. So is a signature that is a link or has no document. `check` MUST name
 patterns that match nothing.
 
 Needs: impl, test

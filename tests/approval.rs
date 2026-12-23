@@ -528,6 +528,24 @@ mod protected_files {
 
     #[cfg(unix)]
     #[test]
+    fn have_no_link_as_signature() {
+        let project = protected();
+        project.write(OTHER, "# Pay\n");
+        remove(&project, &signature(SPEC));
+        for target in [SPEC, OTHER] {
+            let link = project.path().join(signature(SPEC));
+            std::os::unix::fs::symlink(project.path().join(target), &link).unwrap();
+            refuses(&project, &CHECK, &signature(SPEC), "is a link");
+            let error = ADA.approve(&project, &[SPEC]).unwrap_err().to_string();
+            assert!(error.contains("is a link"), "{error}");
+            std::fs::remove_file(link).unwrap();
+        }
+        assert_eq!(project.read(SPEC), TEXT);
+        assert_eq!(project.read(OTHER), "# Pay\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn links_of_package_managers_do_not_count() {
         let project = protected();
         edit(&project, CONFIG, "specs/*/spec.md", "**/spec.md");
