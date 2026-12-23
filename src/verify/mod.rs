@@ -5,10 +5,12 @@
 //!
 //! `source` loads the reports, `freshness` refuses outdated ones,
 //! `matching` finds the results behind a tag, `evaluation` decides about
-//! it, and `report` holds the verdict.
+//! it, and `report` holds the verdict. `inspection` looks at the same results
+//! without a verdict.
 
 mod evaluation;
 mod freshness;
+mod inspection;
 mod matching;
 mod report;
 mod source;
@@ -23,6 +25,7 @@ use evaluation::check_tag;
 use freshness::refuse_outdated;
 use source::Source;
 
+pub use inspection::{InspectedReport, InspectedTag, Inspection, ReportState, TestState, inspect};
 pub use report::{SourceReport, Summary, TagReport, TestReport, VerifyReport};
 pub use source::Input;
 

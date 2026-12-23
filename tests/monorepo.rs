@@ -6,9 +6,9 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use common::Sandbox;
-use common::example::example;
+use common::example::{after_the_sources, example, playwright, vitest};
 use jiff::{SignedDuration, Timestamp};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// The items of a JSON trace that ran in `dir`: ID, status and the file from
 /// the root. Sorted, because the order of a trace depends on the directory.
@@ -135,51 +135,6 @@ fn generated_files_are_no_evidence() {
 }
 
 const PACKAGES: [&str; 2] = ["apps/web", "packages/greeting"];
-
-/// What Vitest writes for a package of the example, reduced to what matters.
-fn vitest(project: &Sandbox, package: &str, by_name: &str, started: Timestamp) {
-    let test = |title: &str, status: &str| {
-        json!({
-            "ancestorTitles": [], "title": title, "fullName": title,
-            "status": status, "failureMessages": [],
-        })
-    };
-    let report = json!({
-        "startTime": started.as_millisecond(),
-        "testResults": [{
-            "name": project.path().join(package).join("src/index.test.ts"),
-            "status": by_name,
-            "assertionResults": [
-                test("greets by name", by_name),
-                test("greets without a name", "passed"),
-            ],
-        }],
-    });
-    let file = Path::new(package).join("reports/vitest.json");
-    project.write(file, report.to_string());
-}
-
-/// What Playwright writes for the example, reduced to what matters.
-fn playwright(project: &Sandbox, on_phone: &str) {
-    let test = |name: &str, status: &str| json!({ "projectName": name, "expectedStatus": "passed", "status": status, "results": [] });
-    let report = json!({
-        "config": { "rootDir": project.path().join("e2e/tests") },
-        "suites": [{
-            "title": "greeting.spec.ts",
-            "specs": [{
-                "title": "greets the world",
-                "file": "greeting.spec.ts",
-                "tests": [test("desktop", "expected"), test("phone", on_phone)],
-            }],
-        }],
-        "stats": { "startTime": after_the_sources().to_string() },
-    });
-    project.write("e2e/reports/playwright.json", report.to_string());
-}
-
-fn after_the_sources() -> Timestamp {
-    Timestamp::now() + SignedDuration::from_mins(1)
-}
 
 /// The example after a run in which every test passed.
 fn tested() -> Sandbox {

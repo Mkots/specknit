@@ -2,6 +2,9 @@
 
 use std::path::Path;
 
+use jiff::{SignedDuration, Timestamp};
+use serde_json::json;
+
 use super::{CliResult, Sandbox};
 
 const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/turborepo");
@@ -61,4 +64,49 @@ pub fn edit(sandbox: &Sandbox, file: &str, from: &str, to: &str) {
     let text = sandbox.read(file);
     assert!(text.contains(from), "{from} is not in {file}");
     sandbox.write(file, text.replace(from, to));
+}
+
+/// What Vitest writes for a package of the example, reduced to what matters.
+pub fn vitest(project: &Sandbox, package: &str, by_name: &str, started: Timestamp) {
+    let test = |title: &str, status: &str| {
+        json!({
+            "ancestorTitles": [], "title": title, "fullName": title,
+            "status": status, "failureMessages": [],
+        })
+    };
+    let report = json!({
+        "startTime": started.as_millisecond(),
+        "testResults": [{
+            "name": project.path().join(package).join("src/index.test.ts"),
+            "status": by_name,
+            "assertionResults": [
+                test("greets by name", by_name),
+                test("greets without a name", "passed"),
+            ],
+        }],
+    });
+    let file = Path::new(package).join("reports/vitest.json");
+    project.write(file, report.to_string());
+}
+
+/// What Playwright writes for the example, reduced to what matters.
+pub fn playwright(project: &Sandbox, on_phone: &str) {
+    let test = |name: &str, status: &str| json!({ "projectName": name, "expectedStatus": "passed", "status": status, "results": [] });
+    let report = json!({
+        "config": { "rootDir": project.path().join("e2e/tests") },
+        "suites": [{
+            "title": "greeting.spec.ts",
+            "specs": [{
+                "title": "greets the world",
+                "file": "greeting.spec.ts",
+                "tests": [test("desktop", "expected"), test("phone", on_phone)],
+            }],
+        }],
+        "stats": { "startTime": after_the_sources().to_string() },
+    });
+    project.write("e2e/reports/playwright.json", report.to_string());
+}
+
+pub fn after_the_sources() -> Timestamp {
+    Timestamp::now() + SignedDuration::from_mins(1)
 }

@@ -22,7 +22,9 @@ pub mod publish;
 pub mod review;
 pub mod runners;
 pub mod scaffold;
+pub mod test_plan;
 pub mod trace;
 pub mod verify;
+pub mod workspace;
 
 pub use scaffold::{init, skills, templates};

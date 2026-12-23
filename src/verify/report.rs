@@ -57,7 +57,7 @@ pub struct TagReport {
     pub ownership: Option<Ownership>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct TestReport {
     pub suite: String,
     pub name: String,

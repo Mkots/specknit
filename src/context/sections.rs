@@ -90,8 +90,8 @@ fn split(lines: &[String], is_markdown: bool) -> Vec<(Option<String>, usize, usi
             }
         }
     }
-    let ends: Vec<usize> = sections.iter().skip(1).map(|section| section.1).collect();
-    let ends = ends.into_iter().chain([lines.len()]);
+    let starts: Vec<usize> = sections.iter().map(|section| section.1).collect();
+    let ends = starts.iter().skip(1).copied().chain([lines.len()]);
     let sections = sections.into_iter().zip(ends);
     sections
         .map(|((heading, start), end)| {

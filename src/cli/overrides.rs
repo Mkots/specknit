@@ -47,17 +47,29 @@ impl VerifyArgs {
                 root: root.unwrap_or_else(|| project.root().to_path_buf()),
             }];
         }
-        let inputs = configured.iter().map(|report| verify::Input {
-            runner: Some(report.runner.clone()),
-            results: report
-                .results
-                .as_ref()
-                .map(|path| project.root().join(path)),
-            root: match &report.root {
-                Some(path) => project.root().join(path),
-                None => project.root().to_path_buf(),
-            },
-        });
-        inputs.collect()
+        configured_inputs(project, config)
     }
+}
+
+/// The reports in `specknit.toml`. Without any, the default report counts if
+/// the project is a Cargo project.
+pub fn configured_inputs(project: &Project, config: &Config) -> Vec<verify::Input> {
+    let root = project.root();
+    let configured = &config.verify.reports;
+    if configured.is_empty() && root.join("Cargo.toml").is_file() {
+        return vec![verify::Input {
+            runner: None,
+            results: None,
+            root: root.to_path_buf(),
+        }];
+    }
+    let inputs = configured.iter().map(|report| verify::Input {
+        runner: Some(report.runner.clone()),
+        results: report.results.as_ref().map(|path| root.join(path)),
+        root: match &report.root {
+            Some(path) => root.join(path),
+            None => root.to_path_buf(),
+        },
+    });
+    inputs.collect()
 }

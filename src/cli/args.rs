@@ -47,6 +47,9 @@ pub enum Command {
     /// Show which requirements changed since a Git revision, and what is
     /// linked to them
     Review(BaseArgs),
+    /// Plan a focused test run for the changes since a Git revision, and show
+    /// what is left to check. Runs no tests
+    Tests(BaseArgs),
 }
 
 #[derive(Debug, Args)]

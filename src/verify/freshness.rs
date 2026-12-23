@@ -16,38 +16,49 @@ use crate::project::Project;
 /// A report says nothing about code that was changed after the run started.
 /// If that cannot be found out, there is no verdict either.
 pub fn refuse_outdated(project: &Project, sources: &[Source], traced: &[PathBuf]) -> Result<()> {
+    for source in sources {
+        if let Some(reason) = outdated(project, source, sources, traced)? {
+            return Err(Error::usage(reason));
+        }
+    }
+    Ok(())
+}
+
+/// Why the report of `source` is too old, if it is. `sources` are all reports
+/// of the project, which can be among the traced files themselves.
+pub fn outdated(
+    project: &Project,
+    source: &Source,
+    sources: &[Source],
+    traced: &[PathBuf],
+) -> Result<Option<String>> {
     // documents that change while the work is tracked, not what is tested
     let documents = ["specs", ".specify", ".claude"].map(|dir| project.root().join(dir));
-    // the reports themselves can be among the traced files
     let is_output = |file: &Path| {
         sources.iter().any(|source| {
             let directory = source.tests.output_directory();
             file == source.results || directory.is_some_and(|dir| file.starts_with(dir))
         })
     };
-    let traced: Vec<_> = traced.iter().filter(|file| !is_output(file)).collect();
-    for source in sources {
-        let required = traced.iter().copied().chain(source.tests.inputs());
-        let required = required.map(|file| (file, true));
-        let optional = source.tests.optional_inputs().iter();
-        for (file, required) in required.chain(optional.map(|file| (file, false))) {
-            if documents.iter().any(|dir| file.starts_with(dir)) {
-                continue;
-            }
-            let modified = std::fs::metadata(file).and_then(|data| data.modified());
-            let modified = change_time(file, modified, required)?;
-            if modified.is_some_and(|modified| modified > source.run.started)
-                && !is_html_report(file)
-            {
-                return Err(Error::usage(format!(
-                    "the test results in {} are older than {}; run the tests again",
-                    source.results.display(),
-                    file.display()
-                )));
-            }
+    let traced = traced.iter().filter(|file| !is_output(file));
+    let required = traced.chain(source.tests.inputs());
+    let required = required.map(|file| (file, true));
+    let optional = source.tests.optional_inputs().iter();
+    for (file, required) in required.chain(optional.map(|file| (file, false))) {
+        if documents.iter().any(|dir| file.starts_with(dir)) {
+            continue;
+        }
+        let modified = std::fs::metadata(file).and_then(|data| data.modified());
+        let modified = change_time(file, modified, required)?;
+        if modified.is_some_and(|modified| modified > source.run.started) && !is_html_report(file) {
+            return Ok(Some(format!(
+                "the test results in {} are older than {}; run the tests again",
+                source.results.display(),
+                file.display()
+            )));
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 // [impl:verify/fr-009#1]

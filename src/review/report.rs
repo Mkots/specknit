@@ -102,6 +102,10 @@ impl Version {
 
 impl RequirementChange {
     /// The new version, or the old one of a removed requirement.
+    ///
+    /// # Panics
+    ///
+    /// If both versions are missing, which [`super::review`] never returns.
     pub fn current(&self) -> &Version {
         let version = self.after.as_ref().or(self.before.as_ref());
         version.expect("a change has at least one side")
