@@ -42,6 +42,20 @@ pub enum Command {
     Trace(TraceArgs),
     /// Check that the tagged tests passed in the last test run
     Verify(VerifyArgs),
+    /// Show which requirements changed since a Git revision, and what is
+    /// linked to them
+    Review(BaseArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct BaseArgs {
+    /// Compare the working tree, uncommitted and untracked files included,
+    /// with the merge base of HEAD and this revision
+    #[arg(long, value_name = "REVISION", default_value = "origin/main")]
+    pub base: String,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

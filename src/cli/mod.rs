@@ -21,7 +21,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::output::{Printed, Report, emit, print, print_message};
 use crate::project::Project;
 use crate::runners::{RUNNERS, Registry};
-use crate::{check, feature, init, lint, trace, verify};
+use crate::{check, feature, init, lint, review, trace, verify};
 
 /// Run the command of this process.
 pub fn run() -> ExitCode {
@@ -98,6 +98,13 @@ pub fn run_with(
                 let owners = codeowners(&project, config);
                 trace::run(&project, cwd, &options, owners.as_ref())
             })
+        }
+        Command::Review(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners)?;
+            let owners = codeowners(&project, &config);
+            let report = review::review(&project, &args.base)?;
+            emit(&report.with_owners(&project, owners.as_ref()), args.json)
         }
         Command::Verify(args) => {
             let project = Project::find_or_at(cwd);

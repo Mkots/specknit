@@ -6,34 +6,9 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use common::Sandbox;
+use common::example::example;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
-
-const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/turborepo");
-/// What working with the example leaves in it.
-const GENERATED: [&str; 4] = ["node_modules", ".turbo", "reports", "test-results"];
-
-/// A copy of the example, as it is checked in.
-fn example() -> Sandbox {
-    let sandbox = Sandbox::new();
-    copy(&sandbox, Path::new(""));
-    sandbox
-}
-
-fn copy(sandbox: &Sandbox, dir: &Path) {
-    for entry in std::fs::read_dir(Path::new(EXAMPLE).join(dir)).unwrap() {
-        let entry = entry.unwrap();
-        let path = dir.join(entry.file_name());
-        if GENERATED.iter().any(|name| entry.file_name() == *name) {
-            continue;
-        }
-        if entry.file_type().unwrap().is_dir() {
-            copy(sandbox, &path);
-        } else {
-            sandbox.write(&path, std::fs::read(entry.path()).unwrap());
-        }
-    }
-}
 
 /// The items of a JSON trace that ran in `dir`: ID, status and the file from
 /// the root. Sorted, because the order of a trace depends on the directory.
