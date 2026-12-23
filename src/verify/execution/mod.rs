@@ -50,8 +50,7 @@ pub fn measure(
     let mut code = HashMap::new();
     for (requirement, _) in &found {
         for link in targets(requirement) {
-            let place = (link.file.as_str(), link.line);
-            code.entry(place)
+            code.entry(key(link))
                 .or_insert_with(|| Code::find(project, link));
         }
     }
