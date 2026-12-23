@@ -54,6 +54,8 @@ Exit code `1` means that there are defects, and `2` that the command could not r
 
 Look at the code before you decide between missing work and a missing tag. List defects of other features separately, and add no tasks for them.
 
+If `artifacts` has `scenarios.md`, also run `specknit scenarios --json`. A scenario that is `open` is a finding of the type `missing` or `partial`, and one that is `unclear` or `undecided` is a question for the user. `passed` says that the linked tests pass, not that they check the outcome: read the assertions. If the feature promises an outcome that no line names, such as an error, an empty state or the small screen, append a task to review whether it is needed. Do not change `scenarios.md`, and never set **Reviewed** yourself.
+
 ### 3. Check the behaviour
 
 A tag proves a link, not correctness. For each requirement, acceptance scenario, plan decision and MUST principle, read the tagged code and its test, and the files that the plan and tasks name. A checked box in `tasks.md` is not evidence. Look for:

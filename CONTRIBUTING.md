@@ -59,11 +59,17 @@ directory is the entry point, and its submodules are private unless another modu
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
 | `scaffold/` | `specknit init`, the manifest and what may be updated, the bundled templates and skills |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
+| `git.rs` | the merge base, the files changed since, and a copy of the base |
+| `workspace.rs` | the packages of a pnpm workspace |
 | `ident.rs` | the grammar of IDs and group names |
 | `check.rs` | `specknit check`, which asks the other modules |
 | `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`) and for the project (`groups`), findings (`report`) |
-| `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), findings (`report`) |
-| `verify/` | test reports (`source`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`) |
+| `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), findings (`report`) |
+| `review/` | requirements that changed since a revision, and how it is shown (`report`) |
+| `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`) |
+| `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
+| `scenarios/` | the table in `scenarios.md` (`table`), its evidence, and how it is shown (`report`) |
+| `verify/` | test reports (`source`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`) |
 | `runners/` | the adapters of test runners, see below |
 | `codeowners/` | lookup of owners, with one module for each dialect |
 | `output.rs` | text and JSON on stdout |

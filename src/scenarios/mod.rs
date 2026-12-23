@@ -1,0 +1,250 @@
+//! `specknit scenarios`: the outcomes a feature promises, with their evidence.
+//!
+//! The author lists the outcomes in `scenarios.md`. Tests are named by their
+//! flashtrace IDs, so nothing here is syntax of its own for the trace. Whether
+//! a test passes is known from its report. Whether it checks the outcome is
+//! what a reviewer states, and both are shown apart.
+
+mod report;
+mod table;
+
+use std::path::Path;
+
+use crate::error::{Error, Result};
+use crate::feature;
+use crate::files;
+use crate::project::Project;
+use crate::runners::Registry;
+use crate::trace::{Requirement, Requirements};
+use crate::verify::{Input, Inspection, TestState, inspect};
+
+pub use report::{
+    Evidence, Implementation, NamedRequirement, NamedTest, ProjectResult, Scenario, ScenariosReport,
+};
+use table::Row;
+
+/// Read the scenarios of a feature, by default the active one, and the results
+/// that `inputs` name.
+pub fn scenarios(
+    project: &Project,
+    feature: Option<&str>,
+    runners: &Registry,
+    inputs: &[Input],
+) -> Result<ScenariosReport> {
+    let status = feature::status(project, feature)?;
+    let dir = project.root().join(&status.feature_directory);
+    let file = format!("{}/scenarios.md", status.feature_directory);
+    let text = files::read_text_optional(&project.root().join(&file))?;
+    let text = text.ok_or_else(|| {
+        Error::usage(format!(
+            "{file} does not exist; create it with `specknit scenarios setup`"
+        ))
+    })?;
+    let rows = table::parse(&text).map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
+    let context = Context {
+        requirements: Requirements::load(project)?,
+        inspection: inspect(project, runners, inputs)?,
+        group: &status.group,
+        dir: &dir,
+        rows: &rows,
+    };
+    let scenarios: Vec<Scenario> = rows.iter().map(|row| context.scenario(row)).collect();
+    let prefix = format!("req:{}/", status.group);
+    let named = |item: &Requirement| {
+        let mut considered = scenarios
+            .iter()
+            .filter(|s| s.evidence != Evidence::NotApplicable);
+        considered.any(|s| s.requirement.as_ref().is_some_and(|r| r.id == item.id))
+    };
+    let items = context.requirements.items.iter();
+    let without = items.filter(|item| item.key.starts_with(&prefix) && !named(item));
+    let without = without.map(NamedRequirement::of).collect();
+    Ok(ScenariosReport::new(
+        status.clone(),
+        file,
+        scenarios,
+        without,
+        context.inspection.reports,
+    ))
+}
+
+struct Context<'a> {
+    requirements: Requirements,
+    inspection: Inspection,
+    group: &'a str,
+    dir: &'a Path,
+    rows: &'a [Row],
+}
+
+/// What is wrong with the evidence of a scenario.
+#[derive(Default)]
+struct Notes {
+    /// Evidence is missing or not good enough.
+    open: Vec<String>,
+    /// The table does not fit the spec.
+    unclear: Vec<String>,
+}
+
+impl Context<'_> {
+    // [impl:scenarios/fr-003#1]
+    fn scenario(&self, row: &Row) -> Scenario {
+        let mut notes = Notes::default();
+        let requirement = self.requirement(&row.requirement);
+        if requirement.is_none() {
+            notes.unclear.push(match row.requirement.as_str() {
+                "" => "it names no requirement".to_string(),
+                name => format!("the requirement {name} does not exist"),
+            });
+        }
+        if !row.contract.is_empty() {
+            let path = row.contract.split('#').next().unwrap_or_default();
+            if !self.dir.join(path).exists() {
+                let contract = &row.contract;
+                notes
+                    .unclear
+                    .push(format!("the contract {contract} does not exist"));
+            }
+        }
+        if row.tests.is_empty() {
+            notes.open.push("it names no test".to_string());
+        }
+        let tests: Vec<NamedTest> = row
+            .tests
+            .iter()
+            .map(|id| self.test(id, requirement, &mut notes))
+            .collect();
+        let projects = self.projects(row, &mut notes);
+        let answer = row.reviewed.to_ascii_lowercase();
+        let reviewed = answer
+            .strip_prefix("yes")
+            .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric));
+        if !reviewed {
+            self.shared_tests(row, &mut notes);
+        }
+        let evidence = match row.applies.to_ascii_lowercase().as_str() {
+            "no" => Evidence::NotApplicable,
+            "yes" if !notes.unclear.is_empty() => Evidence::Unclear,
+            "yes" if !notes.open.is_empty() => Evidence::Open,
+            "yes" => Evidence::Passed,
+            _ => Evidence::Undecided,
+        };
+        notes.unclear.append(&mut notes.open);
+        let decided = !matches!(evidence, Evidence::NotApplicable | Evidence::Undecided);
+        Scenario {
+            name: row.name.clone(),
+            kind: row.kind.clone(),
+            line: row.line,
+            evidence,
+            reviewed,
+            review_note: row.reviewed.clone(),
+            requirement: requirement.map(NamedRequirement::of),
+            contract: Some(row.contract.clone()).filter(|contract| !contract.is_empty()),
+            implementation: requirement.map_or_else(Vec::new, |item| {
+                let links = item.links.iter().filter(|link| !link.is_test());
+                links.map(Implementation::of).collect()
+            }),
+            tests,
+            projects,
+            notes: if decided { notes.unclear } else { Vec::new() },
+        }
+    }
+
+    /// Look up `FR-001` or an ID.
+    fn requirement(&self, name: &str) -> Option<&Requirement> {
+        if name.contains(':') {
+            return self.requirements.find(name);
+        }
+        let name = name.to_ascii_lowercase();
+        self.requirements
+            .find(&format!("req:{}/{name}", self.group))
+    }
+
+    // [impl:scenarios/fr-004#1]
+    fn test(&self, id: &str, requirement: Option<&Requirement>, notes: &mut Notes) -> NamedTest {
+        let key = id.split_once('#').map_or(id, |(key, _)| key);
+        let is_key = |other: &str| other.split_once('#').is_some_and(|(other, _)| other == key);
+        if let Some(requirement) = requirement {
+            let link = requirement.links.iter().find(|link| link.key() == key);
+            let is_missing = requirement.missing.iter().any(|need| is_key(need));
+            if link.is_none() && !is_missing {
+                let requirement = &requirement.id;
+                notes
+                    .unclear
+                    .push(format!("{requirement} does not need {key}"));
+            } else if link.is_some_and(|link| link.outdated) {
+                notes
+                    .open
+                    .push(format!("{key} was made for another revision"));
+            }
+        }
+        let found = self.inspection.tags.iter().find(|tag| is_key(&tag.tag.id));
+        match found {
+            None => notes.open.push(format!("{key} does not exist")),
+            Some(found) if found.state != TestState::Passed => {
+                let mut note = format!("{key}: {}", found.state.as_str());
+                if let Some(reason) = &found.reason {
+                    note += &format!(", {reason}");
+                }
+                notes.open.push(note);
+            }
+            Some(_) => {}
+        }
+        NamedTest {
+            id: key.to_string(),
+            file: found.map(|found| found.tag.file.clone()),
+            line: found.map(|found| found.tag.line),
+            state: found.map(|found| found.state),
+        }
+    }
+
+    // [impl:scenarios/fr-005#1]
+    /// The results in each project that the row asks for.
+    fn projects(&self, row: &Row, notes: &mut Notes) -> Vec<ProjectResult> {
+        let is_named = |id: &str| {
+            let key = id.split_once('#').map_or(id, |(key, _)| key);
+            row.tests
+                .iter()
+                .any(|test| test.split('#').next() == Some(key))
+        };
+        let tags = self.inspection.tags.iter();
+        let tags = tags.filter(|tag| is_named(&tag.tag.id) && tag.state != TestState::Outdated);
+        let tests: Vec<_> = tags.flat_map(|tag| &tag.tests).collect();
+        let mut results = Vec::new();
+        for project in &row.projects {
+            let there = tests.iter().filter(|t| t.context.as_ref() == Some(project));
+            let there: Vec<_> = there.collect();
+            let passed = !there.is_empty() && there.iter().all(|test| test.passed());
+            if there.is_empty() {
+                notes
+                    .open
+                    .push(format!("no result for the project {project}"));
+            } else if !passed {
+                notes
+                    .open
+                    .push(format!("not passed in the project {project}"));
+            }
+            results.push(ProjectResult {
+                name: project.clone(),
+                has_result: !there.is_empty(),
+                passed,
+            });
+        }
+        results
+    }
+
+    /// One test for two outcomes may check only one of them.
+    fn shared_tests(&self, row: &Row, notes: &mut Notes) {
+        for other in self.rows.iter().filter(|other| other.line != row.line) {
+            let applies = other.applies.eq_ignore_ascii_case("yes");
+            if !applies || other.projects != row.projects {
+                continue;
+            }
+            for test in row.tests.iter().filter(|test| other.tests.contains(test)) {
+                let name = &other.name;
+                notes.unclear.push(format!(
+                    "{test} also stands for \"{name}\"; review that it checks both"
+                ));
+            }
+        }
+    }
+}

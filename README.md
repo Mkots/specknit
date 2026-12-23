@@ -72,11 +72,15 @@ requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2
 | `specknit init [DIR] [--agent claude] [--force]` | Create `.specify/` and the agent skills. Files you edited are kept unless `--force` is given |
 | `specknit check` | Report required tools and project health |
 | `specknit feature new <description> [--short-name X]` | Create `specs/NNN-name/spec.md` with its own ID group |
-| `specknit feature status` | Show the active feature, its documents and the next step |
-| `specknit plan setup`, `specknit tasks setup` | Create the document from its template |
+| `specknit feature status [--feature X]` | Show a feature, its documents and the next step |
+| `specknit plan setup`, `specknit tasks setup` `[--feature X]` | Create the document from its template |
+| `specknit context [--feature X] [--task T012 ...]` | Collect what an agent needs for its tasks, see [Several agents](#several-agents) |
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results) |
+| `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](#review-a-change) |
+| `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](#focused-test-runs) |
+| `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](#scenarios) |
 
 `lint`, `trace` and `verify` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
 
@@ -94,7 +98,51 @@ alone on a line in backticks (`req:login/fr-001#1`), the statement, and a line `
 the tags `[impl:login/fr-001#1]` and `[test:login/fr-001#1]` in comments. When the meaning of a requirement changes,
 raise the number after `#`: the trace then lists the code and tests that were written for the old revision.
 
-A tag proves that a test exists, not that it passes. For that, see the next section.
+A tag proves that a test exists, not that it passes. For that, see [Test results](#test-results).
+
+## Review a change
+
+The trace compares revisions. If the text of a requirement changes and its revision does not, the trace stays green.
+`specknit review` shows such changes:
+
+```sh
+specknit review --base origin/main
+```
+
+```text
+req:greeting/fr-001#1 "FR-001: Greet by name": edited at the same revision
+    at specs/001-greeting/spec.md:7
+    before: The page MUST greet the visitor by the name in the query. Spaces around the name are dropped.
+    after:  The page MUST greet the visitor by the name in the query. Spaces around the name are preserved.
+    • impl:greeting/fr-001#1  apps/web/src/index.ts:5  linked, file not changed
+    • test:greeting/fr-001#1  packages/greeting/src/index.test.ts:4  linked, file not changed
+    • test:greeting/fr-001-page#1  apps/web/src/index.test.ts:6  linked, file not changed
+    Did the meaning change? If so, raise the revision and revisit the code and tests. If not, nothing is left to do.
+```
+
+- The working tree is compared with the merge base of `HEAD` and `--base`. Uncommitted and untracked files count, ignored
+  ones do not. Nothing is written.
+- Requirements and design items are matched by ID, also if they moved to another file. The review names added, removed
+  and revised ones, changed texts, changed needs, and evidence that is gone. Whitespace does not count.
+- It is no verdict. The exit code is `0` whatever changed, and defects that were there before are left to `trace`.
+- In CI, `actions/checkout` needs `fetch-depth: 0`. If the base is missing, the message says how to fetch it.
+
+With `reports.codeowners`, it also names the owners of the requirements and of the linked files.
+
+## Several agents
+
+`.specify/feature.json` holds one active feature. Sessions that work side by side name theirs instead, by ID group,
+directory name or path. That does not change the active one:
+
+```sh
+specknit context --feature greeting --task T012 --json
+```
+
+The context has the text of the tasks, their requirements with the current revision and text, the linked code and tests,
+the lines of the plan and the contracts that mention them, open questions, and the commands that check the work. Without
+`--task` it is about all open tasks. It warns if selected tasks name the same file, if an earlier phase is open, and if a
+task was written for another revision. What a task does not say is listed as `unknown`. Paths start at the root of the
+project, and the result is the same in every directory.
 
 ## Test results
 
@@ -199,6 +247,45 @@ In CI, verify after all runners, in the same job. A failed test should not keep 
 - run: specknit --profile ci verify
   if: ${{ !cancelled() }}
 ```
+
+### Focused test runs
+
+`specknit tests` plans the tests for the current change in a pnpm workspace, with or without Turborepo:
+
+```sh
+specknit tests --base origin/main
+```
+
+- It selects packages with changed files and packages with tests for a requirement that changed, or whose code did.
+  Packages that only depend on a changed one are listed apart, because they might be affected.
+- It prints the commands with the names and scripts of the repository, and the reports that they should write. It does
+  not run them.
+- It lists changed files without a tag, and recommends the full suite if the scope is uncertain, for example after a
+  change in the lock file.
+- It shows for each tagged test whether it passed, failed, was skipped, is outdated, or has no result.
+
+The result is always partial and the exit code `0`. `specknit verify` after the full suite stays the gate.
+
+### Scenarios
+
+One requirement can have several outcomes. `specknit scenarios setup` creates `scenarios.md` in the feature, a table with
+the kinds that are easy to forget: success, empty, loading, validation, authorization, keyboard, mobile. You decide what
+applies, and name the tests by their IDs without a revision:
+
+```markdown
+| Scenario | Kind | Applies | Requirement | Contract | Tests | Projects | Reviewed |
+|---|---|---|---|---|---|---|---|
+| The payment is accepted | success | yes | FR-001 | contracts/pay.md | test:checkout/fr-001-page | desktop, phone | yes, Ada |
+| The card is declined | validation | yes | FR-002 | contracts/pay.md | test:checkout/fr-002-page | | no |
+```
+
+`specknit scenarios` puts the code and the test results next to each outcome. It is open if a test or its result is
+missing, did not pass or is outdated, or if one of the `Projects` of Playwright has no result. It is unclear if the
+requirement does not list the test under `Needs:`, or if one test stands for two outcomes. The exit code is `1` until
+every outcome that applies has passed.
+
+A passed test does not prove that it checks the outcome. That is what **Reviewed** is for: a person sets it, and the
+output shows both.
 
 ## Configuration
 

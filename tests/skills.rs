@@ -96,3 +96,21 @@ fn skills_work_on_the_feature_that_the_user_names() {
         assert_eq!(consumes, expected, "{}", file.path);
     }
 }
+
+// [test:scenarios/fr-007#1]
+#[test]
+fn only_a_person_confirms_a_scenario() {
+    for (name, command) in [
+        ("plan", "specknit scenarios setup"),
+        ("converge", "specknit scenarios --json"),
+    ] {
+        let path = format!("specknit-{name}/SKILL.md");
+        let files = agent("claude").unwrap().files().iter();
+        let skill = files
+            .clone()
+            .find(|file| file.path.ends_with(&path))
+            .unwrap();
+        assert!(skill.content.contains(command), "{name}");
+        assert!(skill.content.contains("**Reviewed**"), "{name}");
+    }
+}

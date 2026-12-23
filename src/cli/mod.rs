@@ -22,7 +22,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::output::{Printed, Report, emit, print, print_message};
 use crate::project::Project;
 use crate::runners::{RUNNERS, Registry};
-use crate::{check, context, feature, init, lint, review, test_plan, trace, verify};
+use crate::{check, context, feature, init, lint, review, scenarios, test_plan, trace, verify};
 
 /// Run the command of this process.
 pub fn run() -> ExitCode {
@@ -128,6 +128,18 @@ pub fn run_with(
             let inputs = configured_inputs(&project, &config);
             let report = test_plan::plan(&project, &args.base, runners, &inputs)?;
             emit(&report, args.json)
+        }
+        Command::Scenarios(args) => {
+            let project = Project::require(cwd)?;
+            if let Some(SetupCommand::Setup(args)) = args.command {
+                let report = feature::scenarios_setup(&project, args.feature.as_deref())?;
+                return emit(&report, args.json);
+            }
+            let config = Config::load(&project, profile, runners)?;
+            let inputs = configured_inputs(&project, &config);
+            let feature = args.view.feature.as_deref();
+            let report = scenarios::scenarios(&project, feature, runners, &inputs)?;
+            emit(&report, args.view.json)
         }
         Command::Verify(args) => {
             let project = Project::find_or_at(cwd);

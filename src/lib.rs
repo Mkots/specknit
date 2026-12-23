@@ -22,6 +22,7 @@ pub mod publish;
 pub mod review;
 pub mod runners;
 pub mod scaffold;
+pub mod scenarios;
 pub mod test_plan;
 pub mod trace;
 pub mod verify;

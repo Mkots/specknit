@@ -50,6 +50,17 @@ pub enum Command {
     /// Plan a focused test run for the changes since a Git revision, and show
     /// what is left to check. Runs no tests
     Tests(BaseArgs),
+    /// Show the outcomes in a feature's scenarios.md with their evidence
+    Scenarios(ScenariosArgs),
+}
+
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct ScenariosArgs {
+    #[command(subcommand)]
+    pub command: Option<SetupCommand>,
+    #[command(flatten)]
+    pub view: FeatureArgs,
 }
 
 #[derive(Debug, Args)]

@@ -50,6 +50,12 @@ Write these in the feature directory, and only when they apply:
 - `contracts/`: the interfaces that the feature exposes, such as API endpoints, CLI commands or file formats.
 - `quickstart.md`: how to run the feature and check it end to end, with commands and expected results. No implementation code.
 
+For a feature with a user interface on the web, also offer a list of scenarios. If the user wants it, run `specknit scenarios setup`, which creates `scenarios.md` in the feature directory, and fill in the table:
+
+- Go through each kind in the template: success, empty, loading, validation, authorization, keyboard, mobile. Propose the outcomes that the spec implies, and let the user decide what applies. Keep a kind that does not apply with `no`, and leave `?` where the user has not decided.
+- Name the requirement, the contract if there is one, and a test ID for each outcome. An outcome that needs a test of its own gets an explicit need in the spec, such as `test:<group>/fr-002-declined` in the `Needs:` line. Ask before you change the spec.
+- Leave **Reviewed** at `no`. Only a person sets it.
+
 Then check the constitution gates again.
 
 ### 5. Design items (only where needed)

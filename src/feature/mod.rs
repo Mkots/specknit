@@ -1,7 +1,7 @@
-//! The feature lifecycle: `feature new`, `feature status`, `plan setup` and
-//! `tasks setup`.
+//! The feature lifecycle: `feature new`, `feature status`, and the `setup` of
+//! the plan, the tasks and the scenarios.
 //!
-//! [`new`], [`plan_setup`] and [`tasks_setup`] change the project, [`status`]
+//! [`new`], [`plan_setup`], [`tasks_setup`] and [`scenarios_setup`] change the project, [`status`]
 //! and [`active`] only read it.
 
 mod active;
@@ -88,6 +88,20 @@ pub fn tasks_setup(project: &Project, feature: Option<&str>) -> Result<FeatureRe
         templates::TASKS,
         "plan.md",
         NextStep::Plan,
+    )
+}
+
+// [impl:scenarios/fr-001#1]
+/// Creates `scenarios.md` for a feature, by default the active one. An
+/// existing file is kept.
+pub fn scenarios_setup(project: &Project, feature: Option<&str>) -> Result<FeatureReport> {
+    setup(
+        project,
+        feature,
+        "scenarios.md",
+        templates::SCENARIOS,
+        "spec.md",
+        NextStep::Specify,
     )
 }
 
