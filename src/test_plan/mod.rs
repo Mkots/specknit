@@ -14,7 +14,7 @@ use crate::git::{Change, Comparison};
 use crate::project::Project;
 use crate::review;
 use crate::runners::Registry;
-use crate::trace::{Link, Requirements};
+use crate::trace::{Requirements, is_test};
 use crate::verify::{Input, inspect};
 use crate::workspace::Workspace;
 
@@ -22,6 +22,13 @@ pub use report::{Check, FullSuite, Reason, Scope, SelectedPackage, SuggestedComm
 
 /// Requirements and the tests for them.
 type Links = BTreeMap<String, BTreeSet<String>>;
+
+/// A test to run because of a requirement.
+struct LinkedTest<'a> {
+    requirement: &'a str,
+    test: &'a str,
+    file: &'a str,
+}
 
 /// Plan the tests for what changed since the merge base with `base`, and look
 /// at the results that `inputs` name.
@@ -60,7 +67,7 @@ pub fn plan(
         .map(|version| version.id.as_str())
         .collect();
     let mut uncertain = Vec::new();
-    let mut tests: Vec<(&str, &Link)> = Vec::new();
+    let mut tests: Vec<LinkedTest> = Vec::new();
     for item in &requirements.items {
         // A changed test says nothing about the other tests.
         let mut code = item.links.iter().filter(|link| !link.is_test());
@@ -73,10 +80,32 @@ pub fn plan(
             item.links
                 .iter()
                 .filter(|link| link.is_test())
-                .map(|link| (item.id.as_str(), link)),
+                .map(|link| LinkedTest {
+                    requirement: &item.id,
+                    test: &link.id,
+                    file: &link.file,
+                }),
         );
         if tests.len() == before {
             uncertain.push(format!("{} changed and has no linked test", item.id));
+        }
+    }
+
+    // Tests that a removed requirement or need left behind.
+    for change in &review.changes {
+        let before = tests.len();
+        let left = change.evidence.iter();
+        let left = left.filter(|e| e.state == review::State::Unlinked && is_test(&e.id));
+        tests.extend(left.map(|evidence| LinkedTest {
+            requirement: &change.current().id,
+            test: &evidence.id,
+            file: &evidence.file,
+        }));
+        // If the evidence went as well, its files are among the changed ones.
+        let is_removed = change.kind == review::Kind::Removed;
+        if is_removed && tests.len() == before && change.removed_evidence.is_empty() {
+            let id = &change.current().id;
+            uncertain.push(format!("{id} was removed and has no linked test"));
         }
     }
 
@@ -128,7 +157,7 @@ fn is_document(file: &str) -> bool {
 fn select(
     workspace: &Workspace,
     changed: &BTreeSet<&str>,
-    tests: &[(&str, &Link)],
+    tests: &[LinkedTest],
     uncertain: &mut Vec<String>,
 ) -> Vec<SelectedPackage> {
     let mut files: BTreeMap<&str, Vec<String>> = BTreeMap::new();
@@ -142,14 +171,19 @@ fn select(
         }
     }
     let mut links: BTreeMap<&str, Links> = BTreeMap::new();
-    for (requirement, test) in tests {
-        match workspace.package_of(&test.file) {
+    for LinkedTest {
+        requirement,
+        test,
+        file,
+    } in tests
+    {
+        match workspace.package_of(file) {
             Some(package) => {
                 let links = links.entry(&package.name).or_default();
                 let tests = links.entry(requirement.to_string()).or_default();
-                tests.insert(test.id.clone());
+                tests.insert(test.to_string());
             }
-            None => uncertain.push(format!("{} in {} is in no package", test.id, test.file)),
+            None => uncertain.push(format!("{test} in {file} is in no package")),
         }
     }
     // Who uses a changed package, directly or through others.

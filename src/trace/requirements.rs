@@ -135,7 +135,9 @@ struct Graph<'a> {
 struct Walk<'a> {
     links: BTreeSet<Link>,
     missing: Vec<String>,
-    seen: BTreeSet<(&'a str, usize)>,
+    /// Places of items, and whether they were reached as outdated: a current
+    /// path has to be followed even after an outdated one.
+    seen: BTreeSet<(&'a str, usize, bool)>,
 }
 
 impl<'a> Graph<'a> {
@@ -167,15 +169,19 @@ impl<'a> Graph<'a> {
     }
 
     fn visit(&self, item: &'a Item, outdated: bool, walk: &mut Walk<'a>) {
-        let place = (item.location.file.as_str(), item.location.line);
+        let place = (item.location.file.as_str(), item.location.line, outdated);
         // Several tags can share a comment, but not with the same ID.
         if item.origin == Origin::Spec && !walk.seen.insert(place) {
             return;
         }
         // A forwarding for an older revision has no effect for flashtrace, but
-        // it still says where the evidence was.
+        // without a current one it still says where the evidence was.
         if let Some(edges) = self.forwards.get(item.key.as_str()) {
+            let has_current = edges.iter().any(|(from, _)| same_id(from, &item.id));
             for (from, to) in edges {
+                if has_current && !same_id(from, &item.id) {
+                    continue;
+                }
                 let outdated = outdated || !same_id(from, &item.id);
                 self.follow(to, outdated, walk);
             }

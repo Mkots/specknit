@@ -64,8 +64,8 @@ Needs: impl, test
 
 `req:test-plan/fr-002#1`
 
-`specknit tests` MUST select the packages that have changed files, that have tests for a requirement which changed or
-whose implementation is in a changed file, and that depend on a package with changes, directly or not. It gives every
+`specknit tests` MUST select the packages that have changed files, that have tests for a requirement which changed, was
+removed or has its implementation in a changed file, and that depend on a package with changes, directly or not. It gives every
 reason, and keeps packages with a dependency as the only reason apart. The changes are those of `specknit review`.
 
 Needs: impl, test
@@ -75,7 +75,7 @@ Needs: impl, test
 `req:test-plan/fr-003#1`
 
 The plan MUST list changed files that have no tag, apart from documents. It MUST recommend the full suite, with the
-reasons, if there is a change outside of all packages, a changed requirement without a linked test, a selected package
+reasons, if there is a change outside of all packages, a changed or removed requirement without a linked test, a selected package
 without a script for its tests, a deleted manifest, or no workspace.
 
 Needs: impl, test

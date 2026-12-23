@@ -137,6 +137,31 @@ fn a_changed_requirement_selects_its_tests() {
     assert_eq!(packages(&plan), selected);
 }
 
+#[test]
+fn a_removed_requirement_selects_the_tests_it_leaves() {
+    let project = repository();
+    let spec = "specs/001-greeting/spec.md";
+    let text = project.read(spec);
+    let (kept, _) = text.split_once("### FR-002").unwrap();
+    project.write(spec, kept);
+    let first = plan(&project);
+    let selected = [("@example/e2e", "direct"), ("@example/greeting", "direct")];
+    assert_eq!(packages(&first), selected);
+
+    // without any test, nobody knows what to run
+    let project = repository();
+    project.write(
+        "specs/001-greeting/more.md",
+        "`req:greeting/fr-003#1`\n\nMore.\n",
+    );
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    std::fs::remove_file(project.path().join("specs/001-greeting/more.md")).unwrap();
+    let second = plan(&project);
+    let reasons = json!(["req:greeting/fr-003#1 was removed and has no linked test"]);
+    assert_eq!(second["full_suite"]["reasons"], reasons);
+}
+
 // [test:test-plan/fr-003#1]
 #[test]
 fn an_uncertain_scope_asks_for_the_full_suite() {

@@ -175,6 +175,18 @@ fn evidence_is_found_through_design_items() {
         "{report:#}"
     );
     assert_eq!(report["changes"][0]["removed_evidence"], json!([]));
+
+    // a current forwarding counts, also after an old one that was kept
+    let plan = "specs/001-greeting/plan.md";
+    let text = project.read(plan) + "`[req:greeting/fr-001#2 --> dsn:greeting/shape#1]`\n";
+    project.write(plan, text);
+    let report = review(&project);
+    let evidence = states(&report["changes"][0]["evidence"]);
+    assert_eq!(evidence.len(), 2);
+    assert!(
+        evidence.iter().all(|(_, state)| state == "linked"),
+        "{report:#}"
+    );
 }
 
 // [test:review/fr-004#1]
