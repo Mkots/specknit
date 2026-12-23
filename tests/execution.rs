@@ -266,6 +266,33 @@ mod a_pair {
     }
 
     #[test]
+    fn has_its_own_revision_of_shared_code() {
+        let project = fixture("gap");
+        let requirement = |number: u32, revision: u32| {
+            format!(
+                "`req:app/fr-{number:03}#1`\n\n\
+                 Needs: impl:app/fr-001#{revision}, test:app/fr-001#1\n\n"
+            )
+        };
+        // whichever comes first
+        for (first, second) in [(1, 2), (2, 1)] {
+            let spec = requirement(1, first) + &requirement(2, second);
+            project.write("specs/001-app/spec.md", spec);
+            let report = verify(&project, &[]).assert_code(1).json();
+            for (number, revision) in [(1, first), (2, second)] {
+                let requirement = format!("fr-{number:03}");
+                let test = "doubles::calls_the_code";
+                let target = &pair(&report, &requirement, "app::it", test)["targets"][0];
+                if revision == 1 {
+                    assert_eq!(target["result"], "hit", "{target}");
+                } else {
+                    assert_unknown(target, "for another revision");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn is_made_once_for_each_requirement() {
         // a design item between the requirement and its evidence
         let project = fixture("gap");

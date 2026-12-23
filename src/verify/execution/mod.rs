@@ -69,7 +69,7 @@ pub fn measure(
         }
         let coverage = attempt.and_then(|attempt| read[attempt].as_ref().map_err(String::clone));
         let targets = targets(requirement).map(|link| {
-            let code = &code[&(link.file.as_str(), link.line)];
+            let code = &code[&key(link)];
             let (result, reason) = code.result(coverage.as_ref().ok().copied());
             Target {
                 id: link.id.clone(),
@@ -194,6 +194,12 @@ fn requirements_of<'a>(
 fn targets(requirement: &Requirement) -> impl Iterator<Item = &Link> {
     let links = requirement.links.iter();
     links.filter(|link| link.id.starts_with("impl:"))
+}
+
+/// Tells targets apart. The same tag can be outdated for one requirement and
+/// not for another.
+fn key(link: &Link) -> (&str, usize, bool) {
+    (&link.file, link.line, link.outdated)
 }
 
 /// What is behind the tag of a target.
