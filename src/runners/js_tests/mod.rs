@@ -78,7 +78,7 @@ pub fn expect_files_in<'a>(
 pub struct JsTests {
     dialect: &'static Dialect,
     root: PathBuf,
-    inputs: Vec<PathBuf>,
+    manifests: Vec<PathBuf>,
 }
 
 impl JsTests {
@@ -89,7 +89,7 @@ impl JsTests {
         Self {
             dialect,
             root: real(root),
-            inputs: manifests.filter(|file| file.is_file()).collect(),
+            manifests: manifests.collect(),
         }
     }
 }
@@ -130,6 +130,10 @@ impl TestSources for JsTests {
     }
 
     fn inputs(&self) -> &[PathBuf] {
-        &self.inputs
+        &[]
+    }
+
+    fn optional_inputs(&self) -> &[PathBuf] {
+        &self.manifests
     }
 }

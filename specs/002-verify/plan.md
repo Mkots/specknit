@@ -60,6 +60,10 @@ The start of the run, as recorded in the report, is compared with the modificati
 and of Cargo's manifests and lock file. Documents in `specs/`, `.specify/` and `.claude/` are left out, because
 ticking off a task does not change a test.
 
+An adapter tells the files that have to exist from those that need not. Only a missing file of the second kind is
+skipped. Any other failure to read a modification time ends the command, because a file that cannot be looked at could
+be newer than the results.
+
 ## Project Structure
 
 ### Source Code (repository root)

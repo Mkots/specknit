@@ -6,6 +6,7 @@
 //! function or module at the tag completes the name.
 
 use std::collections::{HashMap, HashSet};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -24,6 +25,7 @@ pub struct RustTests {
     target_directory: PathBuf,
     /// Files that Cargo reads, whether or not the trace sees them.
     sources: Vec<PathBuf>,
+    lock_file: PathBuf,
 }
 
 /// A test binary and what is compiled into it.
@@ -35,9 +37,8 @@ struct Target {
     tests: Vec<ExpectedTest>,
     /// Full names of the modules.
     modules: HashSet<String>,
-    /// Module and path of files that `syn` cannot parse, whose tests are
-    /// therefore unknown.
-    unparsed: Vec<(String, PathBuf)>,
+    /// Modules whose tests are unknown, and why.
+    unknown: Vec<(String, String)>,
 }
 
 #[derive(Deserialize)]
@@ -79,10 +80,7 @@ impl RustTests {
         let metadata: Metadata = serde_json::from_slice(&output.stdout)
             .map_err(|error| Error::usage(format!("cannot read `cargo metadata`: {error}")))?;
 
-        let mut sources = vec![
-            metadata.workspace_root.join("Cargo.toml"),
-            metadata.workspace_root.join("Cargo.lock"),
-        ];
+        let mut sources = vec![metadata.workspace_root.join("Cargo.toml")];
         let mut targets = Vec::new();
         for package in &metadata.packages {
             sources.push(package.manifest_path.clone());
@@ -92,7 +90,7 @@ impl RustTests {
                     files: HashMap::new(),
                     tests: Vec::new(),
                     modules: HashSet::new(),
-                    unparsed: Vec::new(),
+                    unknown: Vec::new(),
                 };
                 let dir = target.src_path.parent().unwrap_or(root);
                 found.add_file(&target.src_path, dir, "");
@@ -108,6 +106,7 @@ impl RustTests {
             targets,
             target_directory: metadata.target_directory,
             sources,
+            lock_file: metadata.workspace_root.join("Cargo.lock"),
         })
     }
 }
@@ -133,8 +132,8 @@ impl TestSources for RustTests {
         for target in &self.targets {
             for module in target.files.get(&file).into_iter().flatten() {
                 let path = join(module, &inner);
-                if let Some((_, file)) = target.unparsed.iter().find(|(m, _)| is_at(m, &path)) {
-                    return Err(here(format!("{} cannot be parsed", file.display())));
+                if let Some((_, reason)) = target.unknown.iter().find(|(m, _)| is_at(m, &path)) {
+                    return Err(here(reason.clone()));
                 }
                 let names = if is_module {
                     Names::Below(split(&path))
@@ -157,6 +156,10 @@ impl TestSources for RustTests {
 
     fn inputs(&self) -> &[PathBuf] {
         &self.sources
+    }
+
+    fn optional_inputs(&self) -> &[PathBuf] {
+        std::slice::from_ref(&self.lock_file)
     }
 
     fn output_directory(&self) -> Option<&Path> {
@@ -183,22 +186,30 @@ impl Target {
     /// Record `file` as the module `module` and follow its `mod` lines.
     /// `dir` is where the files of its child modules are.
     fn add_file(&mut self, file: &Path, dir: &Path, module: &str) {
+        let text = std::fs::read_to_string(file);
         // a missing file belongs to a module that is configured out
-        let Ok(text) = std::fs::read_to_string(file) else {
+        if let Err(error) = &text
+            && matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+        {
             return;
-        };
+        }
         let modules = self.files.entry(real(file)).or_default();
         // `#[path]` can make a cycle, which rustc rejects
         if modules.iter().any(|known| is_at(module, known)) {
             return;
         }
         modules.push(module.to_string());
-        match syn::parse_file(&text) {
-            Ok(parsed) => {
+        let mut unknown = |reason| {
+            let reason = format!("{} {reason}", file.display());
+            self.unknown.push((module.to_string(), reason));
+        };
+        match text.map(|text| syn::parse_file(&text)) {
+            Ok(Ok(parsed)) => {
                 let beside = file.parent().unwrap_or(dir);
                 self.add_items(&parsed.items, beside, dir, module);
             }
-            Err(_) => self.unparsed.push((module.to_string(), file.to_path_buf())),
+            Ok(Err(_)) => unknown("cannot be parsed".to_string()),
+            Err(error) => unknown(format!("cannot be read: {error}")),
         }
     }
 

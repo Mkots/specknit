@@ -69,8 +69,15 @@ pub trait TestSources {
     /// The tests behind a tag, by the place of the tag.
     fn select(&self, file: &Path, line: usize) -> std::result::Result<Vec<Selection>, Unresolved>;
 
-    /// Files that influence a run, whether or not the trace sees them.
+    /// Files that influence a run, whether or not the trace sees them. They
+    /// have to exist.
     fn inputs(&self) -> &[PathBuf];
+
+    /// Like [`inputs`](Self::inputs), for files that a workspace need not
+    /// have, such as a lock file.
+    fn optional_inputs(&self) -> &[PathBuf] {
+        &[]
+    }
 
     /// Where the runner writes. Files in it are never sources.
     fn output_directory(&self) -> Option<&Path> {

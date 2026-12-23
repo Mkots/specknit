@@ -444,6 +444,17 @@ mod the_age {
     }
 
     #[test]
+    #[cfg(unix)]
+    fn of_a_manifest_has_to_be_available() {
+        let project = fixture("monorepo");
+        let path = project.path().join("package-lock.json");
+        let _ = std::fs::remove_file(&path);
+        // a link to itself cannot be looked at, not even by a privileged user
+        std::os::unix::fs::symlink(&path, &path).unwrap();
+        assert_refused(&verify(&project), &["age of", "package-lock.json"]);
+    }
+
+    #[test]
     fn has_to_be_known() {
         for (report, field) in [("cart", "\"startTime\""), ("e2e", "\"startTime\"")] {
             let project = fixture("monorepo");

@@ -5,7 +5,6 @@ use std::path::Path;
 
 use super::report::TestReport;
 use super::source::Source;
-use crate::project::Project;
 use crate::runners::{Selection, Status, Suite, Unresolved, real};
 
 type Selected<'a> = (&'a Source, Vec<Selection>);
@@ -46,8 +45,9 @@ pub fn select<'a>(
         .collect()
 }
 
-/// Every execution of the selected tests, and the tests without one.
-pub fn results(selected: &[Selected], project: &Project) -> Vec<TestReport> {
+/// Every execution of the selected tests, and the tests without one. Files are
+/// shown relative to `root`, which is a path from [`real`].
+pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
     let mut tests = Vec::new();
     let mut missing = HashSet::new();
     for (source, selections) in selected {
@@ -56,7 +56,6 @@ pub fn results(selected: &[Selected], project: &Project) -> Vec<TestReport> {
             let suite = match &selection.suite {
                 Suite::Name(name) => name.clone(),
                 Suite::File(file) => {
-                    let root = real(project.root());
                     let file = file.strip_prefix(root).unwrap_or(file);
                     file.display().to_string()
                 }
