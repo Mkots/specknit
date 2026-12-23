@@ -12,13 +12,14 @@ analysis, and embeds templates and skills.
 
 **Language/Version**: Rust 1.89 or newer, edition 2024
 
-**Primary Dependencies**: `flashtrace` (pinned to 0.15.1), `clap`, `serde`, `regex`, `sha2`, `jiff`
+**Primary Dependencies**: `flashtrace` (pinned to 0.15.1), `clap`, `serde`, `regex`, `sha2`, `jiff`,
+`tempfile`
 
 **Storage**: Markdown and JSON files in the project
 
 **Testing**: `cargo test`; conformance tests also run the official `flashtrace` binary when `FLASHTRACE_BIN` is set
 
-**Target Platform**: macOS for use, Linux in CI
+**Target Platform**: macOS for use, Linux in CI and for released binaries
 
 **Project Type**: command-line tool with a library target
 
@@ -51,6 +52,19 @@ Needs: impl, test
 
 `[req:core/fr-020#1 --> dsn:core/fr-020#1]`
 
+### Writing files
+
+`src/files.rs` is the only way to write to a path that specknit chooses. It follows links as far as the path exists,
+compares the result with the real project root, and refuses anything outside. The content goes to a temporary file in the
+same directory, which is then moved into place. Documents that must not be overwritten are moved without replacing, so
+a file that appears in the meantime survives. `feature new` prepares the directory under a hidden name and renames it.
+
+`init` checks all destinations before the first write and saves the manifest last. If it is interrupted in between, the
+next run recognizes the new files by their content.
+
+HTML reports and the files of GitHub Actions are named by the user or the runner, may be anywhere, and are written
+directly.
+
 ## Project Structure
 
 ### Documentation (this feature)
@@ -72,6 +86,7 @@ src/
 ├── trace.rs, lint.rs             # the only users of the flashtrace crate
 ├── init.rs, check.rs             # scaffolding and project health
 ├── feature.rs                    # feature lifecycle
+├── files.rs                      # writing inside the project
 └── templates.rs, skills.rs       # embedded files
 
 assets/                           # sources of the templates and skills

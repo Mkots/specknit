@@ -5,15 +5,41 @@ Rust. It keeps the workflow (constitution, specify, clarify, plan, tasks, analyz
 requirement traceable with [flashtrace](https://flashtrace.github.io/). Specs, code and tests produced with specknit
 can be checked by an unmodified `flashtrace`.
 
-Status: MVP. Claude Code is the only supported agent.
+Status: before 1.0, see [Versions](CONTRIBUTING.md#versions). Claude Code is the only supported agent.
+
+## Install
+
+The [releases](https://github.com/Mkots/specknit/releases) have binaries for Linux, tested on the platform they are for:
+`x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`. They are linked statically and need no libraries. Set
+`version` to the release you want:
+
+```sh
+version=0.1.0
+name=specknit-v$version-$(uname -m)-unknown-linux-musl
+url=https://github.com/Mkots/specknit/releases/download/v$version
+
+curl --fail --location --remote-name-all "$url/$name.tar.gz" "$url/$name.tar.gz.sha256"
+sha256sum --check "$name.tar.gz.sha256"
+gh attestation verify "$name.tar.gz" --repo Mkots/specknit   # optional: built by this repository
+
+tar --extract --file "$name.tar.gz"
+install -D "$name/specknit" ~/.local/bin/specknit
+```
+
+On macOS, or to build it yourself, use Rust 1.89 or newer:
+
+```sh
+cargo install --locked --git https://github.com/Mkots/specknit --tag v0.1.0
+```
+
+Without `--tag` you get the current state of `main`.
+
+**Update**: repeat the installation with the new version. Then run `specknit init` in each project to update the
+templates and skills. Files you edited are kept.
 
 ## Try it
 
-Requires Rust 1.89 or newer.
-
 ```sh
-cargo install --git https://github.com/Mkots/specknit   # or, in a clone: cargo install --path .
-
 mkdir demo && cd demo && git init
 specknit init
 specknit check
@@ -32,7 +58,8 @@ Then, in Claude Code:
 7. `/specknit-converge` compares the code with the documents and adds what is missing as new tasks. Repeat steps 6 and 7
    until it finds nothing.
 
-Claude Code asks before it runs `specknit`; allow `specknit` commands for the project to avoid repeated questions.
+Claude Code asks before it runs `specknit`. [SECURITY.md](SECURITY.md#skills) lists the commands that are reasonable to
+allow for a project, and what specknit trusts, runs and writes.
 
 `specknit trace` shows where you stand at any point. It exits `1` until the code and tests exist. To see how a changed
 requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2` and run `specknit trace` or
@@ -125,7 +152,7 @@ others, and exits with `2` unless it found defects. Wrong arguments are rejected
 
 - name: Upload verification report
   if: ${{ always() }}
-  uses: actions/upload-artifact@v4
+  uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
   with:
     name: specknit-verify
     path: specknit-verify.html
@@ -142,8 +169,8 @@ specknit is specified with itself: the requirements are in `specs/`, the princip
 `flashtrace` on this repository, so a change of behaviour starts in the spec. `specknit verify` needs the tests to run
 with `cargo nextest run`; `cargo test` works too, but leaves no results.
 
-Edit templates and skills in `assets/`, never the installed copies in `.specify/templates/` and `.claude/skills/`. After
-a change, run `cargo run -- init` to update the copies. Test fixtures are hidden from the trace by `.ignore`.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the commands that match CI, the rules for `main` and the steps of a release.
+Report vulnerabilities privately, see [SECURITY.md](SECURITY.md). Test fixtures are hidden from the trace by `.ignore`.
 
 ## License
 

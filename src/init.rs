@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{Error, Result};
 use crate::output::Report;
-use crate::{skills, templates};
+use crate::{files, skills, templates};
 
 pub const MANIFEST: &str = ".specify/specknit.json";
 /// Holds the project's own text, so it is created once and never overwritten.
@@ -87,7 +87,13 @@ pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
     // --force also repairs an unreadable manifest.
     let mut manifest = match Manifest::load(root) {
         Err(_) if options.force => Manifest::default(),
-        manifest => manifest?.unwrap_or_default(),
+        Err(error) => {
+            return Err(Error::usage(format!(
+                "{error}; restore the file, or run `specknit init --force`, which also resets edited \
+                 templates and skills"
+            )));
+        }
+        Ok(manifest) => manifest.unwrap_or_default(),
     };
     let templates = templates::all()
         .iter()
@@ -105,6 +111,7 @@ pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
         unchanged: Vec::new(),
         kept: Vec::new(),
     };
+    let mut pending = Vec::new();
     let ignores = std::iter::once((LOCAL_IGNORES.0.to_string(), LOCAL_IGNORES.1));
     for (path, content) in ignores.chain(templates).chain(skills) {
         let target = root.join(&path);
@@ -115,7 +122,7 @@ pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
         if found.as_ref() == Some(&shipped) {
             report.unchanged.push(path.clone());
         } else if unedited || options.force {
-            write(&target, content)?;
+            pending.push((target, content));
             report.written.push(path.clone());
         } else {
             report.kept.push(path);
@@ -126,17 +133,38 @@ pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
 
     // [impl:core/fr-014#1]
     let constitution = root.join(CONSTITUTION);
-    if constitution.exists() {
+    let has_constitution = constitution
+        .try_exists()
+        .map_err(Error::io("read", &constitution))?;
+    if has_constitution {
         report.unchanged.push(CONSTITUTION.to_string());
     } else {
-        write(&constitution, templates::CONSTITUTION.content)?;
         report.written.push(CONSTITUTION.to_string());
+    }
+
+    // Refuse a bad destination before the first change.
+    let manifest_path = root.join(MANIFEST);
+    files::target(root, &manifest_path)?;
+    for (target, _) in &pending {
+        files::target(root, target)?;
+    }
+    if !has_constitution {
+        files::target(root, &constitution)?;
+    }
+
+    // The manifest comes last. After an interruption the next run finds the
+    // files that are already new, or keeps them as edited.
+    for (target, content) in pending {
+        files::replace(root, &target, content)?;
+    }
+    if !has_constitution {
+        files::create(root, &constitution, templates::CONSTITUTION.content)?;
     }
 
     manifest.version = env!("CARGO_PKG_VERSION").to_string();
     manifest.agent = options.agent.clone();
     let json = serde_json::to_string_pretty(&manifest).expect("a manifest is plain data");
-    write(&root.join(MANIFEST), &format!("{json}\n"))?;
+    files::replace(root, &manifest_path, &format!("{json}\n"))?;
     Ok(report)
 }
 
@@ -162,11 +190,4 @@ fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(Error::io("read", path)(error)),
     }
-}
-
-fn write(path: &Path, text: &str) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(Error::io("create", parent))?;
-    }
-    fs::write(path, text).map_err(Error::io("write", path))
 }

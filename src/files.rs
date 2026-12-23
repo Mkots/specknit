@@ -1,0 +1,146 @@
+//! Writing into a project: never outside its root, and never half a file.
+//!
+//! A repository can hold symbolic links that lead anywhere, so every command
+//! that writes to a path it chose itself goes through this module. It does not
+//! defend against a program that changes links while specknit runs.
+
+use std::fs::{self, File};
+use std::io::{self, ErrorKind, Write};
+use std::path::{Path, PathBuf};
+
+use tempfile::NamedTempFile;
+
+use crate::error::{Error, Result};
+
+/// Starts the names of temporary files and directories. An interrupted command
+/// can leave one behind; nothing reads it.
+const TEMP_PREFIX: &str = ".specknit-";
+
+// [impl:core/fr-028#1]
+/// The real path behind `path`, which need not exist. Links are followed, and
+/// one that leads out of `root` or nowhere is refused.
+pub fn inside(root: &Path, path: &Path) -> Result<PathBuf> {
+    let real_root = root.canonicalize().map_err(Error::io("resolve", root))?;
+    let mut missing = Vec::new();
+    let mut existing = path;
+    // `symlink_metadata` also finds a link whose target is missing
+    while let Err(error) = existing.symlink_metadata() {
+        let (Some(name), Some(parent)) = (existing.file_name(), existing.parent()) else {
+            return Err(Error::io("resolve", path)(error));
+        };
+        if error.kind() != ErrorKind::NotFound {
+            return Err(Error::io("resolve", path)(error));
+        }
+        missing.push(name);
+        existing = parent;
+    }
+    let mut real = existing.canonicalize().map_err(|error| {
+        Error::usage(format!(
+            "cannot write {}: the link {} cannot be followed: {error}",
+            path.display(),
+            existing.display()
+        ))
+    })?;
+    if !real.starts_with(&real_root) {
+        return Err(Error::usage(format!(
+            "refusing to write {}: a link leads out of the project to {}",
+            path.display(),
+            real.display()
+        )));
+    }
+    real.extend(missing.into_iter().rev());
+    Ok(real)
+}
+
+/// Like [`inside`], for a file that is about to be written.
+pub fn target(root: &Path, path: &Path) -> Result<PathBuf> {
+    let real = inside(root, path)?;
+    match real.metadata() {
+        Ok(found) if !found.is_file() => Err(Error::usage(format!(
+            "cannot write {}: it exists and is not a file",
+            path.display()
+        ))),
+        // replacing a file needs no permission on the file itself
+        Ok(found) if found.permissions().readonly() => Err(Error::usage(format!(
+            "cannot write {}: it is read-only",
+            path.display()
+        ))),
+        _ => Ok(real),
+    }
+}
+
+/// Create or replace a file below `root`, and the directories above it.
+pub fn replace(root: &Path, path: &Path, text: &str) -> Result<()> {
+    let real = target(root, path)?;
+    let file = prepare(&real, text).map_err(Error::io("write", path))?;
+    if let Ok(found) = real.metadata() {
+        file.as_file()
+            .set_permissions(found.permissions())
+            .map_err(Error::io("write", path))?;
+    }
+    file.persist(&real)
+        .map_err(|error| Error::io("write", path)(error.error))?;
+    Ok(())
+}
+
+/// Create a file below `root`, and the directories above it. Returns `false`
+/// and changes nothing if the file exists, even if it appeared just now.
+pub fn create(root: &Path, path: &Path, text: &str) -> Result<bool> {
+    let real = target(root, path)?;
+    let file = prepare(&real, text).map_err(Error::io("write", path))?;
+    match file.persist_noclobber(&real) {
+        Ok(_) => Ok(true),
+        Err(error) if error.error.kind() == ErrorKind::AlreadyExists => Ok(false),
+        Err(error) => Err(Error::io("write", path)(error.error)),
+    }
+}
+
+/// Create the directory `path` below `root` with one file in it. It appears
+/// with the file or not at all.
+pub fn create_dir_with(root: &Path, path: &Path, name: &str, text: &str) -> Result<()> {
+    let real = inside(root, path)?;
+    let write = || {
+        let parent = parent(&real)?;
+        fs::create_dir_all(parent)?;
+        let mut builder = tempfile::Builder::new();
+        builder.prefix(TEMP_PREFIX);
+        #[cfg(unix)]
+        builder.permissions(mode(0o777));
+        let dir = builder.tempdir_in(parent)?;
+        let mut file = File::create_new(dir.path().join(name))?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        if real.symlink_metadata().is_ok() {
+            return Err(ErrorKind::AlreadyExists.into());
+        }
+        fs::rename(dir.path(), &real)
+    };
+    write().map_err(Error::io("create", path))
+}
+
+// [impl:core/fr-029#1]
+/// The finished content in a temporary file next to `real`, ready to be moved
+/// there in one step. It is removed when dropped.
+fn prepare(real: &Path, text: &str) -> io::Result<NamedTempFile> {
+    let parent = parent(real)?;
+    fs::create_dir_all(parent)?;
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(TEMP_PREFIX).suffix(".tmp");
+    #[cfg(unix)]
+    builder.permissions(mode(0o666));
+    let mut file = builder.tempfile_in(parent)?;
+    file.write_all(text.as_bytes())?;
+    file.as_file().sync_all()?;
+    Ok(file)
+}
+
+/// The usual permissions of a new file, before the umask; those of a temporary
+/// file are stricter.
+#[cfg(unix)]
+fn mode(mode: u32) -> fs::Permissions {
+    std::os::unix::fs::PermissionsExt::from_mode(mode)
+}
+
+fn parent(path: &Path) -> io::Result<&Path> {
+    path.parent().ok_or_else(|| ErrorKind::InvalidInput.into())
+}

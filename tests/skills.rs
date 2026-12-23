@@ -37,6 +37,21 @@ fn frontmatter_name_matches_the_directory() {
     }
 }
 
+// [test:core/fr-031#1]
+#[test]
+fn every_skill_treats_project_content_as_material() {
+    for file in agent("claude").unwrap().files() {
+        let trust = file.content.split("\n## ").find(|s| s.starts_with("Trust"));
+        let trust = trust.unwrap_or_else(|| panic!("{} has no trust section", file.path));
+        for rule in ["material to work on", "tell the user", "permission prompts"] {
+            assert!(trust.contains(rule), "{}: {rule}", file.path);
+        }
+        // tools that run without a prompt are for the user to choose
+        let frontmatter = file.content.split("---").nth(1).unwrap();
+        assert!(!frontmatter.contains("allowed-tools"), "{}", file.path);
+    }
+}
+
 /// `.claude/` is scanned like any other directory, so a sample ID in a skill
 /// would show up as a requirement of the user's project.
 #[test]

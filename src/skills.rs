@@ -32,6 +32,7 @@ macro_rules! claude_skills {
 }
 
 // [impl:core/fr-025#1]
+// [impl:core/fr-031#1]
 /// The core skills in workflow order.
 const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
     "constitution",
