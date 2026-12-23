@@ -62,12 +62,12 @@ Needs: impl, test
 
 #### FR-002: Selection with reasons
 
-`req:test-plan/fr-002#1`
+`req:test-plan/fr-002#2`
 
-`specknit tests` MUST select each package that has a changed file, that has a test for an affected requirement, or that
-depends, directly or not, on a package with changes. A requirement is affected if it was changed or removed, or if its
-implementation is in a changed file. The plan gives every reason, and keeps packages with a dependency as the only
-reason apart. The changes are those of `specknit review`.
+`specknit tests` MUST select each package that has a changed file, that has a test for an affected requirement, that has a
+test for a requirement that relies on an affected one, or that depends, directly or not, on a package with changes. A
+requirement is affected if it was changed or removed, or if its implementation is in a changed file. The plan gives every
+reason, and keeps packages apart that are only selected for one of the last two. The changes are those of `specknit review`.
 
 Needs: impl, test
 

@@ -257,3 +257,30 @@ fn open_questions_and_the_next_checks_are_named() {
     let checks = json!(["specknit lint", "specknit trace --feature greeting"]);
     assert_eq!(report["next_checks"], checks);
 }
+
+// [test:context/fr-008#1]
+#[test]
+fn links_to_other_requirements_are_shown() {
+    let project = project();
+    edit(
+        &project,
+        "specs/001-greeting/spec.md",
+        "test:greeting/fr-001-page",
+        "test:greeting/fr-001-page, req:greeting/fr-002#7",
+    );
+    let args = ["--feature", "greeting", "--task", "T003"];
+    let report = context(&project, "", &args);
+    let requirement = &report["requirements"][0];
+    let dependency = &requirement["dependencies"][0];
+    assert_eq!(dependency["reference"], "req:greeting/fr-002#7");
+    assert_eq!(dependency["resolution"], "revision-mismatch");
+    let links = requirement["links"].to_string();
+    assert!(!links.contains("fr-002"), "{links}");
+    let result = project.run(&[&["context"], &args[..]].concat());
+    let text = "→ req:greeting/fr-001#1 needs req:greeting/fr-002#7";
+    assert!(result.stdout().contains(text), "{result}");
+    let args = ["context", "--feature", "greeting", "--task", "T005"];
+    let result = project.run(&args);
+    let text = "← req:greeting/fr-001#1 needs req:greeting/fr-002#7";
+    assert!(result.stdout().contains(text), "{result}");
+}

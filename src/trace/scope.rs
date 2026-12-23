@@ -26,34 +26,9 @@ impl Scope {
         feature: &str,
         document: &ReportDocument,
     ) -> Result<Scope> {
-        let name = feature.trim_end_matches(['/', '\\']);
-        let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
-        let features = project.features()?;
-        let dir_name = |f: &FeatureGroup| {
-            let name = f.dir.file_name().unwrap_or_default();
-            name.to_string_lossy().into_owned()
-        };
-        let group = match features.iter().find(|f| dir_name(f) == name) {
-            Some(feature) => feature
-                .group
-                .clone()
-                .map_err(|error| Error::usage(error.to_string()))?,
-            None => name.to_string(),
-        };
+        let ids = document.items.iter().map(|item| item.id.as_str());
+        let (group, features) = group_named(project, feature, ids)?;
         let is_own = |f: &FeatureGroup| f.group.as_ref() == Ok(&group);
-        let known = features.iter().any(is_own)
-            || document.items.iter().any(|item| in_group(&item.id, &group));
-        if group.is_empty() || !known {
-            let names: Vec<String> = features.iter().map(dir_name).collect();
-            return Err(Error::usage(if names.is_empty() {
-                format!("unknown feature \"{feature}\"; specs/ has no features")
-            } else {
-                format!(
-                    "unknown feature \"{feature}\" (known: {})",
-                    names.join(", ")
-                )
-            }));
-        }
         let prefix = |f: &FeatureGroup| {
             if f.dir == cwd {
                 // files below the working directory are shown without a prefix
@@ -79,6 +54,43 @@ impl Scope {
     }
 }
 
+/// The ID group of a feature that is named by its group, directory name or path,
+/// and all features of the project. `ids` are those in use.
+pub fn group_named<'a>(
+    project: &Project,
+    feature: &str,
+    mut ids: impl Iterator<Item = &'a str>,
+) -> Result<(String, Vec<FeatureGroup>)> {
+    let name = feature.trim_end_matches(['/', '\\']);
+    let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let features = project.features()?;
+    let dir_name = |f: &FeatureGroup| {
+        let name = f.dir.file_name().unwrap_or_default();
+        name.to_string_lossy().into_owned()
+    };
+    let group = match features.iter().find(|f| dir_name(f) == name) {
+        Some(feature) => feature
+            .group
+            .clone()
+            .map_err(|error| Error::usage(error.to_string()))?,
+        None => name.to_string(),
+    };
+    let is_own = |f: &FeatureGroup| f.group.as_ref() == Ok(&group);
+    let known = features.iter().any(is_own) || ids.any(|id| in_group(id, &group));
+    if group.is_empty() || !known {
+        let names: Vec<String> = features.iter().map(dir_name).collect();
+        return Err(Error::usage(if names.is_empty() {
+            format!("unknown feature \"{feature}\"; specs/ has no features")
+        } else {
+            format!(
+                "unknown feature \"{feature}\" (known: {})",
+                names.join(", ")
+            )
+        }));
+    }
+    Ok((group, features))
+}
+
 /// Whether one of the directory prefixes holds `file`. An empty prefix is the
 /// working directory, which holds everything not reached through `..`.
 pub fn contains(prefixes: &[String], file: &str) -> bool {
@@ -92,7 +104,7 @@ pub fn contains(prefixes: &[String], file: &str) -> bool {
 }
 
 /// `req:login/fr-001#1` is in `login`, and so is `req:login/session/a#1`.
-fn in_group(id: &str, group: &str) -> bool {
+pub fn in_group(id: &str, group: &str) -> bool {
     id.split_once(':')
         .and_then(|(_, path)| path.strip_prefix(group))
         .is_some_and(|rest| rest.starts_with('/'))

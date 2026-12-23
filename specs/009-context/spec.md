@@ -119,6 +119,15 @@ convergence MUST use `specknit context`.
 
 Needs: test
 
+#### FR-008: Links to other requirements
+
+`req:context/fr-008#1`
+
+For each requirement the context MUST show what it relies on and what relies on it, with the references and whether they
+match. The code and tests of these requirements are not shown.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Context**: tasks, requirements, places to read, questions and warnings. It refers to the design and does not copy it.

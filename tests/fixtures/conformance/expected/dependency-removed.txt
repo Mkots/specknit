@@ -1,0 +1,39 @@
+✘ req:permissions/fr-003#1 "FR-003: Roles"  specs/002-permissions/spec.md:5  [defective]
+    needs impl:permissions/fr-003#1  ✔ src/permissions.rs:1
+    needs test:permissions/fr-003#1  ✔ tests/permissions.rs:1
+    needs req:auth/fr-001#*  ✘ missing
+    wanted by req:billing/fr-007#1  specs/003-billing/spec.md:5
+    • uncovered: needs req:auth/fr-001#*, which does not exist
+
+~ req:billing/fr-007#1 "FR-007: Invoices"  specs/003-billing/spec.md:5  [shallow-covered]
+    needs impl:billing/fr-007#1  ✔ src/billing.rs:1
+    needs test:billing/fr-007#1  ✔ tests/billing.rs:1
+    needs req:permissions/fr-003#* (→ req:permissions/fr-003#1)  ✘ specs/002-permissions/spec.md:5
+✘ req:billing/fr-008#1 "FR-008: Receipts"  specs/003-billing/spec.md:13  [defective]
+    needs impl:billing/fr-008#1  ✔ src/billing.rs:2
+    needs test:billing/fr-008#1  ✔ tests/billing.rs:2
+    needs req:auth/fr-001#2  ✘ missing
+    • uncovered: needs req:auth/fr-001#2, which does not exist
+
+✔ impl:billing/fr-007#1  src/billing.rs:1  [deep-covered]
+    wanted by req:billing/fr-007#1  specs/003-billing/spec.md:5
+✔ impl:billing/fr-008#1  src/billing.rs:2  [deep-covered]
+    wanted by req:billing/fr-008#1  specs/003-billing/spec.md:13
+
+✔ impl:permissions/fr-003#1  src/permissions.rs:1  [deep-covered]
+    wanted by req:permissions/fr-003#1  specs/002-permissions/spec.md:5
+
+✔ test:billing/fr-007#1  tests/billing.rs:1  [deep-covered]
+    wanted by req:billing/fr-007#1  specs/003-billing/spec.md:5
+✔ test:billing/fr-008#1  tests/billing.rs:2  [deep-covered]
+    wanted by req:billing/fr-008#1  specs/003-billing/spec.md:13
+
+✔ test:permissions/fr-003#1  tests/permissions.rs:1  [deep-covered]
+    wanted by req:permissions/fr-003#1  specs/002-permissions/spec.md:5
+
+Summary
+  items       9  (3 from specs, 6 from code)
+  ok          7  (6 deep-covered, 1 only shallow-covered)
+  defective   2
+
+not ok

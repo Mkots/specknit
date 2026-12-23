@@ -5,7 +5,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::LazyLock;
 
-use flashtrace::ids::{Item, Origin, canonical_id, id_matches, key_of};
+use flashtrace::analyze::status_of;
+use flashtrace::ids::{Item, Origin, canonical_id, id_matches, key_of, parse_need_entry};
 use flashtrace::languages::CODE_EXT;
 use flashtrace::parse_spec::SPEC_EXT;
 use flashtrace::paths::{display_relative, extension_of};
@@ -13,6 +14,7 @@ use regex::Regex;
 use serde::Serialize;
 
 use super::analysis::{self, Analysis};
+use super::graph::{Edge, Graph};
 use crate::error::Result;
 use crate::project::Project;
 
@@ -35,11 +37,22 @@ pub struct Requirement {
     /// From the root of the project, like every path here.
     pub file: String,
     pub line: usize,
+    /// flashtrace's word for it: `defective`, `shallow-covered` or
+    /// `deep-covered`.
+    pub status: &'static str,
     pub needs: Vec<String>,
-    /// Code and tests, also those of design items that it is forwarded to.
+    /// The way to its design items.
+    pub design: Vec<Edge>,
+    /// Its own code and tests, also those of design items that it is
+    /// forwarded to, but not those of its dependencies.
     pub links: Vec<Link>,
     /// Needs for which there is nothing, not even in another revision.
+    /// Dependencies are not among them.
     pub missing: Vec<String>,
+    /// What it relies on directly.
+    pub dependencies: Vec<Edge>,
+    /// What relies on it directly.
+    pub dependents: Vec<Edge>,
 }
 
 /// A tag in code.
@@ -77,39 +90,58 @@ pub struct Requirements {
     pub items: Vec<Requirement>,
     /// Every tag in code, linked or not.
     pub tags: Vec<Link>,
+    /// Its first nodes are `items`, with the same indexes.
+    pub graph: Graph,
+    /// Every file that was traced.
+    pub files: BTreeSet<String>,
 }
 
 impl Requirements {
-    // [impl:review/fr-003#1]
+    // [impl:review/fr-003#2]
     pub fn load(project: &Project) -> Result<Self> {
         let traced = analysis::run(project)?;
         let root = project.root();
-        let graph = Graph::new(&traced, root);
+        let index = Index::new(&traced, root);
+        let documents = traced.items.iter().filter(|i| i.origin == Origin::Spec);
         let mut texts: HashMap<&str, Vec<String>> = HashMap::new();
-        let mut items = Vec::new();
-        for item in traced.items.iter().filter(|i| i.origin == Origin::Spec) {
+        for item in documents.clone() {
             let file = item.location.file.as_str();
-            let lines = texts.entry(file).or_insert_with(|| {
+            texts.entry(file).or_insert_with(|| {
                 let bytes = std::fs::read(file).unwrap_or_default();
                 let text = String::from_utf8_lossy(&bytes);
                 text.lines().map(str::to_string).collect()
             });
-            let (links, missing) = graph.links(item);
-            items.push(Requirement {
+        }
+        let graph = Graph::new(&index, &texts);
+        let items = documents.enumerate().map(|(at, item)| {
+            let file = item.location.file.as_str();
+            let (links, missing) = index.links(item);
+            Requirement {
                 id: item.id.clone(),
                 key: item.key.clone(),
                 title: item.title.clone(),
-                statement: statement(lines, item.location.line),
+                statement: statement(&texts[file], item.location.line),
                 file: relative(root, file),
                 line: item.location.line,
+                status: status_of(item),
                 needs: item.needs.clone(),
+                design: graph.design_links(at),
                 links,
                 missing,
-            });
-        }
+                dependencies: graph.dependencies(at),
+                dependents: graph.dependents(at),
+            }
+        });
+        let items = items.collect();
         let code = traced.items.iter().filter(|i| i.origin == Origin::Code);
-        let tags = code.map(|item| graph.link(item, false)).collect();
-        Ok(Self { items, tags })
+        let tags = code.map(|item| index.link(item, false)).collect();
+        let files = traced.files.iter().map(|file| relative(root, file));
+        Ok(Self {
+            items,
+            tags,
+            files: files.collect(),
+            graph,
+        })
     }
 
     /// Look up by an ID or by an ID without a revision.
@@ -123,8 +155,9 @@ fn relative(root: &Path, file: &str) -> String {
     display_relative(root, file).replace('\\', "/")
 }
 
-/// The edges between items, by ID without revision.
-struct Graph<'a> {
+/// The items and forwardings of a trace, by ID without revision.
+pub(super) struct Index<'a> {
+    pub traced: &'a Analysis,
     root: &'a Path,
     items: HashMap<&'a str, Vec<&'a Item>>,
     /// Source and target of each forwarding, by the key of its source.
@@ -140,7 +173,7 @@ struct Walk<'a> {
     seen: BTreeSet<(&'a str, usize, bool)>,
 }
 
-impl<'a> Graph<'a> {
+impl<'a> Index<'a> {
     fn new(traced: &'a Analysis, root: &'a Path) -> Self {
         let mut items: HashMap<_, Vec<_>> = HashMap::new();
         for item in &traced.items {
@@ -152,10 +185,20 @@ impl<'a> Graph<'a> {
             forwards.entry(key_of(edge.0)).or_default().push(edge);
         }
         Self {
+            traced,
             root,
             items,
             forwards,
         }
+    }
+
+    /// What has the ID in `reference`, at any revision.
+    pub fn items(&self, reference: &str) -> &[&'a Item] {
+        self.items.get(key_of(reference)).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn relative(&self, file: &str) -> String {
+        relative(self.root, file)
     }
 
     fn links(&self, item: &'a Item) -> (Vec<Link>, Vec<String>) {
@@ -188,7 +231,9 @@ impl<'a> Graph<'a> {
             return;
         }
         for need in &item.needs {
-            self.follow(need, outdated, walk);
+            if !self.is_dependency(item, need) {
+                self.follow(need, outdated, walk);
+            }
         }
     }
 
@@ -218,15 +263,42 @@ impl<'a> Graph<'a> {
     }
 }
 
+static ID: LazyLock<Regex> = LazyLock::new(|| regex(r"^\s*`[A-Za-z]+:[^`\s]+#[0-9.]+`\s*$"));
+static KEYWORD: LazyLock<Regex> = LazyLock::new(|| regex(r"^(?:Needs|Covers|Tags):\s*(.*)$"));
+static BULLET: LazyLock<Regex> = LazyLock::new(|| regex(r"^\s*[-*+]\s+\S"));
+
+/// The line of a need, which flashtrace does not keep. In a document that is
+/// not written like Markdown, it is the line of the item.
+pub(super) fn need_line(lines: &[String], item: &Item, need: &str) -> usize {
+    let first = item.location.line;
+    let mut in_needs = false;
+    for (index, line) in lines.iter().enumerate().skip(first) {
+        if ID.is_match(line) {
+            break;
+        }
+        let entries = if let Some(keyword) = KEYWORD.captures(line) {
+            in_needs = line.starts_with("Needs:");
+            keyword.get(1).map_or("", |entries| entries.as_str())
+        } else if in_needs && BULLET.is_match(line) {
+            line.trim_start()[1..].trim_start()
+        } else {
+            in_needs = false;
+            continue;
+        };
+        let states = |entry: &str| parse_need_entry(entry, &item.id).as_deref() == Some(need);
+        if in_needs && entries.split(',').any(states) {
+            return index + 1;
+        }
+    }
+    first
+}
+
 /// The text of the item whose ID is on `line`, up to the next heading or ID.
 /// flashtrace stops at the first empty line, but what follows also says what
 /// has to be done.
 fn statement(lines: &[String], line: usize) -> String {
     static HEADING: LazyLock<Regex> = LazyLock::new(|| regex(r"^#{1,6}\s"));
-    static ID: LazyLock<Regex> = LazyLock::new(|| regex(r"^\s*`[A-Za-z]+:[^`\s]+#[0-9.]+`\s*$"));
     static FORWARD: LazyLock<Regex> = LazyLock::new(|| regex(r"^\s*`?\[\s*\S+\s*-->\s*\S+\s*\]"));
-    static KEYWORD: LazyLock<Regex> = LazyLock::new(|| regex(r"^(?:Needs|Covers|Tags):\s*(.*)$"));
-    static BULLET: LazyLock<Regex> = LazyLock::new(|| regex(r"^\s*[-*+]\s+\S"));
 
     let mut text: Vec<&str> = Vec::new();
     let mut in_fence = false;

@@ -8,10 +8,12 @@
 //!
 //! [`trace`] computes the result, and [`Trace`] prints it or turns it into a
 //! report. [`evidence`] and [`Requirements`] are what other commands need from the
-//! trace.
+//! trace, and [`Graph`] has the links between requirements.
 
 mod analysis;
 mod evidence;
+mod graph;
+mod lookup;
 mod report;
 mod requirements;
 mod scope;
@@ -33,6 +35,9 @@ use view::FeatureView;
 
 pub use analysis::{FLASHTRACE_VERSION, files};
 pub use evidence::{Evidence, TestTag, evidence};
+pub use graph::{
+    Direction, Edge, Graph, Node, Reached, Relation, Resolution, Traversal, feature_of,
+};
 pub use report::TraceReport;
 pub use requirements::{Link, Requirement, Requirements, can_be_traced, is_test, same_id};
 

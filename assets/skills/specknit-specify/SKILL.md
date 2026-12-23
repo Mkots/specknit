@@ -73,6 +73,22 @@ flashtrace skips a malformed entry **without an error**, so these rules are stri
 - Success criteria use the same form with `SC-001` and `sc-001`, and `Needs: test`, but only when an automated test can check them. Otherwise write them as a plain bullet that starts with a bold label and no `SC-` number.
 - Never write a real ID alone on a line anywhere else: not in examples, code fences or HTML comments. flashtrace reads those too. Inside a sentence is fine.
 
+### Requirements that rely on another feature
+
+If a requirement only makes sense together with a requirement of another feature, add a reference to its needs. Look the ID up with `specknit query <feature>`, never guess it:
+
+```markdown
+Needs: impl, test, req:<other-group>/fr-001#*
+```
+
+- `#*` accepts any revision. This is the default choice: the requirement relies on what the other one means, whatever its current details are. After a change there, `specknit impact` shows this requirement as affected.
+- `#2` accepts only that revision. Use it when the requirement relies on the exact text of today, so that a change has to be looked at before the trace is clean again. A person has to do that each time, so say in the requirement what it relies on.
+- **Never leave the suffix out.** The reference then takes over the revision of *this* requirement, which has nothing to do with that of the other one.
+- Keep `impl` and `test`: the code and tests of the other feature do not count for this one.
+- Do not add an entry in the other feature. `specknit query` shows both directions.
+- Leave other references that flashtrace accepts as they are, such as `#1.x`.
+- Do not add a reference for a loose relation, such as "same page". Mention the requirement in the text instead.
+
 ### 4. Check the quality
 
 Create `<feature_directory>/checklists/requirements.md` with these items, evaluate each one against the spec, and mark it `[x]` only when it passes:
@@ -114,7 +130,7 @@ specknit lint
 specknit trace --feature <group>
 ```
 
-`specknit lint` must exit `0`; fix every finding. `specknit trace` is **expected to exit `1`** now, because no code exists yet. Check two things in its output: the number of `req` items equals the number of requirements you wrote with an ID, and the only defects are missing `impl` and `test` items. A smaller number means that flashtrace skipped an entry. Do not add code or tags to make the trace pass.
+`specknit lint` must exit `0`; fix every finding. `specknit trace` is **expected to exit `1`** now, because no code exists yet. Check two things in its output: the number of `req` items equals the number of requirements you wrote with an ID, and the only defects are missing `impl` and `test` items. A smaller number means that flashtrace skipped an entry. A reference to another feature that does not match is a mistake of yours: look the ID and its revision up again. Do not add code or tags to make the trace pass.
 
 ## Report
 

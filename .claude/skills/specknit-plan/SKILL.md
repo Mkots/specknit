@@ -79,8 +79,18 @@ Replace `<group>` with the group from the JSON. The last line forwards the requi
 - The heading, both ID lines and the `Needs:` line start at column 0. Each ID line stands alone, in backticks.
 - Use the same name and revision as the requirement, so that the code tags are the same with or without the design item.
 - The needs are the same as those of the requirement, unless the design has a reason to differ.
+- If the requirement relies on another feature, repeat that need in the design item, for example `req:<other-group>/fr-001#*`. A forwarded requirement hands over all its needs, so the one in the spec has no effect any more.
 - When the revision of the requirement goes up, review the design, then update the revision on both sides of the arrow and in the design item.
 - Mention an ID anywhere else only inside a sentence or a table cell. An ID alone on a line defines an item, even in a code fence or an HTML comment.
+
+### References to other features
+
+Run `specknit query --feature <group> --upstream` to see what the requirements rely on, and read the requirements and the design that it names. A design item can state such a reference, too: to `req:<other-group>/fr-001`, or to the `dsn:` item of the other feature if it relies on that decision.
+
+- `#*` accepts any revision and is the default choice. A fixed one, such as `#2`, is for a design that relies on the exact text of today and has to be reviewed when that changes.
+- Always write the suffix. Without it, the reference takes over the revision of the item that states it.
+- Keep other valid references as they are.
+- Never change the revision in a reference only to make a defect go away. Compare the design with the new text of the other requirement first, tell the user what you found, and change the reference when it still holds.
 
 ### 6. Verify
 

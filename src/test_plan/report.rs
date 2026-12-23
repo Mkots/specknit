@@ -44,7 +44,8 @@ pub struct SelectedPackage {
 pub enum Scope {
     /// Changed itself, or has a test for a changed requirement or its code.
     Direct,
-    /// Uses a changed package, so it might be affected.
+    /// Uses a changed package, or has a test for a requirement that relies on
+    /// a changed one, so it might be affected.
     Affected,
 }
 
@@ -55,6 +56,11 @@ pub enum Reason {
         files: Vec<String>,
     },
     Linked {
+        requirements: Vec<String>,
+        tests: Vec<String>,
+    },
+    /// It has tests for requirements that rely on a changed one.
+    Relies {
         requirements: Vec<String>,
         tests: Vec<String>,
     },
@@ -166,6 +172,14 @@ impl Reason {
                 requirements,
                 tests,
             } => format!("{} for {}", tests.join(", "), requirements.join(", ")),
+            Self::Relies {
+                requirements,
+                tests,
+            } => format!(
+                "{} for {}, which rely on a changed requirement",
+                tests.join(", "),
+                requirements.join(", ")
+            ),
             Self::DependsOn { packages } => format!("depends on {}", packages.join(", ")),
         }
     }

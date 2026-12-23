@@ -19,11 +19,13 @@ use overrides::configured_inputs;
 use crate::codeowners::Codeowners;
 use crate::config::Config;
 use crate::error::{Error, Outcome, Result};
-use crate::output::{Printed, Report, emit, print, print_message};
+use crate::output::{Printed, Report, emit, print, print_line, print_message};
 use crate::project::Project;
+use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
-    approval, check, context, feature, init, lint, review, scenarios, test_plan, trace, verify,
+    approval, check, context, feature, impact, init, lint, matrix, query, review, scenarios,
+    test_plan, trace, verify,
 };
 
 /// Run the command of this process.
@@ -149,6 +151,45 @@ pub fn run_with(
             let inputs = configured_inputs(&project, &config);
             let report = test_plan::plan(&project, &args.base, runners, &inputs)?;
             emit(&report, args.json)
+        }
+        Command::Query(args) => {
+            let project = Project::find_or_at(cwd);
+            let options = query::Options {
+                upstream: args.upstream,
+                downstream: args.downstream,
+                depth: args.depth,
+            };
+            let report = query::query(&project, cwd, &args.target(), options)?;
+            if args.mermaid {
+                print_line(&query::diagram(&report))?;
+                return Ok(Outcome::Clean);
+            }
+            emit(&report, args.json)
+        }
+        Command::Impact(args) => {
+            let project = Project::find_or_at(cwd);
+            let change = match args.base {
+                Some(base) => impact::Change::Since(base),
+                None if args.files.is_empty() => impact::Change::Requirements(args.requirements),
+                None => impact::Change::Files(args.files),
+            };
+            emit(
+                &impact::impact(&project, cwd, &change, args.depth)?,
+                args.json,
+            )
+        }
+        Command::Matrix(args) => {
+            let project = Project::find_or_at(cwd);
+            let destinations = Destinations {
+                html: args.html_report.map(|path| cwd.join(path)),
+                ..Destinations::default()
+            };
+            let result = Config::load(&project, profile, runners).and_then(|config| {
+                let inputs = configured_inputs(&project, &config);
+                let (feature, policy) = (args.feature.as_deref(), config.approvals.as_ref());
+                matrix::matrix(&project, cwd, feature, runners, &inputs, policy)
+            });
+            publish(&destinations, printed(result, args.json))
         }
         Command::Scenarios(args) => {
             let project = Project::require(cwd)?;

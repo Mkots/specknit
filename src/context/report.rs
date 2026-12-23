@@ -146,6 +146,11 @@ impl Report for ContextReport {
             }
             let missing = requirement.missing.iter();
             entries.extend(missing.map(|need| format!("    • {need}  missing")));
+            // [impl:context/fr-008#1]
+            let edges = requirement.dependencies.iter();
+            entries.extend(edges.map(|edge| format!("    → {}", edge.text())));
+            let edges = requirement.dependents.iter();
+            entries.extend(edges.map(|edge| format!("    ← {}", edge.text())));
         }
         part("Requirements", entries);
 

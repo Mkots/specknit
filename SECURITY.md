@@ -51,11 +51,11 @@ project as it is, like `flashtrace`. The values in the run summary and in HTML r
 
 ### Programs that specknit runs
 
-`specknit verify`, `tests` and `scenarios` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
+`specknit verify`, `tests`, `scenarios` and `matrix` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit review` and `tests`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit review`, `tests` and `impact --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -72,8 +72,9 @@ them.
 | `plan setup`, `tasks setup`, `scenarios setup` | `plan.md`, `tasks.md` or `scenarios.md` of the feature, if it is missing |
 | `approve` | `FILE.minisig` next to each approved file |
 | `lint`, `trace`, `verify` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
-| `check`, `feature status`, `context`, `scenarios` | Nothing |
-| `review`, `tests` | Nothing in the project, only a temporary directory |
+| `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
+| `check`, `feature status`, `context`, `query`, `scenarios` | Nothing |
+| `review`, `tests`, `impact` | Nothing in the project, only a temporary directory |
 
 The first four rows are written through a temporary file in the same directory. A command that is killed can leave one
 behind, with a name that starts with `.specknit-`. It can be deleted.
@@ -98,6 +99,8 @@ looks, because `--html-report` can replace any file you can write, and `verify` 
       "Bash(specknit plan setup:*)",
       "Bash(specknit tasks setup:*)",
       "Bash(specknit context:*)",
+      "Bash(specknit query:*)",
+      "Bash(specknit impact:*)",
       "Bash(specknit lint)",
       "Bash(specknit lint --json)",
       "Bash(specknit trace)"

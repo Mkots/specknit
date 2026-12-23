@@ -11,19 +11,6 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/conformance")
 }
 
-fn copy_dir(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for entry in std::fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        let target = to.join(entry.file_name());
-        if entry.path().is_dir() {
-            copy_dir(&entry.path(), &target);
-        } else {
-            std::fs::copy(entry.path(), target).unwrap();
-        }
-    }
-}
-
 /// Every case, copied out of the repository so that its ignore rules do not
 /// apply to it.
 fn cases() -> Vec<(String, Sandbox)> {
@@ -31,8 +18,7 @@ fn cases() -> Vec<(String, Sandbox)> {
         .unwrap()
         .map(|entry| {
             let path = entry.unwrap().path();
-            let sandbox = Sandbox::new();
-            copy_dir(&path, sandbox.path());
+            let sandbox = Sandbox::copy_of(&path);
             let name = path.file_name().unwrap().to_str().unwrap().to_string();
             (name, sandbox)
         })
@@ -90,8 +76,7 @@ fn trace_prints_what_flashtrace_prints() {
 // [test:core/fr-002#1]
 #[test]
 fn trace_covers_the_whole_project_from_a_subdirectory() {
-    let project = Sandbox::new();
-    copy_dir(&fixtures().join("cases/clean"), project.path());
+    let project = Sandbox::copy_of(fixtures().join("cases/clean"));
     std::fs::create_dir(project.path().join(".specify")).unwrap();
     let result = project.run_in("src", &["trace", "--json"]);
     let report = result.assert_code(0).json();
