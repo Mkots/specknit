@@ -3,9 +3,8 @@
 //! flashtrace scans `.specify/`, and parses IDs even inside code fences and
 //! HTML comments, so no template may contain a valid ID on a line of its own.
 
-use std::io::ErrorKind;
-
-use crate::error::{Error, Result};
+use crate::error::Result;
+use crate::files::read_text_optional;
 use crate::project::Project;
 
 /// A file installed under `.specify/templates/`.
@@ -20,7 +19,7 @@ macro_rules! template {
     ($name:literal) => {
         Template {
             name: $name,
-            content: include_str!(concat!("../assets/templates/", $name)),
+            content: include_str!(concat!("../../assets/templates/", $name)),
         }
     };
 }
@@ -45,10 +44,8 @@ pub fn resolve(project: &Project, template: Template) -> Result<String> {
         dir.join("overrides").join(template.name),
         dir.join(template.name),
     ] {
-        match std::fs::read_to_string(&path) {
-            Ok(text) => return Ok(text),
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
-            Err(error) => return Err(Error::io("read", &path)(error)),
+        if let Some(text) = read_text_optional(&path)? {
+            return Ok(text);
         }
     }
     Ok(template.content.to_string())

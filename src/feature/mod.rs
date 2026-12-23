@@ -1,0 +1,123 @@
+//! The feature lifecycle: `feature new`, `feature status`, `plan setup` and
+//! `tasks setup`.
+//!
+//! [`new`], [`plan_setup`] and [`tasks_setup`] change the project, [`status`]
+//! and [`active`] only read it.
+
+mod active;
+mod documents;
+mod naming;
+mod workflow;
+
+use crate::error::{Error, Result};
+use crate::files;
+use crate::project::Project;
+use crate::templates::{self, Template};
+
+use active::{active_dir, lock, set_active};
+use documents::{render, spec_title, title_from_slug};
+use naming::{derived_slug, next_number, requested_slug};
+use workflow::status_of;
+
+pub use active::active;
+pub use workflow::{FeatureReport, NextStep};
+
+// [impl:core/fr-017#1]
+/// Creates the next feature directory with its `spec.md` and makes it active.
+pub fn new(
+    project: &Project,
+    description: &str,
+    short_name: Option<&str>,
+) -> Result<FeatureReport> {
+    // One line, so that no line of the description can be read as an ID.
+    let description = description.split_whitespace().collect::<Vec<_>>().join(" ");
+    if description.is_empty() {
+        return Err(Error::usage("the feature description is empty"));
+    }
+    // Different names can share a number or a group (`2fa` and `f-2fa`), so
+    // choosing them, creating the directory and activating it are one step.
+    let _lock = lock(project)?;
+    let specs = project.specs_dir();
+    let (slug, group) = match short_name {
+        Some(name) => requested_slug(&specs, name)?,
+        None => derived_slug(&specs, &description)?,
+    };
+    let template = templates::resolve(project, templates::SPEC)?;
+
+    let feature = format!("{:03}-{slug}", next_number(&specs)?);
+    let dir = specs.join(&feature);
+    // Refuse a bad destination before the first change.
+    files::target(project.root(), &project.feature_json())?;
+
+    let title = if description.chars().count() <= 80 {
+        description.clone()
+    } else {
+        title_from_slug(&slug)
+    };
+    let text = render(&template, &feature, &group, &title, &description);
+    files::create_dir_with(project.root(), &dir, "spec.md", &text)?;
+    set_active(project, &feature)?;
+    status_of(project, &dir)
+}
+
+/// The state of the active feature.
+pub fn status(project: &Project) -> Result<FeatureReport> {
+    status_of(project, &active_dir(project)?)
+}
+
+/// Creates `plan.md` for the active feature. An existing file is kept.
+pub fn plan_setup(project: &Project) -> Result<FeatureReport> {
+    setup(
+        project,
+        "plan.md",
+        templates::PLAN,
+        "spec.md",
+        NextStep::Specify,
+    )
+}
+
+/// Creates `tasks.md` for the active feature. An existing file is kept.
+pub fn tasks_setup(project: &Project) -> Result<FeatureReport> {
+    setup(
+        project,
+        "tasks.md",
+        templates::TASKS,
+        "plan.md",
+        NextStep::Plan,
+    )
+}
+
+// [impl:core/fr-021#1]
+fn setup(
+    project: &Project,
+    file: &str,
+    template: Template,
+    prerequisite: &str,
+    prerequisite_step: NextStep,
+) -> Result<FeatureReport> {
+    let dir = active_dir(project)?;
+    let current = status_of(project, &dir)?;
+    if !dir.join(prerequisite).is_file() {
+        return Err(Error::usage(format!(
+            "{}/{prerequisite} does not exist; run {} first",
+            current.feature_directory,
+            prerequisite_step.skill()
+        )));
+    }
+    let path = dir.join(file);
+    let mut created = !path.try_exists().map_err(Error::io("read", &path))?;
+    if created {
+        let template = templates::resolve(project, template)?;
+        let title = spec_title(&dir).unwrap_or_else(|| title_from_slug(&current.group));
+        let text = render(&template, &current.feature, &current.group, &title, "");
+        created = files::create(project.root(), &path, &text)?;
+    } else if !path.is_file() {
+        return Err(Error::usage(format!(
+            "{}/{file} exists and is not a file",
+            current.feature_directory
+        )));
+    }
+    let mut status = status_of(project, &dir)?;
+    status.created = Some(created);
+    Ok(status)
+}

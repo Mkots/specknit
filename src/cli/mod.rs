@@ -1,0 +1,131 @@
+//! Command line: from the arguments of a process to its exit code.
+//!
+//! [`run_with`] finds the project, loads the settings and calls the command.
+//! The arguments are in `args`, and how they override settings in `overrides`.
+
+mod args;
+mod overrides;
+
+use std::ffi::OsString;
+use std::path::Path;
+use std::process::ExitCode;
+
+use clap::Parser;
+
+pub use args::Cli;
+use args::{Command, FeatureCommand, SetupCommand};
+
+use crate::codeowners::Codeowners;
+use crate::config::Config;
+use crate::error::{Error, Outcome, Result};
+use crate::output::{Report, emit};
+use crate::project::Project;
+use crate::runners::{RUNNERS, Registry};
+use crate::{check, feature, init, lint, trace, verify};
+
+/// Run the command of this process.
+pub fn run() -> ExitCode {
+    let result = std::env::current_dir()
+        .map_err(Error::io("resolve", Path::new(".")))
+        .and_then(|cwd| run_with(std::env::args_os(), &cwd, RUNNERS));
+    match result {
+        Ok(outcome) => outcome.into(),
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Parse the arguments, of which the first is the name of the program, and run
+/// the command. clap itself exits with `2` on a usage error.
+pub fn run_with(
+    args: impl IntoIterator<Item = OsString>,
+    cwd: &Path,
+    runners: &Registry,
+) -> Result<Outcome> {
+    let Cli { profile, command } = Cli::parse_from(args);
+    match command {
+        Command::Init(args) => {
+            let options = init::Options {
+                agent: args.agent,
+                force: args.force,
+            };
+            Ok(emit(&init::init(&cwd.join(args.dir), &options)?, false))
+        }
+        Command::Check(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners)?;
+            Ok(emit(&check::check(&project, config)?, args.json))
+        }
+        Command::Feature(FeatureCommand::New(args)) => {
+            let project = Project::require(cwd)?;
+            let description = args.description.join(" ");
+            let report = feature::new(&project, &description, args.short_name.as_deref())?;
+            Ok(emit(&report, args.json))
+        }
+        Command::Feature(FeatureCommand::Status(args)) => {
+            let project = Project::require(cwd)?;
+            Ok(emit(&feature::status(&project)?, args.json))
+        }
+        Command::Plan(SetupCommand::Setup(args)) => {
+            let project = Project::require(cwd)?;
+            Ok(emit(&feature::plan_setup(&project)?, args.json))
+        }
+        Command::Tasks(SetupCommand::Setup(args)) => {
+            let project = Project::require(cwd)?;
+            Ok(emit(&feature::tasks_setup(&project)?, args.json))
+        }
+        Command::Lint(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners);
+            args.publish.publish(cwd, config, |config| {
+                let owners = codeowners(&project, config);
+                let result = lint::lint(&project, config.lint.fail_on);
+                let result = result.map(|report| report.with_owners(&project, owners.as_ref()));
+                printed(result, args.json.json)
+            })
+        }
+        Command::Trace(args) => {
+            let project = Project::find_or_at(cwd);
+            let options = trace::Options {
+                feature: args.feature,
+                verbose: args.verbose,
+                json: args.json,
+            };
+            let config = Config::load(&project, profile, runners);
+            args.publish.publish(cwd, config, |config| {
+                let owners = codeowners(&project, config);
+                trace::run(&project, cwd, &options, owners.as_ref())
+            })
+        }
+        Command::Verify(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners);
+            args.publish.publish(cwd, config, |config| {
+                let owners = codeowners(&project, config);
+                let inputs = args.inputs(&project, cwd, config);
+                let result = verify::verify(&project, cwd, runners, &inputs);
+                let result = result.map(|report| report.with_owners(cwd, owners.as_ref()));
+                printed(result, args.json)
+            })
+        }
+    }
+}
+
+// [impl:codeowners/fr-006#1]
+/// Read `CODEOWNERS` if the project wants it, and name what is wrong with it.
+fn codeowners(project: &Project, config: &Config) -> Option<Codeowners> {
+    let owners = Codeowners::load(project, &config.reports.codeowners)?;
+    for warning in owners.source.warnings() {
+        eprintln!("warning: {warning}");
+    }
+    Some(owners)
+}
+
+/// Print the report, if there is one, and pass it on.
+fn printed<R: Report>(result: Result<R>, json: bool) -> Result<R> {
+    result.inspect(|report| {
+        emit(report, json);
+    })
+}

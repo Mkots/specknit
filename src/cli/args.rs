@@ -1,0 +1,161 @@
+//! What the command line accepts.
+
+use std::path::PathBuf;
+
+use clap::{Args, Parser, Subcommand};
+
+use crate::config::Profile;
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "specknit",
+    version,
+    about = "Spec-driven development with requirements traceable by flashtrace",
+    after_help = "Exit codes: 0 clean, 1 defects found, 2 usage error"
+)]
+pub struct Cli {
+    /// Profile of specknit.toml to use
+    #[arg(long, global = true, value_enum, default_value_t)]
+    pub profile: Profile,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Scaffold .specify/ and the agent skills
+    Init(InitArgs),
+    /// Report required tools and project health
+    Check(JsonArgs),
+    /// Create a feature or show the active one
+    #[command(subcommand)]
+    Feature(FeatureCommand),
+    /// Work with the active feature's plan.md
+    #[command(subcommand)]
+    Plan(SetupCommand),
+    /// Work with the active feature's tasks.md
+    #[command(subcommand)]
+    Tasks(SetupCommand),
+    /// Catch what flashtrace skips silently
+    Lint(LintArgs),
+    /// Run flashtrace over the whole project
+    Trace(TraceArgs),
+    /// Check that the tagged tests passed in the last test run
+    Verify(VerifyArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct JsonArgs {
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct PublishArgs {
+    /// Append to the run summary and the step outputs of GitHub Actions
+    /// ($GITHUB_STEP_SUMMARY, $GITHUB_OUTPUT)
+    #[arg(long)]
+    pub github_actions: bool,
+    /// Do not report to GitHub Actions, even if specknit.toml enables it
+    #[arg(long, conflicts_with = "github_actions")]
+    pub no_github_actions: bool,
+    /// Also write the full report as a standalone HTML file
+    #[arg(long, value_name = "FILE")]
+    pub html_report: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct LintArgs {
+    #[command(flatten)]
+    pub json: JsonArgs,
+    #[command(flatten)]
+    pub publish: PublishArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct InitArgs {
+    /// Project directory, created if missing
+    #[arg(default_value = ".")]
+    pub dir: PathBuf,
+    /// Agent to install skills for
+    #[arg(long, default_value = "claude")]
+    pub agent: String,
+    /// Overwrite files that were edited by hand
+    #[arg(long)]
+    pub force: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum FeatureCommand {
+    /// Allocate the number, directory and ID group, and create spec.md
+    New(FeatureNewArgs),
+    /// Show the active feature, its artifacts and the next step
+    Status(JsonArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct FeatureNewArgs {
+    /// What the feature is, in plain words
+    #[arg(required = true)]
+    pub description: Vec<String>,
+    /// Use this short name instead of deriving one from the description
+    #[arg(long, value_name = "NAME")]
+    pub short_name: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SetupCommand {
+    /// Check prerequisites and create the file from its template
+    Setup(JsonArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct TraceArgs {
+    /// Show one feature only (group, directory name or path); the whole
+    /// project is still analyzed
+    #[arg(long, value_name = "FEATURE")]
+    pub feature: Option<String>,
+    /// List every item with its trace edges, not only the defective ones
+    #[arg(short, long, conflicts_with = "json")]
+    pub verbose: bool,
+    /// Print flashtrace's JSON report
+    #[arg(long)]
+    pub json: bool,
+    #[command(flatten)]
+    pub publish: PublishArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct VerifyArgs {
+    /// Test runner that wrote the report: nextest, vitest or playwright
+    /// [default: nextest]
+    #[arg(long, value_name = "NAME")]
+    pub runner: Option<String>,
+    /// Report of the test run, instead of those in specknit.toml
+    /// [default for nextest: target/nextest/default/junit.xml]
+    #[arg(long, value_name = "FILE")]
+    pub results: Option<PathBuf>,
+    /// Workspace that the report is about [default: the root of the project]
+    #[arg(long, value_name = "DIR")]
+    pub root: Option<PathBuf>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+    #[command(flatten)]
+    pub publish: PublishArgs,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn the_command_definition_is_consistent() {
+        Cli::command().debug_assert();
+    }
+}

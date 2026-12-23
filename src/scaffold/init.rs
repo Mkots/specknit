@@ -1,48 +1,23 @@
 //! `specknit init`: scaffolds `.specify/` and the agent skills.
-//!
-//! A manifest keeps the hash of every file as it was written. A file whose
-//! content still matches is safe to update; any other was edited by the user.
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use serde::Serialize;
 
+use super::manifest::Decision;
+pub use super::manifest::{MANIFEST, Manifest, hash};
+use super::{skills, templates};
 use crate::error::{Error, Result};
+use crate::files::{self, read_optional};
 use crate::output::Report;
-use crate::{files, skills, templates};
 
-pub const MANIFEST: &str = ".specify/specknit.json";
 /// Holds the project's own text, so it is created once and never overwritten.
 pub const CONSTITUTION: &str = ".specify/memory/constitution.md";
 
 // [impl:core/fr-015#1]
 /// Keeps the lock of `feature new` out of the project's history.
 const LOCAL_IGNORES: (&str, &str) = (".specify/.gitignore", "/feature.lock\n");
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-pub struct Manifest {
-    /// The specknit version that wrote the files.
-    pub version: String,
-    pub agent: String,
-    /// SHA-256 by path relative to the project root.
-    pub files: BTreeMap<String, String>,
-}
-
-impl Manifest {
-    pub fn load(root: &Path) -> Result<Option<Self>> {
-        let path = root.join(MANIFEST);
-        match read_optional(&path)? {
-            Some(bytes) => serde_json::from_slice(&bytes)
-                .map(Some)
-                .map_err(|error| Error::usage(format!("{MANIFEST}: {error}"))),
-            None => Ok(None),
-        }
-    }
-}
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -117,16 +92,16 @@ pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
         let target = root.join(&path);
         let shipped = hash(content.as_bytes());
         let found = read_optional(&target)?.map(|bytes| hash(&bytes));
-        // [impl:core/fr-013#1]
-        let unedited = found.is_none() || manifest.files.get(&path) == found.as_ref();
-        if found.as_ref() == Some(&shipped) {
-            report.unchanged.push(path.clone());
-        } else if unedited || options.force {
-            pending.push((target, content));
-            report.written.push(path.clone());
-        } else {
-            report.kept.push(path);
-            continue;
+        match manifest.decide(&path, &shipped, found.as_deref(), options.force) {
+            Decision::Unchanged => report.unchanged.push(path.clone()),
+            Decision::Write => {
+                pending.push((target, content));
+                report.written.push(path.clone());
+            }
+            Decision::Keep => {
+                report.kept.push(path);
+                continue;
+            }
         }
         manifest.files.insert(path, shipped);
     }
@@ -166,28 +141,4 @@ pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
     let json = serde_json::to_string_pretty(&manifest).expect("a manifest is plain data");
     files::replace(root, &manifest_path, &format!("{json}\n"))?;
     Ok(report)
-}
-
-/// Ignores the line endings, which Git may rewrite on checkout.
-pub fn hash(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    for (i, line) in bytes.split(|&b| b == b'\n').enumerate() {
-        if i > 0 {
-            hasher.update(b"\n");
-        }
-        hasher.update(line.strip_suffix(b"\r").unwrap_or(line));
-    }
-    hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
-fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
-    match fs::read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(Error::io("read", path)(error)),
-    }
 }

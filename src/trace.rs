@@ -24,9 +24,9 @@ use serde::Serialize;
 
 use crate::codeowners::{self, Codeowners, Ownership};
 use crate::error::{Error, Outcome, Result};
-use crate::ident::{self, FeatureGroup};
 use crate::output::{Report, emit};
 use crate::project::Project;
+use crate::project::features::FeatureGroup;
 use crate::publish::{self, Publish};
 
 /// Version of the linked crate, which it does not export. The JSON report
@@ -293,8 +293,7 @@ impl Scope {
     ) -> Result<Scope> {
         let name = feature.trim_end_matches(['/', '\\']);
         let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
-        let specs = project.specs_dir();
-        let features = ident::feature_groups(&specs).map_err(Error::io("read", &specs))?;
+        let features = project.features()?;
         let dir_name = |f: &FeatureGroup| {
             let name = f.dir.file_name().unwrap_or_default();
             name.to_string_lossy().into_owned()

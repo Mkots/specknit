@@ -1,0 +1,54 @@
+//! From the tables of `specknit.toml` to the effective settings: the profile
+//! first, then the shared tables, then the default.
+
+use super::file::ConfigFile;
+use super::{Codeowners, Config, GithubActions, Lint, Profile, Reports, TestReport, Verify};
+use crate::lint::Severity;
+
+impl Config {
+    // [impl:config/fr-003#1]
+    pub fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
+        let selected = match profile {
+            Profile::Local => &file.profiles.local,
+            Profile::Ci => &file.profiles.ci,
+        };
+        let fail_on = selected.lint.fail_on.or(file.lint.fail_on);
+        let github_actions = selected.reports.github_actions.enabled;
+        let github_actions = github_actions.or(file.reports.github_actions.enabled);
+        // [impl:codeowners/fr-001#1]
+        let (own, shared) = (&selected.reports.codeowners, &file.reports.codeowners);
+        let codeowners = Codeowners {
+            enabled: own.enabled.or(shared.enabled).unwrap_or(false),
+            format: own.format.or(shared.format),
+            path: own
+                .path
+                .as_ref()
+                .or(shared.path.as_ref())
+                .map(|path| path.0.clone()),
+        };
+        // [impl:runners/fr-002#1]
+        let own = selected.verify.reports.as_ref();
+        let reports = own.or(file.verify.reports.as_ref()).into_iter().flatten();
+        let reports = reports.map(|report| TestReport {
+            runner: report.runner.get_ref().clone(),
+            results: report.results.as_ref().map(|path| path.0.clone()),
+            root: report.root.as_ref().map(|path| path.0.clone()),
+        });
+        Self {
+            path,
+            profile,
+            lint: Lint {
+                fail_on: fail_on.unwrap_or(Severity::Error),
+            },
+            reports: Reports {
+                github_actions: GithubActions {
+                    enabled: github_actions.unwrap_or(false),
+                },
+                codeowners,
+            },
+            verify: Verify {
+                reports: reports.collect(),
+            },
+        }
+    }
+}

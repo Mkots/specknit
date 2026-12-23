@@ -3,16 +3,14 @@
 use std::collections::BTreeMap;
 
 use super::{Finding, Rule, Severity, relative};
-use crate::error::{Error, Result};
-use crate::ident;
+use crate::error::Result;
 use crate::project::Project;
 
 // [impl:core/fr-011#1]
 pub fn lint(project: &Project) -> Result<Vec<Finding>> {
-    let specs = project.specs_dir();
     let mut owners: BTreeMap<String, String> = BTreeMap::new();
     let mut findings = Vec::new();
-    for feature in ident::feature_groups(&specs).map_err(Error::io("read", &specs))? {
+    for feature in project.features()? {
         let file = relative(project.root(), &feature.dir);
         let (rule, message) = match feature.group {
             Err(error) => (Rule::InvalidGroup, error.to_string()),

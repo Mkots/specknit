@@ -11,7 +11,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::init::Manifest;
 use crate::output::Report;
 use crate::project::Project;
-use crate::{feature, ident, init, templates, trace};
+use crate::{feature, init, templates, trace};
 
 /// Directories that Turborepo and Playwright write to. Playwright copies
 /// source code, and with it tags, into the Markdown files there.
@@ -212,8 +212,7 @@ fn constitution(project: &Project) -> Result<Check> {
 
 fn id_groups(project: &Project) -> Result<Check> {
     const NAME: &str = "ID groups";
-    let specs = project.specs_dir();
-    let features = ident::feature_groups(&specs).map_err(Error::io("read", &specs))?;
+    let features = project.features()?;
     let mut problems = Vec::new();
     for (i, feature) in features.iter().enumerate() {
         match &feature.group {

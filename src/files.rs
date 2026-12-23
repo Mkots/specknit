@@ -32,6 +32,24 @@ pub fn normalize(path: &Path) -> PathBuf {
     normalized
 }
 
+/// The content of a file, or `None` if there is no such file.
+pub fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
+    existing(path, fs::read(path))
+}
+
+/// Like [`read_optional`], for a file that has to be UTF-8.
+pub fn read_text_optional(path: &Path) -> Result<Option<String>> {
+    existing(path, fs::read_to_string(path))
+}
+
+fn existing<T>(path: &Path, content: io::Result<T>) -> Result<Option<T>> {
+    match content {
+        Ok(content) => Ok(Some(content)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(Error::io("read", path)(error)),
+    }
+}
+
 // [impl:core/fr-028#1]
 /// The real path behind `path`, which need not exist. Links are followed, and
 /// one that leads out of `root` or nowhere is refused.
