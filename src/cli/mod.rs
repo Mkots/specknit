@@ -18,7 +18,7 @@ use args::{Command, FeatureCommand, SetupCommand};
 use crate::codeowners::Codeowners;
 use crate::config::Config;
 use crate::error::{Error, Outcome, Result};
-use crate::output::{Report, emit};
+use crate::output::{Printed, Report, emit, print, print_message};
 use crate::project::Project;
 use crate::runners::{RUNNERS, Registry};
 use crate::{check, feature, init, lint, trace, verify};
@@ -31,7 +31,7 @@ pub fn run() -> ExitCode {
     match result {
         Ok(outcome) => outcome.into(),
         Err(error) => {
-            eprintln!("error: {error}");
+            print_message("error", &error);
             ExitCode::from(2)
         }
     }
@@ -118,14 +118,15 @@ pub fn run_with(
 fn codeowners(project: &Project, config: &Config) -> Option<Codeowners> {
     let owners = Codeowners::load(project, &config.reports.codeowners)?;
     for warning in owners.source.warnings() {
-        eprintln!("warning: {warning}");
+        print_message("warning", &warning);
     }
     Some(owners)
 }
 
 /// Print the report, if there is one, and pass it on.
-fn printed<R: Report>(result: Result<R>, json: bool) -> Result<R> {
-    let report = result?;
-    emit(&report, json)?;
-    Ok(report)
+fn printed<R: Report>(result: Result<R>, json: bool) -> Result<Printed<R>> {
+    result.map(|report| Printed {
+        written: print(&report, json),
+        report,
+    })
 }

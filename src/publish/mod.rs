@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::error::{Error, Outcome, Result};
+use crate::output::{Printed, conclude};
 
 pub use crate::artifacts::is_html_report;
 pub use markdown::{code, enumerate, place, prose};
@@ -72,11 +73,18 @@ impl Destinations {
 }
 
 // [impl:reports/fr-006#1]
-/// Publish what a command returned and pass on its outcome. If a destination
-/// cannot be written, a clean result turns into an error. Defects and errors
-/// of the command itself stay what they are.
-pub fn publish<R: Publish>(destinations: &Destinations, result: Result<R>) -> Result<Outcome> {
+/// Publish what a command returned and pass on its outcome. A destination that
+/// cannot be written, stdout included, does not affect the others, see
+/// [`conclude`].
+pub fn publish<R: Publish>(
+    destinations: &Destinations,
+    result: Result<Printed<R>>,
+) -> Result<Outcome> {
     let mut failures = Vec::new();
+    let result = result.map(|printed| {
+        failures.extend(printed.written.err());
+        printed.report
+    });
     if let Some(path) = &destinations.html {
         let written = html::render(&result)
             .and_then(|text| std::fs::write(path, text).map_err(Error::io("write", path)));
@@ -93,15 +101,7 @@ pub fn publish<R: Publish>(destinations: &Destinations, result: Result<R>) -> Re
         failures.extend(github::append(path, &github::outputs(state)).err());
     }
 
-    let outcome = result.map(|report| report.outcome());
-    let returned = match outcome {
-        Ok(Outcome::Clean) => failures.pop(),
-        _ => None,
-    };
-    for failure in failures {
-        eprintln!("error: {failure}");
-    }
-    returned.map_or(outcome, Err)
+    conclude(result.map(|report| report.outcome()), failures)
 }
 
 /// The three exit codes by name.
