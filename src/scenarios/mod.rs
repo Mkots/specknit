@@ -8,6 +8,7 @@
 mod report;
 mod table;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::error::{Error, Result};
@@ -16,7 +17,7 @@ use crate::files;
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::trace::{Requirement, Requirements};
-use crate::verify::{Input, Inspection, TestState, inspect};
+use crate::verify::{Input, InspectedTag, Inspection, TestReport, TestState, inspect};
 
 pub use report::{
     Evidence, Implementation, NamedRequirement, NamedTest, ProjectResult, Scenario, ScenariosReport,
@@ -111,7 +112,7 @@ impl Context<'_> {
         let tests: Vec<NamedTest> = row
             .tests
             .iter()
-            .map(|id| self.test(id, requirement, &mut notes))
+            .map(|id| self.test(id, requirement, &row.projects, &mut notes))
             .collect();
         let projects = self.projects(row, &mut notes);
         let answer = row.reviewed.to_ascii_lowercase();
@@ -159,8 +160,14 @@ impl Context<'_> {
             .find(&format!("req:{}/{name}", self.group))
     }
 
-    // [impl:scenarios/fr-004#1]
-    fn test(&self, id: &str, requirement: Option<&Requirement>, notes: &mut Notes) -> NamedTest {
+    // [impl:scenarios/fr-004#2]
+    fn test(
+        &self,
+        id: &str,
+        requirement: Option<&Requirement>,
+        projects: &[String],
+        notes: &mut Notes,
+    ) -> NamedTest {
         let key = id.split_once('#').map_or(id, |(key, _)| key);
         let is_key = |other: &str| other.split_once('#').is_some_and(|(other, _)| other == key);
         if let Some(requirement) = requirement {
@@ -178,26 +185,27 @@ impl Context<'_> {
             }
         }
         let found = self.inspection.tags.iter().find(|tag| is_key(&tag.tag.id));
-        match found {
-            None => notes.open.push(format!("{key} does not exist")),
-            Some(found) if found.state != TestState::Passed => {
-                let mut note = format!("{key}: {}", found.state.as_str());
+        let result = found.map(|found| Counted::of(found, projects));
+        match (found, &result) {
+            (Some(found), Some(result)) if result.state != TestState::Passed => {
+                let mut note = format!("{key}: {}", result.describe());
                 if let Some(reason) = &found.reason {
                     note += &format!(", {reason}");
                 }
                 notes.open.push(note);
             }
-            Some(_) => {}
+            (Some(_), _) => {}
+            (None, _) => notes.open.push(format!("{key} does not exist")),
         }
         NamedTest {
             id: key.to_string(),
             file: found.map(|found| found.tag.file.clone()),
             line: found.map(|found| found.tag.line),
-            state: found.map(|found| found.state),
+            state: result.map(|result| result.state),
         }
     }
 
-    // [impl:scenarios/fr-005#1]
+    // [impl:scenarios/fr-005#2]
     /// The results in each project that the row asks for.
     fn projects(&self, row: &Row, notes: &mut Notes) -> Vec<ProjectResult> {
         let is_named = |id: &str| {
@@ -245,6 +253,61 @@ impl Context<'_> {
                     "{test} also stands for \"{name}\"; review that it checks both"
                 ));
             }
+        }
+    }
+}
+
+/// What the results of a test say, as far as they count for a scenario.
+struct Counted {
+    state: TestState,
+    /// Where the test did not pass, such as `skipped in phone`.
+    places: Vec<String>,
+}
+
+impl Counted {
+    /// Results in projects that the scenario does not name are left out.
+    fn of(found: &InspectedTag, projects: &[String]) -> Self {
+        // Without a current result there is nothing to choose from.
+        if found.tests.is_empty() || found.state == TestState::Outdated {
+            return Self {
+                state: found.state,
+                places: Vec::new(),
+            };
+        }
+        let counts = |test: &&TestReport| {
+            let project = test.context.as_ref();
+            projects.is_empty() || project.is_none_or(|project| projects.contains(project))
+        };
+        let tests: Vec<TestReport> = found.tests.iter().filter(counts).cloned().collect();
+        if tests.is_empty() {
+            let state = TestState::NoResult;
+            return Self {
+                state,
+                places: vec![format!("{} in {}", state.as_str(), projects.join(", "))],
+            };
+        }
+        let mut by_state: BTreeMap<TestState, BTreeSet<&str>> = BTreeMap::new();
+        for test in tests.iter().filter(|test| !test.passed()) {
+            if let Some(project) = &test.context {
+                let state = TestState::of(std::slice::from_ref(test));
+                by_state.entry(state).or_default().insert(project);
+            }
+        }
+        let places = by_state.into_iter().map(|(state, projects)| {
+            let projects: Vec<&str> = projects.into_iter().collect();
+            format!("{} in {}", state.as_str(), projects.join(", "))
+        });
+        Self {
+            state: TestState::of(&tests),
+            places: places.collect(),
+        }
+    }
+
+    fn describe(&self) -> String {
+        if self.places.is_empty() {
+            self.state.as_str().to_string()
+        } else {
+            self.places.join(", ")
         }
     }
 }

@@ -66,6 +66,22 @@ pub enum TestState {
 }
 
 impl TestState {
+    /// The state of a tag with these tests.
+    pub fn of(tests: &[TestReport]) -> Self {
+        let any = |status: Status| tests.iter().any(|test| test.status == status);
+        if tests.is_empty() {
+            Self::Unresolved
+        } else if any(Status::Failed) {
+            Self::Failed
+        } else if any(Status::Skipped) {
+            Self::Skipped
+        } else if any(Status::NotRun) {
+            Self::NoResult
+        } else {
+            Self::Passed
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Passed => "passed",
@@ -142,7 +158,7 @@ fn inspect_tag(
     let real_root = real(root);
     let checked = check_tag(tag.clone(), &real_root, root, current);
     let not_run = |report: &TagReport| report.tests.iter().all(|t| t.status == Status::NotRun);
-    let mut state = state(&checked);
+    let mut state = TestState::of(&checked.tests);
     let (mut tests, mut reason) = (checked.tests.clone(), checked.reason.clone());
     // Without a result in the current reports, another one may say why.
     if not_run(&checked) {
@@ -166,19 +182,4 @@ fn inspect_tag(
 
 fn old_has(old: &[Source], file: &Path) -> bool {
     old.iter().any(|source| file.starts_with(&source.root))
-}
-
-fn state(report: &TagReport) -> TestState {
-    let any = |status: Status| report.tests.iter().any(|test| test.status == status);
-    if report.verified {
-        TestState::Passed
-    } else if any(Status::Failed) {
-        TestState::Failed
-    } else if any(Status::Skipped) {
-        TestState::Skipped
-    } else if any(Status::NotRun) {
-        TestState::NoResult
-    } else {
-        TestState::Unresolved
-    }
 }
