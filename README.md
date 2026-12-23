@@ -76,7 +76,7 @@ requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2
 | `specknit plan setup`, `specknit tasks setup` | Create the document from its template |
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
-| `specknit verify [--results FILE]` | Check that the tagged tests passed in the last test run (Rust with cargo-nextest) |
+| `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results) |
 
 `lint`, `trace` and `verify` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
 
@@ -96,9 +96,27 @@ A tag proves that a test exists, not that it passes. For that, see the next sect
 
 ## Test results
 
-`specknit verify` combines the trace with the results of a test run. So far it supports Rust tests that run with
-[cargo-nextest](https://nexte.st), because `cargo test` has no stable output for programs. Tell nextest to write a report
-in `.config/nextest.toml`:
+`specknit verify` combines the trace with the results of test runs. It reads the reports that the runners write and
+starts no tests itself.
+
+- A requirement counts only if the test at its tag passed. A failed, skipped or missing test is a defect. A test that
+  passed after a retry counts, but is named.
+- A tag belongs to the test that follows it. If several tests check one requirement, put them into a module or suite and
+  place the tag in front of it: then all of them have to pass.
+- Results that are older than a source file are refused. Files that `.gitignore` or `.ignore` hides, such as fixtures,
+  are not compared.
+- Only `test` tags are checked, and tagged tests in languages without a runner are reported as not supported.
+
+| Runner | Tests | Report |
+|---|---|---|
+| `nextest` (default) | Rust | JUnit, by default `target/nextest/default/junit.xml` |
+| `vitest` | JavaScript and TypeScript | [JSON reporter](https://vitest.dev/guide/reporters.html#json-reporter) |
+| `playwright` | JavaScript and TypeScript | [JSON reporter](https://playwright.dev/docs/test-reporters#json-reporter) |
+
+### Rust
+
+[cargo-nextest](https://nexte.st) is needed because `cargo test` has no stable output for programs. Tell nextest to
+write a report in `.config/nextest.toml`:
 
 ```toml
 [profile.default.junit]
@@ -116,13 +134,69 @@ cargo nextest run --no-fail-fast
 specknit verify
 ```
 
-- A requirement counts only if the test at its tag passed. A failed, skipped or missing test is a defect. A test that
-  passed after a retry counts, but is named.
-- A tag belongs to the test function that follows it. If several tests check one requirement, put them into a module and
-  place the tag in front of the `mod` line: then all of them have to pass.
-- Results that are older than a source file are refused. Files that `.gitignore` or `.ignore` hides, such as fixtures,
-  are not compared.
-- Only `test` tags are checked, and tagged tests in other languages are reported as not supported.
+A tag for several tests goes in front of the `mod` line.
+
+### Vitest and Playwright
+
+Write a JSON report, keep it out of Git, and name it:
+
+```sh
+vitest run --reporter=default --reporter=json --outputFile.json=vitest-results.json
+specknit verify --runner vitest --results vitest-results.json
+
+PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-results.json playwright test --reporter=list,json
+specknit verify --runner playwright --results playwright-results.json
+```
+
+specknit reads the test files without running them. It understands:
+
+- `test` and `it`, and `describe` and `suite` for Vitest, or `test` and `test.describe` for Playwright, nested as you like
+- modifiers such as `test.only`, `test.skip` and `test.describe.serial`, and Vitest's `test.skipIf(...)` and
+  `test.runIf(...)`
+- other names from `import { test as setup }` and `const loginTest = test.extend(...)`
+
+Titles have to be constants: a string, or a template without `${...}`. A tag is reported as unresolved if its test comes
+from `test.each`, a loop or a function, or has a computed title, if two tests in the file have the same titles, or if the
+tag is at a suite that contains such a test. Move the tag to a test with a title of its own, or to a smaller suite.
+
+If a test runs in several Playwright projects, all of them have to pass, and the report names the project. A test that is
+skipped in one project is not verified. Vitest's report has no project names, so its projects look alike there. It also
+does not say which test a failed `afterAll` belongs to, so let the exit code of Vitest fail the job as well.
+
+### Several reports
+
+A repository with several packages or runners lists its reports in [`specknit.toml`](#configuration). `specknit verify`
+without options then checks all of them:
+
+```toml
+[[verify.reports]]
+runner = "vitest"
+results = "packages/cart/vitest-results.json"
+root = "packages/cart"
+
+[[verify.reports]]
+runner = "playwright"
+results = "packages/e2e/playwright-results.json"
+root = "packages/e2e"
+```
+
+`root` is the workspace that the report is about, by default the root of the project. A tag is checked against the
+reports that have its file, so equal names in different packages do not mix. Every report has to exist and to be newer
+than the sources. The reports contain absolute paths, so create them in the directory in which you verify.
+
+In CI, verify after all runners, in the same job. A failed test should not keep the report from being made:
+
+```yaml
+- run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-results.json
+  working-directory: packages/cart
+- run: npx playwright test --reporter=list,json
+  if: ${{ !cancelled() }}
+  working-directory: packages/e2e
+  env:
+    PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results.json
+- run: specknit --profile ci verify
+  if: ${{ !cancelled() }}
+```
 
 ## Configuration
 
@@ -150,6 +224,7 @@ enabled = true
 | `reports.codeowners.enabled` | `true` shows who owns the findings, see [Code owners](#code-owners) | `false` |
 | `reports.codeowners.format` | `"github"` or `"gitlab"`. Required to enable the lookup | none |
 | `reports.codeowners.path` | The file to use, relative to the root of the repository | the platform's locations |
+| `verify.reports` | A list of tables with `runner`, `results` and `root`, see [Several reports](#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | nextest's default report |
 
 The profile is `local` unless you pass `--profile ci`, also in CI. A workflow opts in, and the same command reproduces
 the result on your computer:

@@ -147,4 +147,4 @@ Needs: impl, test
 - Only tags of the kind `test` are checked. Tags of other kinds, such as an `e2e` of a later adapter, are not.
 - A tagged test that is excluded on the current platform did not run, and is reported.
 - Files that the trace ignores are not compared with the age of the results, apart from Cargo's own files.
-- Adapters for Vitest and Playwright are out of scope and follow as features of their own.
+- Adapters for Vitest and Playwright are out of scope here, see `specs/006-runners/`.
