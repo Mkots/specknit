@@ -28,7 +28,7 @@ fn lint_files(files: &[(&str, &str)]) -> LintReport {
     for (path, text) in files {
         sandbox.write(path, text);
     }
-    lint(&Project::at(sandbox.path())).unwrap()
+    lint(&Project::at(sandbox.path()), Severity::Error).unwrap()
 }
 
 fn rules(report: &LintReport) -> Vec<(Rule, Option<usize>)> {
@@ -66,7 +66,7 @@ fn an_empty_project_is_clean() {
 
 #[test]
 fn a_missing_root_is_an_error() {
-    assert!(lint(&Project::at("does/not/exist")).is_err());
+    assert!(lint(&Project::at("does/not/exist"), Severity::Error).is_err());
 }
 
 // [test:core/fr-004#1]

@@ -19,7 +19,7 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 | Check | Command |
 |---|---|
 | lint | `cargo fmt --all --check` and `cargo clippy --all-targets --locked -- -D warnings` |
-| test | `FLASHTRACE_BIN=flashtrace cargo nextest run --locked --no-fail-fast`, then `cargo run -- lint`, `cargo run -- trace`, `cargo run -- verify` and `flashtrace` |
+| test | `FLASHTRACE_BIN=flashtrace cargo nextest run --locked --no-fail-fast`, then `cargo run -- --profile ci lint`, and the same with `trace` and `verify`, and `flashtrace` |
 | installed copies | `cargo run -- init --force`, which must leave no difference in Git |
 | minimum Rust version | `cargo +1.89 test --locked` |
 | package (Linux) | `scripts/package.sh x86_64-unknown-linux-musl` and `scripts/smoke-test.sh dist/*.tar.gz`. Needs the Rust target and `musl-tools` |

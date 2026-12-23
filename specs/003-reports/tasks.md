@@ -27,7 +27,7 @@
 - [x] T007 [US1] Test values that contain Markdown in tests/reports.rs (`req:reports/fr-003#1`)
 - [x] T008 [US1] Test commands that cannot run in tests/reports.rs (`req:reports/fr-005#1`)
 - [x] T009 [US1] Test unwritable destinations in tests/reports.rs (`req:reports/fr-006#1`)
-- [x] T010 [US1] Test the output stream and unset variables in tests/reports.rs (`req:reports/fr-007#1`)
+- [x] T010 [US1] Test the output stream and unset variables in tests/reports.rs (`req:reports/fr-007#2`)
 
 ### Implementation
 
@@ -36,7 +36,7 @@
 - [x] T013 [US1] Escape Markdown in src/publish.rs (`req:reports/fr-003#1`)
 - [x] T014 [US1] Record errors in src/publish.rs (`req:reports/fr-005#1`)
 - [x] T015 [US1] Collect failed destinations in src/publish.rs (`req:reports/fr-006#1`)
-- [x] T016 [US1] Find the destinations in src/publish.rs (`req:reports/fr-007#1`)
+- [x] T016 [US1] Find the destinations in src/publish.rs (`req:reports/fr-007#2`)
 
 ## Phase 4: User Story 2 - Let later steps react (P2)
 

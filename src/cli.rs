@@ -5,6 +5,7 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::config::{Config, Profile};
 use crate::error::{Error, Outcome, Result};
 use crate::output::{Report, emit};
 use crate::project::Project;
@@ -19,6 +20,9 @@ use crate::{check, feature, init, lint, trace, verify};
     after_help = "Exit codes: 0 clean, 1 defects found, 2 usage error"
 )]
 pub struct Cli {
+    /// Profile of specknit.toml to use
+    #[arg(long, global = true, value_enum, default_value_t)]
+    profile: Profile,
     #[command(subcommand)]
     command: Command,
 }
@@ -59,18 +63,33 @@ struct PublishArgs {
     /// ($GITHUB_STEP_SUMMARY, $GITHUB_OUTPUT)
     #[arg(long)]
     github_actions: bool,
+    /// Do not report to GitHub Actions, even if specknit.toml enables it
+    #[arg(long, conflicts_with = "github_actions")]
+    no_github_actions: bool,
     /// Also write the full report as a standalone HTML file
     #[arg(long, value_name = "FILE")]
     html_report: Option<PathBuf>,
 }
 
 impl PublishArgs {
-    fn publish<R: Publish>(&self, cwd: &Path, result: Result<R>) -> Result<Outcome> {
+    /// Run a command with its settings and publish what it returns. If the
+    /// settings are broken, that is the result.
+    fn publish<R: Publish>(
+        &self,
+        cwd: &Path,
+        config: Result<Config>,
+        command: impl FnOnce(&Config) -> Result<R>,
+    ) -> Result<Outcome> {
+        // [impl:config/fr-005#1]
+        let configured = config
+            .as_ref()
+            .is_ok_and(|config| config.reports.github_actions.enabled);
+        let github_actions = self.github_actions || (configured && !self.no_github_actions);
         let html = self.html_report.as_deref();
         let env = |name: &str| std::env::var_os(name);
         publish(
-            &Destinations::new(cwd, html, self.github_actions, env),
-            result,
+            &Destinations::new(cwd, html, github_actions, env),
+            config.and_then(|config| command(&config)),
         )
     }
 }
@@ -154,10 +173,10 @@ struct VerifyArgs {
 /// Parse the process arguments and run the command. clap itself exits with
 /// `2` on a usage error.
 pub fn run() -> ExitCode {
-    let command = Cli::parse().command;
+    let cli = Cli::parse();
     let result = std::env::current_dir()
         .map_err(Error::io("resolve", Path::new(".")))
-        .and_then(|cwd| dispatch(command, &cwd));
+        .and_then(|cwd| dispatch(cli.command, cli.profile, &cwd));
     match result {
         Ok(outcome) => outcome.into(),
         Err(error) => {
@@ -167,7 +186,7 @@ pub fn run() -> ExitCode {
     }
 }
 
-fn dispatch(command: Command, cwd: &Path) -> Result<Outcome> {
+fn dispatch(command: Command, profile: Profile, cwd: &Path) -> Result<Outcome> {
     match command {
         Command::Init(args) => {
             let options = init::Options {
@@ -178,7 +197,8 @@ fn dispatch(command: Command, cwd: &Path) -> Result<Outcome> {
         }
         Command::Check(args) => {
             let project = Project::find_or_at(cwd);
-            Ok(emit(&check::check(&project)?, args.json))
+            let config = Config::load(&project, profile)?;
+            Ok(emit(&check::check(&project, config)?, args.json))
         }
         Command::Feature(FeatureCommand::New(args)) => {
             let project = Project::require(cwd)?;
@@ -200,8 +220,10 @@ fn dispatch(command: Command, cwd: &Path) -> Result<Outcome> {
         }
         Command::Lint(args) => {
             let project = Project::find_or_at(cwd);
-            let result = printed(lint::lint(&project), args.json.json);
-            args.publish.publish(cwd, result)
+            let config = Config::load(&project, profile);
+            args.publish.publish(cwd, config, |config| {
+                printed(lint::lint(&project, config.lint.fail_on), args.json.json)
+            })
         }
         Command::Trace(args) => {
             let project = Project::find_or_at(cwd);
@@ -210,13 +232,17 @@ fn dispatch(command: Command, cwd: &Path) -> Result<Outcome> {
                 verbose: args.verbose,
                 json: args.json,
             };
-            let result = trace::run(&project, cwd, &options);
-            args.publish.publish(cwd, result)
+            let config = Config::load(&project, profile);
+            args.publish
+                .publish(cwd, config, |_| trace::run(&project, cwd, &options))
         }
         Command::Verify(args) => {
             let project = Project::find_or_at(cwd);
-            let result = verify::verify(&project, cwd, args.results.as_deref());
-            args.publish.publish(cwd, printed(result, args.json))
+            let config = Config::load(&project, profile);
+            args.publish.publish(cwd, config, |_| {
+                let result = verify::verify(&project, cwd, args.results.as_deref());
+                printed(result, args.json)
+            })
         }
     }
 }

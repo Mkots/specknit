@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::config::Config;
 use crate::error::{Error, Outcome, Result};
 use crate::init::Manifest;
 use crate::output::Report;
@@ -20,6 +21,7 @@ pub struct Check {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CheckReport {
     pub ok: bool,
+    pub config: Config,
     pub checks: Vec<Check>,
 }
 
@@ -51,14 +53,16 @@ impl Report for CheckReport {
 }
 
 // [impl:core/fr-016#1]
-pub fn check(project: &Project) -> Result<CheckReport> {
+pub fn check(project: &Project, config: Config) -> Result<CheckReport> {
     let mut checks = tools();
     checks.extend(installed_files(project));
+    checks.push(settings(&config));
     checks.push(constitution(project)?);
     checks.push(id_groups(project)?);
     checks.push(active_feature(project));
     Ok(CheckReport {
         ok: checks.iter().all(|check| check.ok || !check.required),
+        config,
         checks,
     })
 }
@@ -149,6 +153,21 @@ fn installed_files(project: &Project) -> Vec<Check> {
         ));
     }
     checks
+}
+
+// [impl:config/fr-007#1]
+/// A broken configuration never gets here, it stops the command.
+fn settings(config: &Config) -> Check {
+    passed(
+        "config",
+        format!(
+            "{}, profile {}, lint.fail_on = \"{}\", reports.github_actions.enabled = {}",
+            config.path.as_deref().unwrap_or("no specknit.toml"),
+            config.profile.as_str(),
+            config.lint.fail_on.as_str(),
+            config.reports.github_actions.enabled
+        ),
+    )
 }
 
 fn constitution(project: &Project) -> Result<Check> {

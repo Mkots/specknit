@@ -30,3 +30,4 @@ serde_json = "1"
 sha2 = "0.10"
 syn = { version = "3", default-features = false, features = ["full", "parsing", "printing"] }
 tempfile = "3"
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }

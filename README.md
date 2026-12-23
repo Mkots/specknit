@@ -80,7 +80,7 @@ requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2
 
 `lint`, `trace` and `verify` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
 
-All except `init` accept `--json`. Exit codes are flashtrace's: `0` clean, `1` defects found, `2` could not run.
+All except `init` accept `--json`. `--profile ci` selects the CI profile, see [Configuration](#configuration). Exit codes are flashtrace's: `0` clean, `1` defects found, `2` could not run.
 
 `trace` without `--feature` prints exactly what `flashtrace` prints. With `--feature`, the whole project is still
 analyzed, but the report and the exit code cover one feature; defects elsewhere are only counted.
@@ -124,6 +124,45 @@ specknit verify
   are not compared.
 - Only `test` tags are checked, and tagged tests in other languages are reported as not supported.
 
+## Configuration
+
+`specknit.toml` in the root of the project has the settings that a team shares. The file is optional.
+
+```toml
+# shared by both profiles
+[reports.github_actions]
+enabled = false
+
+[profiles.local.lint]
+fail_on = "error"
+
+[profiles.ci.lint]
+fail_on = "warning"
+
+[profiles.ci.reports.github_actions]
+enabled = true
+```
+
+| Setting | Values | Default |
+|---|---|---|
+| `lint.fail_on` | `"error"`: only errors make `lint` fail. `"warning"`: warnings do too | `"error"` |
+| `reports.github_actions.enabled` | `true` has the effect of `--github-actions`, see [Reports](#reports) | `false` |
+
+The profile is `local` unless you pass `--profile ci`, also in CI. A workflow opts in, and the same command reproduces
+the result on your computer:
+
+```yaml
+- run: specknit --profile ci lint
+- run: specknit --profile ci trace
+- run: specknit --profile ci verify
+```
+
+A value comes from the first place that has it: the options of the command (`--github-actions`, `--no-github-actions`),
+the selected profile, the shared tables, the default. `specknit check` shows the file it found, the profile and the
+resulting values. An unknown key or an invalid value is an error, exit code `2`, in either profile.
+
+If a project has no `.specify/`, the nearest directory upwards with a `specknit.toml` counts as its root.
+
 ## Reports
 
 `lint`, `trace` and `verify` can publish the report they print. What they print stays the same.
@@ -131,7 +170,8 @@ specknit verify
 `--html-report FILE` writes the full report as one HTML file without external assets. An existing file is replaced.
 `verify` does not count such a report as a changed source file.
 
-`--github-actions` appends to the files that GitHub Actions provides:
+`--github-actions`, or the setting in [`specknit.toml`](#configuration), appends to the files that GitHub Actions
+provides:
 
 - **Run summary** (`$GITHUB_STEP_SUMMARY`): the outcome, the key counts and up to 20 entries. The full report is in the
   log of the step.
@@ -144,6 +184,7 @@ specknit verify
 
 A destination whose variable is not set is skipped. If a destination cannot be written, the command names it, writes the
 others, and exits with `2` unless it found defects. Wrong arguments are rejected before anything is published.
+If `specknit.toml` is broken, only the destinations given as options record the error.
 
 ```yaml
 - name: Verify requirements

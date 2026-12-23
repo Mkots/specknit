@@ -60,7 +60,7 @@ pub struct Destinations {
 }
 
 impl Destinations {
-    // [impl:reports/fr-007#1]
+    // [impl:reports/fr-007#2]
     /// `env` looks up an environment variable. A destination of GitHub
     /// Actions whose variable is not set is left out.
     pub fn new(

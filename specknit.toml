@@ -1,0 +1,7 @@
+# See "Configuration" in README.md. CI runs specknit with `--profile ci`.
+
+[profiles.ci.lint]
+fail_on = "warning"
+
+[profiles.ci.reports.github_actions]
+enabled = true

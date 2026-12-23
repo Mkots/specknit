@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use regex::Regex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Outcome, Result};
 use crate::ident::{self, Id};
@@ -63,12 +63,22 @@ impl Rule {
     }
 }
 
-/// Only errors make the lint fail.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// How serious a finding is. The project decides whether warnings make the
+/// lint fail, see [`crate::config`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
     Error,
     Warning,
+}
+
+impl Severity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warning => "warning",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -84,7 +94,7 @@ pub struct Finding {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LintReport {
-    /// No errors; warnings are allowed.
+    /// No finding is serious enough to fail.
     pub ok: bool,
     pub findings: Vec<Finding>,
 }
@@ -171,8 +181,9 @@ impl LintReport {
     }
 }
 
-/// Lints every Markdown file flashtrace would read in the project.
-pub fn lint(project: &Project) -> Result<LintReport> {
+/// Lints every Markdown file flashtrace would read in the project. It fails
+/// on findings of the severity `fail_on` or worse.
+pub fn lint(project: &Project, fail_on: Severity) -> Result<LintReport> {
     let root = std::path::absolute(project.root()).map_err(Error::io("resolve", project.root()))?;
     let mut documents = Vec::new();
     for path in markdown_files(&root)? {
@@ -189,12 +200,12 @@ pub fn lint(project: &Project) -> Result<LintReport> {
         document.lint(&defined, &mut findings);
     }
     findings.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
-    Ok(LintReport {
-        ok: findings
-            .iter()
-            .all(|finding| finding.severity != Severity::Error),
-        findings,
-    })
+    // [impl:config/fr-004#1]
+    let ok = match fail_on {
+        Severity::Error => findings.iter().all(|f| f.severity != Severity::Error),
+        Severity::Warning => findings.is_empty(),
+    };
+    Ok(LintReport { ok, findings })
 }
 
 /// The files flashtrace reads as specifications, in its order.

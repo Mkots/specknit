@@ -320,7 +320,7 @@ mod an_unwritable_destination {
     }
 }
 
-// [test:reports/fr-007#1]
+// [test:reports/fr-007#2]
 mod what_is_printed {
     use super::*;
 
