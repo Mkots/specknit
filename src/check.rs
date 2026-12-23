@@ -177,10 +177,16 @@ fn settings(config: &Config) -> Check {
             }
         }
     }
+    let mut tests = String::new();
+    if !config.verify.reports.is_empty() {
+        let runners = config.verify.reports.iter();
+        let runners: Vec<_> = runners.map(|report| report.runner.as_str()).collect();
+        tests = format!(", verify.reports from {}", runners.join(", "));
+    }
     passed(
         "config",
         format!(
-            "{}, profile {}, lint.fail_on = \"{}\", reports.github_actions.enabled = {}, {owners}",
+            "{}, profile {}, lint.fail_on = \"{}\", reports.github_actions.enabled = {}, {owners}{tests}",
             config.path.as_deref().unwrap_or("no specknit.toml"),
             config.profile.as_str(),
             config.lint.fail_on.as_str(),

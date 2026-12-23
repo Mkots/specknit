@@ -1,4 +1,4 @@
-//! The Rust adapter: from a tag in a source file to the names of tests.
+//! Rust tests: from a tag in a source file to the names of tests.
 //!
 //! cargo-nextest reports the test binary and the module path of a test, but
 //! neither file nor line. So the module tree of every target is followed from
@@ -13,18 +13,17 @@ use serde::Deserialize;
 use syn::spanned::Spanned;
 use syn::{Attribute, Expr, ExprLit, Item, ItemMod, Lit, Meta};
 
+use super::{ExpectedTest, Names, Selection, Suite, TestSources, Unresolved, real};
 use crate::error::{Error, Result};
 
-/// Shown when there are no usable results.
-pub const HINT: &str = "Run `cargo nextest run --no-fail-fast`, with these lines in .config/nextest.toml:\n  \
-     [profile.default.junit]\n  path = \"junit.xml\"\n  report-skipped = \"all\"";
+pub const SEPARATOR: &str = "::";
 
 pub struct RustTests {
     targets: Vec<Target>,
     /// Where Cargo writes.
-    pub target_directory: PathBuf,
+    target_directory: PathBuf,
     /// Files that Cargo reads, whether or not the trace sees them.
-    pub sources: Vec<PathBuf>,
+    sources: Vec<PathBuf>,
 }
 
 /// A test binary and what is compiled into it.
@@ -33,62 +32,12 @@ struct Target {
     binary: String,
     /// Module path of each file. `#[path]` can include a file twice.
     files: HashMap<PathBuf, Vec<String>>,
-    tests: Vec<TestFunction>,
+    tests: Vec<ExpectedTest>,
     /// Full names of the modules.
     modules: HashSet<String>,
     /// Module and path of files that `syn` cannot parse, whose tests are
     /// therefore unknown.
     unparsed: Vec<(String, PathBuf)>,
-}
-
-/// The tests one tag stands for, in one test binary.
-pub struct Selection {
-    pub binary: String,
-    names: Names,
-    /// Tests that the source defines there. Macros can add more.
-    pub tests: Vec<TestFunction>,
-}
-
-#[derive(Debug, Clone)]
-pub struct TestFunction {
-    pub path: String,
-    /// How many results it has at least: one for each `#[case]`.
-    pub cases: usize,
-    names: Names,
-}
-
-/// Which names in the results belong to a function or module.
-#[derive(Debug, Clone)]
-enum Names {
-    /// A function that shares its name with a module, which owns the longer
-    /// names.
-    Only(String),
-    /// A function. A parameterized one gives names like `sum::case_1`.
-    AtOrBelow(String),
-    /// A module.
-    Below(String),
-}
-
-impl Names {
-    fn contain(&self, test: &str) -> bool {
-        match self {
-            Names::Only(path) => test == path,
-            Names::AtOrBelow(path) => is_at(test, path),
-            Names::Below(path) => test != path && is_at(test, path),
-        }
-    }
-}
-
-impl Selection {
-    pub fn contains(&self, test: &str) -> bool {
-        self.names.contain(test)
-    }
-}
-
-impl TestFunction {
-    pub fn produces(&self, test: &str) -> bool {
-        self.names.contain(test)
-    }
 }
 
 #[derive(Deserialize)]
@@ -148,7 +97,8 @@ impl RustTests {
                 let dir = target.src_path.parent().unwrap_or(root);
                 found.add_file(&target.src_path, dir, "");
                 for index in 0..found.tests.len() {
-                    found.tests[index].names = found.function(&found.tests[index].path);
+                    found.tests[index].names =
+                        found.function(&found.tests[index].path.join(SEPARATOR));
                 }
                 sources.extend(found.files.keys().cloned());
                 targets.push(found);
@@ -160,48 +110,61 @@ impl RustTests {
             sources,
         })
     }
+}
 
-    pub fn default_report(&self) -> PathBuf {
-        self.target_directory.join("nextest/default/junit.xml")
-    }
-
+impl TestSources for RustTests {
     // [impl:verify/fr-005#1]
     /// The tests behind a tag, or the reason why there are none.
-    pub fn select(&self, file: &Path, line: usize) -> std::result::Result<Vec<Selection>, String> {
+    fn select(&self, file: &Path, line: usize) -> std::result::Result<Vec<Selection>, Unresolved> {
         if file.extension().is_none_or(|extension| extension != "rs") {
-            return Err("only results of Rust tests are supported".to_string());
+            let reason = "only results of Rust tests are supported";
+            return Err(Unresolved::Elsewhere(reason.to_string()));
         }
-        let text = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
+        let here = |reason: String| Unresolved::Here(reason);
+        let text = std::fs::read_to_string(file).map_err(|error| here(error.to_string()))?;
         let parsed = syn::parse_file(&text).map_err(|error| {
             let line = error.span().start().line;
-            format!("the file cannot be parsed: {error} (line {line})")
+            here(format!("the file cannot be parsed: {error} (line {line})"))
         })?;
         let (inner, is_module) = path_at(&parsed.items, line)
-            .ok_or("the tag is not at a test function or a module of tests")?;
+            .ok_or_else(|| here("the tag is not at a test function or a module of tests".into()))?;
         let file = real(file);
         let mut selections = Vec::new();
         for target in &self.targets {
             for module in target.files.get(&file).into_iter().flatten() {
                 let path = join(module, &inner);
                 if let Some((_, file)) = target.unparsed.iter().find(|(m, _)| is_at(m, &path)) {
-                    return Err(format!("{} cannot be parsed", file.display()));
+                    return Err(here(format!("{} cannot be parsed", file.display())));
                 }
                 let names = if is_module {
-                    Names::Below(path)
+                    Names::Below(split(&path))
                 } else {
                     target.function(&path)
                 };
                 selections.push(Selection {
-                    binary: target.binary.clone(),
+                    suite: Suite::Name(target.binary.clone()),
                     tests: target.tests_in(&names),
                     names,
                 });
             }
         }
         if selections.is_empty() {
-            return Err("no test target of Cargo contains the file".to_string());
+            let reason = "no test target of Cargo contains the file";
+            return Err(Unresolved::Elsewhere(reason.to_string()));
         }
         Ok(selections)
+    }
+
+    fn inputs(&self) -> &[PathBuf] {
+        &self.sources
+    }
+
+    fn output_directory(&self) -> Option<&Path> {
+        Some(&self.target_directory)
+    }
+
+    fn default_report(&self) -> Option<PathBuf> {
+        Some(self.target_directory.join("nextest/default/junit.xml"))
     }
 }
 
@@ -247,10 +210,10 @@ impl Target {
                     let name = function.sig.ident.to_string();
                     let path = join(module, &name);
                     let cases = function.attrs.iter().filter(|a| is_case(a)).count();
-                    self.tests.push(TestFunction {
+                    self.tests.push(ExpectedTest {
                         cases: cases.max(1),
-                        names: Names::AtOrBelow(path.clone()),
-                        path,
+                        names: Names::AtOrBelow(split(&path)),
+                        path: split(&path),
                     });
                 }
                 Item::Mod(child) => self.add_module(child, beside, dir, module),
@@ -291,14 +254,14 @@ impl Target {
     /// Names of the function at `path`, once all modules are known.
     fn function(&self, path: &str) -> Names {
         if self.modules.contains(path) {
-            Names::Only(path.to_string())
+            Names::Only(split(path))
         } else {
-            Names::AtOrBelow(path.to_string())
+            Names::AtOrBelow(split(path))
         }
     }
 
     // [impl:verify/fr-004#1]
-    fn tests_in(&self, names: &Names) -> Vec<TestFunction> {
+    fn tests_in(&self, names: &Names) -> Vec<ExpectedTest> {
         let tests = self.tests.iter().filter(|test| names.contain(&test.path));
         tests.cloned().collect()
     }
@@ -321,9 +284,10 @@ fn join(module: &str, name: &str) -> String {
     }
 }
 
-/// Symbolic links resolved, so that Cargo's and flashtrace's paths compare.
-fn real(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+/// The parts of a module path. The empty path is the crate.
+pub fn split(path: &str) -> Vec<String> {
+    let parts = path.split(SEPARATOR).filter(|part| !part.is_empty());
+    parts.map(str::to_string).collect()
 }
 
 /// `#[test]`, `#[tokio::test]` and the like, `#[rstest]` and `#[test_case]`.

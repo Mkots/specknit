@@ -1,0 +1,177 @@
+//! Adapters for test runners.
+//!
+//! An adapter has two jobs, which stay separate: [`Runner::sources`] gives
+//! access to the declarations in the code, to find the tests behind a tag, and
+//! [`Runner::read`] turns a report into a normalized [`TestRun`]. It decides
+//! nothing about requirements: whether results are fresh and whether a tag is
+//! verified is up to [`crate::verify`].
+//!
+//! To support another runner, implement [`Runner`], add it to [`RUNNERS`] and
+//! check it with the conformance helper in `tests/common/adapter.rs`.
+
+mod js_tests;
+mod junit;
+mod nextest;
+mod playwright;
+mod rust_tests;
+mod vitest;
+
+use std::path::{Path, PathBuf};
+
+use jiff::Timestamp;
+use serde::Serialize;
+
+use crate::error::Result;
+
+pub use nextest::Nextest;
+pub use playwright::Playwright;
+pub use vitest::Vitest;
+
+/// The runners that a project can name. The first one is the default.
+pub const RUNNERS: &Registry = &[&Nextest, &Vitest, &Playwright];
+
+pub type Registry = [&'static dyn Runner];
+
+/// The message for a name that is not in the registry.
+pub fn unknown(runners: &Registry, name: &str) -> String {
+    let names = runners.iter().map(|runner| format!("`{}`", runner.name()));
+    let names = names.collect::<Vec<_>>().join(", ");
+    format!("unknown runner `{name}`, expected one of {names}")
+}
+
+pub fn find(runners: &Registry, name: &str) -> Option<&'static dyn Runner> {
+    runners.iter().find(|runner| runner.name() == name).copied()
+}
+
+// [impl:runners/fr-010#1]
+pub trait Runner: Sync {
+    /// How options and `specknit.toml` call it.
+    fn name(&self) -> &'static str;
+
+    /// How to produce a report. Shown when there is no usable one.
+    fn hint(&self) -> &'static str;
+
+    /// What is between the parts of a test's path when it is shown.
+    fn separator(&self) -> &'static str;
+
+    /// Prepare to find tests in the workspace at `root`, which is `project`
+    /// or a directory in it. An error means that there is no such workspace.
+    fn sources(&self, project: &Path, root: &Path) -> Result<Box<dyn TestSources>>;
+
+    /// Read a report. Relative paths in it start at `root`. An error says
+    /// what is wrong with the report, for example that it does not say when
+    /// the run started.
+    fn read(&self, report: &str, root: &Path) -> std::result::Result<TestRun, String>;
+}
+
+/// The declarations of tests in one workspace.
+pub trait TestSources {
+    /// The tests behind a tag, by the place of the tag.
+    fn select(&self, file: &Path, line: usize) -> std::result::Result<Vec<Selection>, Unresolved>;
+
+    /// Files that influence a run, whether or not the trace sees them.
+    fn inputs(&self) -> &[PathBuf];
+
+    /// Where the runner writes. Files in it are never sources.
+    fn output_directory(&self) -> Option<&Path> {
+        None
+    }
+
+    /// Where the runner writes its report unless it is told otherwise.
+    fn default_report(&self) -> Option<PathBuf> {
+        None
+    }
+}
+
+/// Why no tests were selected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unresolved {
+    /// The file does not belong to this workspace. Another report may know it.
+    Elsewhere(String),
+    /// The file belongs here, but the tag cannot be linked to a test.
+    Here(String),
+}
+
+/// One run of a test runner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TestRun {
+    pub started: Timestamp,
+    pub cases: Vec<TestCase>,
+}
+
+/// One execution of a test. Repetitions and projects are cases of their own,
+/// but the attempts of a retried test are one case.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TestCase {
+    pub suite: Suite,
+    /// Enclosing modules or suites, and the name of the test.
+    pub path: Vec<String>,
+    /// The project or browser it ran in, if the report says so.
+    pub context: Option<String>,
+    pub status: Status,
+}
+
+/// What a test belongs to, as the runner identifies it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Suite {
+    /// Such as a test binary.
+    Name(String),
+    /// A source file, as returned by [`real`].
+    File(PathBuf),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Status {
+    Passed,
+    /// Failed at first and passed when it was repeated.
+    Flaky,
+    Failed,
+    Skipped,
+    /// Known from the source or listed by the runner, but never started.
+    NotRun,
+}
+
+/// The tests one tag stands for, in one suite.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Selection {
+    pub suite: Suite,
+    pub names: Names,
+    /// Tests that the source defines there. The report can have more.
+    pub tests: Vec<ExpectedTest>,
+}
+
+/// A test that has to be in the results.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpectedTest {
+    pub path: Vec<String>,
+    pub names: Names,
+    /// How many different names it has in the results at least.
+    pub cases: usize,
+}
+
+/// Which paths in the results belong to a declaration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Names {
+    /// This test and nothing below it.
+    Only(Vec<String>),
+    /// A test that can have cases below its own name.
+    AtOrBelow(Vec<String>),
+    /// A module or suite.
+    Below(Vec<String>),
+}
+
+impl Names {
+    pub fn contain(&self, test: &[String]) -> bool {
+        match self {
+            Names::Only(path) => test == path,
+            Names::AtOrBelow(path) => test.starts_with(path),
+            Names::Below(path) => test.len() > path.len() && test.starts_with(path),
+        }
+    }
+}
+
+/// Symbolic links resolved, so that paths from different programs compare.
+pub fn real(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
