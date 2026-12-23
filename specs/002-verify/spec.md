@@ -127,6 +127,15 @@ When the results are missing or cannot be read, `specknit verify` MUST exit with
 
 Needs: impl, test
 
+#### FR-009: Unknown age
+
+`req:verify/fr-009#1`
+
+When `specknit verify` cannot find out whether a source file is newer than the results, it MUST exit with `2` and name
+the file and the reason. A file that a project need not have, such as a lock file, may be missing.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Test tag**: a tag of the kind `test` in code. It stands for one test or for a module of tests.

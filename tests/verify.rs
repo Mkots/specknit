@@ -350,6 +350,55 @@ fn results_older_than_the_code_are_refused() {
     }
 }
 
+// [test:verify/fr-009#1]
+mod the_age_of_a_source {
+    use super::*;
+
+    const RESULTS: [(&str, &str, &str); 1] = [("app::it", "works", PASSED)];
+
+    /// Replace a file by a link to itself. Looking at it fails, also for a
+    /// privileged user.
+    #[cfg(unix)]
+    fn make_unavailable(project: &Sandbox, file: &str) {
+        let path = project.path().join(file);
+        let _ = std::fs::remove_file(&path);
+        std::os::unix::fs::symlink(&path, &path).unwrap();
+    }
+
+    #[test]
+    fn is_not_needed_without_a_lock_file() {
+        let project = one_test();
+        assert!(!project.path().join("Cargo.lock").exists());
+        verify(&project, &RESULTS).assert_code(0);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn is_needed_for_a_lock_file_that_exists() {
+        let project = one_test();
+        make_unavailable(&project, "Cargo.lock");
+        let result = verify(&project, &RESULTS);
+        let message = result.assert_code(2).stderr();
+        for part in ["determine the age of", "Cargo.lock: "] {
+            assert!(message.contains(part), "{result}");
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn is_needed_for_a_module_that_cannot_be_read() {
+        let test = "mod helper;\n".to_string() + &tag("test", 1) + "#[test]\nfn works() {}\n";
+        let helper = String::new();
+        let project = project(1, &[("tests/it.rs", test), ("tests/helper/mod.rs", helper)]);
+        make_unavailable(&project, "tests/helper/mod.rs");
+        let result = verify(&project, &RESULTS);
+        assert!(
+            result.assert_code(2).stderr().contains("helper"),
+            "{result}"
+        );
+    }
+}
+
 // [test:verify/fr-007#1]
 #[test]
 fn a_flaky_test_counts_and_is_named() {

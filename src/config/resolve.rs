@@ -7,7 +7,7 @@ use crate::lint::Severity;
 
 impl Config {
     // [impl:config/fr-003#1]
-    pub fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
+    pub(super) fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
         let selected = match profile {
             Profile::Local => &file.profiles.local,
             Profile::Ci => &file.profiles.ci,

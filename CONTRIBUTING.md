@@ -18,7 +18,7 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 
 | Check | Command |
 |---|---|
-| lint | `cargo fmt --all --check` and `cargo clippy --all-targets --locked -- -D warnings` |
+| lint | `cargo fmt --all --check`, `cargo clippy --all-targets --locked -- -D warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked` |
 | test | `FLASHTRACE_BIN=flashtrace cargo nextest run --locked --no-fail-fast`, then `cargo run -- --profile ci lint`, and the same with `trace` and `verify`, and `flashtrace` |
 | installed copies | `cargo run -- init --force`, which must leave no difference in Git |
 | minimum Rust version | `cargo +1.89 test --locked` |
@@ -28,6 +28,23 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 | workflows | `zizmor .github` |
 
 `cargo run -- verify` needs results that are newer than the sources, so run the tests again after each change.
+
+All of these are required. `[lints.clippy]` in `Cargo.toml` adds single checks to Clippy's default groups. Add another one
+when it finds real problems here and few false ones, not a whole group such as `pedantic`. An exception is an
+`#[expect(..., reason = "...")]` at the code it is about.
+
+### Advisory review
+
+[cargo-squint](https://github.com/AndyGauge/cargo-squint) suggests newer ways to write Rust. It is not part of CI, and a
+suggestion is not a defect. Keep the version, so that two runs compare:
+
+```sh
+cargo install cargo-squint --version 0.2.0 --locked
+cargo squint --no-typed --format plans
+```
+
+Before you follow a suggestion, check that it works with the minimum Rust version and with the type at hand. Version
+0.2.0 is known to be wrong about `file.metadata()?.len() > 0` in `src/publish/github.rs`: `Metadata` has no `is_empty`.
 
 ## Find your way around the code
 

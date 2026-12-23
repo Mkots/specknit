@@ -104,7 +104,7 @@ starts no tests itself.
 - A tag belongs to the test that follows it. If several tests check one requirement, put them into a module or suite and
   place the tag in front of it: then all of them have to pass.
 - Results that are older than a source file are refused. Files that `.gitignore` or `.ignore` hides, such as fixtures,
-  are not compared.
+  are not compared. If the age of a source file cannot be determined, there is no verdict but an error.
 - Only `test` tags are checked, and tagged tests in languages without a runner are reported as not supported.
 
 | Runner | Tests | Report |

@@ -51,30 +51,30 @@ pub fn run_with(
                 agent: args.agent,
                 force: args.force,
             };
-            Ok(emit(&init::init(&cwd.join(args.dir), &options)?, false))
+            emit(&init::init(&cwd.join(args.dir), &options)?, false)
         }
         Command::Check(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners)?;
-            Ok(emit(&check::check(&project, config)?, args.json))
+            emit(&check::check(&project, config)?, args.json)
         }
         Command::Feature(FeatureCommand::New(args)) => {
             let project = Project::require(cwd)?;
             let description = args.description.join(" ");
             let report = feature::new(&project, &description, args.short_name.as_deref())?;
-            Ok(emit(&report, args.json))
+            emit(&report, args.json)
         }
         Command::Feature(FeatureCommand::Status(args)) => {
             let project = Project::require(cwd)?;
-            Ok(emit(&feature::status(&project)?, args.json))
+            emit(&feature::status(&project)?, args.json)
         }
         Command::Plan(SetupCommand::Setup(args)) => {
             let project = Project::require(cwd)?;
-            Ok(emit(&feature::plan_setup(&project)?, args.json))
+            emit(&feature::plan_setup(&project)?, args.json)
         }
         Command::Tasks(SetupCommand::Setup(args)) => {
             let project = Project::require(cwd)?;
-            Ok(emit(&feature::tasks_setup(&project)?, args.json))
+            emit(&feature::tasks_setup(&project)?, args.json)
         }
         Command::Lint(args) => {
             let project = Project::find_or_at(cwd);
@@ -125,7 +125,7 @@ fn codeowners(project: &Project, config: &Config) -> Option<Codeowners> {
 
 /// Print the report, if there is one, and pass it on.
 fn printed<R: Report>(result: Result<R>, json: bool) -> Result<R> {
-    result.inspect(|report| {
-        emit(report, json);
-    })
+    let report = result?;
+    emit(&report, json)?;
+    Ok(report)
 }

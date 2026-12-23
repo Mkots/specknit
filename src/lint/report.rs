@@ -159,7 +159,7 @@ impl LintReport {
     // [impl:config/fr-004#1]
     /// The verdict on `findings`: those of the severity `fail_on` or worse
     /// count.
-    pub fn new(findings: Vec<Finding>, fail_on: Severity) -> Self {
+    pub(super) fn new(findings: Vec<Finding>, fail_on: Severity) -> Self {
         let ok = match fail_on {
             Severity::Error => findings.iter().all(|f| f.severity != Severity::Error),
             Severity::Warning => findings.is_empty(),

@@ -78,7 +78,10 @@ impl Runner for Vitest {
         let started = report
             .start_time
             .ok_or("the report does not say when the run started")?;
-        // a number that is no time saturates, which Timestamp refuses
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "fractions do not matter, and Timestamp refuses a saturated number"
+        )]
         let started = Timestamp::from_millisecond(started as i64)
             .ok()
             .filter(|time| *time > Timestamp::UNIX_EPOCH)

@@ -58,6 +58,16 @@
 - [x] T022 Describe `specknit verify` in README.md
 - [x] T023 Run the tests, `specknit lint`, `specknit trace` and `specknit verify` until all four pass
 
+## Phase 6: Unknown age (issue 28)
+
+### Tests
+
+- [x] T024 [US1] Test missing and unavailable files in tests/verify.rs (`req:verify/fr-009#1`)
+
+### Implementation
+
+- [x] T025 [US1] Refuse a verdict when an age is unknown in src/verify/freshness.rs (`req:verify/fr-009#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order. Within a story, the tests come before the implementation.

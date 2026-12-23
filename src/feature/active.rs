@@ -110,8 +110,8 @@ pub fn set_active(project: &Project, feature: &str) -> Result<()> {
         &format!("{json}\n"),
     )
     .map_err(|error| {
-        Error::Io(format!(
-            "specs/{feature} was created, but could not be made the active feature: {error}"
+        error.within(format_args!(
+            "specs/{feature} was created, but could not be made the active feature"
         ))
     })
 }

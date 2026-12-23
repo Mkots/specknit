@@ -17,7 +17,7 @@ use std::path::Path;
 
 use crate::error::Result;
 use crate::project::Project;
-use crate::runners::Registry;
+use crate::runners::{Registry, real};
 use crate::trace;
 use evaluation::check_tag;
 use freshness::refuse_outdated;
@@ -27,6 +27,11 @@ pub use report::{SourceReport, Summary, TagReport, TestReport, VerifyReport};
 pub use source::Input;
 
 /// Check the project against the results that `inputs` name.
+///
+/// A requirement without a passed test is a finding of the report. An error
+/// means that there is no verdict: a runner is unknown or `runners` is empty,
+/// results are missing, unreadable or older than the code, or the age of a
+/// file cannot be determined.
 pub fn verify(
     project: &Project,
     cwd: &Path,
@@ -40,10 +45,11 @@ pub fn verify(
         .collect::<Result<Vec<_>>>()?;
     refuse_outdated(project, &sources, &evidence.files)?;
 
+    let root = real(project.root());
     let tags = evidence
         .test_tags
         .into_iter()
-        .map(|tag| check_tag(tag, project, cwd, &sources))
+        .map(|tag| check_tag(tag, &root, cwd, &sources))
         .collect();
     Ok(VerifyReport::new(&sources, tags, evidence.defects))
 }

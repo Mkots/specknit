@@ -10,7 +10,7 @@ pub use super::manifest::{MANIFEST, Manifest, hash};
 use super::{skills, templates};
 use crate::error::{Error, Result};
 use crate::files::{self, read_optional};
-use crate::output::Report;
+use crate::output::{Report, to_json};
 
 /// Holds the project's own text, so it is created once and never overwritten.
 pub const CONSTITUTION: &str = ".specify/memory/constitution.md";
@@ -138,7 +138,7 @@ pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
 
     manifest.version = env!("CARGO_PKG_VERSION").to_string();
     manifest.agent = options.agent.clone();
-    let json = serde_json::to_string_pretty(&manifest).expect("a manifest is plain data");
+    let json = to_json(&manifest)?;
     files::replace(root, &manifest_path, &format!("{json}\n"))?;
     Ok(report)
 }

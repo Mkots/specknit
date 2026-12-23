@@ -27,7 +27,7 @@ pub struct TraceReport {
 }
 
 impl TraceReport {
-    pub fn new(
+    pub(super) fn new(
         document: ReportDocument,
         view: Option<ViewInfo>,
         cwd: &Path,
