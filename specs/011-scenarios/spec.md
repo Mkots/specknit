@@ -25,7 +25,9 @@ card or a small screen, which tests in which package show it and whether they pa
    `specknit scenarios`, **Then** the declined payment is open.
 2. **Given** a scenario that asks for the project `phone`, **When** there is a result for the desktop only, **Then** the
    missing result is named.
-3. **Given** a passed test, **When** nobody has read it, **Then** the scenario is shown as passed and not reviewed.
+3. **Given** a scenario that asks for `desktop` only, **When** its test passed there and was skipped on `phone`,
+   **Then** the scenario has passed.
+4. **Given** a passed test, **When** nobody has read it, **Then** the scenario is shown as passed and not reviewed.
 
 ---
 
@@ -82,21 +84,23 @@ Needs: impl, test
 
 #### FR-004: Evidence
 
-`req:scenarios/fr-004#1`
+`req:scenarios/fr-004#2`
 
 A scenario that applies has passed only if every test it names exists for the current revision and passed in a current
-run, as `verify` sees it. Otherwise it is open. It is unclear if its requirement or contract does not exist, if the
-requirement does not need the test, or if an unreviewed test also stands for another scenario with the same projects.
-The view MUST give the reasons.
+run, by the rules of `verify` and with the results that count for the scenario. Otherwise it is open. It is unclear if
+its requirement or contract does not exist, if the requirement does not need the test, or if an unreviewed test also
+stands for another scenario with the same projects. The view MUST give the reasons, and name the projects in which a
+test did not pass.
 
 Needs: impl, test
 
 #### FR-005: Projects
 
-`req:scenarios/fr-005#1`
+`req:scenarios/fr-005#2`
 
-If a scenario names projects of a runner, each of them MUST have a passed result for one of its tests. A project without
-a result is named.
+If a scenario names projects of a runner, each of them MUST have a passed result for one of its tests, and only results
+in these projects count. A result of a runner without projects always counts, and so does every result if the scenario
+names no project. A project without a result is named, and a test without a result that counts has none.
 
 Needs: impl, test
 

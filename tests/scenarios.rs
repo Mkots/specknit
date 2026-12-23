@@ -97,7 +97,12 @@ fn vitest(project: &Sandbox, started: Timestamp) {
 /// The payment in each browser project, with its status.
 fn playwright(project: &Sandbox, runs: &[(&str, &str)]) {
     let runs = runs.iter().map(|(name, status)| {
-        json!({"projectName": name, "expectedStatus": "passed", "status": status, "results": []})
+        let expected = if *status == "skipped" {
+            "skipped"
+        } else {
+            "passed"
+        };
+        json!({"projectName": name, "expectedStatus": expected, "status": status, "results": []})
     });
     let report = json!({
         "config": { "rootDir": project.path().join("e2e/tests") },
@@ -206,7 +211,7 @@ fn an_outcome_is_linked_across_the_packages() {
     assert_eq!(without, ["req:checkout/fr-003#1"]);
 }
 
-// [test:scenarios/fr-004#1]
+// [test:scenarios/fr-004#2]
 mod the_evidence {
     use super::*;
 
@@ -287,27 +292,90 @@ mod the_evidence {
     }
 }
 
-// [test:scenarios/fr-005#1]
-#[test]
-fn a_requested_project_stays_visible_without_a_result() {
-    let project = checkout();
-    edit(&project, SCENARIOS, "| desktop |", "| desktop, phone |");
-    let accepted = &scenarios(&project, 1)["scenarios"][0];
-    assert_eq!(accepted["evidence"], "open");
-    assert_eq!(
-        accepted["notes"],
-        json!(["no result for the project phone"])
-    );
-    assert_eq!(
-        accepted["projects"],
-        json!([
-            {"name": "desktop", "has_result": true, "passed": true},
-            {"name": "phone", "has_result": false, "passed": false},
-        ])
-    );
-    playwright(&project, &[("desktop", "expected"), ("phone", "expected")]);
-    let accepted = &scenarios(&project, 1)["scenarios"][0];
-    assert_eq!(accepted["evidence"], "passed");
+// [test:scenarios/fr-005#2]
+mod the_projects {
+    use super::*;
+
+    fn accepted(project: &Sandbox) -> Value {
+        scenarios(project, 1)["scenarios"][0].clone()
+    }
+
+    #[test]
+    fn that_the_scenario_names_are_the_only_ones_that_count() {
+        let project = checkout();
+        for on_phone in ["skipped", "unexpected"] {
+            playwright(&project, &[("desktop", "expected"), ("phone", on_phone)]);
+            let accepted = accepted(&project);
+            assert_eq!(accepted["evidence"], "passed", "{accepted:#}");
+            assert_eq!(accepted["tests"][1]["state"], "passed");
+            assert_eq!(accepted["notes"], json!([]));
+        }
+        // a result elsewhere is none
+        playwright(&project, &[("phone", "expected")]);
+        let accepted = accepted(&project);
+        assert_eq!(accepted["evidence"], "open");
+        assert_eq!(accepted["tests"][1]["state"], "no-result");
+        let notes = json!([
+            "test:checkout/fr-001-page: no result in desktop",
+            "no result for the project desktop",
+        ]);
+        assert_eq!(accepted["notes"], notes);
+    }
+
+    #[test]
+    fn are_named_where_a_test_did_not_pass() {
+        let project = checkout();
+        edit(&project, SCENARIOS, "| desktop |", "| |");
+        let runs = [
+            ("desktop", "expected"),
+            ("phone", "skipped"),
+            ("tablet", "skipped"),
+            ("tv", "unexpected"),
+        ];
+        playwright(&project, &runs);
+        let accepted = accepted(&project);
+        assert_eq!(accepted["evidence"], "open");
+        assert_eq!(accepted["tests"][1]["state"], "failed");
+        let note = "test:checkout/fr-001-page: failed in tv, skipped in phone, tablet";
+        assert_eq!(accepted["notes"], json!([note]));
+    }
+
+    #[test]
+    fn do_not_matter_for_a_runner_without_them() {
+        let project = checkout();
+        let report = project.read(API).replacen(
+            "passed\",\"title\":\"accepts",
+            "failed\",\"title\":\"accepts",
+            1,
+        );
+        assert!(report.contains("failed"), "{report}");
+        project.write(API, report);
+        let accepted = accepted(&project);
+        assert_eq!(accepted["evidence"], "open");
+        assert_eq!(accepted["notes"], json!(["test:checkout/fr-001: failed"]));
+    }
+
+    #[test]
+    fn stay_visible_without_a_result() {
+        let project = checkout();
+        edit(&project, SCENARIOS, "| desktop |", "| desktop, phone |");
+        let accepted = &scenarios(&project, 1)["scenarios"][0];
+        assert_eq!(accepted["evidence"], "open");
+        assert_eq!(
+            accepted["notes"],
+            json!(["no result for the project phone"])
+        );
+        assert_eq!(
+            accepted["projects"],
+            json!([
+                {"name": "desktop", "has_result": true, "passed": true},
+                {"name": "phone", "has_result": false, "passed": false},
+            ])
+        );
+        playwright(&project, &[("desktop", "expected"), ("phone", "expected")]);
+        let accepted = &scenarios(&project, 1)["scenarios"][0];
+        assert_eq!(accepted["evidence"], "passed");
+    }
 }
 
 // [test:scenarios/fr-006#1]
