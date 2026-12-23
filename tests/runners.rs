@@ -629,9 +629,11 @@ mod an_adapter {
                         "ok" => Status::Passed,
                         _ => Status::Failed,
                     },
+                    passing_attempt: None,
                 })
             });
             Ok(TestRun {
+                id: None,
                 started,
                 cases: cases.collect::<std::result::Result<_, _>>()?,
             })

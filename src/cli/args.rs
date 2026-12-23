@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand};
 
 use crate::config::Profile;
+use crate::verify::execution::Percent;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -224,6 +225,14 @@ pub struct VerifyArgs {
     /// Workspace that the report is about [default: the root of the project]
     #[arg(long, value_name = "DIR")]
     pub root: Option<PathBuf>,
+    /// Also show whether each Rust test executed the code that is linked to its
+    /// requirement, from the coverage in this directory
+    #[arg(long, value_name = "DIR")]
+    pub evidence: Option<PathBuf>,
+    /// Fail if a smaller share of the pairs of a test and a requirement has a
+    /// hit in the evidence [default: gaps are only shown]
+    #[arg(long, value_name = "PERCENT")]
+    pub min_hit_percent: Option<Percent>,
     #[command(flatten)]
     pub approvals: TrustedBaseArgs,
     /// Print JSON instead of text

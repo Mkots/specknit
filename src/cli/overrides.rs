@@ -4,11 +4,11 @@ use std::path::Path;
 
 use super::args::{PublishArgs, VerifyArgs};
 use crate::config::Config;
-use crate::error::{Outcome, Result};
+use crate::error::{Error, Outcome, Result};
 use crate::output::Printed;
 use crate::project::Project;
 use crate::publish::{Destinations, Publish, publish};
-use crate::verify;
+use crate::verify::{self, execution};
 
 impl PublishArgs {
     /// Run a command with its settings and publish what it returns. If the
@@ -48,6 +48,31 @@ impl VerifyArgs {
             }];
         }
         configured_inputs(project, config)
+    }
+
+    // [impl:execution/fr-001#1]
+    /// Where the evidence is, if the options or the settings ask for it.
+    pub fn evidence(
+        &self,
+        project: &Project,
+        cwd: &Path,
+        config: &Config,
+    ) -> Result<Option<execution::Settings>> {
+        let configured = config.verify.evidence.as_ref();
+        let path = configured.and_then(|evidence| evidence.path.as_ref());
+        let path = match &self.evidence {
+            Some(path) => Some(cwd.join(path)),
+            None => path.map(|path| project.root().join(path)),
+        };
+        let minimum = configured.and_then(|evidence| evidence.min_hit_percent);
+        let minimum = self.min_hit_percent.or(minimum);
+        match path {
+            Some(path) => Ok(Some(execution::Settings { path, minimum })),
+            None if minimum.is_some() => Err(Error::usage(
+                "--min-hit-percent needs evidence: name its directory with --evidence",
+            )),
+            None => Ok(None),
+        }
     }
 }
 

@@ -201,6 +201,13 @@ fn settings(config: &Config) -> Check {
         let runners: Vec<_> = runners.map(|report| report.runner.as_str()).collect();
         tests = format!(", verify.reports from {}", runners.join(", "));
     }
+    if let Some(evidence) = &config.verify.evidence {
+        let path = evidence.path.as_deref().unwrap_or_default();
+        tests += &format!(", verify.evidence.path = \"{path}\"");
+        if let Some(minimum) = evidence.min_hit_percent {
+            tests += &format!(", verify.evidence.min_hit_percent = {minimum}");
+        }
+    }
     passed(
         "config",
         format!(

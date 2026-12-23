@@ -97,12 +97,17 @@ impl Runner for Vitest {
                     path: js_tests::path(test.ancestor_titles, test.title),
                     context: None,
                     status,
+                    passing_attempt: None,
                 });
             }
             files.push(path);
         }
         js_tests::expect_files_in(root, &files)?;
-        Ok(TestRun { started, cases })
+        Ok(TestRun {
+            id: None,
+            started,
+            cases,
+        })
     }
 }
 

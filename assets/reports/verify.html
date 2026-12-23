@@ -34,6 +34,31 @@
 {% endif -%}
 {% endfor -%}
 {% endif -%}
+{% if report.execution is defined -%}
+<h2>Execution evidence</h2>
+<p class="muted">Coverage of each passing attempt in <code>{{ report.execution.evidence }}</code>. A hit says that code ran, not that the test checks it.</p>
+{% for pair in report.execution.pairs -%}
+{% if loop.first -%}
+<table>
+<thead><tr><th>Requirement</th><th>Test</th><th>Result</th><th>Linked code</th></tr></thead>
+<tbody>
+{% endif -%}
+<tr>
+<td><code>{{ pair.requirement }}</code></td>
+<td><code>{{ pair.suite }} {{ pair.name or pair.tag }}</code></td>
+<td><span class="{{ pair.result }}">{{ pair.result }}</span>{% if pair.reason is defined %}: {{ pair.reason }}{% endif %}</td>
+<td><ul>
+{% for target in pair.targets -%}
+<li><span class="{{ target.result }}">{{ target.result }}</span> <code>{{ target.file }}:{{ target.line }}{% if target.function is defined %} {{ target.function }}{% endif %}</code>{% if target.reason is defined %}: {{ target.reason }}{% endif %}</li>
+{% endfor -%}
+</ul></td>
+</tr>
+{% if loop.last -%}
+</tbody>
+</table>
+{% endif -%}
+{% endfor -%}
+{% endif -%}
 {% for heading, verified in [["Unverified tags", false], ["Verified tags", true]] -%}
 {% for tag in report.tags if tag.verified == verified -%}
 {% if loop.first -%}

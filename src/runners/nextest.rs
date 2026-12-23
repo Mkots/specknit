@@ -34,8 +34,10 @@ impl Runner for Nextest {
             path: rust_tests::split(&result.name),
             context: None,
             status: result.status,
+            passing_attempt: result.passing_attempt,
         });
         Ok(TestRun {
+            id: report.id,
             started: report.started,
             cases: cases.collect(),
         })

@@ -174,6 +174,11 @@ pub fn run_with(
                 let result = result.and_then(|approvals| {
                     let report = verify::verify(&project, cwd, runners, &inputs)?;
                     let report = report.with_approvals(approvals);
+                    let evidence = args.evidence(&project, cwd, config)?;
+                    let execution = evidence.map(|settings| {
+                        verify::execution::measure(&project, cwd, &report.tags, settings)
+                    });
+                    let report = report.with_execution(execution.transpose()?);
                     Ok(report.with_owners(cwd, owners.as_ref()))
                 });
                 printed(result, args.json)

@@ -103,7 +103,11 @@ impl Runner for Playwright {
             Suite::Name(_) => None,
         });
         js_tests::expect_files_in(root, files)?;
-        Ok(TestRun { started, cases })
+        Ok(TestRun {
+            id: None,
+            started,
+            cases,
+        })
     }
 }
 
@@ -122,6 +126,7 @@ fn add_cases(
                 path: js_tests::path(titles.to_vec(), spec.title.clone()),
                 context: Some(test.project_name).filter(|name| !name.is_empty()),
                 status,
+                passing_attempt: None,
             });
         }
     }

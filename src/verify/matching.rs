@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use super::report::TestReport;
+use super::report::{Attempt, TestReport};
 use super::source::Source;
 use crate::runners::{Selection, Status, Suite, Unresolved, real};
 
@@ -66,6 +66,12 @@ pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
                 name: name(&case.path),
                 context: case.context.clone(),
                 status: case.status,
+                attempt: case.passing_attempt.map(|number| Attempt {
+                    run: source.run.id.clone(),
+                    binary: suite.clone(),
+                    test: name(&case.path),
+                    number,
+                }),
             }));
             for test in &selection.tests {
                 // another report can have the rest, such as that of a shard
@@ -87,6 +93,7 @@ pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
                     },
                     context: None,
                     status: Status::NotRun,
+                    attempt: None,
                 });
             }
         }
