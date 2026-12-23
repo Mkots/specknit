@@ -233,19 +233,24 @@ impl Approval {
 impl Row {
     pub(super) fn find_gaps(&self) -> Vec<Gap> {
         let mut gaps = Vec::new();
-        for (column, missing, outdated) in [
-            (self.design, Gap::MissingDesign, Gap::OutdatedDesign),
+        // A column shows only the worst state, and both can occur.
+        let mut design = self.design_items.iter();
+        let design = design.any(|edge| edge.resolution == Resolution::RevisionMismatch);
+        let code = self.code.iter().any(|code| code.outdated);
+        let tests = self.tagged_tests.iter().any(|test| test.code.outdated);
+        for (is_found, gap) in [
+            (self.design == Column::Missing, Gap::MissingDesign),
+            (design, Gap::OutdatedDesign),
             (
-                self.implementation,
+                self.implementation == Column::Missing,
                 Gap::MissingImplementation,
-                Gap::OutdatedImplementation,
             ),
-            (self.tests, Gap::MissingTest, Gap::OutdatedTest),
+            (code, Gap::OutdatedImplementation),
+            (self.tests == Column::Missing, Gap::MissingTest),
+            (tests, Gap::OutdatedTest),
         ] {
-            match column {
-                Column::Missing => gaps.push(missing),
-                Column::Outdated => gaps.push(outdated),
-                Column::Linked | Column::NotNeeded => {}
+            if is_found {
+                gaps.push(gap);
             }
         }
         // Each one that occurs, because the worst one is shown already.

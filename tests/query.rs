@@ -296,3 +296,24 @@ flowchart LR
     // without a direction there is nothing to draw
     project.run(&["query", "auth", "--mermaid"]).assert_code(2);
 }
+
+#[test]
+fn a_diagram_keeps_two_definitions_of_an_id_apart() {
+    let project = Sandbox::new();
+    project.write(
+        "spec.md",
+        "`req:f/a#1`\n\nNeeds: req:f/b#1\n\n`req:f/a#1`\n\nNeeds: req:f/c#1\n\n\
+         `req:f/b#1`\n\nB.\n\n`req:f/c#1`\n\nC.\n",
+    );
+    let result = project.run(&["query", "f/a", "--upstream", "--mermaid"]);
+    let text = result.assert_code(0).stdout();
+    let mut arrows = text.lines().filter(|line| line.contains("-->"));
+    let ends = |line: &str| {
+        let words: Vec<_> = line.split_whitespace().collect();
+        (words[0].to_string(), words[words.len() - 1].to_string())
+    };
+    let first = ends(arrows.next().unwrap());
+    let second = ends(arrows.next().unwrap());
+    assert_eq!(arrows.next(), None, "{result}");
+    assert!(first.0 != second.0 && first.1 != second.1, "{result}");
+}

@@ -100,6 +100,25 @@ mod links {
     }
 
     #[test]
+    fn can_be_missing_and_outdated_at_once() {
+        let project = project();
+        let spec = "specs/001-app/spec.md";
+        let needs = "impl, test, impl:app/other, test:app/other";
+        project.write(spec, project.read(spec).replace("impl, test", needs));
+        raise(&project);
+        let row = row(&project);
+        assert_eq!(row["implementation"], "missing");
+        assert_eq!(row["tests"], "missing");
+        let gaps = json!([
+            "missing-implementation",
+            "outdated-implementation",
+            "missing-test",
+            "outdated-test",
+        ]);
+        assert_eq!(row["gaps"], gaps);
+    }
+
+    #[test]
     fn without_the_design_are_unknown() {
         let project = project();
         project.write(

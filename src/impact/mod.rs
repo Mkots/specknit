@@ -202,11 +202,15 @@ impl<'a> Effect<'a> {
         effect
     }
 
-    /// The items that are not changed themselves, with their distance.
+    /// The items that rely on a change, with their distance. One of which only
+    /// a test changes itself is among them.
     pub fn dependents(&self) -> impl Iterator<Item = (usize, usize)> {
         let nodes = self.reached.nodes.iter();
         let nodes = nodes.map(|reached| (reached.index, reached.depth));
-        nodes.filter(|(index, _)| !self.changed.contains_key(index))
+        nodes.filter(|(index, _)| {
+            let reasons = self.changed.get(index);
+            !reasons.is_some_and(|reasons| reasons.iter().any(Reason::has_effect))
+        })
     }
 
     fn basis(&self, index: usize) -> Basis {
@@ -262,7 +266,7 @@ impl<'a> Effect<'a> {
         )
     }
 
-    /// The tests of the requirements that are not changed themselves, with the
+    /// The tests of the requirements that rely on a change, with the
     /// requirement.
     pub fn dependent_tests(&self) -> impl Iterator<Item = (&str, &str, &str)> {
         let items = self.dependents();

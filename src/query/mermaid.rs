@@ -13,6 +13,7 @@ pub fn diagram(report: &QueryReport) -> String {
     // IDs can be defined twice, but not in one place. Their text never becomes
     // the name of a node, because Mermaid has reserved words and characters.
     let mut names = BTreeMap::new();
+    let mut sources = BTreeMap::new();
     let mut lines = vec!["flowchart LR".to_string()];
     let mut edges: Vec<&Edge> = Vec::new();
     for walk in &walks {
@@ -30,6 +31,7 @@ pub fn diagram(report: &QueryReport) -> String {
                 format!("<br>{}", escape(title))
             };
             lines.push(format!("    {name}[\"{}{title}\"]", escape(&node.id)));
+            sources.insert(reached.index, name.clone());
             names.insert(place, name);
         }
         for edge in &walk.edges {
@@ -39,7 +41,7 @@ pub fn diagram(report: &QueryReport) -> String {
         }
     }
     for (index, edge) in edges.into_iter().enumerate() {
-        let from = names.iter().filter(|((id, _, _), _)| *id == edge.from);
+        let from = &sources[&edge.source];
         let to = edge
             .to
             .as_ref()
@@ -61,9 +63,7 @@ pub fn diagram(report: &QueryReport) -> String {
             (Relation::Forward, _) => ("==>", format!("forwards to {label}")),
             _ => ("-->", format!("needs {label}")),
         };
-        for (_, from) in from {
-            lines.push(format!("    {from} {arrow}|\"{label}\"| {to}"));
-        }
+        lines.push(format!("    {from} {arrow}|\"{label}\"| {to}"));
     }
     if walks.iter().any(|walk| walk.truncated) {
         let depth = walks.iter().find_map(|walk| walk.depth).unwrap_or_default();

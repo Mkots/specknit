@@ -58,6 +58,9 @@ pub struct Edge {
     pub relation: Relation,
     /// The item that states the reference.
     pub from: String,
+    /// The position of that item in the graph, since an ID can be defined twice.
+    #[serde(skip)]
+    pub source: usize,
     /// As flashtrace completes it: with a name and a revision.
     pub reference: String,
     pub resolution: Resolution,
@@ -171,7 +174,8 @@ impl Graph {
     fn connect(&mut self) {
         self.outgoing = vec![Vec::new(); self.nodes.len()];
         self.incoming = vec![Vec::new(); self.nodes.len()];
-        for (at, link) in self.links.iter().enumerate() {
+        for (at, link) in self.links.iter_mut().enumerate() {
+            link.edge.source = link.from;
             self.outgoing[link.from].push(at);
             if let Some(to) = link.to {
                 self.incoming[to].push(at);
@@ -488,6 +492,7 @@ impl<'a> Builder<'a> {
         let edge = Edge {
             relation,
             from: self.graph.nodes[from].id.clone(),
+            source: from,
             reference: reference.to_string(),
             resolution,
             to: None,

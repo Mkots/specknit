@@ -151,6 +151,21 @@ mod since_a_base {
     }
 
     #[test]
+    fn a_consumer_stays_affected_if_its_test_changes_too() {
+        let project = repository("current");
+        project.write(
+            "src/auth.rs",
+            tag("impl:auth/fr-001#2") + "fn session() {}\n",
+        );
+        let test = tag("test:permissions/fr-003#1") + "fn roles() {}\n";
+        project.write("tests/permissions.rs", test);
+        let report = impact(&project, &["--base", "main"]);
+        let changed = field(&report["changed"], "id");
+        assert_eq!(changed, ["req:auth/fr-001#2", "req:permissions/fr-003#1"]);
+        assert_eq!(field(&report["affected"], "id"), CONSUMERS);
+    }
+
+    #[test]
     fn what_only_the_base_has_is_marked() {
         let project = repository("current");
         for file in [AUTH, "src/auth.rs", "tests/auth.rs"] {
