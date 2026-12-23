@@ -37,10 +37,8 @@ pub struct Requirement {
     pub line: usize,
     pub needs: Vec<String>,
     /// Code and tests, also those of design items that it is forwarded to.
-    #[serde(skip)]
     pub links: Vec<Link>,
     /// Needs for which there is nothing, not even in another revision.
-    #[serde(skip)]
     pub missing: Vec<String>,
 }
 

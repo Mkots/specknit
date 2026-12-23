@@ -80,3 +80,19 @@ fn trace_entries(text: &str) -> usize {
     let items = parse_markdown("SKILL.md", text, &mut problems, &mut forwards);
     items.len() + forwards.len() + problems.len()
 }
+
+// [test:context/fr-007#1]
+#[test]
+fn skills_work_on_the_feature_that_the_user_names() {
+    for file in agent("claude").unwrap().files() {
+        let uses_feature = ["specknit feature status", "setup --json"]
+            .iter()
+            .any(|command| file.content.contains(command));
+        let explains = file.content.contains("add `--feature <feature>`");
+        assert!(explains || !uses_feature, "{}", file.path);
+        let consumes = file.content.contains("specknit context ");
+        let expected = ["implement", "converge"].map(|name| format!("specknit-{name}/SKILL.md"));
+        let expected = expected.iter().any(|name| file.path.ends_with(name));
+        assert_eq!(consumes, expected, "{}", file.path);
+    }
+}

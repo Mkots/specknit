@@ -235,7 +235,7 @@ fn active_feature(project: &Project) -> Check {
     const NAME: &str = "active feature";
     match feature::active(project) {
         Ok(None) => note(NAME, "none yet; run /specknit-specify"),
-        Ok(Some(_)) => match feature::status(project) {
+        Ok(Some(_)) => match feature::status(project, None) {
             Ok(report) => passed(NAME, report.feature_directory),
             Err(error) => problem(NAME, error.to_string()),
         },

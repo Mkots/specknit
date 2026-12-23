@@ -10,7 +10,7 @@ argument-hint: "areas to focus on (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty).
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 

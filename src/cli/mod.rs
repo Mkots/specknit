@@ -21,7 +21,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::output::{Printed, Report, emit, print, print_message};
 use crate::project::Project;
 use crate::runners::{RUNNERS, Registry};
-use crate::{check, feature, init, lint, review, trace, verify};
+use crate::{check, context, feature, init, lint, review, trace, verify};
 
 /// Run the command of this process.
 pub fn run() -> ExitCode {
@@ -66,15 +66,24 @@ pub fn run_with(
         }
         Command::Feature(FeatureCommand::Status(args)) => {
             let project = Project::require(cwd)?;
-            emit(&feature::status(&project)?, args.json)
+            emit(
+                &feature::status(&project, args.feature.as_deref())?,
+                args.json,
+            )
         }
         Command::Plan(SetupCommand::Setup(args)) => {
             let project = Project::require(cwd)?;
-            emit(&feature::plan_setup(&project)?, args.json)
+            emit(
+                &feature::plan_setup(&project, args.feature.as_deref())?,
+                args.json,
+            )
         }
         Command::Tasks(SetupCommand::Setup(args)) => {
             let project = Project::require(cwd)?;
-            emit(&feature::tasks_setup(&project)?, args.json)
+            emit(
+                &feature::tasks_setup(&project, args.feature.as_deref())?,
+                args.json,
+            )
         }
         Command::Lint(args) => {
             let project = Project::find_or_at(cwd);
@@ -98,6 +107,12 @@ pub fn run_with(
                 let owners = codeowners(&project, config);
                 trace::run(&project, cwd, &options, owners.as_ref())
             })
+        }
+        Command::Context(args) => {
+            let project = Project::require(cwd)?;
+            let feature = args.feature.feature.as_deref();
+            let report = context::context(&project, feature, &args.tasks)?;
+            emit(&report, args.feature.json)
         }
         Command::Review(args) => {
             let project = Project::find_or_at(cwd);

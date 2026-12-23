@@ -9,6 +9,7 @@ pub mod check;
 pub mod cli;
 pub mod codeowners;
 pub mod config;
+pub mod context;
 pub mod error;
 pub mod feature;
 pub mod files;

@@ -10,7 +10,7 @@ argument-hint: "areas to focus on (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty).
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -31,6 +31,8 @@ specknit feature status --json
 ```
 
 If `spec.md`, `plan.md` or `tasks.md` is not in `artifacts`, name the skill that creates it and stop. Read these files and the constitution. Skip the constitution checks if it is still the unfilled template.
+
+If tasks are still open, `specknit context --json` shows them with their requirements, the linked code and tests, and warnings about outdated references. An open task is remaining work that is listed already, so do not append it again.
 
 ### 2. Collect the trace defects
 
