@@ -26,7 +26,8 @@ tar --extract --file "$name.tar.gz"
 install -D "$name/specknit" ~/.local/bin/specknit
 ```
 
-On macOS, or to build it yourself, use Rust 1.89 or newer:
+On macOS, or to build it yourself, use Rust 1.100 or newer. Version 0.1.0 raises this minimum from 1.89. The binaries
+above need no Rust:
 
 ```sh
 cargo install --locked --git https://github.com/Mkots/specknit --tag v0.1.0

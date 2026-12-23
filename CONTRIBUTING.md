@@ -22,7 +22,7 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 | test | `FLASHTRACE_BIN=flashtrace cargo nextest run --locked --no-fail-fast`, then `cargo run -- --profile ci lint`, and the same with `trace` and `verify`, and `flashtrace` |
 | execution evidence | `rustup component add llvm-tools`, `scripts/evidence/collect.sh --locked --no-fail-fast`, then `cargo run -- verify --evidence target/specknit/evidence` |
 | installed copies | `cargo run -- init --force`, which must leave no difference in Git |
-| minimum Rust version | `cargo +1.89 test --locked` |
+| minimum Rust version | `cargo +1.100 test --locked` |
 | package (Linux) | `scripts/package.sh x86_64-unknown-linux-musl` and `scripts/smoke-test.sh dist/*.tar.gz`. Needs the Rust target and `musl-tools` |
 | secrets | `betterleaks git . --revision HEAD --include merges --redact` |
 | dependencies | `osv-scanner scan source --config osv-scanner.toml --lockfile Cargo.lock` |
@@ -132,8 +132,6 @@ version in a comment. These versions are raised by hand:
 - the evidence in `tests/fixtures/evidence/`, if nextest or `llvm-cov` changes its format, see the README there
 - nextest, OSV-Scanner, zizmor and Betterleaks in the workflows and in this file
 - Vitest and Playwright in `tests/fixtures/runners/package.json`, together with the reports next to it
-
-`tree-sitter` stays below 0.27 until the minimum Rust version is 1.90 or newer.
 
 The minimum Rust version is `rust-version` in `Cargo.toml`. Raising it is a minor release and is also noted in the
 README.
