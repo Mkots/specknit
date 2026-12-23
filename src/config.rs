@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use toml::Spanned;
 
 use crate::codeowners::Format;
+pub use crate::codeowners::Settings as Codeowners;
 use crate::error::{Error, Result};
 use crate::lint::Severity;
 use crate::project::Project;
@@ -62,17 +63,6 @@ pub struct Reports {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GithubActions {
     pub enabled: bool,
-}
-
-/// Whether and how reports show owners, see [`crate::codeowners`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Codeowners {
-    pub enabled: bool,
-    /// Always set when `enabled` is.
-    pub format: Option<Format>,
-    /// Relative to the root of the repository. Without it, the platform's
-    /// locations are searched.
-    pub path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
