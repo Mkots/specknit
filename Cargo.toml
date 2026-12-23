@@ -33,3 +33,11 @@ tempfile = "3"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 tree-sitter = "0.26"
 tree-sitter-typescript = "0.23.2"
+
+# Beyond the default groups of Clippy. CONTRIBUTING.md says how to add one.
+[lints.clippy]
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_sign_loss = "warn"
+missing_panics_doc = "warn"
+needless_collect = "warn"

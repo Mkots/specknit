@@ -309,9 +309,19 @@ fn is_function(node: Node) -> bool {
     matches!(node.kind(), "arrow_function" | "function_expression")
 }
 
+/// tree-sitter returns the number of children as `usize`, but takes an index as
+/// `u32`.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the number is a u32 inside tree-sitter"
+)]
+fn count(children: usize) -> u32 {
+    children as u32
+}
+
 /// The children that are not punctuation or comments.
-fn named(node: Node) -> impl Iterator<Item = Node> {
-    let children = (0..node.named_child_count()).filter_map(move |i| node.named_child(i as u32));
+fn named(node: Node) -> impl DoubleEndedIterator<Item = Node> {
+    let children = (0..count(node.named_child_count())).filter_map(move |i| node.named_child(i));
     children.filter(|child| child.kind() != "comment")
 }
 
@@ -323,8 +333,7 @@ fn descendants<'t>(node: Node<'t>, enter: impl Fn(Node) -> bool) -> Vec<Node<'t>
     while let Some(node) = open.pop() {
         found.push(node);
         if enter(node) {
-            let children: Vec<_> = named(node).collect();
-            open.extend(children.into_iter().rev());
+            open.extend(named(node).rev());
         }
     }
     found
@@ -336,7 +345,7 @@ fn first_error(root: Node) -> Option<Node> {
         if node.is_error() || node.is_missing() {
             return Some(node);
         }
-        let mut children = (0..node.child_count()).filter_map(|i| node.child(i as u32));
+        let mut children = (0..count(node.child_count())).filter_map(|i| node.child(i));
         node = children.find(|child| child.has_error())?;
     }
 }
