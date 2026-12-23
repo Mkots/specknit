@@ -20,13 +20,14 @@ pub trait Report: Serialize {
 // [impl:core/fr-026#1]
 /// Print a report and return its outcome.
 pub fn emit<R: Report>(report: &R, json: bool) -> Outcome {
-    let text = if json {
-        serde_json::to_string_pretty(report).expect("a report serializes")
-    } else {
-        report.text()
-    };
+    let text = if json { to_json(report) } else { report.text() };
     print_line(&text);
     report.outcome()
+}
+
+/// The form of a report for `--json`.
+pub fn to_json(report: &impl Serialize) -> String {
+    serde_json::to_string_pretty(report).expect("a report serializes")
 }
 
 /// Print one line to stdout, ignoring write errors so a closed pipe

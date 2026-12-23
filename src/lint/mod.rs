@@ -8,8 +8,8 @@
 //! File discovery and the notion of "this is an item" come from flashtrace
 //! itself, so both tools always look at the same things.
 //!
-//! [`document`] finds and parses the files, [`rules`] checks each of them,
-//! [`groups`] checks the project as a whole, and [`report`] holds the result.
+//! `document` finds and parses the files, `rules` checks each of them,
+//! `groups` checks the project as a whole, and `report` holds the result.
 
 mod document;
 mod groups;

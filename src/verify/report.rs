@@ -1,0 +1,247 @@
+//! The verdict of `specknit verify`, and how it is shown.
+
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
+use super::source::Source;
+use crate::codeowners::{self, Codeowners, Ownership};
+use crate::error::Outcome;
+use crate::output::Report;
+use crate::publish::{self, Publish};
+use crate::runners::Status;
+use crate::trace::TestTag;
+
+#[derive(Debug, Serialize)]
+pub struct VerifyReport {
+    pub ok: bool,
+    /// The report, if there is only one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub results: Option<PathBuf>,
+    pub sources: Vec<SourceReport>,
+    pub tags: Vec<TagReport>,
+    pub summary: Summary,
+    /// Set when owners were looked up.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub codeowners: Option<codeowners::Source>,
+}
+
+/// A report that the tags were checked against.
+#[derive(Debug, Serialize)]
+pub struct SourceReport {
+    pub runner: &'static str,
+    pub results: PathBuf,
+    pub root: PathBuf,
+    pub started: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Summary {
+    pub tags: usize,
+    pub verified: usize,
+    /// Defective items and problems that `specknit trace` reports.
+    pub trace_defects: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TagReport {
+    #[serde(flatten)]
+    pub tag: TestTag,
+    pub verified: bool,
+    pub tests: Vec<TestReport>,
+    /// Why no test belongs to the tag.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Who owns the source file of an unverified tag.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ownership: Option<Ownership>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TestReport {
+    pub suite: String,
+    pub name: String,
+    /// The project or browser, if the runner names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context: Option<String>,
+    pub status: Status,
+}
+
+impl SourceReport {
+    fn new(source: &Source) -> Self {
+        Self {
+            runner: source.runner.name(),
+            results: source.results.clone(),
+            root: source.root.clone(),
+            started: source.run.started.to_string(),
+        }
+    }
+}
+
+impl VerifyReport {
+    /// The verdict on the tags, together with the defects of the trace.
+    pub fn new(sources: &[Source], tags: Vec<TagReport>, trace_defects: usize) -> Self {
+        let summary = Summary {
+            tags: tags.len(),
+            verified: tags.iter().filter(|tag| tag.verified).count(),
+            trace_defects,
+        };
+        Self {
+            // [impl:verify/fr-002#1]
+            ok: summary.verified == summary.tags && summary.trace_defects == 0,
+            results: match sources {
+                [source] => Some(source.results.clone()),
+                _ => None,
+            },
+            sources: sources.iter().map(SourceReport::new).collect(),
+            tags,
+            summary,
+            codeowners: None,
+        }
+    }
+
+    // [impl:codeowners/fr-007#1]
+    /// Add the owners of each unverified tag, whose file is relative to `cwd`.
+    pub fn with_owners(mut self, cwd: &Path, owners: Option<&Codeowners>) -> Self {
+        for report in self.tags.iter_mut().filter(|tag| !tag.verified) {
+            report.ownership = owners.and_then(|owners| owners.of(cwd, &report.tag.file));
+        }
+        self.codeowners = owners.map(|owners| owners.source.clone());
+        self
+    }
+}
+
+impl TestReport {
+    pub fn passed(&self) -> bool {
+        matches!(self.status, Status::Passed | Status::Flaky)
+    }
+
+    fn status(&self) -> &'static str {
+        match self.status {
+            Status::Passed => "passed",
+            Status::Flaky => "flaky, passed when repeated",
+            Status::Failed => "failed",
+            Status::Skipped => "skipped",
+            Status::NotRun => "did not run",
+        }
+    }
+
+    /// Suite, name and context.
+    fn title(&self) -> String {
+        let context = self.context.as_ref();
+        let context = context.map_or(String::new(), |context| format!(" [{context}]"));
+        format!("{} {}{context}", self.suite, self.name)
+    }
+
+    fn line(&self) -> String {
+        format!("    • {}: {}", self.title(), self.status())
+    }
+}
+
+impl Report for VerifyReport {
+    fn text(&self) -> String {
+        let mut lines = Vec::new();
+        for report in &self.tags {
+            let shown: Vec<String> = report
+                .tests
+                .iter()
+                .filter(|test| test.status != Status::Passed)
+                .map(TestReport::line)
+                .collect();
+            if report.verified && shown.is_empty() {
+                continue;
+            }
+            let tag = &report.tag;
+            let mark = if report.verified { "⚠" } else { "✘" };
+            lines.push(format!("{mark} {}  {}:{}", tag.id, tag.file, tag.line));
+            for id in &tag.wanted_by {
+                lines.push(format!("    needed by {id}"));
+            }
+            if let Some(reason) = &report.reason {
+                lines.push(format!("    • {reason}"));
+            }
+            lines.extend(shown);
+            lines.push(String::new());
+        }
+        let Summary {
+            tags,
+            verified,
+            trace_defects,
+        } = self.summary;
+        lines.push("Summary".to_string());
+        lines.push(format!("  test tags   {tags}"));
+        lines.push(format!("  verified    {verified}"));
+        lines.push(format!("  unverified  {}", tags - verified));
+        if trace_defects > 0 {
+            lines.push(format!(
+                "  trace       {trace_defects} defects; run `specknit trace` to see them"
+            ));
+        }
+        lines.push(String::new());
+        lines.push(if self.ok { "ok" } else { "not ok" }.to_string());
+        lines.join("\n")
+    }
+
+    fn outcome(&self) -> Outcome {
+        Outcome::of(self.ok)
+    }
+}
+
+impl Publish for VerifyReport {
+    const COMMAND: &'static str = "verify";
+    const TEMPLATE: &'static str = include_str!("../../assets/reports/verify.html");
+
+    fn outcome(&self) -> Outcome {
+        Report::outcome(self)
+    }
+
+    fn counts(&self) -> Vec<(&'static str, usize)> {
+        let tests = self.tags.iter().flat_map(|tag| &tag.tests);
+        vec![
+            ("test tags", self.summary.tags),
+            ("verified", self.summary.verified),
+            ("unverified", self.summary.tags - self.summary.verified),
+            (
+                "flaky tests",
+                tests.filter(|test| test.status == Status::Flaky).count(),
+            ),
+            ("trace defects", self.summary.trace_defects),
+        ]
+    }
+
+    fn entries(&self) -> Vec<String> {
+        let trace = (self.summary.trace_defects > 0)
+            .then(|| "The trace has defects. Run `specknit trace` to see them.".to_string());
+        let unverified = self.tags.iter().filter(|tag| !tag.verified);
+        trace
+            .into_iter()
+            .chain(unverified.map(TagReport::entry))
+            .collect()
+    }
+}
+
+impl TagReport {
+    /// The tag and why it is not verified, for the run summary.
+    fn entry(&self) -> String {
+        let tag = &self.tag;
+        let wanted_by = match tag.wanted_by.as_slice() {
+            [] => String::new(),
+            ids => {
+                let ids = ids.iter().map(|id| publish::code(id)).collect();
+                format!(", needed by {}", publish::enumerate(ids))
+            }
+        };
+        let tests = self.tests.iter().filter(|test| !test.passed());
+        let tests = tests.map(|test| {
+            let name = publish::code(&test.title());
+            format!("{name} {}", test.status())
+        });
+        let reason = self.reason.iter().map(|reason| publish::prose(reason));
+        format!(
+            "{} at {}{wanted_by}: {}",
+            publish::code(&tag.id),
+            publish::place(&tag.file, Some(tag.line)),
+            publish::enumerate(reason.chain(tests).collect())
+        )
+    }
+}

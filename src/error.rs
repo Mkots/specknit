@@ -51,6 +51,13 @@ pub enum Outcome {
     Defects,
 }
 
+impl Outcome {
+    /// The outcome of a report whose verdict is `ok`.
+    pub fn of(ok: bool) -> Self {
+        if ok { Self::Clean } else { Self::Defects }
+    }
+}
+
 // [impl:core/fr-027#1]
 impl From<Outcome> for ExitCode {
     fn from(outcome: Outcome) -> Self {

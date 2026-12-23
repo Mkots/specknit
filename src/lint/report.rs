@@ -116,11 +116,7 @@ impl Report for LintReport {
     }
 
     fn outcome(&self) -> Outcome {
-        if self.ok {
-            Outcome::Clean
-        } else {
-            Outcome::Defects
-        }
+        Outcome::of(self.ok)
     }
 }
 
