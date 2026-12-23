@@ -1,0 +1,14 @@
+{
+  "name": "@example/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@example/web": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

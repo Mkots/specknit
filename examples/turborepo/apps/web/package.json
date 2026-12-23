@@ -1,0 +1,15 @@
+{
+  "name": "@example/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "vitest run --reporter=default --reporter=json --outputFile.json=reports/vitest.json"
+  },
+  "dependencies": {
+    "@example/greeting": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

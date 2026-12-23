@@ -57,6 +57,38 @@ jobs:
           git add --all --intent-to-add
           git diff --exit-code
 
+  # The steps of examples/turborepo/.github/workflows/verify.yml, with the
+  # specknit of this commit.
+  example:
+    name: monorepo example
+    runs-on: ubuntu-latest
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+    defaults:
+      run:
+        working-directory: examples/turborepo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo install --path ../.. --locked --debug
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @example/e2e exec playwright install --with-deps chromium
+      - run: specknit --profile ci lint
+      - run: specknit --profile ci trace
+      - id: tests
+        run: pnpm exec turbo run test --continue --force
+      - if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: specknit --profile ci verify
+      - name: The same result in a package
+        run: specknit --profile ci verify --no-github-actions
+        working-directory: examples/turborepo/apps/web
+
   msrv:
     name: minimum Rust version
     runs-on: ubuntu-latest

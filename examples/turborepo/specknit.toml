@@ -1,0 +1,22 @@
+# One entry for each package with tests. Paths start at this directory.
+
+[[verify.reports]]
+runner = "vitest"
+root = "apps/web"
+results = "apps/web/reports/vitest.json"
+
+[[verify.reports]]
+runner = "vitest"
+root = "packages/greeting"
+results = "packages/greeting/reports/vitest.json"
+
+[[verify.reports]]
+runner = "playwright"
+root = "e2e"
+results = "e2e/reports/playwright.json"
+
+[profiles.ci.lint]
+fail_on = "warning"
+
+[profiles.ci.reports.github_actions]
+enabled = true

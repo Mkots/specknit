@@ -1,0 +1,19 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const port = 3210;
+
+export default defineConfig({
+  testDir: "tests",
+  reporter: [["list"], ["json", { outputFile: "reports/playwright.json" }]],
+  use: { baseURL: `http://127.0.0.1:${port}` },
+  // Each test runs in both. A requirement is verified if it passes in both.
+  projects: [
+    { name: "desktop", use: devices["Desktop Chrome"] },
+    { name: "phone", use: devices["Pixel 7"] },
+  ],
+  webServer: {
+    command: "pnpm --filter @example/web start",
+    env: { PORT: String(port) },
+    url: `http://127.0.0.1:${port}`,
+  },
+});

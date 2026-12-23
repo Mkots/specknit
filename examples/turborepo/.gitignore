@@ -1,0 +1,6 @@
+# specknit and flashtrace skip what is ignored here, so generated files never
+# count as evidence.
+node_modules/
+.turbo/
+reports/
+test-results/

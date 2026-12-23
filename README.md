@@ -241,6 +241,18 @@ resulting values. An unknown key or an invalid value is an error, exit code `2`,
 
 If a project has no `.specify/`, the nearest directory upwards with a `specknit.toml` counts as its root.
 
+## Monorepos
+
+A pnpm workspace, with or without Turborepo, is one specknit project: `.specify/`, `specs/` and `specknit.toml` are in
+the root. Any package can implement or test a requirement, and the commands give the same result in every directory.
+
+Ignore what the test runners generate, such as `.turbo/`, `test-results/` and the directories of the test reports.
+specknit and flashtrace skip what `.gitignore` or `.ignore` hides. `specknit check` names generated directories that are
+traced.
+
+[examples/turborepo](examples/turborepo) has an app, a shared package and a package with end-to-end tests. Its README
+explains the setup, and CI runs it.
+
 ## Reports
 
 `lint`, `trace` and `verify` can publish the report they print. What they print stays the same.
@@ -312,7 +324,8 @@ specknit is specified with itself: the requirements are in `specs/`, the princip
 with `cargo nextest run`; `cargo test` works too, but leaves no results.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the commands that match CI, the rules for `main` and the steps of a release.
-Report vulnerabilities privately, see [SECURITY.md](SECURITY.md). Test fixtures are hidden from the trace by `.ignore`.
+Report vulnerabilities privately, see [SECURITY.md](SECURITY.md). `.ignore` hides test fixtures and examples from
+the trace.
 
 ## License
 
