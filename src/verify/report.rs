@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::source::Source;
+use crate::approval;
 use crate::codeowners::{self, Codeowners, Ownership};
 use crate::error::Outcome;
 use crate::output::Report;
@@ -24,6 +25,9 @@ pub struct VerifyReport {
     /// Set when owners were looked up.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub codeowners: Option<codeowners::Source>,
+    /// Set when approvals are enforced or were asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approvals: Option<approval::Report>,
 }
 
 /// A report that the tags were checked against.
@@ -97,7 +101,15 @@ impl VerifyReport {
             tags,
             summary,
             codeowners: None,
+            approvals: None,
         }
+    }
+
+    /// Missing approvals count as defects.
+    pub fn with_approvals(mut self, approvals: Option<approval::Report>) -> Self {
+        self.ok &= approvals.as_ref().is_none_or(|approvals| approvals.ok);
+        self.approvals = approvals;
+        self
     }
 
     // [impl:codeowners/fr-007#1]
@@ -163,6 +175,14 @@ impl Report for VerifyReport {
             lines.extend(shown);
             lines.push(String::new());
         }
+        if let Some(approvals) = &self.approvals {
+            for problem in &approvals.problems {
+                lines.push(format!("✘ approval  {}", problem.line()));
+            }
+            if !approvals.ok {
+                lines.push(String::new());
+            }
+        }
         let Summary {
             tags,
             verified,
@@ -176,6 +196,9 @@ impl Report for VerifyReport {
             lines.push(format!(
                 "  trace       {trace_defects} defects; run `specknit trace` to see them"
             ));
+        }
+        if let Some(approvals) = &self.approvals {
+            lines.push(format!("  approvals   {}", approvals.summary()));
         }
         lines.push(String::new());
         lines.push(if self.ok { "ok" } else { "not ok" }.to_string());
@@ -197,7 +220,7 @@ impl Publish for VerifyReport {
 
     fn counts(&self) -> Vec<(&'static str, usize)> {
         let tests = self.tags.iter().flat_map(|tag| &tag.tests);
-        vec![
+        let mut counts = vec![
             ("test tags", self.summary.tags),
             ("verified", self.summary.verified),
             ("unverified", self.summary.tags - self.summary.verified),
@@ -206,15 +229,23 @@ impl Publish for VerifyReport {
                 tests.filter(|test| test.status == Status::Flaky).count(),
             ),
             ("trace defects", self.summary.trace_defects),
-        ]
+        ];
+        if let Some(approvals) = &self.approvals {
+            counts.push(("approved files", approvals.approved.len()));
+            counts.push(("approval problems", approvals.problems.len()));
+        }
+        counts
     }
 
     fn entries(&self) -> Vec<String> {
         let trace = (self.summary.trace_defects > 0)
             .then(|| "The trace has defects. Run `specknit trace` to see them.".to_string());
         let unverified = self.tags.iter().filter(|tag| !tag.verified);
-        trace
-            .into_iter()
+        let approvals = self.approvals.iter();
+        let approvals = approvals.flat_map(|approvals| &approvals.problems);
+        approvals
+            .map(approval::Problem::entry)
+            .chain(trace)
             .chain(unverified.map(TagReport::entry))
             .collect()
     }

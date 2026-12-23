@@ -22,7 +22,9 @@ use crate::error::{Error, Outcome, Result};
 use crate::output::{Printed, Report, emit, print, print_message};
 use crate::project::Project;
 use crate::runners::{RUNNERS, Registry};
-use crate::{check, context, feature, init, lint, review, scenarios, test_plan, trace, verify};
+use crate::{
+    approval, check, context, feature, init, lint, review, scenarios, test_plan, trace, verify,
+};
 
 /// Run the command of this process.
 pub fn run() -> ExitCode {
@@ -57,7 +59,26 @@ pub fn run_with(
         Command::Check(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners)?;
-            emit(&check::check(&project, config)?, args.json)
+            let base = args.approvals.trusted_base.as_deref();
+            let policy = config.approvals.as_ref();
+            let approvals = approval::check(&project, cwd, policy, base, runners)?;
+            let report = check::check(&project, config, approvals)?;
+            emit(&report, args.json.json)
+        }
+        Command::Approve(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners)?;
+            let policy = config.approvals.as_ref();
+            let files: Vec<_> = args.files.iter().map(|file| cwd.join(file)).collect();
+            let key = match args.secret_key {
+                Some(key) => cwd.join(key),
+                None => approval::default_secret_key()?,
+            };
+            let ask = approval::ask_password;
+            emit(
+                &approval::approve(&project, policy, &files, &key, ask)?,
+                args.json,
+            )
         }
         Command::Feature(FeatureCommand::New(args)) => {
             let project = Project::require(cwd)?;
@@ -147,8 +168,14 @@ pub fn run_with(
             args.publish.publish(cwd, config, |config| {
                 let owners = codeowners(&project, config);
                 let inputs = args.inputs(&project, cwd, config);
-                let result = verify::verify(&project, cwd, runners, &inputs);
-                let result = result.map(|report| report.with_owners(cwd, owners.as_ref()));
+                let base = args.approvals.trusted_base.as_deref();
+                let policy = config.approvals.as_ref();
+                let result = approval::check(&project, cwd, policy, base, runners);
+                let result = result.and_then(|approvals| {
+                    let report = verify::verify(&project, cwd, runners, &inputs)?;
+                    let report = report.with_approvals(approvals);
+                    Ok(report.with_owners(cwd, owners.as_ref()))
+                });
                 printed(result, args.json)
             })
         }

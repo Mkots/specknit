@@ -7,9 +7,12 @@
 mod file;
 mod resolve;
 
+use std::path::Path;
+
 use clap::ValueEnum;
 use serde::Serialize;
 
+use crate::approval::Policy;
 pub use crate::codeowners::Settings as Codeowners;
 use crate::error::{Error, Result};
 use crate::files;
@@ -27,6 +30,9 @@ pub struct Config {
     pub lint: Lint,
     pub reports: Reports,
     pub verify: Verify,
+    /// Left out unless enabled. The same in both profiles.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approvals: Option<Policy>,
 }
 
 // [impl:config/fr-002#1]
@@ -89,6 +95,7 @@ impl Config {
             Some(text) => file::parse(&path, text, runners)?,
             None => ConfigFile::default(),
         };
+        let approvals = file.approvals.policy(&path)?;
         let path = text.map(|_| path.display().to_string());
         // a mistake in the other profile counts as well
         for profile in [Profile::Local, Profile::Ci] {
@@ -103,6 +110,15 @@ impl Config {
                 )));
             }
         }
-        Ok(Self::resolve(path, &file, profile))
+        Ok(Self {
+            approvals,
+            ..Self::resolve(path, &file, profile)
+        })
     }
+}
+
+/// Only the approvals, of a `specknit.toml` that is not that of the working
+/// tree. `path` is its name in messages.
+pub fn approvals(path: &Path, text: &str, runners: &Registry) -> Result<Option<Policy>> {
+    file::parse(path, text, runners)?.approvals.policy(path)
 }

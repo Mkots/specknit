@@ -21,10 +21,13 @@ clap = { version = "4", features = ["derive"] }
 # Pinned exactly: pre-1.0, no stability promise. Only src/trace/ and src/lint/ may use it.
 flashtrace = "=0.15.1"
 jiff = "1.1.1"
+minisign = "0.11"
 minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "multi_template", "serde"] }
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 regex = "1"
 roxmltree = "0.21"
+# A version and no password, whatever the scanner thinks of the name.
+rpassword = "7.5.5" # betterleaks:allow
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
@@ -41,3 +44,11 @@ cast_possible_wrap = "warn"
 cast_sign_loss = "warn"
 missing_panics_doc = "warn"
 needless_collect = "warn"
+
+# The tests unlock Minisign keys, which takes seconds without optimization.
+[profile.dev.package]
+minisign.opt-level = 3
+pbkdf2.opt-level = 3
+salsa20.opt-level = 3
+scrypt.opt-level = 3
+sha2.opt-level = 3

@@ -5,6 +5,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
 
+use crate::approval;
 use crate::codeowners::Format;
 use crate::config::Config;
 use crate::error::{Error, Outcome, Result};
@@ -31,6 +32,9 @@ pub struct CheckReport {
     pub ok: bool,
     pub config: Config,
     pub checks: Vec<Check>,
+    /// Set when approvals are enforced or were asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approvals: Option<approval::Report>,
 }
 
 impl Report for CheckReport {
@@ -57,7 +61,11 @@ impl Report for CheckReport {
 }
 
 // [impl:core/fr-016#1]
-pub fn check(project: &Project, config: Config) -> Result<CheckReport> {
+pub fn check(
+    project: &Project,
+    config: Config,
+    approvals: Option<approval::Report>,
+) -> Result<CheckReport> {
     let generated = report_directories(&config);
     let mut checks = tools();
     checks.extend(installed_files(project));
@@ -66,11 +74,24 @@ pub fn check(project: &Project, config: Config) -> Result<CheckReport> {
     checks.push(id_groups(project)?);
     checks.push(active_feature(project));
     checks.push(generated_files(project, &generated)?);
+    checks.extend(approvals.iter().flat_map(approved_files));
     Ok(CheckReport {
         ok: checks.iter().all(|check| check.ok || !check.required),
         config,
         checks,
+        approvals,
     })
+}
+
+// [impl:approval/fr-009#1]
+fn approved_files(report: &approval::Report) -> Vec<Check> {
+    const NAME: &str = "approvals";
+    let problems = report.problems.iter();
+    let mut checks: Vec<_> = problems.map(|found| problem(NAME, found.line())).collect();
+    let unused = report.unused_patterns.iter();
+    checks.extend(unused.map(|pattern| note(NAME, format!("no file matches `{pattern}`"))));
+    checks.push(passed(NAME, report.summary()));
+    checks
 }
 
 fn passed(name: &str, detail: impl Into<String>) -> Check {

@@ -13,14 +13,15 @@ in their free time, so there is no guaranteed response time. The advisory is pub
 
 ## Trust model
 
-specknit runs with your permissions on a project in your working directory. It makes no network requests and has no
-credentials.
+specknit runs with your permissions on a project in your working directory. It makes no network requests. The only
+credential that it touches is the Minisign key that you give to `specknit approve`.
 
 | Input | Trust |
 |---|---|
 | Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by the commands that write into it |
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
 | `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow |
+| Approvals in `specknit.toml`, `*.minisig` | Not trusted in a change. `--trusted-base` takes the policy from a revision that the change cannot influence, see below |
 | `CODEOWNERS` | Not trusted. It is read only if `specknit.toml` enables it. A link out of the repository is not followed, and owners are shown as text |
 | Paths on the command line, `GITHUB_STEP_SUMMARY`, `GITHUB_OUTPUT` | Trusted. They may lead anywhere |
 | Test results given to `specknit verify` | Trusted. See below |
@@ -34,6 +35,17 @@ credentials.
 whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
 and do not take the report from a job that you trust less.
 
+**Approvals.** With `approvals` in `specknit.toml`, a protected file needs the signature of an allowed person. That is worth as
+much as these conditions:
+
+- The secret key has a password and is not where agents or CI can read it. `specknit approve` refuses a key without a password
+  or inside the repository, asks for the password on the terminal only, and does not keep it.
+- CI uses `--trusted-base` with a protected branch. Without it, a change can bring its own policy.
+- The change cannot replace the workflow or the specknit that checks it.
+- A signature does not expire. An older approved version with its old signature is accepted.
+
+The signer signs what is on the disk. specknit does not show the text again before it signs.
+
 **Not covered.** specknit does not protect against a program that changes links while it runs. It prints text from the
 project as it is, like `flashtrace`. The values in the run summary and in HTML reports are escaped.
 
@@ -43,7 +55,7 @@ project as it is, like `flashtrace`. The values in the run summary and in HTML r
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit review` and `tests` run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit review` and `tests`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -58,11 +70,12 @@ them.
 | `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `scenarios setup` | `plan.md`, `tasks.md` or `scenarios.md` of the feature, if it is missing |
+| `approve` | `FILE.minisig` next to each approved file |
 | `lint`, `trace`, `verify` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
 | `check`, `feature status`, `context`, `scenarios` | Nothing |
 | `review`, `tests` | Nothing in the project, only a temporary directory |
 
-The first three rows are written through a temporary file in the same directory. A command that is killed can leave one
+The first four rows are written through a temporary file in the same directory. A command that is killed can leave one
 behind, with a name that starts with `.specknit-`. It can be deleted.
 
 ### Skills

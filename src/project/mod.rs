@@ -8,6 +8,9 @@ use crate::error::{Error, Result};
 
 use features::FeatureGroup;
 
+/// The settings, in the root of the project, see [`crate::config`].
+pub const CONFIG_FILE: &str = "specknit.toml";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Project {
     root: PathBuf,
@@ -70,7 +73,7 @@ impl Project {
 
     /// `specknit.toml`: the settings, see [`crate::config`].
     pub fn config_file(&self) -> PathBuf {
-        self.root.join("specknit.toml")
+        self.root.join(CONFIG_FILE)
     }
 
     /// `.specify/`

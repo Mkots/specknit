@@ -2,12 +2,14 @@
 //!
 //! How the tables combine is up to [`super::resolve`].
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 use std::path::{Component, Path};
 
 use serde::Deserialize;
 use toml::Spanned;
 
+use crate::approval::Policy;
 use crate::codeowners::Format;
 use crate::error::{Error, Result};
 use crate::lint::Severity;
@@ -22,7 +24,39 @@ pub struct ConfigFile {
     pub lint: LintLayer,
     pub reports: ReportsLayer,
     pub verify: VerifyLayer,
+    pub approvals: Approvals,
     pub profiles: Profiles,
+}
+
+/// Not part of a [`Layer`]: a weaker profile would be a way around it.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Approvals {
+    pub enabled: bool,
+    pub project: Option<String>,
+    pub keys: BTreeMap<String, String>,
+    pub rules: Vec<ApprovalRule>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApprovalRule {
+    pub paths: Vec<String>,
+    pub signers: Vec<String>,
+}
+
+impl Approvals {
+    /// `None` if approvals are not enabled, however incomplete the rest is.
+    pub fn policy(&self, path: &Path) -> Result<Option<Policy>> {
+        if !self.enabled {
+            return Ok(None);
+        }
+        let rules = self.rules.iter();
+        let rules = rules.map(|rule| (rule.paths.clone(), rule.signers.clone()));
+        Policy::new(self.project.clone(), self.keys.clone(), rules.collect())
+            .map(Some)
+            .map_err(|message| Error::usage(format!("{}: {message}", path.display())))
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]

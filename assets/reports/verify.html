@@ -6,6 +6,34 @@
 {% if report.summary.trace_defects > 0 -%}
 <p class="defects">The trace has defects. <code>specknit trace</code> lists them.</p>
 {% endif -%}
+{% if report.approvals is defined -%}
+{% for problem in report.approvals.problems -%}
+{% if loop.first -%}
+<h2>Not approved</h2>
+<table>
+<thead><tr><th>File</th><th>Reason</th></tr></thead>
+<tbody>
+{% endif -%}
+<tr><td><code>{{ problem.path }}</code></td><td><span class="error">{{ problem.reason }}</span></td></tr>
+{% if loop.last -%}
+</tbody>
+</table>
+{% endif -%}
+{% endfor -%}
+{% for file in report.approvals.approved -%}
+{% if loop.first -%}
+<h2>Approved files</h2>
+<table>
+<thead><tr><th>File</th><th>Signer</th></tr></thead>
+<tbody>
+{% endif -%}
+<tr><td><code>{{ file.path }}</code></td><td>{{ file.signer }}</td></tr>
+{% if loop.last -%}
+</tbody>
+</table>
+{% endif -%}
+{% endfor -%}
+{% endif -%}
 {% for heading, verified in [["Unverified tags", false], ["Verified tags", true]] -%}
 {% for tag in report.tags if tag.verified == verified -%}
 {% if loop.first -%}
