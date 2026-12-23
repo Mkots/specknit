@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::codeowners::Format;
 use crate::config::Config;
 use crate::error::{Error, Outcome, Result};
 use crate::init::Manifest;
@@ -158,10 +159,20 @@ fn installed_files(project: &Project) -> Vec<Check> {
 // [impl:config/fr-007#1]
 /// A broken configuration never gets here, it stops the command.
 fn settings(config: &Config) -> Check {
+    let codeowners = &config.reports.codeowners;
+    let mut owners = format!("reports.codeowners.enabled = {}", codeowners.enabled);
+    if codeowners.enabled {
+        let format = codeowners.format.map(Format::as_str);
+        for (name, value) in [("format", format), ("path", codeowners.path.as_deref())] {
+            if let Some(value) = value {
+                owners += &format!(", reports.codeowners.{name} = \"{value}\"");
+            }
+        }
+    }
     passed(
         "config",
         format!(
-            "{}, profile {}, lint.fail_on = \"{}\", reports.github_actions.enabled = {}",
+            "{}, profile {}, lint.fail_on = \"{}\", reports.github_actions.enabled = {}, {owners}",
             config.path.as_deref().unwrap_or("no specknit.toml"),
             config.profile.as_str(),
             config.lint.fail_on.as_str(),

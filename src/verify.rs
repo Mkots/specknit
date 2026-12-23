@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use jiff::Timestamp;
 use serde::Serialize;
 
+use crate::codeowners::{self, Codeowners, Ownership};
 use crate::error::{Error, Outcome, Result};
 use crate::junit::{self, Status, TestRun};
 use crate::output::Report;
@@ -22,6 +23,9 @@ pub struct VerifyReport {
     pub results: PathBuf,
     pub tags: Vec<TagReport>,
     pub summary: Summary,
+    /// Set when owners were looked up.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub codeowners: Option<codeowners::Source>,
 }
 
 #[derive(Debug, Serialize)]
@@ -41,6 +45,9 @@ pub struct TagReport {
     /// Why no test belongs to the tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Who owns the source file of an unverified tag.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ownership: Option<Ownership>,
 }
 
 #[derive(Debug, Serialize)]
@@ -80,6 +87,7 @@ pub fn verify(project: &Project, cwd: &Path, results: Option<&Path>) -> Result<V
         results,
         tags,
         summary,
+        codeowners: None,
     })
 }
 
@@ -122,6 +130,7 @@ fn check_tag(tag: TestTag, cwd: &Path, rust: &RustTests, run: &TestRun) -> TagRe
                 verified: false,
                 tests: Vec::new(),
                 reason: Some(reason),
+                ownership: None,
             };
         }
     };
@@ -163,6 +172,19 @@ fn check_tag(tag: TestTag, cwd: &Path, rust: &RustTests, run: &TestRun) -> TagRe
         tag,
         tests,
         reason,
+        ownership: None,
+    }
+}
+
+impl VerifyReport {
+    // [impl:codeowners/fr-007#1]
+    /// Add the owners of each unverified tag, whose file is relative to `cwd`.
+    pub fn with_owners(mut self, cwd: &Path, owners: Option<&Codeowners>) -> Self {
+        for report in self.tags.iter_mut().filter(|tag| !tag.verified) {
+            report.ownership = owners.and_then(|owners| owners.of(cwd, &report.tag.file));
+        }
+        self.codeowners = owners.map(|owners| owners.source.clone());
+        self
     }
 }
 

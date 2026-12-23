@@ -6,7 +6,7 @@
 //! is narrowed. Narrowing the input instead, as `flashtrace --tags` does,
 //! would turn other features' code into `unwanted` items.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use flashtrace::analyze::{Summary, analyze, is_clean};
@@ -22,6 +22,7 @@ use flashtrace::report_json::{
 };
 use serde::Serialize;
 
+use crate::codeowners::{self, Codeowners, Ownership};
 use crate::error::{Error, Outcome, Result};
 use crate::ident::{self, FeatureGroup};
 use crate::output::{Report, emit};
@@ -43,17 +44,24 @@ pub struct Options {
 // [impl:core/fr-001#1]
 /// Trace the project, print the report and return it. Reported paths are
 /// relative to `cwd`, as flashtrace does it.
-pub fn run(project: &Project, cwd: &Path, options: &Options) -> Result<TraceReport> {
+pub fn run(
+    project: &Project,
+    cwd: &Path,
+    options: &Options,
+    owners: Option<&Codeowners>,
+) -> Result<TraceReport> {
     let traced = trace(project)?;
     if let Some(feature) = &options.feature {
         let document = traced.document(cwd);
         let scope = Scope::resolve(project, cwd, feature, &document)?;
         let view = FeatureView::new(document, scope, options.verbose);
         emit(&view, options.json);
-        return Ok(TraceReport {
-            document: view.document,
-            view: Some(view.view),
-        });
+        return Ok(TraceReport::new(
+            view.document,
+            Some(view.view),
+            cwd,
+            owners,
+        ));
     }
     if options.json {
         report_json(
@@ -66,10 +74,7 @@ pub fn run(project: &Project, cwd: &Path, options: &Options) -> Result<TraceRepo
     } else {
         report(&traced.items, &traced.problems, cwd, options.verbose);
     }
-    Ok(TraceReport {
-        document: traced.document(cwd),
-        view: None,
-    })
+    Ok(TraceReport::new(traced.document(cwd), None, cwd, owners))
 }
 
 /// What was printed, for the other destinations.
@@ -80,6 +85,41 @@ pub struct TraceReport {
     /// Set when the report is limited to one feature.
     #[serde(skip_serializing_if = "Option::is_none")]
     view: Option<ViewInfo>,
+    /// Set when owners were looked up.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    codeowners: Option<codeowners::Source>,
+    /// By the file of a defective item or a problem.
+    owners: BTreeMap<String, Ownership>,
+}
+
+impl TraceReport {
+    fn new(
+        document: ReportDocument,
+        view: Option<ViewInfo>,
+        cwd: &Path,
+        owners: Option<&Codeowners>,
+    ) -> Self {
+        let defective = document.items.iter().filter(|item| item.defective);
+        let files = defective
+            .map(|item| &item.location.file)
+            .chain(document.problems.iter().map(|p| &p.location.file));
+        let mut by_file = BTreeMap::new();
+        if let Some(owners) = owners {
+            for file in files {
+                if !by_file.contains_key(file)
+                    && let Some(ownership) = owners.of(cwd, file)
+                {
+                    by_file.insert(file.clone(), ownership);
+                }
+            }
+        }
+        Self {
+            document,
+            view,
+            codeowners: owners.map(|owners| owners.source.clone()),
+            owners: by_file,
+        }
+    }
 }
 
 impl Publish for TraceReport {

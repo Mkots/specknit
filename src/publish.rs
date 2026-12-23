@@ -25,6 +25,7 @@ const MAX_PARTS: usize = 3;
 const MAX_CHARS: usize = 300;
 
 const BASE_TEMPLATE: &str = include_str!("../assets/reports/base.html");
+const OWNERS_TEMPLATE: &str = include_str!("../assets/reports/owners.html");
 /// How every HTML report starts, see [`is_html_report`].
 const HTML_START: &str = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
     <meta name=\"generator\" content=\"specknit\">\n";
@@ -315,6 +316,7 @@ fn html<R: Publish>(result: &Result<R>) -> Result<String> {
         // [impl:reports/fr-009#1]
         // values are escaped because the names end in .html
         env.add_template("base.html", BASE_TEMPLATE)?;
+        env.add_template("owners.html", OWNERS_TEMPLATE)?;
         env.add_template("details.html", R::TEMPLATE)?;
         let name = match report {
             Some(_) => "details.html",

@@ -291,7 +291,7 @@ fn check_shows_the_file_the_profile_and_the_settings() {
     let project = Sandbox::initialized();
     let result = project.run(&["check"]);
     let line = "ok    config: no specknit.toml, profile local, lint.fail_on = \"error\", \
-                reports.github_actions.enabled = false\n";
+                reports.github_actions.enabled = false, reports.codeowners.enabled = false\n";
     assert!(result.assert_code(0).stdout().contains(line), "{result}");
     let report = project.run(&["check", "--json"]).json();
     assert!(report["config"]["path"].is_null(), "{report}");
@@ -299,7 +299,7 @@ fn check_shows_the_file_the_profile_and_the_settings() {
     project.write(CONFIG, EXAMPLE);
     let result = project.run(&["--profile", "ci", "check"]);
     let settings = "specknit.toml, profile ci, lint.fail_on = \"warning\", \
-                    reports.github_actions.enabled = true\n";
+                    reports.github_actions.enabled = true, reports.codeowners.enabled = false\n";
     assert!(
         result.assert_code(0).stdout().contains(settings),
         "{result}"

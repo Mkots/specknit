@@ -20,7 +20,8 @@ credentials.
 |---|---|
 | Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by the commands that write into it |
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
-| `specknit.toml` | Sets the policy of `lint` and can turn on the report to GitHub Actions, but names no paths. Whoever changes it can weaken the CI profile, so review it like a workflow |
+| `specknit.toml` | Sets the policy of `lint` and can turn on the report to GitHub Actions. The only path it names is that of `CODEOWNERS`, which is read and must be inside the repository. Whoever changes it can weaken the CI profile, so review it like a workflow |
+| `CODEOWNERS` | Not trusted. It is read only if `specknit.toml` enables it. A link out of the repository is not followed, and owners are shown as text |
 | Paths on the command line, `GITHUB_STEP_SUMMARY`, `GITHUB_OUTPUT` | Trusted. They may lead anywhere |
 | Test results given to `specknit verify` | Trusted. See below |
 | The Cargo project and toolchain given to `specknit verify` | Trusted, as for every `cargo` command |

@@ -5,6 +5,7 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::codeowners::Codeowners;
 use crate::config::{Config, Profile};
 use crate::error::{Error, Outcome, Result};
 use crate::output::{Report, emit};
@@ -222,7 +223,10 @@ fn dispatch(command: Command, profile: Profile, cwd: &Path) -> Result<Outcome> {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile);
             args.publish.publish(cwd, config, |config| {
-                printed(lint::lint(&project, config.lint.fail_on), args.json.json)
+                let owners = codeowners(&project, config);
+                let result = lint::lint(&project, config.lint.fail_on);
+                let result = result.map(|report| report.with_owners(&project, owners.as_ref()));
+                printed(result, args.json.json)
             })
         }
         Command::Trace(args) => {
@@ -233,18 +237,32 @@ fn dispatch(command: Command, profile: Profile, cwd: &Path) -> Result<Outcome> {
                 json: args.json,
             };
             let config = Config::load(&project, profile);
-            args.publish
-                .publish(cwd, config, |_| trace::run(&project, cwd, &options))
+            args.publish.publish(cwd, config, |config| {
+                let owners = codeowners(&project, config);
+                trace::run(&project, cwd, &options, owners.as_ref())
+            })
         }
         Command::Verify(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile);
-            args.publish.publish(cwd, config, |_| {
+            args.publish.publish(cwd, config, |config| {
+                let owners = codeowners(&project, config);
                 let result = verify::verify(&project, cwd, args.results.as_deref());
+                let result = result.map(|report| report.with_owners(cwd, owners.as_ref()));
                 printed(result, args.json)
             })
         }
     }
+}
+
+// [impl:codeowners/fr-006#1]
+/// Read `CODEOWNERS` if the project wants it, and name what is wrong with it.
+fn codeowners(project: &Project, config: &Config) -> Option<Codeowners> {
+    let owners = Codeowners::load(project, &config.reports.codeowners)?;
+    for warning in owners.source.warnings() {
+        eprintln!("warning: {warning}");
+    }
+    Some(owners)
 }
 
 /// Print the report, if there is one, and pass it on.

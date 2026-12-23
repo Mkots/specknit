@@ -1,0 +1,8 @@
+{% if ownership is defined -%}
+{% for entry in ownership.entries -%}
+<div>{% if entry.section is defined %}<span class="muted">{{ entry.section }}:</span> {% endif %}{% for owner in entry.owners %}<code>{{ owner }}</code>{% if not loop.last %} {% endif %}{% endfor %}</div>
+{% endfor -%}
+{% if ownership.path != place -%}
+<div class="muted">owner of <code>{{ ownership.path }}</code></div>
+{% endif -%}
+{% endif -%}

@@ -52,6 +52,17 @@ impl Project {
         &self.root
     }
 
+    // [impl:codeowners/fr-003#1]
+    /// The nearest directory with `.git` from the project upwards. A worktree
+    /// and a submodule have a file of that name. Without Git, it is the root
+    /// of the project.
+    pub fn repository_root(&self) -> &Path {
+        self.root
+            .ancestors()
+            .find(|dir| dir.join(".git").exists())
+            .unwrap_or(&self.root)
+    }
+
     /// `specknit.toml`: the settings, see [`crate::config`].
     pub fn config_file(&self) -> PathBuf {
         self.root.join("specknit.toml")
