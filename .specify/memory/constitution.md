@@ -35,7 +35,7 @@ solution that meets the requirement SHOULD win.
 
 ## Technical Constraints
 
-- The `flashtrace` crate MUST be pinned to an exact version, and only `src/trace.rs` and `src/lint.rs` may use it. The
+- The `flashtrace` crate MUST be pinned to an exact version, and only `src/trace/` and `src/lint/` may use it. The
   tests may use it too.
 - Raising the pin MUST come with regenerated conformance fixtures, reviewed as a diff.
 - Text adapted from Spec Kit MUST keep its MIT notice.
@@ -52,4 +52,4 @@ This constitution takes precedence over other project documents. An amendment is
 version: MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording. Each
 plan checks its feature against the principles, and records any exception with its reason.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-22 | **Last Amended**: 2026-12-22
+**Version**: 1.0.1 | **Ratified**: 2026-12-22 | **Last Amended**: 2026-12-23

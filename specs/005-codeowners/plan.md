@@ -72,7 +72,7 @@ assets/reports/     # owners.html is shared by the three reports
 tests/codeowners.rs
 ```
 
-**Structure Decision**: `src/codeowners.rs` is the only module that knows the dialects.
+**Structure Decision**: `src/codeowners/` is the only module that knows the dialects.
 
 ## Complexity Tracking
 

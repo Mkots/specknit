@@ -1,0 +1,350 @@
+//! First stage: the source of a file as a tree of declared tests.
+//!
+//! What cannot be read without running the code is in the tree as such, so
+//! that the next stage can refuse it.
+
+use std::collections::HashMap;
+
+use tree_sitter::{Language, Node, Parser};
+
+use super::Dialect;
+use super::literal::unescape;
+
+/// A statement, reduced to the tests it declares.
+pub struct Entry {
+    pub first_line: usize,
+    pub last_line: usize,
+    pub what: What,
+}
+
+/// A title is `None` if it is not a constant.
+pub enum What {
+    Test(Option<String>),
+    Suite {
+        title: Option<String>,
+        /// Line on which the callback starts.
+        opened: usize,
+        body: Vec<Entry>,
+    },
+    /// Such as `if`: its statements run at most once.
+    Block(Vec<Entry>),
+    /// Declarations in a loop or a function, or a suite whose callback is
+    /// somewhere else. The line is that of the first one.
+    Unknown(usize),
+    Other,
+}
+
+/// The declarations of a file, statement by statement.
+pub fn read(text: &str, language: &Language, dialect: &Dialect) -> Result<Vec<Entry>, String> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(language)
+        .map_err(|error| error.to_string())?;
+    let tree = parser
+        .parse(text, None)
+        .ok_or("the file cannot be parsed")?;
+    let root = tree.root_node();
+    if root.has_error() {
+        let line = first_error(root).map_or(1, first_line);
+        return Err(format!("the file cannot be parsed (line {line})"));
+    }
+    let mut reader = Reader {
+        text,
+        dialect,
+        aliases: HashMap::new(),
+    };
+    reader.find_aliases(root);
+    Ok(reader.entries(root))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Test,
+    Suite,
+}
+
+struct Reader<'a> {
+    text: &'a str,
+    dialect: &'a Dialect,
+    /// Other names of the functions, in this file.
+    aliases: HashMap<String, Kind>,
+}
+
+impl Reader<'_> {
+    fn text(&self, node: Node) -> &str {
+        &self.text[node.byte_range()]
+    }
+
+    fn kind_of(&self, name: &str) -> Option<Kind> {
+        if let Some(kind) = self.aliases.get(name) {
+            Some(*kind)
+        } else if self.dialect.tests.contains(&name) {
+            Some(Kind::Test)
+        } else if self.dialect.suites.contains(&name) {
+            Some(Kind::Suite)
+        } else {
+            None
+        }
+    }
+
+    /// `import { test as setup }` and `const test = base.extend(...)`.
+    fn find_aliases(&mut self, root: Node) {
+        for statement in named(root) {
+            let statement = match statement.kind() {
+                "export_statement" => match statement.child_by_field_name("declaration") {
+                    Some(declaration) => declaration,
+                    None => continue,
+                },
+                _ => statement,
+            };
+            for node in descendants(statement, |node| {
+                matches!(
+                    node.kind(),
+                    "import_statement"
+                        | "import_clause"
+                        | "named_imports"
+                        | "lexical_declaration"
+                        | "variable_declaration"
+                )
+            }) {
+                let (name, kind) = match node.kind() {
+                    "import_specifier" => {
+                        let name = node.child_by_field_name("name");
+                        (
+                            node.child_by_field_name("alias"),
+                            name.and_then(|name| self.kind_of(self.text(name))),
+                        )
+                    }
+                    "variable_declarator" => {
+                        let value = node.child_by_field_name("value");
+                        (
+                            node.child_by_field_name("name"),
+                            value.and_then(|value| self.extended(value)),
+                        )
+                    }
+                    _ => continue,
+                };
+                if let (Some(name), Some(kind)) = (name, kind) {
+                    let name = self.text(name).to_string();
+                    self.aliases.insert(name, kind);
+                }
+            }
+        }
+    }
+
+    /// The kind of `test.extend(...)`.
+    fn extended(&self, value: Node) -> Option<Kind> {
+        let function = value.child_by_field_name("function")?;
+        let property = function.child_by_field_name("property")?;
+        if value.kind() != "call_expression" || self.text(property) != "extend" {
+            return None;
+        }
+        let object = function.child_by_field_name("object")?;
+        match object.kind() {
+            "identifier" => self.kind_of(self.text(object)),
+            _ => self.extended(object),
+        }
+    }
+
+    /// The statements of a program or block.
+    fn entries(&self, block: Node) -> Vec<Entry> {
+        named(block).map(|node| self.entry(node)).collect()
+    }
+
+    fn entry(&self, statement: Node) -> Entry {
+        Entry {
+            first_line: first_line(statement),
+            last_line: last_line(statement),
+            what: self.what(statement),
+        }
+    }
+
+    fn what(&self, statement: Node) -> What {
+        match statement.kind() {
+            "expression_statement" => {
+                let expression = named(statement).next();
+                if let Some(what) = expression.and_then(|call| self.declaration(call)) {
+                    return what;
+                }
+            }
+            "if_statement" | "else_clause" | "statement_block" | "try_statement"
+            | "catch_clause" | "finally_clause" => {
+                return What::Block(self.entries(statement));
+            }
+            _ => {}
+        }
+        self.undeclared(statement)
+    }
+
+    /// What is left if `node` is no declaration itself: it can contain some.
+    fn undeclared(&self, node: Node) -> What {
+        let declared = descendants(node, |_| true)
+            .into_iter()
+            .find(|node| self.declaration(*node).is_some());
+        declared.map_or(What::Other, |node| What::Unknown(first_line(node)))
+    }
+
+    /// The test or suite that a call declares.
+    fn declaration(&self, call: Node) -> Option<What> {
+        if call.kind() != "call_expression" {
+            return None;
+        }
+        let callee = self.callee(call.child_by_field_name("function")?)?;
+        let arguments = call.child_by_field_name("arguments")?;
+        if arguments.kind() != "arguments" {
+            return None;
+        }
+        let arguments: Vec<Node> = named(arguments).collect();
+        let (first, rest) = arguments.split_first()?;
+        let untitled = callee.kind == Kind::Suite && self.dialect.untitled_suites;
+        let title = match self.constant(*first) {
+            Some(title) => Some(title),
+            None if untitled && is_function(*first) => Some(String::new()),
+            // `test.skip(condition, 'reason')` is an annotation
+            None if callee.modified && !rest.iter().any(|argument| is_function(*argument)) => {
+                return None;
+            }
+            None if rest.is_empty() => return None,
+            None => None,
+        };
+        let title = title.filter(|_| !callee.generated);
+        if callee.kind == Kind::Test {
+            return Some(What::Test(title));
+        }
+        let Some(function) = arguments.iter().find(|argument| is_function(**argument)) else {
+            return Some(if rest.is_empty() {
+                // `describe.todo('title')`
+                What::Suite {
+                    title,
+                    opened: last_line(call),
+                    body: Vec::new(),
+                }
+            } else {
+                What::Unknown(first_line(call))
+            });
+        };
+        let body = function.child_by_field_name("body")?;
+        Some(What::Suite {
+            title,
+            opened: first_line(body),
+            body: match body.kind() {
+                "statement_block" => self.entries(body),
+                // `() => test(...)`
+                _ => vec![Entry {
+                    first_line: first_line(body),
+                    last_line: last_line(body),
+                    what: self
+                        .declaration(body)
+                        .unwrap_or_else(|| self.undeclared(body)),
+                }],
+            },
+        })
+    }
+
+    /// Read a chain such as `test.describe.only` or `it.skipIf(x)`.
+    fn callee(&self, node: Node) -> Option<Callee> {
+        match node.kind() {
+            "identifier" => Some(Callee {
+                kind: self.kind_of(self.text(node))?,
+                modified: false,
+                generated: false,
+            }),
+            "member_expression" => {
+                let callee = self.callee(node.child_by_field_name("object")?)?;
+                let property = self.text(node.child_by_field_name("property")?);
+                if self.dialect.suites.contains(&property) {
+                    Some(Callee {
+                        kind: Kind::Suite,
+                        ..callee
+                    })
+                } else if self.dialect.modifiers.contains(&property) {
+                    Some(Callee {
+                        modified: true,
+                        ..callee
+                    })
+                } else {
+                    None
+                }
+            }
+            "call_expression" => {
+                let function = node.child_by_field_name("function")?;
+                let callee = self.callee(function.child_by_field_name("object")?)?;
+                let property = self.text(function.child_by_field_name("property")?);
+                if self.dialect.generators.contains(&property) {
+                    Some(Callee {
+                        generated: true,
+                        ..callee
+                    })
+                } else if self.dialect.conditions.contains(&property) || property == "extend" {
+                    Some(callee)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The value of a string, or of a template without substitutions.
+    fn constant(&self, node: Node) -> Option<String> {
+        let is_constant = match node.kind() {
+            "string" => true,
+            "template_string" => named(node).all(|part| part.kind() != "template_substitution"),
+            _ => false,
+        };
+        let text = self.text(node);
+        is_constant.then(|| unescape(&text[1..text.len() - 1]))
+    }
+}
+
+struct Callee {
+    kind: Kind,
+    /// Has a modifier such as `skip`.
+    modified: bool,
+    /// Declares one test for each row of a table.
+    generated: bool,
+}
+
+fn is_function(node: Node) -> bool {
+    matches!(node.kind(), "arrow_function" | "function_expression")
+}
+
+/// The children that are not punctuation or comments.
+fn named(node: Node) -> impl Iterator<Item = Node> {
+    let children = (0..node.named_child_count()).filter_map(move |i| node.named_child(i as u32));
+    children.filter(|child| child.kind() != "comment")
+}
+
+/// `node` and what is below it, in the order of the source, entering only
+/// what `enter` accepts.
+fn descendants<'t>(node: Node<'t>, enter: impl Fn(Node) -> bool) -> Vec<Node<'t>> {
+    let mut found = Vec::new();
+    let mut open = vec![node];
+    while let Some(node) = open.pop() {
+        found.push(node);
+        if enter(node) {
+            let children: Vec<_> = named(node).collect();
+            open.extend(children.into_iter().rev());
+        }
+    }
+    found
+}
+
+fn first_error(root: Node) -> Option<Node> {
+    let mut node = root;
+    loop {
+        if node.is_error() || node.is_missing() {
+            return Some(node);
+        }
+        let mut children = (0..node.child_count()).filter_map(|i| node.child(i as u32));
+        node = children.find(|child| child.has_error())?;
+    }
+}
+
+fn first_line(node: Node) -> usize {
+    node.start_position().row + 1
+}
+
+fn last_line(node: Node) -> usize {
+    node.end_position().row + 1
+}
