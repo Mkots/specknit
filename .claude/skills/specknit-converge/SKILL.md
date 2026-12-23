@@ -47,6 +47,7 @@ Exit code `1` means that there are defects, and `2` that the command could not r
 |--------|----------|----------------|
 | need not covered, no such item | `missing` | implement or test it and add the tag; if the work exists, only add the tag |
 | need not covered, revision mismatch | `partial` | review the code and test against the new revision, then update the tag |
+| need of another feature not covered, revision mismatch | `partial` | review this requirement against the new text of the other one, with the user; the reference changes only after that |
 | unwanted item | `unrequested` | correct the tag, or justify or remove the code |
 | duplicate | `contradicts` | keep one canonical tag |
 | cycle, or forwarding to an item that does not exist | `contradicts` | correct the design item in `plan.md` |

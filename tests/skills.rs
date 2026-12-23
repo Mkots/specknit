@@ -114,3 +114,51 @@ fn only_a_person_confirms_a_scenario() {
         assert!(skill.content.contains("**Reviewed**"), "{name}");
     }
 }
+
+/// The only skill with this name.
+fn skill(name: &str) -> &'static str {
+    let path = format!("specknit-{name}/SKILL.md");
+    let mut files = agent("claude").unwrap().files().iter();
+    files
+        .find(|file| file.path.ends_with(&path))
+        .unwrap()
+        .content
+}
+
+// [test:dependencies/fr-006#1]
+#[test]
+fn skills_explain_references_to_other_features() {
+    for name in ["specify", "clarify", "plan"] {
+        let skill = skill(name);
+        for part in [
+            "req:<other-group>/fr-001#*",
+            "`#*`",
+            "`#2`",
+            "takes over the revision",
+            "specknit query",
+        ] {
+            assert!(skill.contains(part), "{name}: {part}");
+        }
+        let keeps = ["other valid references", "other references that flashtrace"];
+        assert!(keeps.iter().any(|part| skill.contains(part)), "{name}");
+    }
+    for name in ["clarify", "plan", "implement"] {
+        let skill = skill(name).to_lowercase();
+        let rules = [
+            "never change the revision in a reference only to",
+            "never change the reference only to",
+        ];
+        assert!(rules.iter().any(|rule| skill.contains(rule)), "{name}");
+    }
+}
+
+// [test:impact/fr-007#1]
+#[test]
+fn existing_code_is_looked_up_before_a_change() {
+    let skill = skill("implement");
+    let position = |part: &str| skill.find(part).unwrap_or_else(|| panic!("{part}"));
+    let query = position("specknit query --file <path>");
+    let impact = position("specknit impact --file <path>");
+    assert!(query < impact && impact < position("### 5. Tag code"));
+    assert!(skill[impact..].contains("the tests to review"));
+}

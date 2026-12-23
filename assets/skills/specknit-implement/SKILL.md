@@ -56,6 +56,15 @@ Run `specknit lint` and fix findings in the documents first: a requirement that 
 - If a task fails, stop the tasks that depend on it and report the cause.
 - If the spec turns out to be wrong or incomplete, stop and ask. Do not change a requirement silently to match the code.
 
+Before you change a file that exists already, look at what it is for and what relies on that:
+
+```sh
+specknit query --file <path>
+specknit impact --file <path>
+```
+
+The first command names the requirements of the file, also those of other features. Their text still has to be true after your change. The second one names the requirements that rely on them, and the tests to review. An effect that is `possible` is a hint and no defect: read these tests, run them, and change them only if a requirement asks for it. A file without tags is no proof that nothing relies on it.
+
 ### 5. Tag code and tests
 
 Put a tag in a comment directly above the code that implements a requirement, and above the test that checks it. Use the comment syntax of the language:
@@ -82,12 +91,13 @@ specknit lint
 specknit trace
 ```
 
-Run both, and the full test suite of the project. All must succeed. Fix defects by cause:
+Run both, and the full test suite of the project. `specknit impact --base <branch>` lists what else the whole change can affect; read the tests that it names under other requirements, too. All must succeed. Fix defects by cause:
 
 | Defect | Usual cause | Fix |
 |--------|-------------|-----|
 | uncovered, item does not exist | code or test missing, or not tagged | finish the work, then tag it |
 | uncovered, revision mismatch | the requirement changed after the code | review the code, then update the tag |
+| uncovered, revision mismatch of a `req:` or `dsn:` need of another feature | the other requirement changed after this one relied on it | compare both texts and ask the user whether this requirement still holds; never change the reference only to get a clean trace |
 | unwanted | typo in the tag, requirement removed, or need not declared | correct or remove the tag |
 | duplicate | same ID tagged twice | keep the main one |
 
@@ -95,6 +105,6 @@ Never make a check pass by deleting a requirement, weakening its `Needs:` line, 
 
 ## Report
 
-Give the tasks done and open, the test result, the exit codes of `specknit lint` and `specknit trace`, the requirements covered out of the total, and anything that differs from the plan. Suggest `/specknit-converge` to check the result against the spec.
+Give the tasks done and open, the test result, the exit codes of `specknit lint` and `specknit trace`, the requirements covered out of the total, the tests of other requirements that you reviewed, and anything that differs from the plan. Suggest `/specknit-converge` to check the result against the spec.
 
 <!-- Adapted from GitHub Spec Kit 1.5.1. MIT License, Copyright GitHub, Inc. https://github.com/github/spec-kit/blob/main/LICENSE -->

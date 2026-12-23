@@ -69,10 +69,17 @@ Keep the format that the spec already uses: heading, ID alone in backticks, text
 
 - **New requirement**: the next free number, revision `#1`, `Needs: impl, test`.
 - **Meaning changed** (someone who implemented the old text would now have to change code or tests): increase the revision, for example from `#1` to `#2`. This also applies when only a limit or a number changes. If code is already tagged, the trace then reports it as outdated until it is reviewed. That is intended, so leave the code tags alone.
+- **Other requirements rely on it** (`specknit query <id> --downstream`): name them in the report when the meaning changes. Those with `#*` still match, and those with a fixed revision become a defect until someone has reviewed them. Do not edit their specs here.
 - **Wording only**: keep the revision.
 - **Not implemented yet**: if no plan, tasks or code refer to the ID, change the text and keep the revision.
 - **Removed requirement**: delete the whole entry and do not reuse its number. Name the tags and plan items that are now orphaned.
 - If `plan.md` forwards the requirement to a `dsn:` item, a new revision breaks that forwarding on purpose. Report it, and suggest `/specknit-plan` to review the design. Do not edit `plan.md` here.
+
+### References to other features
+
+An answer can show that a requirement relies on one of another feature. Add `req:<other-group>/fr-001#*` to its `Needs:` line, with an ID that `specknit query` shows. Use `#*` when any revision will do, and a fixed one such as `#2` only when the user wants to look at every change of the other requirement. Always write the suffix: without it, the reference takes over the revision of the requirement that states it. Keep other valid references as they are.
+
+**Never change the revision in a reference only to make a defect go away.** A mismatch says that the other requirement has changed since somebody relied on it. Show the user both, ask whether this requirement still holds, and change the reference only after that.
 
 ### 5. Verify
 
