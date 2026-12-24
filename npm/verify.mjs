@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Check the tarballs from npm/build.mjs on Linux, without running them.
+// Check the tarballs from npm/build.mjs, without running them. Linux has the
+// program `readelf` that it needs.
 // Usage: npm/verify.mjs OUT ARCHIVES [--all]
 
 import assert from 'node:assert/strict';
@@ -65,10 +66,10 @@ function checkPackage(name, executable) {
     .split('\n')
     .map((line) => line.split(/\s+/));
   assert.deepEqual(
-    entries.map((entry) => entry[5]).sort(),
+    entries.map((entry) => entry.at(-1)).sort(),
     ['LICENSE', 'LICENSE-spec-kit', 'README.md', executable, 'package.json'].map((file) => `package/${file}`).sort(),
   );
-  assert.equal(entries.find((entry) => entry[5] === `package/${executable}`)[0], '-rwxr-xr-x');
+  assert.equal(entries.find((entry) => entry.at(-1) === `package/${executable}`)[0], '-rwxr-xr-x');
 
   const manifest = JSON.parse(tar('-xzOf', path, 'package/package.json'));
   assert.equal(manifest.name, name);
@@ -80,6 +81,7 @@ function checkPackage(name, executable) {
   return manifest;
 }
 
+// [impl:npm/fr-005#1]
 try {
   for (const target of targets) {
     const path = join(out, tarball(target.package));

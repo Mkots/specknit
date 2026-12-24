@@ -182,6 +182,7 @@ jobs:
           retention-days: 7
 
   # Tests run on Linux only. The job `npm` checks these binaries without running them.
+  # [impl:npm/fr-009#1]
   macos:
     name: package ${{ matrix.target }}
     if: inputs.macos

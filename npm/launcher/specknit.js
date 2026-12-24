@@ -10,6 +10,7 @@ const { constants } = require('node:os');
 
 const platformPackage = `@specknit/${process.platform}-${process.arch}`;
 
+// [impl:npm/fr-004#1]
 function fail(lines) {
   console.error(lines.join('\n'));
   process.exit(2);
@@ -33,6 +34,7 @@ try {
   ]);
 }
 
+// [impl:npm/fr-003#1]
 const result = spawnSync(binary, process.argv.slice(2), { stdio: 'inherit' });
 if (result.error) {
   fail([`specknit: cannot run ${binary}: ${result.error.message}`]);

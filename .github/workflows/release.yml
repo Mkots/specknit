@@ -76,6 +76,7 @@ jobs:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     environment: npm
+    # [impl:npm/fr-007#1]
     permissions:
       id-token: write # prove to npm which workflow this is
     steps:
@@ -90,7 +91,7 @@ jobs:
       - name: Publish the platform packages, and specknit when npm has all of them
         run: |
           version=${GITHUB_REF_NAME#v}
-          tag=latest
+          tag=latest # [impl:npm/fr-008#1]
           case "$version" in *-*) tag=next ;; esac
           integrity() {
             npm view "$1@$version" dist.integrity --prefer-online 2> /dev/null || true
@@ -115,6 +116,7 @@ jobs:
             echo "::error::npm does not show $1@$version"
             exit 1
           }
+          # [impl:npm/fr-006#1]
           publish @specknit/linux-x64 specknit-linux-x64
           publish @specknit/darwin-x64 specknit-darwin-x64
           publish @specknit/darwin-arm64 specknit-darwin-arm64

@@ -16,6 +16,7 @@ const [archives, out] = process.argv.slice(2, 4).map((path) => resolve(path));
 const all = process.argv.includes('--all');
 const root = fileURLToPath(new URL('..', import.meta.url));
 
+// No `scripts`, so that an installation runs nothing. [impl:npm/fr-002#1]
 const common = {
   version,
   license: 'MIT',
@@ -39,6 +40,7 @@ function writePackage(manifest, readme, fill) {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
+// [impl:npm/fr-001#1]
 for (const target of targets) {
   const name = `specknit-v${version}-${target.rust}`;
   const archive = join(archives, `${name}.tar.gz`);

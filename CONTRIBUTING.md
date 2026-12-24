@@ -6,7 +6,7 @@ installed copies, and run `cargo run -- init` afterwards.
 
 ## Run the checks of CI
 
-You need Rust, and these tools in the versions that the workflows name:
+You need Rust, Node.js for the tests of the npm packages, and these tools in the versions that the workflows name:
 
 ```sh
 cargo install cargo-nextest --version 0.9.154 --locked
