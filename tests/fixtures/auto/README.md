@@ -37,3 +37,17 @@ claude
    report names the evidence of each attempt and does not claim success.
 
 `git log` shows no new commit in either case.
+
+## Last result
+
+2026-12-24, with agents of the types `general-purpose` and `Plan` in Claude Code, which got only the messages of the skill. The
+controller followed the skill by hand, since the slash command was not available in that session:
+
+- Workers wrote T001, T003 and the second attempt at T002. The first change of T002, and those of T004 and T005, came from
+  `steps/`.
+- The reviewer rejected the first change of T002 because of the missing `RangeError`. After the resumption, only T002 was
+  offered, and the former controller was refused.
+- The reviewer also rejected the second attempt, because the requirement did not say whether a percentage can be fractional.
+  The specification now says "whole percentage". The third attempt was accepted.
+- The convergence added T005, and the run ended as complete, with no new commit.
+- The repeated rejection was only tried in `tests/auto_walkthrough.rs`.

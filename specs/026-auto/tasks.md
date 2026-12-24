@@ -38,7 +38,7 @@
 - [x] T015 [P] Write the skill in assets/skills/specknit-auto/SKILL.md, install it in src/scaffold/skills.rs and test it in tests/skills.rs (`req:auto/fr-013#1`)
 - [x] T016 [P] Add the project for trying it in tests/fixtures/auto/ and go through it in tests/auto_walkthrough.rs (`req:auto/fr-014#1`)
 - [x] T017 [P] Describe the commands and the workflow in README.md, SECURITY.md and CONTRIBUTING.md
-- [ ] T018 Try the skill with subagents in the example project, then run the tests, `specknit lint`, `trace`, `verify` and `untraced`
+- [x] T018 Try the skill with subagents in the example project, then run the tests, `specknit lint`, `trace`, `verify` and `untraced`
 
 ## Dependencies & Execution Order
 

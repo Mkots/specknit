@@ -55,7 +55,7 @@ After `resume`, also look at:
 
 - `interrupted`: these tasks begin again, with what is there already.
 - `edited_since`: somebody changed these files after the last attempt. Tell the next worker to keep these changes.
-- `unexplained`: ask the user about files that no task names. If they are theirs, run `specknit auto keep <file>`. If not, ask before you remove anything.
+- `unexplained`: ask the user about files that no task names, such as a document that they corrected. If they are theirs, run `specknit auto keep <file>`. If not, ask before you remove anything.
 
 If the stop had a reason that the user has settled now, pass it on: `--retry T003` for one more series of attempts, a higher limit, or `--confirm T003` for a box that they checked themselves. Never use these without their word.
 
