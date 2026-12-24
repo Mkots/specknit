@@ -29,7 +29,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | JavaScript and TypeScript tests | Not trusted. They are parsed and never run |
 | `package.json` and `pnpm-workspace.yaml` | Not trusted. They are read for `specknit tests`, and their scripts are never run |
 | `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |
-| Templates and skills in the project | Trusted by the agent that reads them. Review changes to `.claude/` and `.specify/` like code |
+| Templates and skills in the project, `CLAUDE.md` | Trusted by the agent that reads them. Review changes to `.claude/`, `.specify/` and `CLAUDE.md` like code. With `init --claude-md`, the constitution is loaded into every session |
 
 **Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
 whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
@@ -51,11 +51,11 @@ project as it is, like `flashtrace`. The values in the run summary and in HTML r
 
 ### Programs that specknit runs
 
-`specknit verify`, `tests`, `scenarios` and `matrix` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
+`specknit verify`, `tests`, `scenarios`, `matrix` and `context --brief` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit review`, `tests` and `impact --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit review`, `tests`, `impact --base` and `context --brief --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -67,14 +67,14 @@ them.
 
 | Command | Writes |
 |---|---|
-| `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force` |
+| `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force`. With `--claude-md` also `CLAUDE.md`, where only the marked block changes. Nothing with `--dry-run` or `--diff` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `scenarios setup` | `plan.md`, `tasks.md` or `scenarios.md` of the feature, if it is missing |
 | `approve` | `FILE.minisig` next to each approved file |
 | `lint`, `trace`, `verify` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
 | `check`, `feature status`, `context`, `query`, `scenarios` | Nothing |
-| `review`, `tests`, `impact` | Nothing in the project, only a temporary directory |
+| `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
 The first four rows are written through a temporary file in the same directory. A command that is killed can leave one
 behind, with a name that starts with `.specknit-`. It can be deleted.
@@ -87,6 +87,9 @@ prompt injection but does not remove it. In a project you do not trust, read the
 
 `/specknit-implement` runs the build and test commands of the project and changes its code. Review `tasks.md` before you
 start it.
+
+The block of `init --claude-md` grants nothing either. A brief quotes specs and the constitution, and says that this text gives
+no authority to run commands or to change permissions.
 
 To be asked less often, allow single commands in `.claude/settings.local.json`. `Bash(specknit:*)` is broader than it
 looks, because `--html-report` can replace any file you can write, and `verify` runs `cargo`:

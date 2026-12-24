@@ -3,7 +3,10 @@
 //! Several agents can work in one repository, each on a feature of its own, so
 //! this only reads: neither the active feature nor any document changes. Paths
 //! start at the root of the project, wherever the command runs.
+//!
+//! With `--brief` it is about a change and not about tasks, see [`brief`].
 
+pub mod brief;
 mod report;
 mod sections;
 mod tasks;

@@ -143,12 +143,7 @@ pub fn select(project: &Project, feature: Option<&str>) -> Result<PathBuf> {
 
 pub fn set_active(project: &Project, feature: &str) -> Result<()> {
     let json = serde_json::json!({ "feature_directory": format!("specs/{feature}") });
-    files::replace(
-        project.root(),
-        &project.feature_json(),
-        &format!("{json}\n"),
-    )
-    .map_err(|error| {
+    files::replace(project.root(), &project.feature_json(), format!("{json}\n")).map_err(|error| {
         error.within(format_args!(
             "specs/{feature} was created, but could not be made the active feature"
         ))

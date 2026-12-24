@@ -47,7 +47,8 @@ pub enum Command {
     /// Sign files that specknit.toml protects, after you reviewed them. Asks for
     /// the password of your Minisign key
     Approve(ApproveArgs),
-    /// Collect what an agent needs to work on tasks of a feature
+    /// Collect what an agent needs to work on tasks of a feature, or with
+    /// --brief to start on a change
     Context(ContextArgs),
     /// Show which requirements changed since a Git revision, and what is
     /// linked to them
@@ -245,6 +246,16 @@ pub struct InitArgs {
     /// Overwrite files that were edited by hand
     #[arg(long)]
     pub force: bool,
+    /// Also put a marked block into CLAUDE.md that imports the constitution and
+    /// asks for a fresh brief. Everything around it stays as it is
+    #[arg(long)]
+    pub claude_md: bool,
+    /// Only list what would be created, updated or kept
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Like --dry-run, and compare the installed files with the bundled ones
+    #[arg(long)]
+    pub diff: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -291,6 +302,39 @@ pub struct ContextArgs {
     /// Task to work on, such as T012; can be repeated [default: all open tasks]
     #[arg(long = "task", value_name = "ID")]
     pub tasks: Vec<String>,
+    /// Export what a change is about, what it can affect and what is not
+    /// verified, instead of the context of tasks
+    #[arg(long, conflicts_with = "tasks")]
+    pub brief: bool,
+    #[command(flatten)]
+    pub options: BriefArgs,
+}
+
+#[derive(Debug, Args)]
+#[command(next_help_heading = "Options for --brief")]
+pub struct BriefArgs {
+    /// Requirement that the brief is about, such as auth/fr-001; can be
+    /// repeated
+    #[arg(long = "requirement", value_name = "ID", requires = "brief", conflicts_with_all = ["feature", "base"])]
+    pub requirements: Vec<String>,
+    /// Make the brief about everything that changed in the working tree since
+    /// the merge base of HEAD and this revision
+    #[arg(
+        long,
+        value_name = "REVISION",
+        requires = "brief",
+        conflicts_with = "feature"
+    )]
+    pub base: Option<String>,
+    /// How many dependencies to follow [default: all]
+    #[arg(long, value_name = "N", requires = "brief", value_parser = depth)]
+    pub depth: Option<usize>,
+    /// Longest output. What does not fit is counted
+    #[arg(long, value_name = "N", requires = "brief", default_value_t = 30_000)]
+    pub max_bytes: usize,
+    /// Print Markdown, which is the default
+    #[arg(long, requires = "brief", conflicts_with = "json")]
+    pub markdown: bool,
 }
 
 #[derive(Debug, Args)]

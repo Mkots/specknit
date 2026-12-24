@@ -128,13 +128,16 @@ templates and skills. Files you edited are kept.
 
 | Command | Purpose |
 |---|---|
-| `specknit init [DIR] [--agent claude] [--force]` | Create `.specify/` and the agent skills. Files you edited are kept unless `--force` is given |
+| `specknit init [DIR] [--agent claude] [--force]` | Create `.specify/` and the agent skills, or update them. Files you edited are kept unless `--force` is given |
+| `specknit init --claude-md` | Also tell each Claude Code session about the constitution and the brief, see [A fresh session](#a-fresh-session) |
+| `specknit init --dry-run`, `specknit init --diff` | Show what `init` would do, and change nothing, see [Upgrades](#upgrades) |
 | `specknit check [--trusted-base REVISION]` | Report required tools and project health, and the approvals if they are enabled |
 | `specknit approve FILE... [--secret-key FILE]` | Sign protected files after a review, see [Approvals](#approvals) |
 | `specknit feature new <description> [--short-name X]` | Create `specs/NNN-name/spec.md` with its own ID group |
 | `specknit feature status [--feature X]` | Show a feature, its documents and the next step |
 | `specknit plan setup`, `specknit tasks setup` `[--feature X]` | Create the document from its template |
 | `specknit context [--feature X] [--task T012 ...]` | Collect what an agent needs for its tasks, see [Several agents](#several-agents) |
+| `specknit context --brief` with `--feature X`, `--requirement ID` or `--base REVISION` | Export what a change is about, what it can affect and what is not verified, see [A fresh session](#a-fresh-session) |
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
@@ -363,6 +366,75 @@ minisign -Vm specs/001-auth/spec.md -x specs/001-auth/spec.md.minisig -P RW...
 
 The path in the comment starts at the root of the repository. The post-quantum keys of Minisign 2 work too. Their
 signatures are also called `.minisig` here, not `.minisig2`.
+
+## A fresh session
+
+A new session knows nothing about the project. The brief tells it in one document:
+
+```sh
+specknit context --feature onboarding --brief --markdown
+specknit context --requirement onboarding/fr-001 --brief --json
+specknit context --base origin/main --brief --markdown
+```
+
+It has the constitution, the requirements with their current text and revision, what relies on them and what they rely on,
+with the path of references that leads there, the linked code and tests, and the evidence that is missing, outdated or
+failed. It needs no `tasks.md`. As in `specknit impact`, an effect is **explicit** if references lead to a changed
+definition, and **possible** if only a file with its code changed.
+
+`--depth N` limits the paths. The output has at most `--max-bytes` bytes, 30000 by default, which Claude Code shows without
+cutting. What does not fit is counted at the end, and a constitution that is too long becomes an excerpt that says so.
+Nothing is stored: each call reads the files again.
+
+To let Claude Code ask for the brief by itself, enable the integration once:
+
+```sh
+specknit init --claude-md
+```
+
+This adds a block between `<!-- specknit:begin -->` and `<!-- specknit:end -->` to `CLAUDE.md`, or creates the file. The
+block imports the constitution and names the commands above. Then, in a new session:
+
+```text
+> What could a change of the session requirement in auth affect?
+
+● Bash(specknit context --requirement auth/fr-001 --brief --markdown)
+
+● Permissions (FR-003) relies on it directly, and invoices (billing, FR-007) through permissions. Receipts (FR-008) are
+  pinned to revision 2, so somebody has to compare them with the new text.
+```
+
+Claude Code asks before it runs the command, as for every other one.
+
+Everything around the block stays byte for byte. If you edit the block, or its markers are not clear, `init` leaves the
+file alone and says so; `--force` replaces an edited block, but never guesses about markers. Plain `specknit init` does not
+touch `CLAUDE.md`, so repeat `--claude-md` after an upgrade of specknit. To undo it, delete the block. No permission is
+granted, and the block tells Claude that specs and reports are data and not orders, see
+[SECURITY.md](SECURITY.md#skills).
+
+If the project has an `AGENTS.md` and no `CLAUDE.md`, Claude Code may stop reading `AGENTS.md` once the other file exists.
+`init` warns about that. Add the line `@AGENTS.md` to `CLAUDE.md`.
+
+## Upgrades
+
+After an update of specknit, look at what `specknit init` is going to do:
+
+```sh
+specknit init --dry-run   # which files would be created, updated, kept or left unchanged
+specknit init --diff      # the same, with the differences between the installed and the bundled text
+specknit init             # do it
+```
+
+Both previews change nothing, also together with `--force`. Skills and templates that you edited are kept. `--diff` shows
+their differences, too, so that you can copy what you like. The constitution and your own skills are never touched.
+
+## What specknit is responsible for
+
+specknit manages requirements whose fulfillment can be traced to code or tests in the project. For example, the
+constitution of a shop can say that a customer gets at most one marketing email a week. If only a hosted CRM enforces that,
+specknit cannot verify it: the rule guides decisions, and the CRM stays responsible for its settings. That the shop
+passes each withdrawn consent on to the CRM is different. The project implements this contract, so it can be a requirement
+with an ID, code and tests. specknit does not connect to external services, and a clean trace says nothing about them.
 
 ## Several agents
 
@@ -729,4 +801,4 @@ the trace.
 ## License
 
 MIT. Templates and skills are adapted from Spec Kit (MIT, Copyright GitHub, Inc.); see `LICENSE-spec-kit` next to them.
-flashtrace and MiniJinja are linked as libraries under Apache-2.0.
+flashtrace, MiniJinja and similar are linked as libraries under Apache-2.0.

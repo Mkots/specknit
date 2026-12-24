@@ -11,7 +11,7 @@ use crate::error::Result;
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::trace::{Link, Requirement, Requirements, Resolution};
-use crate::verify::{Input, InspectedTag, TestState, inspect};
+use crate::verify::{Input, InspectedReport, InspectedTag, TestState, inspect};
 
 pub use report::{Approval, Code, Column, Gap, MatrixReport, Results, Row, TaggedTest};
 
@@ -33,6 +33,20 @@ pub fn matrix(
         }
         None => (None, (0..requirements.items.len()).collect()),
     };
+    let (rows, reports) = rows(project, cwd, &requirements, found, runners, inputs, policy)?;
+    Ok(MatrixReport::new(group, rows, reports))
+}
+
+/// The rows of the items `found`, and the test results behind them.
+pub fn rows(
+    project: &Project,
+    cwd: &Path,
+    requirements: &Requirements,
+    found: Vec<usize>,
+    runners: &Registry,
+    inputs: &[Input],
+    policy: Option<&Policy>,
+) -> Result<(Vec<Row>, Vec<InspectedReport>)> {
     let inspection = inspect(project, runners, inputs)?;
     let approvals = approval::check(project, cwd, policy, None, runners)?;
     let rows = found
@@ -44,7 +58,7 @@ pub fn matrix(
             let approval = approvals.as_ref().map(|report| approval_of(report, item));
             row(item, &inspection.tags, approval)
         });
-    Ok(MatrixReport::new(group, rows.collect(), inspection.reports))
+    Ok((rows.collect(), inspection.reports))
 }
 
 // [impl:matrix/fr-002#1]

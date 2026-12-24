@@ -18,6 +18,7 @@ use overrides::configured_inputs;
 
 use crate::codeowners::Codeowners;
 use crate::config::Config;
+use crate::context::brief;
 use crate::error::{Error, Outcome, Result};
 use crate::output::{Printed, Report, emit, print, print_line, print_message};
 use crate::project::Project;
@@ -55,6 +56,12 @@ pub fn run_with(
             let options = init::Options {
                 agent: args.agent,
                 force: args.force,
+                claude_md: args.claude_md,
+                mode: if args.dry_run || args.diff {
+                    init::Mode::Preview { diff: args.diff }
+                } else {
+                    init::Mode::Write
+                },
             };
             emit(&init::init(&cwd.join(args.dir), &options)?, false)
         }
@@ -134,6 +141,23 @@ pub fn run_with(
         }
         Command::Context(args) => {
             let project = Project::require(cwd)?;
+            if args.brief {
+                let config = Config::load(&project, profile, runners)?;
+                let inputs = configured_inputs(&project, &config);
+                let options = args.options;
+                let subject = match options.base {
+                    Some(base) => brief::About::Since(base),
+                    None if options.requirements.is_empty() => {
+                        brief::About::Feature(args.feature.feature)
+                    }
+                    None => brief::About::Requirements(options.requirements),
+                };
+                let policy = config.approvals.as_ref();
+                let brief =
+                    brief::brief(&project, &subject, options.depth, runners, &inputs, policy)?;
+                let json = args.feature.json;
+                return emit(&brief.within(options.max_bytes, json)?, json);
+            }
             let feature = args.feature.feature.as_deref();
             let report = context::context(&project, feature, &args.tasks)?;
             emit(&report, args.feature.json)
