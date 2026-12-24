@@ -35,9 +35,9 @@ pub enum Command {
     /// Work with a feature's plan.md
     #[command(subcommand)]
     Plan(SetupCommand),
-    /// Work with a feature's tasks.md
+    /// Create a feature's tasks.md, or show the order of its tasks
     #[command(subcommand)]
-    Tasks(SetupCommand),
+    Tasks(TasksCommand),
     /// Catch what flashtrace skips silently
     Lint(LintArgs),
     /// Run flashtrace over the whole project
@@ -327,6 +327,27 @@ pub struct FeatureNewArgs {
 pub enum SetupCommand {
     /// Check prerequisites and create the file from its template
     Setup(FeatureArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum TasksCommand {
+    /// Check prerequisites and create the file from its template
+    Setup(FeatureArgs),
+    /// Show which tasks can start together now, and why the others cannot
+    Ready(FeatureArgs),
+    /// Preview the groups of tasks that run one after the other
+    Waves(FeatureArgs),
+    /// Show all tasks and what they wait for
+    Graph(TaskGraphArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct TaskGraphArgs {
+    #[command(flatten)]
+    pub feature: FeatureArgs,
+    /// Print the graph as a Mermaid flowchart
+    #[arg(long, conflicts_with = "json")]
+    pub mermaid: bool,
 }
 
 #[derive(Debug, Args)]

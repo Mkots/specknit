@@ -15,9 +15,10 @@ description: "Task list template for feature implementation"
 
 ## Format: `[ID] [P?] [Story] Description`
 
-- **[P]**: Can run in parallel (different files, no dependencies)
+- **[P]**: Can run in parallel with its neighbours (different files, no order between them). A task without it waits for all tasks before it in its phase, and the tasks after it wait for it
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
-- Include exact file paths in descriptions
+- **(depends on T001, T002)**: Prerequisites that the order does not show, for example those of a [P] task. Write exactly this form, and name only tasks that can be done before this one
+- Include exact file paths in descriptions. `specknit tasks ready` runs a [P] task alone if it names no file, and tasks that share a file one after the other
 - Name the requirement IDs a task covers at the end of the same line. Never put an ID on a line of its own here: that would define it a second time
 
 ## Path Conventions
@@ -245,7 +246,8 @@ With multiple developers:
 
 ## Notes
 
-- [P] tasks = different files, no dependencies
+- [P] tasks = different files, and no dependencies except those named with (depends on ...)
+- `specknit tasks waves` shows which tasks run together, and what is wrong with the order
 - [Story] label maps task to specific user story for traceability
 - Each user story should be independently completable and testable
 - Verify tests fail before implementing

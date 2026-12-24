@@ -74,7 +74,7 @@ pub fn diagram(report: &QueryReport) -> String {
 
 /// Text for a label in quotes: whatever Mermaid, its Markdown or HTML could
 /// interpret becomes an entity code.
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut escaped = String::new();
     for c in text.chars() {
         if c.is_alphanumeric() || " /:.,-()'?!+=".contains(c) {

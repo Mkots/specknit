@@ -31,6 +31,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | `package.json` and `pnpm-workspace.yaml` | Not trusted. They are read for `specknit tests`, and their scripts are never run |
 | `edges.md` | Its column **Decided by** is a statement of whoever changed the file, like **Reviewed** in `scenarios.md` |
 | `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |
+| `tasks.md` | Not trusted. `specknit tasks` computes an order from it and runs nothing. The files that a task names are its own statement, and nobody enforces them |
 | Templates and skills in the project, `CLAUDE.md` | Trusted by the agent that reads them. Review changes to `.claude/`, `.specify/` and `CLAUDE.md` like code. With `init --claude-md`, the constitution is loaded into every session |
 
 **Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
@@ -75,7 +76,7 @@ them.
 | `approve` | `FILE.minisig` next to each approved file |
 | `lint`, `trace`, `verify`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
-| `check`, `feature status`, `context`, `query`, `edges`, `scenarios` | Nothing |
+| `check`, `feature status`, `context`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios` | Nothing |
 | `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
 The first four rows are written through a temporary file in the same directory. A command that is killed can leave one
@@ -105,7 +106,7 @@ looks, because `--html-report` can replace any file you can write, and `verify` 
     "allow": [
       "Bash(specknit feature:*)",
       "Bash(specknit plan setup:*)",
-      "Bash(specknit tasks setup:*)",
+      "Bash(specknit tasks:*)",
       "Bash(specknit context:*)",
       "Bash(specknit query:*)",
       "Bash(specknit impact:*)",

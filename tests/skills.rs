@@ -241,6 +241,24 @@ fn existing_code_is_looked_up_before_a_change() {
     assert!(skill[impact..].contains("the tests to review"));
 }
 
+// [test:task-graph/fr-010#1]
+#[test]
+fn the_order_of_tasks_is_explained_checked_and_used() {
+    let template = specknit::templates::TASKS.content;
+    for text in [template, skill("tasks")] {
+        assert!(text.contains("(depends on T0"));
+        assert!(text.contains("waits for all tasks before it in its phase"));
+    }
+    for name in ["tasks", "converge", "analyze"] {
+        assert!(skill(name).contains("specknit tasks waves"), "{name}");
+    }
+    let skill = skill("implement");
+    let ready = skill.find("specknit tasks ready --json").unwrap();
+    assert!(ready < skill.find("specknit context --task").unwrap());
+    let work = &skill[skill.find("### 4. Work").unwrap()..];
+    assert!(work.contains("Take the next tasks from `specknit tasks ready"));
+}
+
 /// The part of a skill from one text to the next.
 #[track_caller]
 fn between<'a>(text: &'a str, start: &str, end: &str) -> &'a str {

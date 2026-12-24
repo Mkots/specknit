@@ -10,7 +10,7 @@ argument-hint: "constraints for the task list (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup`, `context`, `edges` and `scenarios` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks`, `context`, `edges` and `scenarios` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -53,9 +53,10 @@ Each task is one line:
 - [ ] T012 [P] [US1] Implement password login in src/auth/login.py (`req:<group>/fr-001#1`)
 ```
 
-- `- [ ]`, then a sequential ID (`T001`), then `[P]` only if the task touches other files than its neighbours and waits for none of them.
+- `- [ ]`, then a sequential ID (`T001`), then `[P]` only if the task touches other files than its neighbours. A task without `[P]` waits for all tasks before it in its phase, and the tasks after it wait for it.
 - `[US1]` appears on the tasks of user story phases only.
-- The description names the action and the exact file path.
+- The description names the action and the exact path of each file that the task changes. A `[P]` task without a path runs alone.
+- `(depends on T010, T011)` in the description names prerequisites that the order does not show, mostly for a `[P]` task. Use exactly this form, without ranges or other words. A phase waits for the earlier ones anyway, except that different user stories do not wait for each other. That two tasks serve the same requirement is no reason.
 - The requirement IDs that the task serves are at the end of the **same line**, in backticks, copied with the current revision. Use the `req:` ID even when a design item exists. Never put an ID on a line of its own, because flashtrace would read it as a second definition.
 - A task for an edge case quotes the name of the case letter for letter in double quotes, such as `Test "Withdraw $9.99 with sufficient funds" in tests/withdraw.py`. `specknit edges` finds the task by it. Name the test ID without a revision in the same line.
 - When a field has constraints in `data-model.md`, cite the document and `Entity.field` instead of copying the rule.
@@ -74,6 +75,7 @@ Add the dependencies between phases and stories, examples of parallel work, and 
 - Every case that `specknit edges` shows as missing names a task, and no case has two open tasks for the same work.
 - Every ID in `tasks.md` exists in `spec.md` with the same revision.
 - `specknit lint` exits `0`.
+- `specknit tasks waves` exits `0`. Correct the `problems` that it names, look at the points to review, and check that the waves are what you meant.
 
 ## Report
 
