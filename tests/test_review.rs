@@ -3,6 +3,8 @@
 
 mod common;
 
+use std::process::Command;
+
 use common::example::{commit, edit, git};
 use common::{Sandbox, field};
 use serde_json::{Value, json};
@@ -33,11 +35,24 @@ fn expected(step: &str) -> Vec<Value> {
 
 /// Whether the tests of the example pass.
 fn tests_pass(project: &Sandbox) -> bool {
-    let args = ["test", "--quiet", "--offline", "--no-fail-fast"];
-    let result = project.run_program(env!("CARGO"), &args);
-    let compiled = result.stdout().contains("test result: ");
-    assert!(compiled, "the example does not compile\n{result}");
-    result.code() == 0
+    let mut cargo = Command::new(env!("CARGO"));
+    cargo.args(["test", "--quiet", "--offline", "--no-fail-fast"]);
+    cargo.current_dir(project.path());
+    // What `scripts/evidence/collect.sh` sets for the tests of specknit would
+    // also measure those of the example, whose programs are soon gone.
+    for (name, _) in std::env::vars_os() {
+        let text = name.to_string_lossy();
+        let is_runner = text.starts_with("CARGO_TARGET_");
+        if is_runner || text == "RUSTC_WORKSPACE_WRAPPER" {
+            cargo.env_remove(&name);
+        }
+    }
+    let output = cargo.output().expect("cargo can be started");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let compiled = stdout.contains("test result: ");
+    assert!(compiled, "the example does not compile\n{stderr}");
+    output.status.success()
 }
 
 // [test:test-review/fr-002#1]
