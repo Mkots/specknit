@@ -2,9 +2,9 @@
 
 use serde::Serialize;
 
-use super::Context;
 use super::snapshot::{Change, Snapshot, Subject, Test};
 use super::table::Row;
+use super::{Context, requirement};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Review {
@@ -52,7 +52,7 @@ impl Review {
     }
 }
 
-impl Context {
+impl Context<'_> {
     /// Whether the project uses records of reviews at all.
     pub(super) fn compares_reviews(&self) -> bool {
         self.require_current_review || self.records.is_some()
@@ -114,7 +114,8 @@ impl Context {
 
     /// What a review of the row is about.
     pub(super) fn subject<'a>(&'a self, row: &'a Row) -> Subject<'a> {
-        let requirement = match self.requirement(&row.requirement) {
+        let requirement = match requirement(self.requirements, &self.status.group, &row.requirement)
+        {
             Some(item) => Ok(item),
             None if row.requirement.is_empty() => Err("no requirement is named".to_string()),
             None => Err(format!("{} does not exist", row.requirement)),

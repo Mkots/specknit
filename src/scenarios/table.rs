@@ -25,6 +25,43 @@ const REQUIRED: [&str; 4] = ["scenario", "applies", "requirement", "tests"];
 /// The rows of every table with the columns of the template, in any order. An
 /// error says what is wrong with the document.
 pub fn parse(text: &str) -> Result<Vec<Row>, String> {
+    let rows = records(text, &REQUIRED)?.into_iter().map(|record| {
+        let mut row = Row {
+            line: record.line,
+            ..Row::default()
+        };
+        for (name, cell) in record.cells {
+            match name.as_str() {
+                "scenario" => {
+                    row.name = cell.split_whitespace().collect::<Vec<_>>().join(" ");
+                }
+                "id" => row.id = plain(&cell),
+                "kind" => row.kind = cell,
+                "applies" => row.applies = plain(&cell),
+                "requirement" => row.requirement = plain(&cell),
+                "contract" => row.contract = target(&cell),
+                "tests" => row.tests = list(&cell),
+                "projects" => row.projects = list(&cell),
+                "reviewed" => row.reviewed = cell,
+                _ => {}
+            }
+        }
+        row
+    });
+    Ok(rows.collect())
+}
+
+/// One line of any table, with the names of the columns in lower case.
+#[derive(Debug)]
+pub struct Record {
+    pub line: usize,
+    pub cells: Vec<(String, String)>,
+}
+
+/// The lines of every table whose first column is the first of `required`. The
+/// others can be in any order.
+pub fn records(text: &str, required: &[&str]) -> Result<Vec<Record>, String> {
+    let first = required.first().copied().unwrap_or_default();
     let lines: Vec<String> = text.lines().map(str::to_string).collect();
     let hidden = hidden_lines(&lines);
     let mut rows = Vec::new();
@@ -42,8 +79,8 @@ pub fn parse(text: &str) -> Result<Vec<Row>, String> {
         if !in_table {
             in_table = true;
             let names: Vec<String> = cells.iter().map(|cell| cell.to_ascii_lowercase()).collect();
-            if names.first().is_some_and(|name| name == "scenario") {
-                let missing = REQUIRED
+            if names.first().is_some_and(|name| name == first) {
+                let missing = required
                     .iter()
                     .find(|name| !names.iter().any(|n| n == *name));
                 if let Some(missing) = missing {
@@ -74,32 +111,18 @@ pub fn parse(text: &str) -> Result<Vec<Row>, String> {
                 header.len()
             ));
         }
-        let mut row = Row {
+        rows.push(Record {
             line: index + 1,
-            ..Row::default()
-        };
-        for (name, cell) in header.iter().zip(cells) {
-            match name.as_str() {
-                "scenario" => {
-                    row.name = cell.split_whitespace().collect::<Vec<_>>().join(" ");
-                }
-                "id" => row.id = plain(&cell),
-                "kind" => row.kind = cell,
-                "applies" => row.applies = plain(&cell),
-                "requirement" => row.requirement = plain(&cell),
-                "contract" => row.contract = target(&cell),
-                "tests" => row.tests = list(&cell),
-                "projects" => row.projects = list(&cell),
-                "reviewed" => row.reviewed = cell,
-                _ => {}
-            }
-        }
-        rows.push(row);
+            cells: header.iter().cloned().zip(cells).collect(),
+        });
     }
     if found {
         Ok(rows)
     } else {
-        Err("there is no table that starts with the column Scenario".to_string())
+        let first = first[..1].to_uppercase() + &first[1..];
+        Err(format!(
+            "there is no table that starts with the column {first}"
+        ))
     }
 }
 
@@ -127,7 +150,7 @@ fn cells(line: &str) -> Option<Vec<String>> {
     Some(cells.iter().map(|cell| cell.trim().to_string()).collect())
 }
 
-fn plain(cell: &str) -> String {
+pub fn plain(cell: &str) -> String {
     cell.trim_matches(['`', '*', ' ']).to_string()
 }
 
@@ -137,7 +160,7 @@ fn list(cell: &str) -> Vec<String> {
 }
 
 /// The path in a cell, which can be a Markdown link.
-fn target(cell: &str) -> String {
+pub fn target(cell: &str) -> String {
     let link = cell
         .split_once("](")
         .and_then(|(_, rest)| rest.split_once(')'));

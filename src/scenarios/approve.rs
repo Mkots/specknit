@@ -10,11 +10,13 @@ use super::record::Records;
 use super::review::Review;
 use super::snapshot::Snapshot;
 use super::table::Row;
-use super::{Context, NamedRequirement, Settings};
+use super::{Context, NamedRequirement, Settings, missing};
 use crate::error::{Error, Result};
+use crate::feature;
 use crate::output::Report;
 use crate::project::Project;
 use crate::runners::Registry;
+use crate::trace::Requirements;
 use crate::verify::{Input, TestState};
 
 /// What a person has to look at before they confirm it.
@@ -81,7 +83,10 @@ pub fn preview(
     inputs: &[Input],
     settings: Settings,
 ) -> Result<Preview> {
-    let context = Context::load(project, feature, runners, inputs, settings)?;
+    let status = feature::status(project, feature)?;
+    let requirements = Requirements::load(project)?;
+    let context = Context::load(project, &status, &requirements, runners, inputs, settings)?
+        .ok_or_else(|| missing(&status))?;
     let row = select(&context.rows, selector)
         .map_err(|reason| Error::usage(format!("{}: {reason}", context.file)))?;
     let refused = |reason: &str| {
@@ -132,7 +137,7 @@ pub fn preview(
             .is_some_and(|policy| policy.protects(&context.reviews_file)),
         replaced,
         snapshot,
-        feature: context.status.feature,
+        feature: status.feature.clone(),
         file: context.file,
         reviews_file: context.reviews_file,
     })

@@ -35,6 +35,7 @@ macro_rules! claude_skills {
 // [impl:core/fr-031#1]
 // [impl:dependencies/fr-006#1]
 // [impl:impact/fr-007#1]
+// [impl:edges/fr-001#1]
 // [impl:untraced/fr-007#1]
 // [impl:discover/fr-001#1]
 // [impl:discover/fr-002#1]
@@ -44,6 +45,7 @@ macro_rules! claude_skills {
 const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
     "constitution",
     "specify",
+    "edges",
     "clarify",
     "plan",
     "tasks",

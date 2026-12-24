@@ -1,8 +1,8 @@
 //! The feature lifecycle: `feature new`, `feature status`, and the `setup` of
-//! the plan, the tasks and the scenarios.
+//! the plan, the tasks, the edge cases and the scenarios.
 //!
-//! [`new`], [`plan_setup`], [`tasks_setup`] and [`scenarios_setup`] change the project, [`status`]
-//! and [`active`] only read it.
+//! [`new`], [`plan_setup`], [`tasks_setup`], [`edges_setup`] and [`scenarios_setup`]
+//! change the project, [`status`] and [`active`] only read it.
 
 mod active;
 mod documents;
@@ -100,6 +100,19 @@ pub fn scenarios_setup(project: &Project, feature: Option<&str>) -> Result<Featu
         feature,
         "scenarios.md",
         templates::SCENARIOS,
+        "spec.md",
+        NextStep::Specify,
+    )
+}
+
+/// Creates `edges.md` for a feature, by default the active one. An existing
+/// file is kept.
+pub fn edges_setup(project: &Project, feature: Option<&str>) -> Result<FeatureReport> {
+    setup(
+        project,
+        feature,
+        "edges.md",
+        templates::EDGES,
         "spec.md",
         NextStep::Specify,
     )

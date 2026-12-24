@@ -14,7 +14,7 @@ mod record;
 mod report;
 mod review;
 mod snapshot;
-mod table;
+pub(crate) mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -58,9 +58,35 @@ pub fn scenarios(
     inputs: &[Input],
     settings: Settings,
 ) -> Result<ScenariosReport> {
-    let context = Context::load(project, feature, runners, inputs, settings)?;
+    let status = feature::status(project, feature)?;
+    let requirements = Requirements::load(project)?;
+    let report = of_feature(project, &status, &requirements, runners, inputs, settings)?;
+    report.ok_or_else(|| missing(&status))
+}
+
+fn missing(status: &FeatureReport) -> Error {
+    Error::usage(format!(
+        "{}/scenarios.md does not exist; create it with `specknit scenarios setup`",
+        status.feature_directory
+    ))
+}
+
+/// The same for requirements that are loaded already, or `None` if the feature
+/// has no `scenarios.md`.
+pub(crate) fn of_feature(
+    project: &Project,
+    status: &FeatureReport,
+    requirements: &Requirements,
+    runners: &Registry,
+    inputs: &[Input],
+    settings: Settings,
+) -> Result<Option<ScenariosReport>> {
+    let context = Context::load(project, status, requirements, runners, inputs, settings)?;
+    let Some(context) = context else {
+        return Ok(None);
+    };
     let scenarios: Vec<Scenario> = context.rows.iter().map(|r| context.scenario(r)).collect();
-    let prefix = format!("req:{}/", context.status.group);
+    let prefix = format!("req:{}/", status.group);
     let named = |item: &Requirement| {
         let mut considered = scenarios
             .iter()
@@ -79,24 +105,24 @@ pub fn scenarios(
             obsolete.collect(),
         )
     });
-    Ok(ScenariosReport::new(
-        context.status,
+    Ok(Some(ScenariosReport::new(
+        status.clone(),
         context.file,
         scenarios,
         without,
         context.inspection.reports,
         reviews,
-    ))
+    )))
 }
 
 /// Everything that is known about the scenarios of a feature.
-struct Context {
-    status: FeatureReport,
+struct Context<'a> {
+    status: &'a FeatureReport,
     dir: PathBuf,
     /// `scenarios.md`, from the root of the project like every path here.
     file: String,
     rows: Vec<Row>,
-    requirements: Requirements,
+    requirements: &'a Requirements,
     inspection: Inspection,
     declarations: Declarations,
     root: PathBuf,
@@ -108,22 +134,20 @@ struct Context {
     require_current_review: bool,
 }
 
-impl Context {
+impl<'a> Context<'a> {
+    /// `None` if there is no `scenarios.md`.
     fn load(
         project: &Project,
-        feature: Option<&str>,
+        status: &'a FeatureReport,
+        requirements: &'a Requirements,
         runners: &Registry,
         inputs: &[Input],
         settings: Settings,
-    ) -> Result<Self> {
-        let status = feature::status(project, feature)?;
+    ) -> Result<Option<Self>> {
         let file = format!("{}/scenarios.md", status.feature_directory);
-        let text = files::read_text_optional(&project.root().join(&file))?;
-        let text = text.ok_or_else(|| {
-            Error::usage(format!(
-                "{file} does not exist; create it with `specknit scenarios setup`"
-            ))
-        })?;
+        let Some(text) = files::read_text_optional(&project.root().join(&file))? else {
+            return Ok(None);
+        };
         let rows =
             table::parse(&text).map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
         let reviews_file = format!("{}/reviews.json", status.feature_directory);
@@ -135,9 +159,9 @@ impl Context {
             Some(_) => not_approved(project, settings.policy, runners, &reviews_file)?,
             None => None,
         };
-        Ok(Self {
+        Ok(Some(Self {
             dir: project.root().join(&status.feature_directory),
-            requirements: Requirements::load(project)?,
+            requirements,
             inspection: inspect(project, runners, inputs)?,
             declarations: Declarations::load(project, runners, inputs)?,
             root: project.root().to_path_buf(),
@@ -148,7 +172,7 @@ impl Context {
             reviews_file,
             records,
             not_approved,
-        })
+        }))
     }
 }
 
@@ -188,11 +212,11 @@ struct Notes {
     unclear: Vec<String>,
 }
 
-impl Context {
+impl Context<'_> {
     // [impl:scenarios/fr-003#1]
     fn scenario(&self, row: &Row) -> Scenario {
         let mut notes = Notes::default();
-        let requirement = self.requirement(&row.requirement);
+        let requirement = requirement(self.requirements, &self.status.group, &row.requirement);
         if requirement.is_none() {
             notes.unclear.push(match row.requirement.as_str() {
                 "" => "it names no requirement".to_string(),
@@ -259,16 +283,6 @@ impl Context {
             projects,
             notes: if decided { notes.unclear } else { Vec::new() },
         }
-    }
-
-    /// Look up `FR-001` or an ID.
-    fn requirement(&self, name: &str) -> Option<&Requirement> {
-        if name.contains(':') {
-            return self.requirements.find(name);
-        }
-        let name = name.to_ascii_lowercase();
-        self.requirements
-            .find(&format!("req:{}/{name}", self.status.group))
     }
 
     // [impl:scenarios/fr-004#3]
@@ -366,6 +380,18 @@ impl Context {
             }
         }
     }
+}
+
+/// Look up `FR-001` of the feature with this group, or an ID.
+pub(crate) fn requirement<'a>(
+    requirements: &'a Requirements,
+    group: &str,
+    name: &str,
+) -> Option<&'a Requirement> {
+    if name.contains(':') {
+        return requirements.find(name);
+    }
+    requirements.find(&format!("req:{group}/{}", name.to_ascii_lowercase()))
 }
 
 /// What the results of a test say, as far as they count for a scenario.

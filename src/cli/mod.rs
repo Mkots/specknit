@@ -24,7 +24,7 @@ use crate::project::Project;
 use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
-    approval, check, context, feature, impact, init, lint, matrix, query, review, scenarios,
+    approval, check, context, edges, feature, impact, init, lint, matrix, query, review, scenarios,
     test_plan, trace, untraced, verify,
 };
 
@@ -191,6 +191,27 @@ pub fn run_with(
             });
             publish(&destinations, printed(result, args.json))
         }
+        Command::Edges(args) => {
+            let project = Project::require(cwd)?;
+            if let Some(SetupCommand::Setup(args)) = args.command {
+                let report = feature::edges_setup(&project, args.feature.as_deref())?;
+                return emit(&report, args.json);
+            }
+            let config = Config::load(&project, profile, runners)?;
+            let inputs = configured_inputs(&project, &config);
+            let selection = match args.requirement {
+                Some(requirement) => edges::Selection::Requirement(requirement),
+                None => edges::Selection::Feature(args.view.feature),
+            };
+            let report = edges::edges(
+                &project,
+                &selection,
+                runners,
+                &inputs,
+                review_settings(&config),
+            )?;
+            emit(&report, args.view.json)
+        }
         Command::Untraced(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners);
@@ -213,10 +234,7 @@ pub fn run_with(
             }
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config);
-            let settings = scenarios::Settings {
-                require_current_review: config.scenarios.require_current_review,
-                policy: config.approvals.as_ref(),
-            };
+            let settings = review_settings(&config);
             if let Some(ScenariosCommand::Approve(args)) = args.command {
                 let (feature, json) = (args.feature.feature.as_deref(), args.feature.json);
                 let name = &args.scenario;
@@ -254,6 +272,13 @@ pub fn run_with(
                 printed(result, args.json)
             })
         }
+    }
+}
+
+fn review_settings(config: &Config) -> scenarios::Settings<'_> {
+    scenarios::Settings {
+        require_current_review: config.scenarios.require_current_review,
+        policy: config.approvals.as_ref(),
     }
 }
 
