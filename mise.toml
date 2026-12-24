@@ -42,7 +42,7 @@ run = [
 ]
 
 [tasks.versions]
-description = "Rust, flashtrace and the npm packages have the versions of Cargo.toml"
+description = "Rust, flashtrace, the npm packages and the README have the versions of Cargo.toml"
 run = "scripts/tasks/versions.sh"
 
 [tasks.test]

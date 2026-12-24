@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rust and flashtrace in mise.toml and the npm packages have the versions of Cargo.toml.
+# Rust and flashtrace in mise.toml, the npm packages and the README have the versions of Cargo.toml.
 # Usage: mise run versions
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -29,3 +29,9 @@ for manifest in packages/*/package.json; do
     exit 1
   fi
 done
+
+if ! grep --quiet --line-regexp --fixed-strings "version=$version" README.md ||
+  ! grep --quiet --fixed-strings -- "--tag v$version" README.md; then
+  echo "The section \"Install\" of README.md does not have version $version" >&2
+  exit 1
+fi

@@ -1,6 +1,6 @@
 {
   "name": "@mkots/specknit-playwright",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Reporter for Playwright that tells specknit which tests ran",
   "keywords": ["specknit", "playwright", "playwright-reporter", "requirements", "traceability"],
   "license": "MIT",

@@ -118,8 +118,8 @@ statically and need no libraries: `x86_64-unknown-linux-musl` and `aarch64-unkno
 Set `version` to the release you want:
 
 ```sh
-version=0.1.0
-name=specknit-v$version-$(uname -m)-unknown-linux-musl   # macOS: x86_64-apple-darwin or aarch64-apple-darwin
+version=0.3.0
+name=specknit-v$version-$(uname -m)-unknown-linux-musl   # macOS: specknit-v$version-x86_64-apple-darwin or -aarch64-apple-darwin
 url=https://github.com/Mkots/specknit/releases/download/v$version
 
 curl --fail --location --remote-name-all "$url/$name.tar.gz" "$url/$name.tar.gz.sha256"
@@ -134,17 +134,17 @@ install -m 755 "$name/specknit" ~/.local/bin/specknit
 The Linux binaries are tested on the platform they are for. Those for macOS are built there, and only their format is
 checked.
 
-To build it yourself, use Rust 1.100 or newer. Version 0.1.0 raises this minimum from 1.89. The binaries above need no
-Rust:
+To build it yourself, use Rust 1.100 or newer. The binaries above need no Rust:
 
 ```sh
-cargo install --locked --git https://github.com/Mkots/specknit --tag v0.1.0
+cargo install --locked --git https://github.com/Mkots/specknit --tag v0.3.0
 ```
 
 Without `--tag` you get the current state of `main`.
 
 **Update**: repeat the installation with the new version. Then run `specknit init` in each project to update the
-templates and skills. Files you edited are kept.
+templates and skills. Files you edited are kept. What to look at is in the guides for [0.2](docs/migrations/0.2.md) and
+[0.3](docs/migrations/0.3.md).
 
 ## Commands
 
@@ -537,7 +537,7 @@ start with `specknit stack setup`:
 | Area | Technology | Evidence | Decision |
 |---|---|---|---|
 | Language | Rust, with a minimum version | [`rust-version`](../../Cargo.toml) | - |
-| JS/TS test discovery | tree-sitter | [use](../../src/runners/js_tests) | [ADR-0001](adr/0001-js-test-discovery.md) |
+| JS/TS test discovery | oxc | [use](../../src/runners/js_tests) | [ADR-0001](adr/0001-js-test-discovery.md) |
 ```
 
 Do not copy versions into it. If the label of a link is a word in backticks, `specknit stack` shows the current line of the file
@@ -550,7 +550,7 @@ Platform
 ```
 
 **Decisions.** `/specknit-adr <question>` compares the options with the constitution, the stack and the accepted decisions, and
-drafts a record. `specknit adr new "Discover JavaScript tests with tree-sitter"` only creates one. The next number is safe if
+drafts a record. `specknit adr new "Discover JavaScript tests with oxc"` only creates one. The next number is safe if
 two sessions do it at once; two branches can still take the same one, which `specknit lint` reports after the merge.
 
 - A record starts as **Proposed**. A person accepts or rejects it by changing its status. There is no command for that, and the
