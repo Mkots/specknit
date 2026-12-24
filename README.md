@@ -53,6 +53,18 @@ Then, in Claude Code:
 7. `/specknit-converge` compares the code with the documents and adds what is missing as new tasks. Repeat steps 6 and 7
    until it finds nothing.
 
+If you do not know which feature a change belongs to, ask before step 2:
+
+```text
+/specknit-discover Add Google sign-in for existing accounts
+/specknit-discover --path src/auth/
+/specknit-discover --base origin/main
+```
+
+It compares the change with all specifications and recommends to reuse, revise or add a requirement, to split the work, or to
+start a new feature. It cites the requirements, asks what would change the answer, and writes nothing. For files it uses
+[`specknit untraced`](#files-without-a-requirement) and tells links that exist from matches that it infers.
+
 Claude Code asks before it runs `specknit`. [SECURITY.md](SECURITY.md#skills) lists the commands that are reasonable to
 allow for a project, and what specknit trusts, runs and writes.
 
@@ -349,7 +361,8 @@ strict = true
 ```
 
 When it fails, there are three honest answers: tag the file for a requirement that it really serves, write the missing
-requirement, or add it to `.specknitignore`. `/specknit-converge` proposes one for each file.
+requirement, or add it to `.specknitignore`. `/specknit-converge` proposes one for each file, and `/specknit-discover --path FILE` looks for the
+requirement in all features.
 
 ## Approvals
 

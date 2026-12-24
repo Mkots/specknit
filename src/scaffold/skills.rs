@@ -36,7 +36,11 @@ macro_rules! claude_skills {
 // [impl:dependencies/fr-006#1]
 // [impl:impact/fr-007#1]
 // [impl:untraced/fr-007#1]
-/// The core skills in workflow order.
+// [impl:discover/fr-001#1]
+// [impl:discover/fr-002#1]
+// [impl:discover/fr-003#1]
+// [impl:discover/fr-004#1]
+/// The core skills in workflow order, and then those for special occasions.
 const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
     "constitution",
     "specify",
@@ -47,6 +51,7 @@ const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
     "implement",
     "converge",
     "checklist",
+    "discover",
 ];
 
 impl Agent for Claude {
