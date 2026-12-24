@@ -16,9 +16,9 @@ pnpm add -g specknit
 
 | Platform | Needs | Package with the executable |
 |---|---|---|
-| Linux x86-64 | glibc 2.34 or newer | `@specknit/linux-x64` |
-| macOS Intel | macOS 11 or newer | `@specknit/darwin-x64` |
-| macOS Apple Silicon | macOS 11 or newer | `@specknit/darwin-arm64` |
+| Linux x86-64 | glibc 2.34 or newer | `@mkots/specknit-linux-x64` |
+| macOS Intel | macOS 11 or newer | `@mkots/specknit-darwin-x64` |
+| macOS Apple Silicon | macOS 11 or newer | `@mkots/specknit-darwin-arm64` |
 
 This takes Node.js 18 or newer, and no Rust. npm and pnpm choose the package for the platform as an optional dependency.
 There are no install scripts and no further downloads. To pin a version, for example in CI, use

@@ -1,6 +1,6 @@
 [package]
 name = "specknit"
-version = "0.1.0"
+version = "0.1.0-rc.1"
 edition = "2024"
 rust-version = "1.100"
 description = "Spec-driven development with requirements traceable by flashtrace"

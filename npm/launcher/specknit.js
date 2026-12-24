@@ -8,7 +8,7 @@
 const { spawnSync } = require('node:child_process');
 const { constants } = require('node:os');
 
-const platformPackage = `@specknit/${process.platform}-${process.arch}`;
+const platformPackage = `@mkots/specknit-${process.platform}-${process.arch}`;
 
 // [impl:npm/fr-004#1]
 function fail(lines) {

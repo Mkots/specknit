@@ -183,8 +183,7 @@ and build nothing. Jobs that run code of a pull request have a read-only token a
 This is needed once, shortly before the first release, because npm drops a trusted publisher that is not used within two
 days. There is no npm token in GitHub: npm trusts the workflow `release.yml` in the environment `npm`.
 
-1. Create the free organization `specknit` on [npmjs.com](https://www.npmjs.com/org/create), which owns the scope
-   `@specknit`. Your account needs two-factor authentication.
+1. Use the npm account `mkots`, which owns the scope `@mkots`. It needs two-factor authentication.
 2. Allow the environment only for tags of releases:
 
    ```sh

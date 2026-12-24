@@ -38,6 +38,11 @@ starts the one that npm or pnpm chose. The release workflow builds, checks and p
 
 All manifests are made from `Cargo.toml` and `npm/targets.mjs`, so their versions cannot differ.
 
+### Platform packages in a personal scope
+
+They are named `@mkots/specknit-linux-x64` and so on. An organization on npm for the scope `@specknit` would only be one more
+thing to look after. Users install `specknit` and do not see these names.
+
 ### Linux is built in AlmaLinux 9
 
 An executable that is linked on the Ubuntu 24.04 runner prints a warning of the loader on each start where glibc is older
