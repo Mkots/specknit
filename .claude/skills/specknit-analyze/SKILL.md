@@ -10,7 +10,7 @@ argument-hint: "areas to focus on (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -37,12 +37,14 @@ specknit feature status --json
 ```sh
 specknit lint --json
 specknit trace --feature <group> --json
+specknit tasks waves --json
 ```
 
 Exit code `1` means that there are findings, and `2` that the command could not run. Report a `2` as an error, not as a clean result.
 
 - Every **lint** finding is a problem in the documents, because flashtrace skips such an entry silently. Rate it HIGH, or CRITICAL if a whole requirement is invisible.
 - Interpret the **trace** according to progress. While tasks are open, a missing `impl` or `test` item is expected if an open task covers it: count these, but do not list each one as a finding. It is a HIGH finding if no task covers it, or if all its tasks are done.
+- Every entry in the `problems` of the **waves** makes the order of the tasks impossible. Rate it HIGH, and those in `review` MEDIUM. Compare the waves with the plan: a `[P]` task that waits for a shared file, or a prerequisite that nobody named, is a finding too.
 - Always report duplicates, cycles, unwanted items, outdated revisions and forwardings to items that do not exist.
 
 ### 3. Compare the documents

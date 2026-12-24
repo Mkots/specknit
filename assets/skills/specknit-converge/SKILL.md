@@ -10,7 +10,7 @@ argument-hint: "areas to focus on (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -92,7 +92,9 @@ If there are findings, add one section at the end of `tasks.md`:
 - Keep a requirement ID on the task line. Alone on a line, it would define a second item.
 - If an earlier convergence phase exists, leave it and add a new one below.
 
-Then run `specknit lint` again to confirm that the new tasks add no finding.
+- Mark a task with `[P]` only if it shares no file with its neighbours. Name prerequisites that the order does not show as `(depends on T040, T041)`.
+
+Then run `specknit lint` and `specknit tasks waves` again to confirm that the new tasks add no finding and fit into the plan.
 
 ## Report
 

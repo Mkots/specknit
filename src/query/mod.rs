@@ -11,6 +11,7 @@ use crate::project::Project;
 use crate::trace::{Direction, Requirements, can_be_traced};
 
 pub use mermaid::diagram;
+pub(crate) use mermaid::escape;
 pub use report::{FileReport, QueryReport, Subject};
 
 /// What to look up.

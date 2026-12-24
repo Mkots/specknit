@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use clap::Parser;
 
 pub use args::Cli;
-use args::{Command, FeatureCommand, SetupCommand};
+use args::{Command, FeatureCommand, SetupCommand, TasksCommand};
 use overrides::configured_inputs;
 
 use crate::codeowners::Codeowners;
@@ -25,7 +25,7 @@ use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
     approval, check, context, feature, impact, init, lint, matrix, query, review, scenarios,
-    test_plan, trace, verify,
+    task_graph, test_plan, trace, verify,
 };
 
 /// Run the command of this process.
@@ -102,7 +102,31 @@ pub fn run_with(
                 args.json,
             )
         }
-        Command::Tasks(SetupCommand::Setup(args)) => {
+        Command::Tasks(TasksCommand::Ready(args)) => {
+            let project = Project::require(cwd)?;
+            let plan = task_graph::load(&project, args.feature.as_deref())?;
+            emit(&plan.ready(), args.json)
+        }
+        Command::Tasks(TasksCommand::Waves(args)) => {
+            let project = Project::require(cwd)?;
+            let plan = task_graph::load(&project, args.feature.as_deref())?;
+            emit(&plan.waves(), args.json)
+        }
+        Command::Tasks(TasksCommand::Graph(args)) => {
+            let project = Project::require(cwd)?;
+            let plan = task_graph::load(&project, args.feature.feature.as_deref())?;
+            let report = plan.graph();
+            if args.mermaid {
+                // the diagram has no place for them
+                for (kind, message) in report.head.messages() {
+                    print_message(kind, &message);
+                }
+                print_line(&task_graph::diagram(&report))?;
+                return Ok(report.outcome());
+            }
+            emit(&report, args.feature.json)
+        }
+        Command::Tasks(TasksCommand::Setup(args)) => {
             let project = Project::require(cwd)?;
             emit(
                 &feature::tasks_setup(&project, args.feature.as_deref())?,

@@ -49,7 +49,7 @@ pub enum Warning {
 }
 
 impl Warning {
-    fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         match self {
             Self::UnfinishedPhase { task, phase, open } => {
                 format!(
@@ -121,6 +121,10 @@ impl Report for ContextReport {
             let phase = task.phase.as_deref();
             let phase = phase.map_or(String::new(), |phase| format!("  {phase}"));
             entries.push(format!("      {}:{}{phase}", self.tasks_file, task.line));
+            if !task.prerequisites.is_empty() {
+                let ids = task.prerequisites.join(", ");
+                entries.push(format!("      depends on: {ids}"));
+            }
             if !task.unknown.is_empty() {
                 entries.push(format!("      unknown: {}", task.unknown.join(", ")));
             }

@@ -25,6 +25,11 @@ pub struct Task {
     /// Paths that the text names, as written.
     pub files: Vec<String>,
     pub requirements: Vec<Reference>,
+    /// The IDs in `(depends on T001, T002)`.
+    pub prerequisites: Vec<String>,
+    /// Prerequisites in another form.
+    #[serde(skip)]
+    pub unread_prerequisites: Vec<Unread>,
     /// What the line does not say: `phase`, `files` or `requirements`.
     pub unknown: Vec<&'static str>,
 }
@@ -37,6 +42,14 @@ pub struct Reference {
     pub key: String,
     /// `None` for a label such as `FR-001`.
     pub revision: Option<String>,
+}
+
+/// Text about prerequisites that is not a list of task IDs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unread {
+    pub text: String,
+    /// It has a task ID, so somebody meant one.
+    pub names_task: bool,
 }
 
 fn regex(pattern: &str) -> Regex {
@@ -78,6 +91,8 @@ pub fn parse(text: &str, group: &str, root: &Path) -> Vec<Task> {
                 phase: phase.clone(),
                 files: Vec::new(),
                 requirements: Vec::new(),
+                prerequisites: Vec::new(),
+                unread_prerequisites: Vec::new(),
                 unknown: Vec::new(),
             });
         } else if open && line.starts_with([' ', '\t']) && !line.trim().is_empty() {
@@ -94,7 +109,32 @@ pub fn parse(text: &str, group: &str, root: &Path) -> Vec<Task> {
     tasks
 }
 
+/// The lines of checkboxes that are no tasks, because they have no ID.
+/// Indented ones belong to a task.
+pub fn without_id(text: &str) -> Vec<(usize, String)> {
+    static CHECKBOX: LazyLock<Regex> =
+        LazyLock::new(|| regex(r"^[-*]\s+\[[ xX]\]\s+(?P<text>.*)$"));
+    static ID: LazyLock<Regex> = LazyLock::new(|| regex(r"^T\d+\b"));
+
+    let lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let visible = hidden_lines(&lines).into_iter().enumerate();
+    let visible = visible.filter(|(_, hidden)| !hidden);
+    let boxes = visible.filter_map(|(index, _)| {
+        let text = CHECKBOX.captures(&lines[index])?["text"].trim().to_string();
+        (!ID.is_match(&text)).then_some((index + 1, text))
+    });
+    boxes.collect()
+}
+
 impl Task {
+    /// Phases run in order, except that different stories do not wait for each
+    /// other.
+    pub fn comes_after_phase_of(&self, other: &Self) -> bool {
+        let independent =
+            self.story.is_some() && other.story.is_some() && self.story != other.story;
+        other.line < self.line && other.phase != self.phase && !independent
+    }
+
     fn read_metadata(&mut self, group: &str, root: &Path) {
         static MARKER: LazyLock<Regex> = LazyLock::new(|| regex(r"^\s*\[(P|US\d+)\]"));
 
@@ -108,6 +148,7 @@ impl Task {
         }
         self.files = files(rest, root);
         self.requirements = references(rest, group);
+        (self.prerequisites, self.unread_prerequisites) = prerequisites(rest);
         let known = [
             ("phase", self.phase.is_some()),
             ("files", !self.files.is_empty()),
@@ -119,12 +160,15 @@ impl Task {
 }
 
 fn files(text: &str, root: &Path) -> Vec<String> {
+    static LINES: LazyLock<Regex> = LazyLock::new(|| regex(r":\d+(?:-\d+)?$"));
     let mut files: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         let word = word
             .trim_start_matches(['`', '(', '"', '\''])
             .trim_end_matches(['`', ')', '"', '\'', ',', ';', ':', '.']);
         let word = word.strip_prefix("./").unwrap_or(word);
+        // `src/login.rs:12`
+        let word = &word[..LINES.find(word).map_or(word.len(), |lines| lines.start())];
         if word.is_empty() || word.contains([':', '#', '<', '>', '`']) || word.starts_with('/') {
             continue;
         }
@@ -137,6 +181,46 @@ fn files(text: &str, root: &Path) -> Vec<String> {
         }
     }
     files
+}
+
+// [impl:task-graph/fr-001#1]
+/// The task IDs in `(depends on T001, T002)`, and what is written otherwise.
+/// Prose without a task ID counts only in parentheses.
+fn prerequisites(text: &str) -> (Vec<String>, Vec<Unread>) {
+    static PHRASE: LazyLock<Regex> = LazyLock::new(|| regex(r"(?i)\bdepend(?:s|ing)?\s+on\b"));
+    static LIST: LazyLock<Regex> =
+        LazyLock::new(|| regex(r"(?i)^:?\s*T\d+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)T\d+)*$"));
+    static ID: LazyLock<Regex> = LazyLock::new(|| regex(r"(?i)\bT\d+\b"));
+
+    let mut ids: Vec<String> = Vec::new();
+    let mut unread = Vec::new();
+    for phrase in PHRASE.find_iter(text) {
+        let rest = &text[phrase.end()..];
+        let opened = text[..phrase.start()].trim_end().ends_with('(');
+        let end = if opened {
+            rest.find(')')
+        } else {
+            rest.find([')', '.', ';', '\n'])
+        };
+        let list = rest[..end.unwrap_or(rest.len())].replace('`', "");
+        let list = list.trim();
+        let names_task = ID.is_match(list);
+        if opened && end.is_some() && LIST.is_match(list) {
+            for id in ID.find_iter(list) {
+                let id = id.as_str().to_ascii_uppercase();
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+        } else if opened || names_task {
+            let words: Vec<_> = list.split_whitespace().collect();
+            unread.push(Unread {
+                text: format!("{} {}", phrase.as_str(), words.join(" ")),
+                names_task,
+            });
+        }
+    }
+    (ids, unread)
 }
 
 fn references(text: &str, group: &str) -> Vec<Reference> {
@@ -190,6 +274,57 @@ mod tests {
         };
         assert_eq!(task.requirements, [reference]);
         assert!(task.unknown.is_empty());
+    }
+
+    #[test]
+    fn a_line_number_does_not_hide_a_file() {
+        let task = task("Edit src/a.rs:12, `src/b.rs:3-4` at 10:30");
+        assert_eq!(task.files, ["src/a.rs", "src/b.rs"]);
+    }
+
+    #[test]
+    fn prerequisites_are_lists_of_ids_in_parentheses() {
+        let read = |line: &str| {
+            let task = task(line);
+            let unread = task.unread_prerequisites.into_iter();
+            let unread: Vec<_> = unread.map(|u| (u.text, u.names_task)).collect();
+            (task.prerequisites.join(" "), unread)
+        };
+        for line in [
+            "Do it (depends on T002, T003) (`req:login/fr-001#1`)",
+            "Do it (Depends on: `T002` and t003)",
+            "Do it (depends on T002,\n  T003, T002)",
+            "Do it (depends on T002) (depends on T003)",
+        ] {
+            assert_eq!(read(line), ("T002 T003".to_string(), vec![]), "{line}");
+        }
+        for (line, text, names_task) in [
+            ("(depends on T002-T004)", "depends on T002-T004", true),
+            (
+                "(depends on T002 for the API)",
+                "depends on T002 for the API",
+                true,
+            ),
+            ("(depends on T002", "depends on T002", true),
+            ("It, depends on T002. More", "depends on T002", true),
+            ("(depends on the schema)", "depends on the schema", false),
+        ] {
+            let expected = vec![(text.to_string(), names_task)];
+            assert_eq!(read(line), (String::new(), expected), "{line}");
+        }
+        for line in [
+            "Code that depends on the schema",
+            "What it depends on. See T002",
+        ] {
+            assert_eq!(read(line), (String::new(), vec![]), "{line}");
+        }
+    }
+
+    #[test]
+    fn checkboxes_without_an_id_are_found() {
+        let text = "- [ ] T001 a\n  - [ ] part\n- [ ] b\n- [x] **T002** c\n<!--\n- [ ] d\n-->\n";
+        let expected = [(3, "b".to_string()), (4, "**T002** c".to_string())];
+        assert_eq!(without_id(text), expected);
     }
 
     #[test]
