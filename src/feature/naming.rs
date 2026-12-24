@@ -85,6 +85,11 @@ pub fn derived_slug(specs: &Path, description: &str) -> Result<(String, String)>
     unreachable!("there are fewer features than numbers")
 }
 
+/// All words of a text as one short name. Empty without letters or digits.
+pub fn slug(text: &str) -> String {
+    join_words(&words(text))
+}
+
 fn group_for(slug: &str) -> Result<String> {
     ident::group_for_slug(slug).map_err(|error| Error::usage(error.to_string()))
 }
@@ -177,7 +182,7 @@ fn join_words(words: &[String]) -> String {
 mod tests {
     use super::*;
 
-    fn slug(description: &str) -> String {
+    fn slug_of(description: &str) -> String {
         derived_slug(Path::new("does-not-exist"), description)
             .unwrap()
             .0
@@ -186,18 +191,18 @@ mod tests {
     #[test]
     fn slugs_keep_the_first_meaningful_words() {
         assert_eq!(
-            slug("Add a login with email and password"),
+            slug_of("Add a login with email and password"),
             "login-email-password"
         );
-        assert_eq!(slug("2FA for admins"), "2fa-admins");
-        assert_eq!(slug("to do"), "to-do");
-        assert_eq!(slug("User's profile"), "users-profile");
+        assert_eq!(slug_of("2FA for admins"), "2fa-admins");
+        assert_eq!(slug_of("to do"), "to-do");
+        assert_eq!(slug_of("User's profile"), "users-profile");
     }
 
     #[test]
     fn russian_descriptions_give_ascii_slugs() {
-        assert_eq!(slug("Добавить вход по паролю"), "vkhod-parolyu");
-        assert_eq!(slug("Экспорт отчётов"), "eksport-otchetov");
+        assert_eq!(slug_of("Добавить вход по паролю"), "vkhod-parolyu");
+        assert_eq!(slug_of("Экспорт отчётов"), "eksport-otchetov");
     }
 
     #[test]
@@ -207,7 +212,7 @@ mod tests {
 
     #[test]
     fn long_words_do_not_make_long_slugs() {
-        assert!(slug(&"x".repeat(500)).len() <= MAX_SLUG_LEN);
+        assert!(slug_of(&"x".repeat(500)).len() <= MAX_SLUG_LEN);
     }
 
     #[test]

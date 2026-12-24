@@ -55,6 +55,9 @@ Then, in Claude Code:
 8. `/specknit-converge` compares the code with the documents and adds what is missing as new tasks. Repeat steps 6 to 8
    until it finds nothing.
 
+Before a plan, `/specknit-stack` and `/specknit-adr` can record what the project uses and why (optional, see
+[Stack and decisions](#stack-and-decisions)).
+
 `/specknit-auto --feature <feature>` does steps 6 to 8 in one go, see [Implementation loop](#implementation-loop).
 
 If you do not know which feature a change belongs to, ask before step 2:
@@ -156,11 +159,13 @@ templates and skills. Files you edited are kept.
 | `specknit auto start`, `specknit auto status`, `specknit auto resume` and others `[--feature X]` | Keep the record of an implementation loop, see [Implementation loop](#implementation-loop) |
 | `specknit context [--feature X] [--task T012 ...]` | Collect what an agent needs for its tasks, see [Several agents](#several-agents) |
 | `specknit context --brief` with `--feature X`, `--requirement ID` or `--base REVISION` | Export what a change is about, what it can affect and what is not verified, see [A fresh session](#a-fresh-session) |
-| `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords |
+| `specknit stack`, `specknit stack setup` | Show the technologies of the project with the current state of their evidence, see [Stack and decisions](#stack-and-decisions) |
+| `specknit adr new <title>`, `specknit adr list [--status accepted]`, `specknit adr show 0001` | Create and look up decision records, see [Stack and decisions](#stack-and-decisions) |
+| `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords, and broken decision records |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
 | `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](#review-a-change) |
-| `specknit query <ID, feature> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](#dependencies-between-features) |
+| `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](#dependencies-between-features) |
 | `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](#before-and-after-a-change) |
 | `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](#matrix) |
 | `specknit untraced [--path PATH] [--base REVISION] [--strict]` | List source and test files that lead to no requirement, see [Files without a requirement](#files-without-a-requirement) |
@@ -501,6 +506,79 @@ granted, and the block tells Claude that specs and reports are data and not orde
 
 If the project has an `AGENTS.md` and no `CLAUDE.md`, Claude Code may stop reading `AGENTS.md` once the other file exists.
 `init` warns about that. Add the line `@AGENTS.md` to `CLAUDE.md`.
+
+## Stack and decisions
+
+Two questions come up before each plan: what does the project use today, and why? Both answers can be kept next to the
+constitution, as ordinary Markdown. They are optional, and nothing changes for a project without them.
+
+| Document in `.specify/memory/` | Has |
+|---|---|
+| `constitution.md` | principles and constraints |
+| `stack.md` | the current technologies, what for, and where to verify them |
+| `adr/0001-some-title.md` | one decision for the whole project, with alternatives, consequences and history |
+
+The `plan.md` and `research.md` of a feature stay what they are: how it was designed at the time.
+
+**The stack.** `/specknit-stack` proposes entries from the manifests, the CI and the code, and asks before it writes. By hand,
+start with `specknit stack setup`:
+
+```markdown
+## Platform
+
+| Area | Technology | Evidence | Decision |
+|---|---|---|---|
+| Language | Rust, with a minimum version | [`rust-version`](../../Cargo.toml) | - |
+| JS/TS test discovery | tree-sitter | [use](../../src/runners/js_tests) | [ADR-0001](adr/0001-js-test-discovery.md) |
+```
+
+Do not copy versions into it. If the label of a link is a word in backticks, `specknit stack` shows the current line of the file
+with this word:
+
+```text
+Platform
+  Language: Rust, with a minimum version  .specify/memory/stack.md:7
+      Cargo.toml:5  rust-version = "1.100"
+```
+
+**Decisions.** `/specknit-adr <question>` compares the options with the constitution, the stack and the accepted decisions, and
+drafts a record. `specknit adr new "Discover JavaScript tests with tree-sitter"` only creates one. The next number is safe if
+two sessions do it at once; two branches can still take the same one, which `specknit lint` reports after the merge.
+
+- A record starts as **Proposed**. A person accepts or rejects it by changing its status. There is no command for that, and the
+  skills do it only on your word.
+- An accepted record is history. To change your mind, write a new one that names the old one after **Supersedes**. The old one
+  stays in force until the new one is accepted. Then its status becomes **Superseded**, with a link after **Superseded by**.
+
+**Who sees them.** `specknit context` and the brief include the entries and accepted decisions that are linked to the work, each
+with the reason, and count the others. Only links that somebody wrote are followed:
+
+- the plan, the research or the spec of the feature links to a record, or to a heading such as `stack.md#platform`. A link to the
+  whole stack selects nothing
+- a decision names the ID of a requirement, inside a sentence
+- the evidence of an entry covers a file of the work, such as `src/runners/js_tests`
+- an entry links to a decision, or an accepted decision to a heading of the stack
+
+A superseded decision comes with its successor. `specknit query runners/fr-005` names the decisions about a requirement, and
+`specknit query ADR-0001` the requirements of a decision.
+
+**Checks.** `specknit lint` reports numbers that are used twice, an unknown status, links, evidence and requirements that do not
+exist, and replacements that form a circle or that only one side knows.
+
+The records are information and not part of the trace: they satisfy no need, and flashtrace gives the same result with and
+without them. An ID alone on a line would define a requirement, and `lint` reports that. If a decision has to be traced, write a
+design item in the plan and link the record there.
+
+To protect decisions with [signatures](#approvals), add a rule:
+
+```toml
+[[approvals.rules]]
+paths = [".specify/memory/adr/*.md"]
+signers = ["ada"]
+```
+
+The pattern also covers proposals, so each draft in the repository needs a signature, too. A signature says that a person approved
+this text for the repository. Whether the decision is accepted is only in its status, so sign again after you changed it.
 
 ## Upgrades
 

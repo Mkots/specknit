@@ -3,7 +3,7 @@
 use flashtrace::parse_markdown::parse_markdown;
 use specknit::skills::agent;
 
-const NAMES: [&str; 13] = [
+const NAMES: [&str; 15] = [
     "constitution",
     "specify",
     "edges",
@@ -17,6 +17,8 @@ const NAMES: [&str; 13] = [
     "auto",
     "checklist",
     "discover",
+    "stack",
+    "adr",
 ];
 
 // [test:core/fr-025#1]
@@ -95,7 +97,7 @@ fn skills_work_on_the_feature_that_the_user_names() {
         let explains = file.content.contains("add `--feature <feature>`");
         assert!(explains || !uses_feature, "{}", file.path);
         let consumes = file.content.contains("specknit context ");
-        let expected = ["implement", "converge", "auto", "discover"]
+        let expected = ["analyze", "implement", "converge", "auto", "discover"]
             .map(|name| format!("specknit-{name}/SKILL.md"));
         let expected = expected.iter().any(|name| file.path.ends_with(name));
         assert_eq!(consumes, expected, "{}", file.path);
@@ -485,4 +487,84 @@ fn the_loop_has_one_controller_and_independent_reviewers() {
     ] {
         assert!(auto.contains(&format!("| `{step}` |")), "{step}");
     }
+}
+
+// [test:project-memory/fr-013#1]
+#[test]
+fn the_stack_is_recorded_with_evidence_and_consent() {
+    let stack = skill("stack");
+    let position = |part: &str| stack.find(part).unwrap_or_else(|| panic!("{part}"));
+    let asks = position("**Ask before you write.**");
+    assert!(position("### 2. Collect the evidence") < asks);
+    assert!(asks < position("```sh\nspecknit stack setup"));
+    assert_has(
+        stack,
+        &[
+            "manifests, the lockfiles, the CI configuration",
+            "Record what the user chose, and nothing else",
+            "a line with `?` as the evidence",
+            "**Never write a version.**",
+            "**not an inventory**",
+        ],
+    );
+}
+
+// [test:project-memory/fr-014#1]
+#[test]
+fn only_the_user_accepts_a_decision() {
+    let adr = skill("adr");
+    let position = |part: &str| adr.find(part).unwrap_or_else(|| panic!("{part}"));
+    let drafts = position("specknit adr new");
+    let asks = position("### 4. Ask for the decision");
+    assert!(position("### 2. Compare the options") < drafts && drafts < asks);
+    assert!(asks < position("set the status to Accepted"));
+    let compared = between(adr, "### 2.", "### 3.");
+    assert_has(
+        compared,
+        &["the constitution, the stack and the accepted decisions"],
+    );
+    assert_has(
+        adr,
+        &[
+            "**only the user accepts or rejects it**",
+            "The status stays **Proposed**",
+            "is **not** an acceptance",
+            "**Never rewrite** the context",
+            "leave the old record exactly as it is",
+        ],
+    );
+}
+
+// [test:project-memory/fr-015#1]
+#[test]
+fn the_other_skills_respect_decisions() {
+    let plan = skill("plan");
+    let reads = plan.find("specknit adr list --status accepted").unwrap();
+    assert!(reads < plan.find("### 2. Fill the plan").unwrap());
+    assert_has(
+        plan,
+        &[
+            "**against the code and the manifests**",
+            "Never accept a proposal yourself",
+        ],
+    );
+    assert_has(
+        skill("discover"),
+        &[
+            "specknit adr list --status accepted",
+            "**Decisions** that apply",
+        ],
+    );
+    for name in ["plan", "discover", "analyze", "implement", "converge"] {
+        assert_has(skill(name), &["/specknit-adr", "accepted"]);
+    }
+    for (name, rule) in [
+        ("analyze", "never to edit the accepted record"),
+        ("implement", "Never edit an accepted record"),
+        ("converge", "Do not change the records"),
+    ] {
+        assert_has(skill(name), &[rule]);
+    }
+    // what users need, and not how
+    assert!(!skill("specify").contains("specknit adr"));
 }

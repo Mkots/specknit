@@ -1,0 +1,38 @@
+# Technology Stack
+
+What specknit uses today, and where to verify it. The manifests have the versions. `specknit stack` shows them.
+
+## Platform
+
+| Area | Technology | Evidence | Decision |
+|---|---|---|---|
+| Language | Rust, with a minimum version | [`rust-version`](../../Cargo.toml), [`edition`](../../Cargo.toml), [job `msrv`](../../.github/workflows/ci.yml) | — |
+| Command line | clap | [`clap`](../../Cargo.toml), [arguments](../../src/cli/args.rs) | — |
+
+## Requirements
+
+| Area | Technology | Evidence | Decision |
+|---|---|---|---|
+| Tracing | flashtrace, pinned to an exact version | [`flashtrace`](../../Cargo.toml), [use](../../src/trace) | [Constitution](constitution.md#technical-constraints) |
+| Signatures of approvals | Minisign | [`minisign`](../../Cargo.toml), [use](../../src/approval) | — |
+
+## Test results
+
+| Area | Technology | Evidence | Decision |
+|---|---|---|---|
+| JavaScript and TypeScript test discovery | tree-sitter | [`tree-sitter`](../../Cargo.toml), [`tree-sitter-typescript`](../../Cargo.toml), [use](../../src/runners/js_tests) | [ADR-0001](adr/0001-discover-javascript-tests-with-tree-sitter.md) |
+| Rust test discovery | syn | [`syn`](../../Cargo.toml), [use](../../src/runners/rust_tests.rs) | — |
+
+## Reports
+
+| Area | Technology | Evidence | Decision |
+|---|---|---|---|
+| HTML | MiniJinja | [`minijinja`](../../Cargo.toml), [templates](../../assets/reports) | — |
+
+## Development and delivery
+
+| Area | Technology | Evidence | Decision |
+|---|---|---|---|
+| Tests | cargo-nextest | [`nextest`](../../.github/workflows/ci.yml) | — |
+| CI and releases | GitHub Actions | [workflows](../../.github/workflows) | — |
+| Distribution | npm packages with the executables | [targets](../../npm/targets.mjs) | — |

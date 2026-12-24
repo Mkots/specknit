@@ -6,6 +6,7 @@ use clap::{ArgGroup, Args, Parser, Subcommand};
 
 use crate::auto::Reviewer;
 use crate::config::Profile;
+use crate::memory::Status;
 use crate::query::Target;
 use crate::verify::execution::Percent;
 
@@ -43,7 +44,13 @@ pub enum Command {
     /// Starts no agents
     #[command(subcommand)]
     Auto(AutoCommand),
-    /// Catch what flashtrace skips silently
+    /// Show the technologies in .specify/memory/stack.md with the current state
+    /// of their evidence
+    Stack(StackArgs),
+    /// Create and look up records of architecture decisions
+    #[command(subcommand)]
+    Adr(AdrCommand),
+    /// Catch what flashtrace skips silently, and broken records
     Lint(LintArgs),
     /// Run flashtrace over the whole project
     Trace(TraceArgs),
@@ -83,8 +90,9 @@ pub enum Command {
 #[command(group = ArgGroup::new("target").required(true))]
 #[command(group = ArgGroup::new("direction").multiple(true))]
 pub struct QueryArgs {
-    /// ID, such as auth/fr-001 or dsn:auth/fr-001, or the name of a feature
-    #[arg(value_name = "ID|FEATURE", group = "target")]
+    /// ID, such as auth/fr-001 or dsn:auth/fr-001, the name of a feature, or a
+    /// decision, such as ADR-0001
+    #[arg(value_name = "ID|FEATURE|ADR", group = "target")]
     pub name: Option<String>,
     /// Feature to show (group, directory name or path)
     #[arg(long, value_name = "FEATURE", group = "target")]
@@ -233,6 +241,62 @@ pub struct EdgesArgs {
     /// the feature
     #[arg(long, value_name = "ID", conflicts_with = "feature")]
     pub requirement: Option<String>,
+}
+
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct StackArgs {
+    #[command(subcommand)]
+    pub command: Option<StackCommand>,
+    #[command(flatten)]
+    pub view: JsonArgs,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum StackCommand {
+    /// Create the document from its template, unless it exists
+    Setup(JsonArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AdrCommand {
+    /// Create the next record as a proposal. A person accepts or rejects it by
+    /// changing its status
+    New(AdrNewArgs),
+    /// Show the records with their status
+    List(AdrListArgs),
+    /// Show one record
+    Show(AdrShowArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct AdrNewArgs {
+    /// What is decided, in a few words
+    #[arg(required = true)]
+    pub title: Vec<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct AdrListArgs {
+    /// Show only records with this status
+    #[arg(long, value_enum)]
+    pub status: Option<Status>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct AdrShowArgs {
+    /// Such as 0001 or ADR-0001
+    #[arg(value_name = "NUMBER")]
+    pub number: String,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

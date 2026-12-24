@@ -43,6 +43,9 @@ macro_rules! claude_skills {
 // [impl:discover/fr-002#1]
 // [impl:discover/fr-003#1]
 // [impl:discover/fr-004#1]
+// [impl:project-memory/fr-013#1]
+// [impl:project-memory/fr-014#1]
+// [impl:project-memory/fr-015#1]
 /// The core skills in workflow order, and then those for special occasions.
 const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
     "constitution",
@@ -58,6 +61,8 @@ const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
     "auto",
     "checklist",
     "discover",
+    "stack",
+    "adr",
 ];
 
 impl Agent for Claude {

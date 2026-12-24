@@ -7,6 +7,7 @@ mod report;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
+use crate::memory::{self, Decision, Register};
 use crate::project::Project;
 use crate::trace::{Direction, Requirements, can_be_traced};
 
@@ -39,7 +40,14 @@ pub fn query(
 ) -> Result<QueryReport> {
     let requirements = Requirements::load(project)?;
     let mut file = None;
+    let mut decisions = Vec::new();
     let (subject, found) = match target {
+        // [impl:project-memory/fr-012#1]
+        Target::Name(name) if memory::is_number(name) => {
+            let register = Register::load(project)?;
+            let at = register.named(name)?;
+            by_decision(&requirements, &register, at, &mut decisions)
+        }
         Target::Name(name) => by_name(project, &requirements, name)?,
         Target::Feature(feature) => {
             let (group, found) = requirements.of_feature(project, feature)?;
@@ -47,25 +55,66 @@ pub fn query(
         }
         Target::File(path) => {
             let path = requirements.file(project, cwd, path)?;
-            let found = served_by(&requirements, &path);
-            file = Some(file_report(&requirements, &path));
-            (Subject::File(path), found)
+            let register = Register::load(project)?;
+            if let Some(at) = register.with_file(&path) {
+                by_decision(&requirements, &register, at, &mut decisions)
+            } else {
+                let found = served_by(&requirements, &path);
+                file = Some(file_report(&requirements, &path));
+                (Subject::File(path), found)
+            }
         }
     };
     let walk = |wanted: bool, direction| {
         let graph = &requirements.graph;
         wanted.then(|| graph.traverse(&found, direction, options.depth))
     };
+    if decisions.is_empty() {
+        decisions = decisions_about(project, &requirements, &found, &subject)?;
+    }
     Ok(QueryReport {
         subject,
         file,
         upstream: walk(options.upstream, Direction::Upstream),
         downstream: walk(options.downstream, Direction::Downstream),
+        decisions,
         requirements: found
             .iter()
             .map(|&index| requirements.items[index].clone())
             .collect(),
     })
+}
+
+/// The requirements that a decision names.
+fn by_decision(
+    requirements: &Requirements,
+    register: &Register,
+    at: usize,
+    decisions: &mut Vec<Decision>,
+) -> (Subject, Vec<usize>) {
+    let record = &register.records[at];
+    decisions.push(Decision::new(register, at, Vec::new(), false));
+    let items = requirements.items.iter().enumerate();
+    let found = items.filter(|(_, item)| record.requirements.contains(&item.key));
+    let found = found.map(|(index, _)| index).collect();
+    (Subject::Decision(record.id.clone()), found)
+}
+
+/// The decisions that name one of the items, and those that a feature links to.
+fn decisions_about(
+    project: &Project,
+    requirements: &Requirements,
+    found: &[usize],
+    subject: &Subject,
+) -> Result<Vec<Decision>> {
+    let mut work = memory::Subject::default();
+    for item in found.iter().map(|&index| &requirements.items[index]) {
+        work.keys.insert(item.key.clone());
+        if matches!(subject, Subject::Feature(_)) {
+            work.add_feature_of(&item.file);
+        }
+    }
+    Ok(memory::relevant(project, &work, false)?.decisions)
 }
 
 /// An ID, or else a feature. A name that is both is an error.

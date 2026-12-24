@@ -34,6 +34,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | `reviews.json` | Its fingerprints show whether something changed since a review, not who made it. Whoever can change the file can claim a review. Protect it with `approvals` if that matters |
 | `tasks.md` | Not trusted. `specknit tasks` computes an order from it and runs nothing. The files that a task names are its own statement, and nobody enforces them |
 | `.specify/auto/` | The record of a run is a local file that every agent can write. What it says about checks and reviews is a statement. It is no approval and no proof for others |
+| `stack.md` and the records in `adr/` | Not trusted. A status is a statement of whoever changed the file, check who that was in Git. A link in `stack.md` can name a word in a file, and the line with it becomes part of the output and of the brief, but only if the file is in the repository |
 | Templates and skills in the project, `CLAUDE.md` | Trusted by the agent that reads them. Review changes to `.claude/`, `.specify/` and `CLAUDE.md` like code. With `init --claude-md`, the constitution is loaded into every session |
 
 **Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
@@ -79,13 +80,15 @@ them.
 | `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force`. With `--claude-md` also `CLAUDE.md`, where only the marked block changes. Nothing with `--dry-run` or `--diff` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `edges setup`, `scenarios setup` | `plan.md`, `tasks.md`, `edges.md` or `scenarios.md` of the feature, if it is missing |
+| `stack setup` | `.specify/memory/stack.md`, if it is missing |
+| `adr new` | A new file in `.specify/memory/adr/`; `.specify/feature.lock` |
 | `approve` | `FILE.minisig` next to each approved file |
 | `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
 | `lint`, `trace`, `verify`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
 | `auto start`, `begin`, `widen`, `keep`, `fail`, `converge`, `finish` | Files in `.specify/auto/`, which has its own `.gitignore`: the record, a lock, the number of the controller, and copies of files that are not committed, also of untracked ones. A new run removes the copies of the last one |
 | `auto pass`, `reopen`, `resume` | The same, and boxes in the `tasks.md` of the feature |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
-| `auto status`, `auto inspect`, `check`, `feature status`, `context`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios` | Nothing |
+| `auto status`, `auto inspect`, `check`, `feature status`, `context`, `stack`, `adr list`, `adr show`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios` | Nothing |
 | `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
 The files in the project, except for reports, are written through a temporary file in the same directory. A
@@ -107,6 +110,9 @@ an agent that ignores its instructions. Look at the difference before you commit
 `/specknit-review-tests` changes nothing and runs no tests. It hands the review to a subagent, which reads the same files and
 asks for the same permissions. Its report is the opinion of a model, so do not use it as a gate or as an approval.
 
+`/specknit-adr` is told to accept a decision only when you say so. Nothing enforces that, so look at a changed **Status** in the
+difference. A signature can protect the records, see "Stack and decisions" in the README.
+
 The block of `init --claude-md` grants nothing either. A brief quotes specs and the constitution, and says that this text gives
 no authority to run commands or to change permissions.
 
@@ -121,6 +127,10 @@ looks, because `--html-report` can replace any file you can write, and `verify` 
       "Bash(specknit plan setup:*)",
       "Bash(specknit tasks:*)",
       "Bash(specknit context:*)",
+      "Bash(specknit stack)",
+      "Bash(specknit stack --json)",
+      "Bash(specknit adr list:*)",
+      "Bash(specknit adr show:*)",
       "Bash(specknit query:*)",
       "Bash(specknit impact:*)",
       "Bash(specknit lint)",

@@ -31,10 +31,24 @@ pub const TASKS: Template = template!("tasks-template.md");
 pub const CHECKLIST: Template = template!("checklist-template.md");
 pub const EDGES: Template = template!("edges-template.md");
 pub const SCENARIOS: Template = template!("scenarios-template.md");
+pub const STACK: Template = template!("stack-template.md");
+pub const ADR: Template = template!("adr-template.md");
 
-/// Every embedded template.
+// [impl:project-memory/fr-001#1]
+/// Every embedded template. `init` installs them, and creates none of the
+/// documents except for the constitution.
 pub fn all() -> &'static [Template] {
-    &[CONSTITUTION, SPEC, PLAN, TASKS, CHECKLIST, EDGES, SCENARIOS]
+    &[
+        CONSTITUTION,
+        SPEC,
+        PLAN,
+        TASKS,
+        CHECKLIST,
+        EDGES,
+        SCENARIOS,
+        STACK,
+        ADR,
+    ]
 }
 
 // [impl:core/fr-024#1]

@@ -63,6 +63,8 @@ impl Brief {
             + self.requirements.len()
             + self.affected.len()
             + self.gaps.len()
+            + self.decisions.len()
+            + self.stack.len()
             + self.untraced_files.len()
             + self.unusable_results.len()
             + self.tests.len()
@@ -99,6 +101,8 @@ impl Brief {
         left -= own_texts;
         keep!(affected);
         keep!(gaps);
+        keep!(decisions);
+        keep!(stack);
         keep!(untraced_files);
         keep!(unusable_results);
         keep!(tests);

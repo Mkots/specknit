@@ -68,6 +68,14 @@ The first command has the current text, the revision, the place, the code and te
 
 Read the full text of a candidate, and its acceptance scenarios, edge cases and assumptions in `spec.md`. They often say what is out of scope.
 
+Then look for decisions that apply to the change. `specknit query <id>` names those that are linked to a requirement. For a description, compare the titles and the scope in this list, and read the ones that fit with `specknit adr show <number>`:
+
+```sh
+specknit adr list --status accepted --json
+```
+
+Without records the list is empty. Name a decision only if its text is about the change, with its place, and say if the change would contradict it.
+
 ### 4. Compare
 
 Compare the **behaviour**, not the words. For each candidate, ask what its text already demands, what it rules out, and what the change would add.
@@ -104,8 +112,9 @@ Write the report in the chat, not to a file:
    |---|---|---|---|---|
 
    The requirement comes with its revision, the place is `file:line`, and the basis is `confirmed` or `inferred`. Include the close candidates that you rejected, with the reason.
-3. **Files**, if there are any: the state from step 2 and the outcome for each, and what was left out.
-4. **Next step**, which the user takes: `/specknit-clarify --feature <feature>` to revise or add a requirement, `/specknit-specify <description>` for a new feature, `/specknit-converge --feature <feature> <file> and <id>` for code that a reused requirement describes, or a line for `.specknitignore` that the user may add.
+3. **Decisions** that apply, with number, status and place, and whether the change fits them. If it contradicts an accepted one, say that a replacement has to be proposed with `/specknit-adr` first.
+4. **Files**, if there are any: the state from step 2 and the outcome for each, and what was left out.
+5. **Next step**, which the user takes: `/specknit-clarify --feature <feature>` to revise or add a requirement, `/specknit-specify <description>` for a new feature, `/specknit-converge --feature <feature> <file> and <id>` for code that a reused requirement describes, or a line for `.specknitignore` that the user may add.
 
    Always name the feature. The other skills would take the active one, which can be another, and `/specknit-implement` runs open tasks instead of adding a single tag. The convergence appends the task to check the code and tag it.
 

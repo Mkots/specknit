@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::memory::Decision;
 use crate::output::Report;
 use crate::trace::{Direction, Edge, Link, Requirement, Resolution, Traversal};
 
@@ -14,6 +15,8 @@ pub enum Subject {
     /// The ID group.
     Feature(String),
     File(String),
+    /// Such as `ADR-0001`.
+    Decision(String),
 }
 
 #[derive(Debug, Serialize)]
@@ -22,6 +25,8 @@ pub struct QueryReport {
     /// Set for a file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<FileReport>,
+    /// Records that name these requirements, or the one that was asked for.
+    pub decisions: Vec<Decision>,
     pub requirements: Vec<Requirement>,
     /// Set if it was asked for.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -130,10 +135,24 @@ impl Report for QueryReport {
         if let Some(file) = &self.file {
             blocks.push(file.text());
         }
-        if self.requirements.is_empty() && self.file.is_none() {
+        if let Subject::Decision(_) = self.subject {
+            blocks.push(self.decisions.iter().map(Decision::text).collect());
+            if self.requirements.is_empty() {
+                blocks.push(vec!["It names no requirement that exists.".to_string()]);
+            }
+        } else if self.requirements.is_empty() && self.file.is_none() {
             blocks.push(vec!["The feature has no requirements.".to_string()]);
         }
         blocks.extend(self.requirements.iter().map(Requirement::text));
+        if !self.decisions.is_empty() && !matches!(self.subject, Subject::Decision(_)) {
+            let decisions = self.decisions.iter();
+            let decisions = decisions.map(|decision| format!("  • {}", decision.text()));
+            blocks.push(
+                std::iter::once("Decisions".to_string())
+                    .chain(decisions)
+                    .collect(),
+            );
+        }
         let walks = self.upstream.iter().chain(&self.downstream);
         blocks.extend(walks.map(Traversal::text));
         let blocks: Vec<_> = blocks.iter().map(|lines| lines.join("\n")).collect();

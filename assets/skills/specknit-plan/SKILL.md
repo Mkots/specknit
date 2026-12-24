@@ -32,15 +32,26 @@ This creates `plan_file` from the template if it does not exist, and never overw
 
 If `"created"` is `false`, the plan already exists: update it, and keep the decisions that still hold.
 
+Then read what the project uses and has decided:
+
+```sh
+specknit stack --json
+specknit adr list --status accepted --json
+```
+
+Both documents are optional. Without a stack document, the first command fails with exit code `2`; go on with the code alone. Choose the decisions that apply to this feature by their title and scope, and read them with `specknit adr show <number>`.
+
 ### 2. Fill the plan
 
 - **Technical context**: language, dependencies, storage, testing, platform, performance goals, constraints. In an existing project, take these from the code. Mark real unknowns `NEEDS CLARIFICATION`.
+- **Stack and decisions**: check each entry and decision that applies **against the code and the manifests** before you choose a technology. The code shows what is true today, the record shows why. Link the records that apply, and the headings of the stack, such as `../../.specify/memory/stack.md#platform`: the brief and the context find them by these links. If none applies, say so.
+- A plan follows the accepted decisions. If the feature needs something else, or the assumptions of a decision are no longer true, tell the user and suggest `/specknit-adr` for a replacement. The accepted decision stays in force until the user accepts the new one. Never accept a proposal yourself.
 - **Constitution check**: one gate for each principle that applies. A violation needs a justification under complexity tracking; without one, stop and report it.
 - **Project structure**: the real directories and files for this feature. Remove the unused options and labels from the template.
 
 ### 3. Research (phase 0)
 
-Resolve every `NEEDS CLARIFICATION`, and check the current documentation of the libraries you choose. Write `research.md` in the feature directory with a decision, a rationale and the alternatives considered for each point.
+Resolve every `NEEDS CLARIFICATION`, and check the current documentation of the libraries you choose. Write `research.md` in the feature directory with a decision, a rationale and the alternatives considered for each point. If a choice concerns more than this feature, suggest `/specknit-adr` for it.
 
 ### 4. Design (phase 1)
 
@@ -105,6 +116,6 @@ specknit trace --feature <group>
 
 ## Report
 
-Give the plan path, the documents created, the design items added with the reason for each, the constitution result, and the open risks. Suggest `/specknit-tasks`.
+Give the plan path, the documents created, the design items added with the reason for each, the constitution result, the decisions that apply or conflict, and the open risks. Suggest `/specknit-tasks`.
 
 <!-- Adapted from GitHub Spec Kit 1.5.1. MIT License, Copyright GitHub, Inc. https://github.com/github/spec-kit/blob/main/LICENSE -->

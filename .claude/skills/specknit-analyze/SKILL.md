@@ -56,6 +56,7 @@ If `artifacts` has `edges.md` or `scenarios.md`, also run `specknit edges --json
 - **Ambiguity**: vague adjectives without a measure, leftover placeholders, open clarification markers
 - **Duplication**: requirements that say the same thing
 - **Underspecification**: requirements without an object or outcome, stories without acceptance scenarios, tasks that name unknown files
+- **Decisions**: a plan or task that contradicts an accepted decision, a link to a superseded one, a technology that the stack does not have and the plan does not explain. `specknit context --json` has the `decisions` and `stack` entries that are linked to the feature, and `specknit adr list --status accepted --json` all of them. Rate a contradiction HIGH. The fix is to change the plan, or to propose a replacement with `/specknit-adr`, and never to edit the accepted record
 - **Constitution**: conflicts with principles, missing required sections or gates
 
 ### 4. Rate the findings

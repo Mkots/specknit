@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use super::{Question, Section, Task};
 use crate::feature::FeatureReport;
+use crate::memory::Relevant;
 use crate::output::Report;
 use crate::trace::Requirement;
 
@@ -16,6 +17,9 @@ pub struct ContextReport {
     pub tasks: Vec<Task>,
     pub requirements: Vec<Requirement>,
     pub sections: Vec<Section>,
+    /// `stack`, `decisions` and `memory`.
+    #[serde(flatten)]
+    pub memory: Relevant,
     pub open_questions: Vec<Question>,
     pub warnings: Vec<Warning>,
     /// Commands to run after the work.
@@ -76,6 +80,7 @@ impl ContextReport {
         tasks: Vec<Task>,
         requirements: Vec<Requirement>,
         sections: Vec<Section>,
+        memory: Relevant,
         open_questions: Vec<Question>,
         warnings: Vec<Warning>,
     ) -> Self {
@@ -91,6 +96,7 @@ impl ContextReport {
             tasks,
             requirements,
             sections,
+            memory,
             open_questions,
             warnings,
             next_checks,
@@ -166,6 +172,27 @@ impl Report for ContextReport {
                 .to_string()
         });
         part("Read in the design", sections.collect());
+        let mut stack = Vec::new();
+        for found in &self.memory.stack {
+            let (entry, reasons) = (&found.entry, found.reasons.join("; "));
+            let (file, line) = (entry.file, entry.line);
+            stack.push(format!(
+                "  {}: {}  {file}:{line}  ({reasons})",
+                entry.area, entry.technology
+            ));
+            let evidence = entry.evidence.iter();
+            stack.extend(evidence.map(|evidence| format!("      {}", evidence.text())));
+        }
+        part("Technologies", stack);
+        let decisions = self.memory.decisions.iter();
+        let mut decisions: Vec<_> = decisions.map(|d| format!("  {}", d.text())).collect();
+        let overview = &self.memory.memory;
+        decisions.extend(overview.problems.iter().map(|p| format!("  ⚠ {p}")));
+        decisions.extend(overview.unrelated().map(|text| format!("  {text}")));
+        part(
+            "Decisions, read them before you change what they are about",
+            decisions,
+        );
         let questions = self.open_questions.iter();
         let questions = questions.map(|q| format!("  {}:{}  {}", q.file, q.line, q.text));
         part("Open questions", questions.collect());
