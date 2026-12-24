@@ -31,6 +31,8 @@ pub struct ConfigFile {
     pub gate: GateLayer,
     pub approvals: Approvals,
     pub scenarios: Scenarios,
+    pub export: Export,
+    pub parity: Parity,
     pub profiles: Profiles,
 }
 
@@ -50,6 +52,20 @@ pub struct Approvals {
 pub struct Scenarios {
     pub require_current_review: bool,
     pub inputs: Vec<InputRule>,
+}
+
+/// Not part of a [`Layer`]: a handoff is the same everywhere.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Export {
+    pub aliases: Option<Vec<String>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Parity {
+    pub baseline: Vec<String>,
+    pub target: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]

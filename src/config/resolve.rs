@@ -3,8 +3,8 @@
 
 use super::file::ConfigFile;
 use super::{
-    Codeowners, Config, Evidence, Gate, GithubActions, Lint, Profile, Reports, Scenarios,
-    TestReport, Untraced, Verify,
+    Codeowners, Config, Evidence, Export, Gate, GithubActions, Lint, Parity, Profile, Reports,
+    Scenarios, TestReport, Untraced, Verify,
 };
 use crate::lint::Severity;
 
@@ -87,6 +87,13 @@ impl Config {
             gate: Gate {
                 require_scenarios: require_scenarios.unwrap_or(false),
                 require_edges: require_edges.unwrap_or(false),
+            },
+            export: Export {
+                aliases: file.export.aliases.clone(),
+            },
+            parity: Parity {
+                baseline: file.parity.baseline.clone(),
+                target: file.parity.target.clone(),
             },
             approvals: None,
         }

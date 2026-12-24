@@ -129,7 +129,7 @@ impl Link {
 }
 
 /// `%20` and the like as the characters that they stand for.
-fn decoded(text: &str) -> String {
+pub fn decoded(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut decoded = Vec::new();
     let mut at = 0;

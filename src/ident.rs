@@ -156,7 +156,7 @@ pub fn group_for_dir(dir_name: &str) -> Result<String, GroupError> {
 }
 
 /// Drops the `NNN-` or `YYYYMMDD-HHMMSS-` prefix of a feature directory name.
-fn strip_number(dir_name: &str) -> &str {
+pub(crate) fn strip_number(dir_name: &str) -> &str {
     let after_digits = |text: &'_ str, exact: Option<usize>| -> Option<usize> {
         let digits = text.bytes().take_while(u8::is_ascii_digit).count();
         let long_enough = exact.map_or(digits >= 3, |len| digits == len);

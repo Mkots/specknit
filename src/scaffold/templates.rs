@@ -33,6 +33,8 @@ pub const EDGES: Template = template!("edges-template.md");
 pub const SCENARIOS: Template = template!("scenarios-template.md");
 pub const STACK: Template = template!("stack-template.md");
 pub const ADR: Template = template!("adr-template.md");
+pub const EVIDENCE: Template = template!("evidence-template.md");
+pub const INVENTORY: Template = template!("inventory-template.md");
 
 // [impl:project-memory/fr-001#1]
 /// Every embedded template. `init` installs them, and creates none of the
@@ -48,6 +50,8 @@ pub fn all() -> &'static [Template] {
         SCENARIOS,
         STACK,
         ADR,
+        EVIDENCE,
+        INVENTORY,
     ]
 }
 

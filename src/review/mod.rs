@@ -118,19 +118,27 @@ fn pairs<'a>(before: &'a [Requirement], after: &'a [Requirement]) -> Vec<Pair<'a
 
 // [impl:review/fr-004#1]
 /// How the definition changed, if it did.
-fn kind(old: &Requirement, new: &Requirement) -> Option<Kind> {
-    let words =
-        |text: &str| -> Vec<String> { text.split_whitespace().map(str::to_string).collect() };
-    let title = |item: &Requirement| words(item.title.as_deref().unwrap_or_default());
+pub(crate) fn kind(old: &Requirement, new: &Requirement) -> Option<Kind> {
     if !same_id(&old.id, &new.id) {
         Some(Kind::Revised)
-    } else if words(&old.statement) != words(&new.statement) || title(old) != title(new) {
+    } else if !same_text(old, new) {
         Some(Kind::Edited)
     } else if old.needs.iter().collect::<BTreeSet<_>>() != new.needs.iter().collect() {
         Some(Kind::Needs)
     } else {
         None
     }
+}
+
+/// Whether the title and the text are the same, apart from line breaks.
+pub(crate) fn same_text(old: &Requirement, new: &Requirement) -> bool {
+    let title = |item: &Requirement| item.title.clone().unwrap_or_default();
+    old.statement
+        .split_whitespace()
+        .eq(new.statement.split_whitespace())
+        && title(old)
+            .split_whitespace()
+            .eq(title(new).split_whitespace())
 }
 
 // [impl:review/fr-005#1]

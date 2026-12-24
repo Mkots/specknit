@@ -5,7 +5,7 @@
 //! case and its requirement. Whether the tests pass is shown and not judged.
 
 mod report;
-mod table;
+pub(crate) mod table;
 
 use std::path::Path;
 
@@ -120,7 +120,7 @@ fn key(id: &str) -> &str {
 // [impl:edges/fr-006#1]
 /// Changes when the revision, the title or the text of a requirement does, but
 /// not with its line breaks. The needs do not count: an accepted case adds one.
-fn fingerprint(item: &Requirement) -> String {
+pub(crate) fn fingerprint(item: &Requirement) -> String {
     let revision = item.id.split_once('#').map_or("", |(_, revision)| revision);
     let text = [item.title.as_deref().unwrap_or_default(), &item.statement];
     let words = text.map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "));

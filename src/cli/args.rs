@@ -87,6 +87,18 @@ pub enum Command {
     Edges(EdgesArgs),
     /// Show the outcomes in a feature's scenarios.md with their evidence
     Scenarios(ScenariosArgs),
+    /// Show where the requirements of a studied application come from, what is
+    /// approved, and what was looked at. For the skill /specknit-extract
+    Extract(ExtractArgs),
+    /// Freeze reviewed requirements, and show later what became of them
+    #[command(subcommand)]
+    Baseline(BaselineCommand),
+    /// Hand over a specification without its history, or check one. Writes
+    /// documents and nothing else
+    Export(ExportArgs),
+    /// Compare two running systems by the results of tests that ran against
+    /// both. Runs no tests
+    Parity(ParityArgs),
 }
 
 #[derive(Debug, Args)]
@@ -192,6 +204,91 @@ pub struct UntracedArgs {
     pub json: bool,
     #[command(flatten)]
     pub publish: PublishArgs,
+}
+
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct ExtractArgs {
+    #[command(subcommand)]
+    pub command: Option<ExtractCommand>,
+    #[command(flatten)]
+    pub view: JsonArgs,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ExtractCommand {
+    /// Create the ledger and the inventory in .specify/extraction/, unless they
+    /// exist
+    Setup(JsonArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum BaselineCommand {
+    /// Store the documents of all features under a name, once
+    Create(BaselineArgs),
+    /// Show which requirements were preserved, modified, added, removed on
+    /// purpose or lost since
+    Diff(BaselineArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct BaselineArgs {
+    /// Such as original
+    #[arg(value_name = "NAME")]
+    pub name: String,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
+pub struct ExportArgs {
+    #[command(subcommand)]
+    pub command: Option<ExportCommand>,
+    /// Export documents only: no code, tests, plans, tasks or history
+    #[arg(long, required = true)]
+    pub spec_only: bool,
+    /// Directory outside of the repository that does not exist or is empty.
+    /// Shows all documents and asks on the terminal. For people, not for agents
+    #[arg(long, value_name = "DIR", required_unless_present = "preview")]
+    pub out: Option<PathBuf>,
+    /// Show what would be exported and what stands in the way, and write nothing
+    #[arg(long)]
+    pub preview: bool,
+    /// Baseline in which nothing may be lost [default: the only one]
+    #[arg(long, value_name = "NAME")]
+    pub baseline: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ExportCommand {
+    /// Check exported documents by themselves. Does not evaluate an
+    /// implementation
+    Check(ExportCheckArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ExportCheckArgs {
+    /// Directory with the documents
+    #[arg(value_name = "DIR", default_value = ".")]
+    pub dir: PathBuf,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ParityArgs {
+    /// The baseline that describes the first system
+    #[arg(value_name = "BASELINE")]
+    pub baseline: String,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
 }
 
 /// At least one step.
