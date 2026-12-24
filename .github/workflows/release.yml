@@ -117,7 +117,7 @@ jobs:
             exit 1
           }
           # [impl:npm/fr-006#1]
-          publish @specknit/linux-x64 specknit-linux-x64
-          publish @specknit/darwin-x64 specknit-darwin-x64
-          publish @specknit/darwin-arm64 specknit-darwin-arm64
+          publish @mkots/specknit-linux-x64 mkots-specknit-linux-x64
+          publish @mkots/specknit-darwin-x64 mkots-specknit-darwin-x64
+          publish @mkots/specknit-darwin-arm64 mkots-specknit-darwin-arm64
           publish specknit specknit

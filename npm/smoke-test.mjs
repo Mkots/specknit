@@ -88,7 +88,7 @@ function environment(name) {
 }
 
 async function use(manager, env) {
-  const linux = tarball('@specknit/linux-x64');
+  const linux = tarball('@mkots/specknit-linux-x64');
   assert.deepEqual(downloads.splice(0).sort(), [linux, tarball('specknit')].sort(), 'downloaded other packages');
 
   const { stdout: found } = await run('sh', ['-c', 'command -v specknit'], { env });

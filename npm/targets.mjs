@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 export const targets = [
   {
     rust: 'x86_64-unknown-linux-gnu',
-    package: '@specknit/linux-x64',
+    package: '@mkots/specknit-linux-x64',
     label: 'Linux x86-64 (glibc)',
     os: 'linux',
     cpu: 'x64',
@@ -15,7 +15,7 @@ export const targets = [
   },
   {
     rust: 'x86_64-apple-darwin',
-    package: '@specknit/darwin-x64',
+    package: '@mkots/specknit-darwin-x64',
     label: 'macOS Intel',
     os: 'darwin',
     cpu: 'x64',
@@ -23,7 +23,7 @@ export const targets = [
   },
   {
     rust: 'aarch64-apple-darwin',
-    package: '@specknit/darwin-arm64',
+    package: '@mkots/specknit-darwin-arm64',
     label: 'macOS Apple Silicon',
     os: 'darwin',
     cpu: 'arm64',

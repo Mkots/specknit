@@ -9,9 +9,14 @@ npm() { npx --yes npm@12.2.3 "$@"; }
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cd "$dir"
-echo "Publishing as $(npm whoami)"
 
-for name in @specknit/linux-x64 @specknit/darwin-x64 @specknit/darwin-arm64 specknit; do
+user=$(npm whoami)
+if [ "$user" != mkots ]; then
+  echo "npm knows you as $user, but the packages are in the scope of mkots" >&2
+  exit 1
+fi
+
+for name in @mkots/specknit-linux-x64 @mkots/specknit-darwin-x64 @mkots/specknit-darwin-arm64 specknit; do
   if [ -z "$(npm view "$name" name 2> /dev/null || true)" ]; then
     cat > package.json << JSON
 {

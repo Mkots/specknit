@@ -58,7 +58,7 @@ fn installed(executable: &str) -> Sandbox {
 
     let platform = sandbox.run_program("node", &["-p", "process.platform + '-' + process.arch"]);
     let path = format!(
-        "node_modules/@specknit/{}/bin/specknit",
+        "node_modules/@mkots/specknit-{}/bin/specknit",
         platform.stdout().trim()
     );
     sandbox.write(&path, format!("#!/bin/sh\n{executable}\n"));
@@ -96,9 +96,9 @@ fn each_platform_has_a_package() {
     assert_eq!(
         launcher["optionalDependencies"],
         json!({
-            "@specknit/linux-x64": VERSION,
-            "@specknit/darwin-x64": VERSION,
-            "@specknit/darwin-arm64": VERSION,
+            "@mkots/specknit-linux-x64": VERSION,
+            "@mkots/specknit-darwin-x64": VERSION,
+            "@mkots/specknit-darwin-arm64": VERSION,
         })
     );
     for (name, target, os, cpu, libc) in [
@@ -124,13 +124,13 @@ fn each_platform_has_a_package() {
             Value::Null,
         ),
     ] {
-        let package = manifest(&format!("@specknit/{name}"));
+        let package = manifest(&format!("@mkots/specknit-{name}"));
         assert_eq!(package["version"], VERSION);
         assert_eq!(package["os"], json!([os]));
         assert_eq!(package["cpu"], json!([cpu]));
         assert_eq!(package["libc"], libc);
 
-        let tarball = format!("out/specknit-{name}-{VERSION}.tgz");
+        let tarball = format!("out/mkots-specknit-{name}-{VERSION}.tgz");
         let packed = sandbox.run_program("tar", &["-xzOf", &tarball, "package/bin/specknit"]);
         assert_eq!(packed.stdout(), target, "{packed}");
     }
@@ -153,9 +153,9 @@ fn the_packages_have_no_scripts_and_no_other_dependencies() {
     node(&sandbox, "build.mjs", &["dist", "out"]).assert_code(0);
     for name in [
         "specknit",
-        "@specknit/linux-x64",
-        "@specknit/darwin-x64",
-        "@specknit/darwin-arm64",
+        "@mkots/specknit-linux-x64",
+        "@mkots/specknit-darwin-x64",
+        "@mkots/specknit-darwin-arm64",
     ] {
         let text = sandbox.read(format!("out/packages/{name}/package.json"));
         let manifest: Value = serde_json::from_str(&text).expect("the manifest is JSON");
@@ -190,7 +190,7 @@ fn the_launcher_passes_everything_on() {
 #[test]
 fn a_missing_executable_is_explained() {
     let sandbox = installed("exit 0");
-    std::fs::remove_dir_all(sandbox.path().join("node_modules/@specknit"))
+    std::fs::remove_dir_all(sandbox.path().join("node_modules/@mkots"))
         .expect("the directory exists");
     let result = shell(&sandbox, "$specknit --version");
     result.assert_code(2);
