@@ -114,7 +114,7 @@ impl Reason {
     }
 
     /// Whether it matters for others. A test can change without the behaviour.
-    pub(super) fn has_effect(&self) -> bool {
+    pub(crate) fn has_effect(&self) -> bool {
         match self {
             Self::Test { .. } => false,
             Self::RemovedEvidence { id, .. } => !is_test(id),
@@ -122,7 +122,7 @@ impl Reason {
         }
     }
 
-    fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         match self {
             Self::Named => "named".to_string(),
             Self::Definition { change } => format!("definition: {}", change.label()),
@@ -135,7 +135,7 @@ impl Reason {
 }
 
 impl Basis {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Explicit => "explicit",
             Self::Possible => "possible",

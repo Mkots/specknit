@@ -21,6 +21,10 @@ pub struct Manifest {
     pub agent: String,
     /// SHA-256 by path relative to the project root.
     pub files: BTreeMap<String, String>,
+    /// SHA-256 of the block in `CLAUDE.md`, if `init` was asked to write it.
+    /// The rest of that file belongs to the user.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claude_md: Option<String>,
 }
 
 impl Manifest {

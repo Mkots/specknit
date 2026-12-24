@@ -36,6 +36,17 @@ pub fn impact(
     depth: Option<usize>,
 ) -> Result<ImpactReport> {
     let requirements = Requirements::load(project)?;
+    impact_on(project, cwd, &requirements, change, depth)
+}
+
+/// Like [`impact`], for a project whose requirements are loaded already.
+pub fn impact_on(
+    project: &Project,
+    cwd: &Path,
+    requirements: &Requirements,
+    change: &Change,
+    depth: Option<usize>,
+) -> Result<ImpactReport> {
     match change {
         Change::Requirements(names) => {
             let mut changed = Seeds::new();
@@ -44,14 +55,14 @@ pub fn impact(
                     changed.entry(index).or_default().insert(Reason::Named);
                 }
             }
-            let effect = Effect::new(&requirements, &requirements.graph, changed, depth);
+            let effect = Effect::new(requirements, &requirements.graph, changed, depth);
             Ok(effect.report(None, Vec::new()))
         }
         Change::Files(files) => {
             let files = files.iter();
             let files = files.map(|file| requirements.file(project, cwd, file));
             let files = files.collect::<Result<BTreeSet<_>>>()?;
-            let mut changed = linked_to(&requirements, |file| files.contains(file));
+            let mut changed = linked_to(requirements, |file| files.contains(file));
             for (index, item) in requirements.items.iter().enumerate() {
                 if files.contains(&item.file) {
                     let file = item.file.clone();
@@ -64,15 +75,15 @@ pub fn impact(
                     && !requirements.items.iter().any(|item| item.file == **file)
             };
             let untraced = files.iter().filter(is_untraced).cloned().collect();
-            let effect = Effect::new(&requirements, &requirements.graph, changed, depth);
+            let effect = Effect::new(requirements, &requirements.graph, changed, depth);
             Ok(effect.report(None, untraced))
         }
         Change::Since(base) => {
             let comparison = Comparison::new(project, base)?;
-            let compared = review::compare(project, comparison, &requirements)?;
+            let compared = review::compare(project, comparison, requirements)?;
             let Compared { review, graph } = &compared;
-            let effect = of_review(&requirements, review, graph, depth);
-            let untraced = review::unlinked_files(review, &requirements);
+            let effect = of_review(requirements, review, graph, depth);
+            let untraced = review::unlinked_files(review, requirements);
             Ok(effect.report(Some(review), untraced))
         }
     }
