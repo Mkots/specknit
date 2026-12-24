@@ -10,7 +10,7 @@ argument-hint: "technology choices and constraints"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup`, `context`, `edges` and `scenarios` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -55,6 +55,8 @@ For a feature with a user interface on the web, also offer a list of scenarios. 
 - Go through each kind in the template: success, empty, loading, validation, authorization, keyboard, mobile. Propose the outcomes that the spec implies, and let the user decide what applies. Keep a kind that does not apply with `no`, and leave `?` where the user has not decided.
 - Name the requirement, the contract if there is one, and a test ID for each outcome. An outcome that needs a test of its own gets an explicit need in the spec, such as `test:<group>/fr-002-declined` in the `Needs:` line. Ask before you change the spec.
 - Leave **Reviewed** at `no`. Only a person sets it.
+
+If `artifacts` has `edges.md` or `scenarios.md`, run `specknit edges --json`. The design has to produce the expected result of each case that is `missing`: say in `plan.md` how, and name the case. Tell the user about cases that are `unresolved` or need another look, recommend `/specknit-clarify` or `/specknit-edges`, and do not decide them in the design.
 
 Then check the constitution gates again.
 

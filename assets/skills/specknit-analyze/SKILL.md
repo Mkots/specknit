@@ -10,7 +10,7 @@ argument-hint: "areas to focus on (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup`, `context`, `edges` and `scenarios` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -44,6 +44,8 @@ Exit code `1` means that there are findings, and `2` that the command could not 
 - Every **lint** finding is a problem in the documents, because flashtrace skips such an entry silently. Rate it HIGH, or CRITICAL if a whole requirement is invisible.
 - Interpret the **trace** according to progress. While tasks are open, a missing `impl` or `test` item is expected if an open task covers it: count these, but do not list each one as a finding. It is a HIGH finding if no task covers it, or if all its tasks are done.
 - Always report duplicates, cycles, unwanted items, outdated revisions and forwardings to items that do not exist.
+
+If `artifacts` has `edges.md` or `scenarios.md`, also run `specknit edges --json`. A case that is `missing` and names no open task is a HIGH finding. One that is `unresolved` or needs another look is MEDIUM, or HIGH if tasks depend on the answer.
 
 ### 3. Compare the documents
 

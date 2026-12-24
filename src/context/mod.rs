@@ -9,7 +9,7 @@
 pub mod brief;
 mod report;
 mod sections;
-mod tasks;
+pub(crate) mod tasks;
 
 use std::collections::BTreeSet;
 

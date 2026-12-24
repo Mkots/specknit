@@ -25,7 +25,7 @@ use crate::project::Project;
 use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
-    approval, check, context, feature, impact, init, lint, matrix, query, review, scenarios,
+    approval, check, context, edges, feature, impact, init, lint, matrix, query, review, scenarios,
     test_plan, trace, untraced, verify,
 };
 
@@ -214,6 +214,21 @@ pub fn run_with(
                 matrix::matrix(&project, cwd, feature, runners, &inputs, policy)
             });
             publish(&destinations, printed(result, args.json))
+        }
+        Command::Edges(args) => {
+            let project = Project::require(cwd)?;
+            if let Some(SetupCommand::Setup(args)) = args.command {
+                let report = feature::edges_setup(&project, args.feature.as_deref())?;
+                return emit(&report, args.json);
+            }
+            let config = Config::load(&project, profile, runners)?;
+            let inputs = configured_inputs(&project, &config);
+            let selection = match args.requirement {
+                Some(requirement) => edges::Selection::Requirement(requirement),
+                None => edges::Selection::Feature(args.view.feature),
+            };
+            let report = edges::edges(&project, &selection, runners, &inputs)?;
+            emit(&report, args.view.json)
         }
         Command::Untraced(args) => {
             let project = Project::find_or_at(cwd);

@@ -7,7 +7,7 @@
 
 mod claude_md;
 pub mod init;
-mod manifest;
+pub(crate) mod manifest;
 mod preview;
 pub mod skills;
 pub mod templates;

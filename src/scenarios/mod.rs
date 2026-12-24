@@ -6,13 +6,13 @@
 //! what a reviewer states, and both are shown apart.
 
 mod report;
-mod table;
+pub(crate) mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::error::{Error, Result};
-use crate::feature;
+use crate::feature::{self, FeatureReport};
 use crate::files;
 use crate::project::Project;
 use crate::runners::Registry;
@@ -33,17 +33,33 @@ pub fn scenarios(
     inputs: &[Input],
 ) -> Result<ScenariosReport> {
     let status = feature::status(project, feature)?;
+    let requirements = Requirements::load(project)?;
+    let report = of_feature(project, &status, &requirements, runners, inputs)?;
+    report.ok_or_else(|| {
+        Error::usage(format!(
+            "{}/scenarios.md does not exist; create it with `specknit scenarios setup`",
+            status.feature_directory
+        ))
+    })
+}
+
+/// The same for requirements that are loaded already, or `None` if the feature
+/// has no `scenarios.md`.
+pub(crate) fn of_feature(
+    project: &Project,
+    status: &FeatureReport,
+    requirements: &Requirements,
+    runners: &Registry,
+    inputs: &[Input],
+) -> Result<Option<ScenariosReport>> {
     let dir = project.root().join(&status.feature_directory);
     let file = format!("{}/scenarios.md", status.feature_directory);
-    let text = files::read_text_optional(&project.root().join(&file))?;
-    let text = text.ok_or_else(|| {
-        Error::usage(format!(
-            "{file} does not exist; create it with `specknit scenarios setup`"
-        ))
-    })?;
+    let Some(text) = files::read_text_optional(&project.root().join(&file))? else {
+        return Ok(None);
+    };
     let rows = table::parse(&text).map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
     let context = Context {
-        requirements: Requirements::load(project)?,
+        requirements,
         inspection: inspect(project, runners, inputs)?,
         group: &status.group,
         dir: &dir,
@@ -60,17 +76,17 @@ pub fn scenarios(
     let items = context.requirements.items.iter();
     let without = items.filter(|item| item.key.starts_with(&prefix) && !named(item));
     let without = without.map(NamedRequirement::of).collect();
-    Ok(ScenariosReport::new(
+    Ok(Some(ScenariosReport::new(
         status.clone(),
         file,
         scenarios,
         without,
         context.inspection.reports,
-    ))
+    )))
 }
 
 struct Context<'a> {
-    requirements: Requirements,
+    requirements: &'a Requirements,
     inspection: Inspection,
     group: &'a str,
     dir: &'a Path,
@@ -90,7 +106,7 @@ impl Context<'_> {
     // [impl:scenarios/fr-003#1]
     fn scenario(&self, row: &Row) -> Scenario {
         let mut notes = Notes::default();
-        let requirement = self.requirement(&row.requirement);
+        let requirement = requirement(self.requirements, self.group, &row.requirement);
         if requirement.is_none() {
             notes.unclear.push(match row.requirement.as_str() {
                 "" => "it names no requirement".to_string(),
@@ -148,16 +164,6 @@ impl Context<'_> {
             projects,
             notes: if decided { notes.unclear } else { Vec::new() },
         }
-    }
-
-    /// Look up `FR-001` or an ID.
-    fn requirement(&self, name: &str) -> Option<&Requirement> {
-        if name.contains(':') {
-            return self.requirements.find(name);
-        }
-        let name = name.to_ascii_lowercase();
-        self.requirements
-            .find(&format!("req:{}/{name}", self.group))
     }
 
     // [impl:scenarios/fr-004#2]
@@ -255,6 +261,18 @@ impl Context<'_> {
             }
         }
     }
+}
+
+/// Look up `FR-001` of the feature with this group, or an ID.
+pub(crate) fn requirement<'a>(
+    requirements: &'a Requirements,
+    group: &str,
+    name: &str,
+) -> Option<&'a Requirement> {
+    if name.contains(':') {
+        return requirements.find(name);
+    }
+    requirements.find(&format!("req:{group}/{}", name.to_ascii_lowercase()))
 }
 
 /// What the results of a test say, as far as they count for a scenario.
