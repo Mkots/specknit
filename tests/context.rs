@@ -81,7 +81,7 @@ fn a_named_feature_is_used_without_becoming_active() {
     let result = project.run(&["feature", "status", "--feature", "nope"]);
     let message = result.assert_code(2).stderr();
     assert!(
-        message.contains("known: 001-greeting, 002-other"),
+        message.contains("known: 001-greeting, 002-escaping, 002-other"),
         "{result}"
     );
 }

@@ -152,7 +152,7 @@ fn unverified(project: &Sandbox, code: i32) -> Vec<String> {
         let result = project.run_in(dir, &["--profile", "ci", "verify", "--json"]);
         let report = result.assert_code(code).json();
         let tags = report["tags"].as_array().unwrap();
-        assert_eq!(tags.len(), 4, "{result}");
+        assert_eq!(tags.len(), 5, "{result}");
         let tags = tags.iter().filter(|tag| tag["verified"] == false);
         let mut ids: Vec<_> = tags
             .map(|tag| tag["id"].as_str().unwrap().to_string())

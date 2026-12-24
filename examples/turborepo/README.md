@@ -5,12 +5,47 @@ packages have none of them.
 
 | Directory | Holds |
 |---|---|
-| `specs/001-greeting/` | The requirements |
-| `apps/web/` | An app. Implements FR-001, with Vitest tests |
-| `packages/greeting/` | A shared package. Implements FR-002, with Vitest tests of the same names |
+| `specs/001-greeting/` | The requirements of the greeting |
+| `specs/002-escaping/` | A second feature, which relies on the first |
+| `apps/web/` | An app. Implements the greeting's FR-001 and the escaping, with Vitest tests |
+| `packages/greeting/` | A shared package. Implements the greeting's FR-002, with Vitest tests of the same names |
 | `e2e/` | A Playwright test that runs in two browser configurations |
 
-## Try it
+## Features and requirements
+
+The specs, the code and the tests are linked by the IDs. The tags are comments.
+
+| Requirement | Says | Code | Tests |
+|---|---|---|---|
+| [`req:greeting/fr-001#1`](specs/001-greeting/spec.md) | Greet by name | `impl:` in [`apps/web/src/index.ts`](apps/web/src/index.ts) | [`packages/greeting`](packages/greeting/src/index.test.ts), [`apps/web`](apps/web/src/index.test.ts) |
+| [`req:greeting/fr-002#1`](specs/001-greeting/spec.md) | Greet the world without a name | `impl:` in [`packages/greeting/src/index.ts`](packages/greeting/src/index.ts) | [`packages/greeting`](packages/greeting/src/index.test.ts), [`e2e`](e2e/tests/greeting.spec.ts) |
+| [`req:escaping/fr-001#1`](specs/002-escaping/spec.md) | Show markup in a name as text | `impl:` in [`apps/web/src/index.ts`](apps/web/src/index.ts) | [`apps/web`](apps/web/src/index.test.ts) |
+
+The dependency between the features is this line in [`specs/002-escaping/spec.md`](specs/002-escaping/spec.md):
+
+```text
+Needs: impl, test, req:greeting/fr-001#*
+```
+
+## Explore the links
+
+These need `specknit` only:
+
+```sh
+specknit trace                                  # is every requirement covered?
+specknit query greeting/fr-001 --downstream     # the requirement, its code and tests, and what relies on it
+specknit query --file apps/web/src/index.ts     # the requirements behind a file
+specknit impact --requirement greeting/fr-001   # what a change can affect, and the tests to review
+specknit matrix                                 # all requirements in one table
+```
+
+`trace` ends with `ok`. `impact` names `req:escaping/fr-001` as affected, and its test as one to review.
+
+To see stale code being caught, change `req:greeting/fr-001#1` to `#2` in
+[`specs/001-greeting/spec.md`](specs/001-greeting/spec.md) and run `specknit trace` again. It exits `1`: the code and
+tests are still tagged `#1`. `git restore specs` undoes it.
+
+## Run the tests
 
 You need Node.js 22.18 or newer, pnpm and `specknit`.
 

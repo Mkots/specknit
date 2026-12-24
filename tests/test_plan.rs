@@ -258,6 +258,7 @@ mod the_results {
         assert_eq!(
             states(&plan),
             [
+                ("test:escaping/fr-001#1", "no-result"),
                 ("test:greeting/fr-001#1", "passed"),
                 ("test:greeting/fr-001-page#1", "no-result"),
                 ("test:greeting/fr-002#1", "passed"),
@@ -279,6 +280,7 @@ mod the_results {
         assert_eq!(
             states(&plan),
             [
+                ("test:escaping/fr-001#1", "passed"),
                 ("test:greeting/fr-001#1", "outdated"),
                 ("test:greeting/fr-001-page#1", "failed"),
                 ("test:greeting/fr-002#1", "outdated"),
@@ -314,7 +316,7 @@ mod the_results {
         let plan = plan(&project);
         assert_eq!(
             plan["summary"],
-            json!({"selected": {"passed": 1}, "outside": {"passed": 3}})
+            json!({"selected": {"passed": 1}, "outside": {"passed": 4}})
         );
     }
 }
@@ -337,7 +339,7 @@ fn the_text_never_claims_more_than_a_part() {
         "  @example/greeting  packages/greeting\n    • changed: packages/greeting/src/index.ts\n",
         "Packages that might be affected\n  @example/web  apps/web\n    • depends on @example/greeting\n",
         "    writes e2e/reports/playwright.json\n",
-        "Selected tests\n  4 passed\n",
+        "Selected tests\n  5 passed\n",
         "This is a partial view. Run the full suite and `specknit verify` before the merge.\n",
     ] {
         assert!(text.contains(part), "{part} missing\n{result}");

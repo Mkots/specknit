@@ -74,15 +74,19 @@ pub fn vitest(project: &Sandbox, package: &str, by_name: &str, started: Timestam
             "status": status, "failureMessages": [],
         })
     };
+    let mut tests = vec![
+        test("greets by name", by_name),
+        test("greets without a name", "passed"),
+    ];
+    if package == "apps/web" {
+        tests.push(test("shows markup in a name as text", "passed"));
+    }
     let report = json!({
         "startTime": started.as_millisecond(),
         "testResults": [{
             "name": project.path().join(package).join("src/index.test.ts"),
             "status": by_name,
-            "assertionResults": [
-                test("greets by name", by_name),
-                test("greets without a name", "passed"),
-            ],
+            "assertionResults": tests,
         }],
     });
     let file = Path::new(package).join("reports/vitest.json");
