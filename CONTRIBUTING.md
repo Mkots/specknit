@@ -76,8 +76,8 @@ directory is the entry point, and its submodules are private unless another modu
 | `matrix/` | the gaps of each requirement, and how they are shown (`report`) |
 | `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`) |
 | `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
-| `scenarios/` | the table in `scenarios.md` (`table`), its evidence, and how it is shown (`report`) |
-| `verify/` | test reports (`source`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), what each test executed (`execution/`) |
+| `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
+| `verify/` | test reports (`source`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
 | `runners/` | the adapters of test runners, see below |
 | `codeowners/` | lookup of owners, with one module for each dialect |
 | `output.rs` | text and JSON on stdout |
@@ -102,6 +102,8 @@ the reports are shared and need no change. A new runner takes:
    - `TestSources::select` goes from the file and line of a tag to the suite and names of its tests. If a name is only
      known during a run, it returns `Unresolved::Here` with the reason. It never guesses. For a file of another language
      or workspace it returns `Unresolved::Elsewhere`.
+   - `TestSources::declaration` returns the source of the same tests for the reviews of scenarios. Without it, they are
+     unverifiable.
    - `Runner::read` turns a report into a `TestRun`: when the run started, and one case for each execution of a test. It
      refuses a report without a start, and one with a status it does not know. It never decides whether a requirement is
      verified.

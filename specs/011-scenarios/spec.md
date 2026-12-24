@@ -84,13 +84,13 @@ Needs: impl, test
 
 #### FR-004: Evidence
 
-`req:scenarios/fr-004#2`
+`req:scenarios/fr-004#3`
 
 A scenario that applies has passed only if every test it names exists for the current revision and passed in a current
 run, by the rules of `verify` and with the results that count for the scenario. Otherwise it is open. It is unclear if
-its requirement or contract does not exist, if the requirement does not need the test, or if an unreviewed test also
-stands for another scenario with the same projects. The view MUST give the reasons, and name the projects in which a
-test did not pass.
+its requirement or contract does not exist, if the requirement does not need the test, or if a test also stands for
+another scenario with the same projects and no review counts. The column Reviewed counts, unless the project asks for
+current reviews. The view MUST give the reasons, and name the projects in which a test did not pass.
 
 Needs: impl, test
 
@@ -137,4 +137,4 @@ Needs: test
 ## Assumptions
 
 - The author decides which kinds apply. specknit does not guess them.
-- specknit does not find out whether a review is older than the last change.
+- The column Reviewed does not say whether a review is older than the last change. That is what `024-scenario-review` adds.

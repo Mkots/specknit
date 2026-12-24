@@ -31,6 +31,9 @@ pub struct Config {
     pub lint: Lint,
     pub reports: Reports,
     pub verify: Verify,
+    /// Left out unless something is set. The same in both profiles.
+    #[serde(skip_serializing_if = "Scenarios::is_default")]
+    pub scenarios: Scenarios,
     pub untraced: Untraced,
     /// Left out unless enabled. The same in both profiles.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -80,6 +83,18 @@ pub struct Verify {
     /// Left out unless configured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Evidence>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Scenarios {
+    /// Whether only a review of the present state counts.
+    pub require_current_review: bool,
+}
+
+impl Scenarios {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

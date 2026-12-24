@@ -187,9 +187,30 @@ fn depth(text: &str) -> Result<usize, String> {
 #[command(args_conflicts_with_subcommands = true)]
 pub struct ScenariosArgs {
     #[command(subcommand)]
-    pub command: Option<SetupCommand>,
+    pub command: Option<ScenariosCommand>,
     #[command(flatten)]
     pub view: FeatureArgs,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ScenariosCommand {
+    /// Check prerequisites and create the file from its template
+    Setup(FeatureArgs),
+    /// Record that you read the tests of a scenario and that they check its
+    /// outcome. Shows them and asks on the terminal. For people, not for agents
+    Approve(ReviewArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ReviewArgs {
+    #[command(flatten)]
+    pub feature: FeatureArgs,
+    /// ID or exact name of the scenario
+    #[arg(long, value_name = "NAME")]
+    pub scenario: String,
+    /// Only show what the review would be about, and record nothing
+    #[arg(long)]
+    pub preview: bool,
 }
 
 #[derive(Debug, Args)]

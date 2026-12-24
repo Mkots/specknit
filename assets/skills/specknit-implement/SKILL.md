@@ -101,7 +101,7 @@ Run both, and the full test suite of the project. `specknit impact --base <branc
 | unwanted | typo in the tag, requirement removed, or need not declared | correct or remove the tag |
 | duplicate | same ID tagged twice | keep the main one |
 
-Never make a check pass by deleting a requirement, weakening its `Needs:` line, or tagging code that does not do the work. If the project requires approvals and `specknit check` misses one, leave the document as it is and name it in the report: only a person may run `specknit approve`, and neither the signatures nor `approvals` in `specknit.toml` are yours to change. If the remaining defects belong to another feature, leave them, and name them in the report. If something stays open, say that the feature is **not finished**.
+Never make a check pass by deleting a requirement, weakening its `Needs:` line, or tagging code that does not do the work. If the project requires approvals and `specknit check` misses one, leave the document as it is and name it in the report: only a person may run `specknit approve`, and neither the signatures nor `approvals` in `specknit.toml` are yours to change. The same is true for the reviews of scenarios: a change of a reviewed test makes its review stale, only a person may renew it with `specknit scenarios approve`, and `reviews.json` and `scenarios.require_current_review` are not yours to change. Name the stale reviews in the report. If the remaining defects belong to another feature, leave them, and name them in the report. If something stays open, say that the feature is **not finished**.
 
 ## Report
 

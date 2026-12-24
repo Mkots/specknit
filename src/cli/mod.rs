@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use clap::Parser;
 
 pub use args::Cli;
-use args::{Command, FeatureCommand, SetupCommand};
+use args::{Command, FeatureCommand, ScenariosCommand, SetupCommand};
 use overrides::configured_inputs;
 
 use crate::codeowners::Codeowners;
@@ -207,14 +207,29 @@ pub fn run_with(
         }
         Command::Scenarios(args) => {
             let project = Project::require(cwd)?;
-            if let Some(SetupCommand::Setup(args)) = args.command {
+            if let Some(ScenariosCommand::Setup(args)) = args.command {
                 let report = feature::scenarios_setup(&project, args.feature.as_deref())?;
                 return emit(&report, args.json);
             }
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config);
+            let settings = scenarios::Settings {
+                require_current_review: config.scenarios.require_current_review,
+                policy: config.approvals.as_ref(),
+            };
+            if let Some(ScenariosCommand::Approve(args)) = args.command {
+                let (feature, json) = (args.feature.feature.as_deref(), args.feature.json);
+                let name = &args.scenario;
+                let preview =
+                    scenarios::preview(&project, feature, name, runners, &inputs, settings)?;
+                if args.preview {
+                    return emit(&preview, json);
+                }
+                scenarios::confirm(&preview)?;
+                return emit(&scenarios::record(&project, &preview)?, json);
+            }
             let feature = args.view.feature.as_deref();
-            let report = scenarios::scenarios(&project, feature, runners, &inputs)?;
+            let report = scenarios::scenarios(&project, feature, runners, &inputs, settings)?;
             emit(&report, args.view.json)
         }
         Command::Verify(args) => {

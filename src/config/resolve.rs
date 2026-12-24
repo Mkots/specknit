@@ -3,8 +3,8 @@
 
 use super::file::ConfigFile;
 use super::{
-    Codeowners, Config, Evidence, GithubActions, Lint, Profile, Reports, TestReport, Untraced,
-    Verify,
+    Codeowners, Config, Evidence, GithubActions, Lint, Profile, Reports, Scenarios, TestReport,
+    Untraced, Verify,
 };
 use crate::lint::Severity;
 
@@ -64,6 +64,9 @@ impl Config {
             verify: Verify {
                 reports: reports.collect(),
                 evidence: is_set.then_some(evidence),
+            },
+            scenarios: Scenarios {
+                require_current_review: file.scenarios.require_current_review,
             },
             // [impl:untraced/fr-005#1]
             untraced: Untraced {

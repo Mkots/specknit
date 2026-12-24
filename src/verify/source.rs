@@ -17,6 +17,19 @@ pub struct Input {
     pub root: PathBuf,
 }
 
+impl Input {
+    pub fn runner(&self, runners: &Registry) -> Result<&'static dyn Runner> {
+        match &self.runner {
+            Some(name) => runners::find(runners, name)
+                .ok_or_else(|| Error::usage(runners::unknown(runners, name))),
+            None => runners
+                .first()
+                .copied()
+                .ok_or_else(|| Error::usage("there is no test runner to read results with")),
+        }
+    }
+}
+
 /// A report and the declarations of the tests it is about.
 pub struct Source {
     pub runner: &'static dyn Runner,
@@ -28,14 +41,7 @@ pub struct Source {
 
 impl Source {
     pub fn load(project: &Project, runners: &Registry, input: &Input) -> Result<Self> {
-        let runner = match &input.runner {
-            Some(name) => runners::find(runners, name)
-                .ok_or_else(|| Error::usage(runners::unknown(runners, name)))?,
-            None => runners
-                .first()
-                .copied()
-                .ok_or_else(|| Error::usage("there is no test runner to read results with"))?,
-        };
+        let runner = input.runner(runners)?;
         let tests = runner.sources(project.root(), &input.root)?;
         let results = input.results.clone().or_else(|| tests.default_report());
         let results = results.ok_or_else(|| {

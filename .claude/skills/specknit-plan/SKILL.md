@@ -54,7 +54,7 @@ For a feature with a user interface on the web, also offer a list of scenarios. 
 
 - Go through each kind in the template: success, empty, loading, validation, authorization, keyboard, mobile. Propose the outcomes that the spec implies, and let the user decide what applies. Keep a kind that does not apply with `no`, and leave `?` where the user has not decided.
 - Name the requirement, the contract if there is one, and a test ID for each outcome. An outcome that needs a test of its own gets an explicit need in the spec, such as `test:<group>/fr-002-declined` in the `Needs:` line. Ask before you change the spec.
-- Leave **Reviewed** at `no`. Only a person sets it.
+- Leave **Reviewed** at `no`. Only a person sets it, and only a person may run `specknit scenarios approve`. Never write `reviews.json`.
 
 Then check the constitution gates again.
 

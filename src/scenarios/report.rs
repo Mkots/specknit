@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use super::review::{Review, ReviewState};
 use crate::error::Outcome;
 use crate::feature::FeatureReport;
 use crate::output::Report;
@@ -25,19 +26,40 @@ pub struct ScenariosReport {
     pub summary: BTreeMap<Evidence, usize>,
     /// Scenarios that apply and that a reviewer confirmed.
     pub reviewed: usize,
+    /// Set if the feature has records of reviews or the project asks for them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reviews: Option<Reviews>,
+}
+
+/// The records of reviews, apart from the column Reviewed.
+#[derive(Debug, Serialize)]
+pub struct Reviews {
+    pub file: String,
+    /// Whether only a current review counts.
+    pub required: bool,
+    pub summary: BTreeMap<ReviewState, usize>,
+    /// Names in reviews that fit no scenario.
+    pub without_scenario: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct Scenario {
+    /// If the table has IDs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub name: String,
     pub kind: String,
     /// In `scenarios.md`.
     pub line: usize,
     /// What the tests show.
     pub evidence: Evidence,
-    /// What a person stated: the tests check this outcome.
+    /// What the column Reviewed says: the tests check this outcome. Nobody
+    /// knows which tests that were.
     pub reviewed: bool,
     pub review_note: String,
+    /// The recorded review, compared with the present state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review: Option<Review>,
     pub requirement: Option<NamedRequirement>,
     pub contract: Option<String>,
     pub implementation: Vec<Implementation>,
@@ -127,6 +149,43 @@ impl Evidence {
     }
 }
 
+impl Reviews {
+    pub(super) fn new(
+        file: String,
+        required: bool,
+        scenarios: &[Scenario],
+        without_scenario: Vec<String>,
+    ) -> Self {
+        let mut summary = BTreeMap::new();
+        for review in scenarios.iter().filter_map(|s| s.review.as_ref()) {
+            *summary.entry(review.state).or_default() += 1;
+        }
+        Self {
+            file,
+            required,
+            summary,
+            without_scenario,
+        }
+    }
+
+    fn text(&self, feature: &str, lines: &mut Vec<String>) {
+        if !self.without_scenario.is_empty() {
+            lines.extend([String::new(), "Reviews without a scenario".to_string()]);
+            let names = self.without_scenario.iter();
+            lines.extend(names.map(|name| format!("  {name}")));
+        }
+        let is_done = self.summary.keys().all(|s| *s == ReviewState::Current);
+        if !is_done || !self.without_scenario.is_empty() {
+            lines.extend([
+                String::new(),
+                format!(
+                    "Only a person records or renews a review: specknit scenarios approve --feature {feature} --scenario NAME"
+                ),
+            ]);
+        }
+    }
+}
+
 impl ScenariosReport {
     pub(super) fn new(
         status: FeatureReport,
@@ -134,6 +193,7 @@ impl ScenariosReport {
         scenarios: Vec<Scenario>,
         without_scenario: Vec<NamedRequirement>,
         reports: Vec<InspectedReport>,
+        reviews: Option<Reviews>,
     ) -> Self {
         let mut summary = BTreeMap::new();
         for scenario in &scenarios {
@@ -153,6 +213,7 @@ impl ScenariosReport {
             without_scenario,
             reports,
             summary,
+            reviews,
         }
     }
 }
@@ -172,12 +233,13 @@ impl Scenario {
         let evidence = self.evidence.as_str();
         if matches!(self.evidence, Evidence::NotApplicable | Evidence::Undecided) {
             lines.push(format!("{mark} {}{kind}: {evidence}", self.name));
+            self.review_lines(lines);
             return;
         }
-        let review = if self.reviewed {
-            "reviewed"
-        } else {
-            "not reviewed"
+        let review = match (&self.review, self.reviewed) {
+            (Some(review), _) => format!("review {}", review.state.as_str()),
+            (None, true) => "reviewed".to_string(),
+            (None, false) => "not reviewed".to_string(),
         };
         lines.push(format!("{mark} {}{kind}: {evidence}, {review}", self.name));
         if let Some(requirement) = &self.requirement {
@@ -208,6 +270,19 @@ impl Scenario {
             lines.push(format!("    project      {}  {state}", project.name));
         }
         lines.extend(self.notes.iter().map(|note| format!("    • {note}")));
+        self.review_lines(lines);
+    }
+
+    fn review_lines(&self, lines: &mut Vec<String>) {
+        let Some(review) = &self.review else {
+            return;
+        };
+        let found = review.lines().into_iter();
+        lines.extend(found.map(|line| format!("    • review: {line}")));
+        if self.reviewed {
+            let note = &self.review_note;
+            lines.push(format!("    note         Reviewed: {note}"));
+        }
     }
 }
 
@@ -224,6 +299,9 @@ impl Report for ScenariosReport {
                 let title = requirement.title.as_deref().unwrap_or_default();
                 lines.push(format!("  {}  {title}", requirement.id));
             }
+        }
+        if let Some(reviews) = &self.reviews {
+            reviews.text(&self.group, &mut lines);
         }
         let unusable = self
             .reports
@@ -246,6 +324,11 @@ impl Report for ScenariosReport {
             format!("  unclear       {}", count(Evidence::Unclear)),
             format!("  undecided     {}", count(Evidence::Undecided)),
             format!("  reviewed      {}", self.reviewed),
+        ]);
+        for (state, number) in self.reviews.iter().flat_map(|reviews| &reviews.summary) {
+            lines.push(format!("  review {:<13} {number}", state.as_str()));
+        }
+        lines.extend([
             String::new(),
             if self.ok { "ok" } else { "not ok" }.to_string(),
         ]);

@@ -69,6 +69,18 @@ pub trait TestSources {
     /// The tests behind a tag, by the place of the tag.
     fn select(&self, file: &Path, line: usize) -> std::result::Result<Vec<Selection>, Unresolved>;
 
+    /// The source of what [`select`](Self::select) finds at a tag, for comparing
+    /// it with an earlier one. An error says why it is not certain which source
+    /// that is.
+    fn declaration(
+        &self,
+        _file: &Path,
+        _line: usize,
+    ) -> std::result::Result<Declaration, Unresolved> {
+        let reason = "the adapter of the runner does not tell the source of a test";
+        Err(Unresolved::Here(reason.to_string()))
+    }
+
     /// Files that influence a run, whether or not the trace sees them. They
     /// have to exist.
     fn inputs(&self) -> &[PathBuf];
@@ -88,6 +100,18 @@ pub trait TestSources {
     fn default_report(&self) -> Option<PathBuf> {
         None
     }
+}
+
+/// A test, or a module or suite of tests, as it is in a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declaration {
+    /// Modules or suites in the file, and its own name.
+    pub path: Vec<String>,
+    pub first_line: usize,
+    /// As written.
+    pub text: String,
+    /// What the text means to a compiler: without comments and white space.
+    pub tokens: Vec<String>,
 }
 
 /// Why no tests were selected.
