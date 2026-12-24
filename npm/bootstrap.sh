@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Prepare npm for the first release: reserve the names with an empty version
+# 0.0.0, and let the workflow release.yml publish them without a token.
+# Run it once, after `npm login`. It can be repeated if it stops halfway.
+set -euo pipefail
+
+npm() { npx --yes npm@12.2.3 "$@"; }
+
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+cd "$dir"
+echo "Publishing as $(npm whoami)"
+
+for name in @specknit/linux-x64 @specknit/darwin-x64 @specknit/darwin-arm64 specknit; do
+  if [ -z "$(npm view "$name" name 2> /dev/null || true)" ]; then
+    cat > package.json << JSON
+{
+  "name": "$name",
+  "version": "0.0.0",
+  "description": "Reserved for the first release of specknit",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/Mkots/specknit.git" }
+}
+JSON
+    npm publish --access public
+  fi
+  npm trust github "$name" --file release.yml --repository Mkots/specknit --environment npm --allow-publish --yes
+done
