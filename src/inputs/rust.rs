@@ -10,7 +10,7 @@ use std::rc::Rc;
 use proc_macro2::{TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::spanned::Spanned;
-use syn::{ImplItem, Item, ItemMod, UseTree};
+use syn::{ImplItem, Item, ItemMod, TraitItem, UseTree};
 
 use super::files::{below, fingerprint, name_of, parent};
 use super::{Content, Doubt, Files, Input, Node, Step};
@@ -51,6 +51,8 @@ struct Part {
     paths: BTreeSet<Path>,
     includes: Vec<(Include, usize)>,
     is_use: bool,
+    /// It declares something that is no trait, function or macro.
+    is_type_or_value: bool,
 }
 
 #[derive(Debug)]
@@ -131,6 +133,15 @@ impl Part {
             paths: BTreeSet::new(),
             includes: Vec::new(),
             is_use: false,
+            is_type_or_value: matches!(
+                item,
+                Item::Const(_)
+                    | Item::Enum(_)
+                    | Item::Static(_)
+                    | Item::Struct(_)
+                    | Item::Type(_)
+                    | Item::Union(_)
+            ),
         };
         if let Item::Use(item) = item {
             part.is_use = true;
@@ -253,7 +264,15 @@ fn names(item: &Item) -> BTreeSet<String> {
         },
         Item::Static(item) => &item.ident,
         Item::Struct(item) => &item.ident,
-        Item::Trait(item) => &item.ident,
+        // a method that the trait has itself is used without the name of the trait
+        Item::Trait(item) => {
+            let methods = item.items.iter().filter_map(|item| match item {
+                TraitItem::Fn(function) => Some(&function.sig.ident),
+                _ => None,
+            });
+            let names = methods.chain([&item.ident]);
+            return names.map(ToString::to_string).collect();
+        }
         Item::TraitAlias(item) => &item.ident,
         Item::Type(item) => &item.ident,
         Item::Union(item) => &item.ident,
@@ -405,7 +424,11 @@ impl Files {
                             name => name,
                         };
                         // a trait can be used without its name
-                        name == "*" || name == "_" || part.mentions.contains(name)
+                        name == "*"
+                            || name == "_"
+                            || part.mentions.contains(name)
+                            || (name.starts_with(char::is_uppercase)
+                                && self.may_be_trait(file, start, scope, path))
                     });
                     for path in paths {
                         self.follow_path(file, start, scope, path, step);
@@ -419,6 +442,19 @@ impl Files {
             }
         }
         self.follow_paths(file, start, part, step);
+    }
+
+    /// Whether an import that is not named can matter, through a method of it.
+    fn may_be_trait(&self, file: &str, start: &str, scope: &[String], path: &[String]) -> bool {
+        let Place::Module(found, inside, rest) = self.place(file, start, scope, path) else {
+            return true;
+        };
+        let content = self.content(&found);
+        let (Content::Rust(source), Some(name)) = (&*content, rest.first()) else {
+            return true;
+        };
+        let mut parts = source.items.iter().filter(|part| part.inside == inside);
+        !parts.any(|part| part.is_type_or_value && part.names.contains(name))
     }
 
     fn follow_paths(&self, file: &str, start: &str, part: &Part, step: &mut Step) {

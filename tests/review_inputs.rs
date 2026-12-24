@@ -614,6 +614,34 @@ mod rust {
     }
 
     #[test]
+    fn has_traits_that_only_their_methods_name() {
+        let project = wallet();
+        project.write(
+            "help/src/check.rs",
+            "pub trait Holds {\n    fn holds(&self) { assert!(true); }\n}\nimpl Holds for u8 {}\npub fn declined() {}\n",
+        );
+        project.write("help/src/unused.rs", "pub struct Unused;\n");
+        project.write("help/src/lib.rs", "pub mod check;\npub mod unused;\n");
+        project.write(
+            TEST,
+            "use help::check::Holds;\nuse help::unused::Unused;\n\
+             trait Fits {\n    fn fits(&self) { assert!(true); }\n}\nimpl Fits for u8 {}\n"
+                .to_string()
+                + &tag("test:pay/fr-001#1")
+                + "#[test]\nfn declines() {\n    1.holds();\n    1.fits();\n}\n\
+                   #[test]\nfn other() { let _ = Unused; }\n",
+        );
+        approve(&project);
+        edit(&project, "help/src/unused.rs", "Unused;", "Unused(u8);");
+        assert_eq!(reviews(&project)[0]["state"], "current");
+        for file in ["help/src/check.rs", TEST] {
+            edit(&project, file, "assert!(true)", "");
+            assert_eq!(reviews(&project)[0]["state"], "stale", "{file}");
+            approve(&project);
+        }
+    }
+
+    #[test]
     fn has_unit_tests_beside_the_code() {
         let project = wallet();
         project.write(

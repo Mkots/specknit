@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use super::evaluation::check_tag;
 use super::freshness::{Ran, outdated, too_old};
+use super::matching;
 use super::report::{TagReport, TestReport};
 use super::reports;
 use super::source::{Input, Source};
@@ -73,6 +74,9 @@ pub struct InspectedTag {
     pub state: TestState,
     pub tests: Vec<TestReport>,
     pub reason: Option<String>,
+    /// The current reports that are about it, as [`InspectedReport::results`].
+    #[serde(skip)]
+    pub results: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -191,7 +195,14 @@ pub(super) fn inspect_traced(
     let tags = evidence.test_tags.iter();
     let tags = tags.filter(|tag| only.is_none_or(|only| only.contains(&tag.file)));
     let tags = tags.cloned();
-    let tags = tags.map(|tag| inspect_tag(tag, root, &current, &old, &unusable));
+    let tags = tags.map(|tag| {
+        let mut found = inspect_tag(tag, root, &current, &old, &unusable);
+        let file = root.join(&found.tag.file);
+        let about = matching::select(&file, found.tag.line, &current).unwrap_or_default();
+        let results = about.iter().map(|(source, _)| &source.results);
+        found.results = results.map(|path| project.relative(path)).collect();
+        found
+    });
     Ok(Inspection {
         tags: tags.collect(),
         reports: found,
@@ -234,6 +245,7 @@ fn inspect_tag(
         state,
         tests,
         reason,
+        results: BTreeSet::new(),
     }
 }
 

@@ -11,7 +11,7 @@ use common::example::edit;
 use common::report::Report;
 use common::review::approve;
 use common::{CliResult, Sandbox, field, tag};
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
 const SPEC: &str = "specs/001-shop/spec.md";
@@ -804,6 +804,18 @@ fn a_result_is_older_than_the_data_of_its_test() {
 
     data.set_modified(SystemTime::now()).unwrap();
     results(&project, "passed", "passed");
+    gate(&project, 0);
+
+    // Another run in the same directory was earlier, and has no part in it.
+    project.write("web/other.test.ts", "test(\"other\", () => {});\n");
+    let earlier = Timestamp::now() + SignedDuration::from_secs(20);
+    Report::new("vitest", "other", "web")
+        .started(earlier)
+        .test(&project, "other.test.ts", "other", "passed")
+        .write(&project);
+    results(&project, "passed", "passed");
+    let between = SystemTime::now() + Duration::from_secs(40);
+    data.set_modified(between).unwrap();
     gate(&project, 0);
 }
 

@@ -306,7 +306,7 @@ impl Gate<'_> {
         // by report
         let mut known: Vec<BTreeMap<String, Option<String>>> = vec![BTreeMap::new(); reports.len()];
         let mut found = BTreeMap::new();
-        for tag in tags.map(|found| &found.tag) {
+        for InspectedTag { tag, results, .. } in tags {
             let place = (tag.file.as_str(), tag.line);
             let path = project.root().join(&tag.file);
             let Ok(declaration) = declarations.at(&path, tag.line) else {
@@ -318,7 +318,8 @@ impl Gate<'_> {
             let inputs = files.of_test(&tag.file, declaration.first_line);
             let inputs: BTreeSet<&String> = inputs.list.iter().flat_map(|i| &i.file).collect();
             for (report, known) in reports.iter_mut().zip(&mut known) {
-                if !path.starts_with(project.root().join(&report.root)) {
+                let is_about = |path: &String| results.contains(path);
+                if !report.results.as_ref().is_some_and(is_about) {
                     continue;
                 }
                 for file in &inputs {
