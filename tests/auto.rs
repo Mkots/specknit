@@ -274,6 +274,13 @@ fn an_unfinished_run_is_given_up_only_on_request() {
     assert_eq!(status["done_before"], json!(["T001"]));
     let previous = RECORD.replace("record.json", "previous.json");
     assert_eq!(shop.project.read(previous), before);
+    // the controller of the former run is none of the new one
+    assert_eq!(status["controller"], 2);
+    let refused = shop.control(&["begin", "T002"]);
+    assert!(
+        refused.assert_code(2).stderr().contains("replaced by 2"),
+        "{refused}"
+    );
     // a record that cannot be read is no reason to begin anew silently
     shop.project.write(RECORD, "{");
     shop.run(&["status"]).assert_code(2);
@@ -300,10 +307,12 @@ fn commands_name_the_feature_and_do_not_fail_silently() {
             "{result}"
         );
     }
+    let mut shop = shop;
     for name in ["shop", "001-shop", "specs/001-shop"] {
         let start = ["auto", "start", "--discard", "--feature", name];
         shop.project.run(&start).assert_code(0);
     }
+    shop.controller = 3;
     for command in ["pass", "fail", "widen", "reopen"] {
         shop.control(&[command, "T001"]).assert_code(2);
     }
@@ -465,6 +474,30 @@ mod scope {
             attempt["widened"],
             json!([{"path": "src/lib.rs", "reason": "why"}])
         );
+    }
+
+    #[test]
+    fn a_file_that_was_added_is_taken_like_a_named_one() {
+        let shop = with_contract();
+        shop.begin(&["T002"]);
+        let widen = [
+            "widen",
+            "T002",
+            "--path",
+            "src/client.rs",
+            "--reason",
+            "why",
+        ];
+        shop.control(&widen).assert_code(0);
+        assert_eq!(shop.next(), "wait");
+        let waiting = &shop.status()["waiting"][0];
+        assert_eq!(waiting["id"], "T003");
+        assert_eq!(waiting["conflicts"][0]["path"], "src/client.rs");
+        shop.control(&["begin", "T003"]).assert_code(2);
+        // also for the next attempt, which keeps the file
+        shop.project.write("src/client.rs", "2\n");
+        shop.fail("T002");
+        assert_eq!(shop.next(), "start T002");
     }
 
     #[test]
@@ -719,6 +752,9 @@ mod outdated {
         shop.pass("T002").assert_code(0);
         shop.pass("T003").assert_code(0);
         assert_eq!(shop.next(), "converge");
+        // the second look changed nothing, and the file is still watched
+        shop.append("src/client.rs", "user again\n");
+        assert_eq!(shop.next(), "recheck");
     }
 
     #[test]

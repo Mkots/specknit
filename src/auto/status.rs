@@ -8,7 +8,7 @@ use super::stale::Stale;
 use super::{Session, opened, read_tasks, snapshot};
 use crate::context::Task;
 use crate::error::Result;
-use crate::task_graph::{Finding, Unready};
+use crate::task_graph::{Conflict, Finding, Place, Unready, overlap};
 
 /// What the controller has to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -162,9 +162,11 @@ impl Session<'_> {
         }
         let aside: Vec<String> = set_aside.iter().map(|task| task.task.clone()).collect();
         let states = self.plan.beside(&running, &aside);
-        let (mut offered, waiting, blocked) = states.map_or_else(Default::default, |states| {
+        let (offered, mut waiting, blocked) = states.map_or_else(Default::default, |states| {
             (states.ready, states.waiting, states.blocked)
         });
+        let (mut offered, held) = self.beside_widened(offered);
+        waiting.extend(held);
         offered.truncate(run.limits.parallel.saturating_sub(running.len()));
 
         let recheck = self.stale()?;
@@ -228,6 +230,45 @@ impl Session<'_> {
             failed_checks: run.failed_checks.clone(),
             finished: run.finished.clone(),
         })
+    }
+
+    /// The task graph knows only the files in the text of a task. Hold back
+    /// those that meet a file which was added to the scope of another one.
+    fn beside_widened(&self, tasks: Vec<Task>) -> (Vec<Task>, Vec<Unready>) {
+        let mut taken: Vec<(String, Vec<String>)> = Vec::new();
+        for attempt in self.run.running() {
+            let scope = attempt.scope().map(str::to_string).collect();
+            taken.push((attempt.task.clone(), scope));
+        }
+        let (mut offered, mut held) = (Vec::new(), Vec::new());
+        for task in tasks {
+            let mut scope = [&task.files[..], &task.possible_files].concat();
+            // a further attempt keeps what was added for the one before
+            let last = self.run.last(&task.id);
+            let last = last.filter(|last| last.acceptance().is_none());
+            let widened = last.into_iter().flat_map(|last| &last.widened);
+            scope.extend(widened.map(|widened| widened.path.clone()));
+            let conflicts = taken.iter().filter_map(|(other, files)| {
+                let path = scope.iter().find(|a| files.iter().any(|b| overlap(a, b)))?;
+                let other = self.plan.tasks.iter().find(|task| task.id == *other)?;
+                Some(Conflict::SharedPath {
+                    with: Place::of(other),
+                    path: path.clone(),
+                })
+            });
+            let conflicts: Vec<_> = conflicts.collect();
+            if conflicts.is_empty() {
+                taken.push((task.id.clone(), scope));
+                offered.push(task);
+            } else {
+                held.push(Unready {
+                    place: Place::of(&task),
+                    needs: Vec::new(),
+                    conflicts,
+                });
+            }
+        }
+        (offered, held)
     }
 
     /// The step when all tasks are done.

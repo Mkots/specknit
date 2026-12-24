@@ -209,11 +209,11 @@ impl Attempt {
 }
 
 impl Run {
-    pub fn new(feature: String, limits: Limits, tree: Tree) -> Self {
+    pub fn new(feature: String, controller: u32, limits: Limits, tree: Tree) -> Self {
         Self {
             version: VERSION,
             feature,
-            controller: 1,
+            controller,
             started: now(),
             limits,
             clock: 0,
@@ -322,6 +322,16 @@ impl Store {
 
     pub fn save(&self, run: &Run) -> Result<()> {
         files::replace(&self.root, &self.record(), to_json(run)? + "\n")
+    }
+
+    /// A number that no session of this feature had, also in runs that were given
+    /// up. `known` is the last one in the record.
+    pub fn next_controller(&self, known: u32) -> Result<u32> {
+        let path = self.dir.join("controller");
+        let text = files::read_text_optional(&path)?.unwrap_or_default();
+        let next = text.trim().parse().unwrap_or(0).max(known) + 1;
+        files::replace(&self.root, &path, format!("{next}\n"))?;
+        Ok(next)
     }
 
     /// Keep the record of the last run under another name, without its copies.

@@ -232,7 +232,13 @@ impl Session<'_> {
             marked: false,
             reopened: None,
         };
-        self.end(task, inspection.files(), Outcome::Accepted(acceptance))?;
+        let mut files = inspection.files();
+        // a second look covers what was accepted before, changed or not
+        for path in self.accepted_files(task) {
+            let hash = snapshot::hash_of(&self.env.project, &path)?;
+            files.insert(path, hash);
+        }
+        self.end(task, files, Outcome::Accepted(acceptance))?;
         // an interruption from here on is completed by `resume`
         self.mark(task)?;
         Ok(Decision {
@@ -241,6 +247,16 @@ impl Session<'_> {
             problems,
             inspection,
         })
+    }
+
+    /// The files of the last acceptance of a task, even if it was opened again.
+    fn accepted_files(&self, task: &str) -> Vec<String> {
+        let attempts = self.run.attempts.iter().rev();
+        let mut ends = attempts
+            .filter(|attempt| attempt.task == task)
+            .filter_map(|attempt| attempt.end.as_ref());
+        let last = ends.find(|end| matches!(end.outcome, Outcome::Accepted(_)));
+        last.map_or(Vec::new(), |end| end.files.keys().cloned().collect())
     }
 
     /// Check the box of an accepted task.

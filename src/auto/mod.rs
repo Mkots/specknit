@@ -122,7 +122,8 @@ pub fn start<'a>(
     store.set_aside()?;
     let tree = snapshot::capture(project, &store)?;
     let plan = task_graph::load(project, Some(&status.feature))?;
-    let mut run = Run::new(status.feature, options.limits, tree);
+    let controller = store.next_controller(0)?;
+    let mut run = Run::new(status.feature, controller, options.limits, tree);
     run.tasks_text = opened(&read_tasks(project, &plan)?);
     let done = plan.tasks.iter().filter(|task| task.done);
     run.done_before = done.map(|task| task.id.clone()).collect();

@@ -65,9 +65,10 @@ pub fn resume<'a>(
         )));
     }
 
+    let controller = session.store.next_controller(session.run.controller)?;
     let clock = session.run.tick();
     let run = &mut session.run;
-    run.controller += 1;
+    run.controller = controller;
     run.resumed = clock;
     run.limits = Limits {
         parallel: options.parallel.unwrap_or(run.limits.parallel),

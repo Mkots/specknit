@@ -91,9 +91,9 @@ Needs: impl, test, req:task-graph/fr-003#*
 
 `req:auto/fr-002#1`
 
-The run MUST be recorded in files of the project that Git ignores, so that another process can go on. Each start and each
-resumption gives a new controller number. Every command that changes the run needs the current number, and a former
-controller MUST be refused.
+The run MUST be recorded in files of the project that Git ignores, so that another process can go on. Each start and
+each resumption gives a controller number that no earlier session of the feature had, also if its run was given up.
+Every command that changes the run needs the current number, and a former controller MUST be refused.
 
 Needs: impl, test
 
@@ -101,10 +101,11 @@ Needs: impl, test
 
 `req:auto/fr-003#1`
 
-`specknit auto status` MUST compute the next step from the record and the files, and write nothing: start tasks, wait for
-running ones, look at an outdated acceptance, converge, run the final check, stop, or nothing because the work is complete. It offers only tasks that are
-ready, not in conflict with a running one, and within a limit of tasks at a time, by default 3. If a stop is the next step,
-the exit code is `1`, and the reasons are named.
+`specknit auto status` MUST compute the next step from the record and the files, and write nothing: start tasks, wait
+for running ones, look at an outdated acceptance, converge, run the final check, stop, or nothing because the work is
+complete. It offers only tasks that are ready, not in conflict with a running one or with a file that was added to its
+scope, and within a limit of tasks at a time, by default 3. If a stop is the next step, the exit code is `1`, and the
+reasons are named.
 
 Needs: impl, test, req:task-graph/fr-004#*, req:task-graph/fr-005#*
 
@@ -165,9 +166,10 @@ Needs: impl, test
 
 `req:auto/fr-009#1`
 
-An accepted task MUST be named for another look if one of its requirements has changed since, or if a file that it changed was
-changed outside of another accepted or running task. A box that was checked without an acceptance during the run MUST stop
-the run until it is opened again or the user confirms it. `specknit auto reopen` opens an accepted task again, with a reason.
+An accepted task MUST be named for another look if one of its requirements has changed since, or if a file that it
+changed was changed outside of another accepted or running task. A further acceptance keeps the files of the one before
+under watch. A box that was checked without an acceptance during the run MUST stop the run until it is opened again or
+the user confirms it. `specknit auto reopen` opens an accepted task again, with a reason.
 
 Needs: impl, test
 
