@@ -4,6 +4,7 @@
 /.config/
 /.github/dependabot.yml
 /Cargo.toml
+/mise.toml
 /osv-scanner.toml
 /specknit.toml
 

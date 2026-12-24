@@ -33,6 +33,7 @@ What specknit uses today, and where to verify it. The manifests have the version
 
 | Area | Technology | Evidence | Decision |
 |---|---|---|---|
-| Tests | cargo-nextest | [`nextest`](../../.github/workflows/ci.yml) | — |
+| Tools and tasks | mise | [`min_version`](../../mise.toml), [checksums](../../mise.lock) | — |
+| Tests | cargo-nextest | [`cargo-nextest`](../../mise.toml) | — |
 | CI and releases | GitHub Actions | [workflows](../../.github/workflows) | — |
 | Distribution | npm packages with the executables | [targets](../../npm/targets.mjs) | — |
