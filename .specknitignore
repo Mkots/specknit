@@ -26,6 +26,9 @@
 /src/memory/mod.rs
 /src/scaffold/mod.rs
 
+# Measures and proves nothing
+/benches/
+
 # Shared parts of the tests
 /tests/common/
 /packages/reporter-core/test/support.ts

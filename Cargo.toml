@@ -16,6 +16,10 @@ path = "src/lib.rs"
 name = "specknit"
 path = "src/main.rs"
 
+[[bench]]
+name = "gate"
+harness = false
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 # Pinned exactly: pre-1.0, no stability promise. Only src/trace/ and src/lint/ may use it.

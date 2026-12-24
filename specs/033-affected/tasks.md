@@ -25,8 +25,8 @@
 
 ## Phase 4: Polish
 
-- [ ] T009 Add the benchmark in benches/gate.rs and mise.toml
-- [ ] T010 Describe the scope, the fallbacks and CI in README.md and examples/turborepo/
+- [x] T009 Add the benchmark in benches/gate.rs and mise.toml
+- [x] T010 Describe the scope, the fallbacks and CI in README.md and examples/turborepo/
 
 ## Dependencies & Execution Order
 

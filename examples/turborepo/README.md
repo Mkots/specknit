@@ -53,10 +53,12 @@ You need Node.js 22.18 or newer, pnpm and `specknit`.
 pnpm install
 pnpm --filter @example/e2e exec playwright install chromium
 pnpm exec turbo run test --continue
-specknit verify
+specknit gate
 ```
 
-`lint`, `trace`, `verify` and `check` do the same in every directory of the repository. Only the paths in the output of
+`gate` ends with `PASS`: everything is linked, and all tests passed. `specknit verify` shows the result of each test.
+
+`lint`, `trace`, `verify`, `gate` and `check` do the same in every directory of the repository. Only the paths in the output of
 `trace` and `verify` start at the directory you are in:
 
 ```sh
@@ -74,6 +76,16 @@ specknit review --base main   # requirements that changed, and the code and test
 specknit tests --base main    # the packages to test, the commands, and what is still open
 ```
 
+Then run only the tests that the change needs, and check only the requirements that it affects:
+
+```sh
+node scripts/test-affected.mjs main   # the plan of `specknit tests`, carried out
+specknit gate --base main
+```
+
+A requirement can have tests in several packages. `specknit tests` finds them by the links, and `turbo run test --affected`
+only by the dependencies between packages.
+
 A requirement needs several tests here. FR-001 names the test in the app explicitly, because an ID can be used only once:
 `Needs: impl, test, test:greeting/fr-001-page`.
 
@@ -89,9 +101,23 @@ A requirement needs several tests here. FR-001 names the test in the app explici
 - **Do not make `specknit` a Turborepo task.** On a cache hit, the outputs and the summary for GitHub Actions would be
   missing.
 - **Run the tests of all packages.** With `--filter` or `--affected`, reports can be missing or outdated, and
-  then `specknit verify`, which looks at the whole repository, does not pass. For a quick check in between, use the
-  commands that `specknit tests` suggests.
+  then `specknit verify` and `specknit gate`, which look at the whole repository, do not pass. For a part, take the packages from
+  `specknit tests` and check it with `specknit gate --base`.
+- **Give each entry of `[[verify.reports]]` its `root`.** That is how the gate knows which package a missing report is about.
 - **Use `--continue`**, so that a failed package does not keep the others from writing their reports.
 
-[`.github/workflows/verify.yml`](.github/workflows/verify.yml) shows the steps in CI. `specknit verify` also runs after a
-failed test, so the job shows both.
+## In CI
+
+[`.github/workflows/verify.yml`](.github/workflows/verify.yml) has two ways:
+
+| Run | Tests | Verdict |
+|---|---|---|
+| Pull request | those that `specknit tests --base` plans, by [`scripts/test-affected.mjs`](scripts/test-affected.mjs) | `specknit gate --base` |
+| `main`, and each working day | all | `specknit gate` |
+
+- The checkout needs `fetch-depth: 0` for the merge base.
+- The gate also runs after a failed test, so the job shows both.
+- If the change has no bounds, for example because the lock file changed, both steps take everything and say why.
+- Keep the full run. It finds what no source says, such as a test that needs another package without a dependency on it.
+- If the tests run in several jobs, collect `.specknit/results/` as in
+  [Several reports](https://github.com/Mkots/specknit#several-reports), and run the gate in the last one.

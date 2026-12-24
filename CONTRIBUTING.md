@@ -28,6 +28,7 @@ that publish have theirs in `release.yml`, because they check out no code.
 | `mise run test` | all tests in Rust. Arguments go to nextest: `mise run test -- npm` |
 | `mise run dogfood` | specknit with its own specs, no new files without a requirement, and the installed copies. Run `git fetch origin main` before |
 | `mise run evidence` | which test ran which code |
+| `mise run benchmark` | nothing. It measures what `specknit gate --base` saves in a generated workspace with 40 packages. Not part of CI |
 | `mise run security` | `secrets`, `dependencies` and `workflows`, which are also tasks |
 | `mise run package x86_64-unknown-linux-musl` | the release archive on Linux. Needs `musl-tools`, or Docker for `x86_64-unknown-linux-gnu` |
 | `mise run reporters-packed` | the packed reporters with the lowest supported and the current runners |
@@ -77,6 +78,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) and for its stack and decisions (`memory`), findings (`report`) |
 | `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
 | `review/` | requirements that changed since a revision, and how it is shown (`report`) |
+| `affected/` | the requirements that a change affects, with the reasons (`mod.rs`), and the files that lead to them on both sides (`reach`). For `gate` and `tests` |
 | `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
 | `impact/` | what follows from a change, and how it is shown (`report`) |
 | `untraced/` | files that lead to no requirement, the filter `.specknitignore` (`exclude`), what flashtrace does not see (`walk`), and how it is shown (`report`) |
@@ -87,6 +89,8 @@ directory is the entry point, and its submodules are private unless another modu
 | `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
 | `edges/` | the table in `edges.md` (`table`), the state of each case, and how it is shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
+| `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what one leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
+| `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), and how it is shown (`report`) |
 | `verify/` | test reports (`source`), which of them make a whole (`reports`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
 | `runners/` | the adapters of test runners, see below |
 | `codeowners/` | lookup of owners, with one module for each dialect |
@@ -99,6 +103,9 @@ Where a change goes:
 
 - **A lint rule**: a variant of `Rule` in `lint/report.rs`, and the check in `lint/rules.rs`, or in `lint/groups.rs` if it
   compares features, or in `lint/memory.rs` for the stack and the decisions. A new pattern for a line belongs in `lint/syntax.rs`.
+- **A way to rely on a file**: a step in `inputs/rust.rs` or `inputs/javascript/`. If it changes what recorded reviews hold, raise `VERSION`
+  in `scenarios/record.rs`, because they become stale otherwise.
+- **A check of the gate**: a finding in `gate/findings.rs`, from the evaluator that has the rule. The gate decides nothing by itself.
 - **A test runner**: an adapter in `runners/`, as described in the next section.
 - **A report destination**: a module in `publish/`, a field of `Destinations`, a call in `publish()`, and the option in
   `cli/args.rs`. The commands do not change: they describe their findings with `Publish`.

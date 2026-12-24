@@ -27,7 +27,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | Paths on the command line, `GITHUB_STEP_SUMMARY`, `GITHUB_OUTPUT` | Trusted. They may lead anywhere |
 | Test results given to `specknit verify` | Trusted. See below |
 | The Cargo project and toolchain given to `specknit verify` | Trusted, as for every `cargo` command |
-| JavaScript and TypeScript tests | Not trusted. They are parsed and never run |
+| JavaScript and TypeScript tests, and all that they rely on | Not trusted. They are parsed and never run, also the configuration of a runner. The paths in them stay inside the project. A link can lead out of it, and then only a fingerprint of the file is kept |
 | `package.json` and `pnpm-workspace.yaml` | Not trusted. They are read for `specknit tests`, and their scripts are never run |
 | `edges.md` | Its column **Decided by** is a statement of whoever changed the file, like **Reviewed** in `scenarios.md` |
 | `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |
@@ -40,6 +40,9 @@ credential that it touches is the Minisign key that you give to `specknit approv
 **Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
 whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
 and do not take the report from a job that you trust less.
+
+**A part of the project.** `specknit gate --base` follows the source and the manifests. Whoever writes the change can hide a dependency from it, for
+example in a computed path. Run the full gate on `main` and before a release.
 
 **Approvals.** With `approvals` in `specknit.toml`, a protected file needs the signature of an allowed person. That is worth as
 much as these conditions:
@@ -61,11 +64,11 @@ It does not stop a program that simulates a terminal or writes `reviews.json` it
 
 ### Programs that specknit runs
 
-`specknit verify`, `tests`, `scenarios`, `edges`, `matrix` and `context --brief` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
+`specknit verify`, `gate`, `tests`, `scenarios`, `edges`, `matrix` and `context --brief` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit auto`, `review`, `tests`, `impact --base`, `untraced --base` and `context --brief --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit auto`, `review`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -84,7 +87,7 @@ them.
 | `adr new` | A new file in `.specify/memory/adr/`; `.specify/feature.lock` |
 | `approve` | `FILE.minisig` next to each approved file |
 | `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
-| `lint`, `trace`, `verify`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
+| `lint`, `trace`, `verify`, `gate`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names. `gate --base` uses a temporary directory |
 | `auto start`, `begin`, `widen`, `keep`, `fail`, `converge`, `finish` | Files in `.specify/auto/`, which has its own `.gitignore`: the record, a lock, the number of the controller, and copies of files that are not committed, also of untracked ones. A new run removes the copies of the last one |
 | `auto pass`, `reopen`, `resume` | The same, and boxes in the `tasks.md` of the feature |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |

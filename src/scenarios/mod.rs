@@ -52,7 +52,7 @@ pub struct Settings<'a> {
     /// without a requirement always does.
     pub only: Option<&'a BTreeSet<String>>,
     /// Go on without the reviews, for a caller that found out by
-    /// [`check_records`] that they cannot be read.
+    /// `check_records` that they cannot be read.
     pub ignore_records: bool,
 }
 

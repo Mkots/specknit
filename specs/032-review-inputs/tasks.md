@@ -26,7 +26,7 @@
 ## Phase 4: Polish
 
 - [x] T009 Raise the rules for the record in specs/024-scenario-review/spec.md (`req:scenario-review/fr-003#2`, `req:scenario-review/fr-009#2`)
-- [ ] T010 Describe inputs, limits and the renewal of old reviews in README.md, CONTRIBUTING.md and assets/skills/
+- [x] T010 Describe inputs, limits and the renewal of old reviews in README.md, CONTRIBUTING.md and assets/skills/
 
 ## Dependencies & Execution Order
 

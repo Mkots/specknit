@@ -110,10 +110,12 @@ jobs:
       - id: tests
         run: pnpm exec turbo run test --continue
       - if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
-        run: specknit --profile ci verify
+        run: specknit --profile ci gate
       - name: The same result in a package
         run: specknit --profile ci verify --no-github-actions
         working-directory: examples/turborepo/apps/web
+      - name: Only what a change affects
+        run: ../../scripts/ci/example-affected.sh
 
   # Without mise, as `cargo test` has to work for everyone who builds specknit.
   msrv:

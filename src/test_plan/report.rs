@@ -262,7 +262,7 @@ impl Report for TestPlan {
         part("Tests outside of the selection", vec![outside]);
         lines.push(String::new());
         lines.push(
-            "This is a partial view. Run the full suite and `specknit verify` before the merge."
+            "This is a partial view. `specknit gate --base` checks what the change affects, and `specknit verify` the full suite."
                 .to_string(),
         );
         lines.join("\n")

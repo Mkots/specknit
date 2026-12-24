@@ -51,6 +51,10 @@ description = "All tests. Arguments go to nextest: mise run test -- npm"
 env.FLASHTRACE_BIN = "flashtrace"
 run = "cargo nextest run --locked --no-fail-fast"
 
+[tasks.benchmark]
+description = "How much work `specknit gate --base` saves in a large workspace"
+run = "cargo bench --locked --bench gate"
+
 [tasks.reporters]
 description = "Build and test the reporters for Vitest and Playwright"
 run = "scripts/tasks/reporters.sh"

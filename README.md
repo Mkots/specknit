@@ -164,6 +164,7 @@ templates and skills. Files you edited are kept.
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords, and broken decision records |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
+| `specknit gate [--base origin/main]` | One verdict from links, test results, scenarios, edge cases and reviews, for everything or for what a change affects, see [One gate](#one-gate) |
 | `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](#review-a-change) |
 | `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](#dependencies-between-features) |
 | `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](#before-and-after-a-change) |
@@ -174,7 +175,7 @@ templates and skills. Files you edited are kept.
 | `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](#scenarios) |
 | `specknit scenarios approve --scenario NAME [--preview]` | Record that you reviewed the tests of an outcome, see [Reviews of scenarios](#reviews-of-scenarios) |
 
-`verify` takes `--trusted-base` like `check`. `lint`, `trace`, `verify` and `untraced` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
+`verify` and `gate` take `--trusted-base` like `check`. `lint`, `trace`, `verify`, `gate` and `untraced` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
 
 All except `init` accept `--json`. `--profile ci` selects the CI profile, see [Configuration](#configuration). Exit codes are flashtrace's: `0` clean, `1` defects found, `2` could not run.
 If the output cannot be written, a clean result becomes `2` as well. The exception is the
@@ -975,7 +976,8 @@ specknit tests --base origin/main
   change in the lock file.
 - It shows for each tagged test whether it passed, failed, was skipped, is outdated, or has no result.
 
-The result is always partial and the exit code `0`. `specknit verify` after the full suite stays the gate.
+The result is always partial and the exit code `0`. After these tests, [`specknit gate --base`](#only-what-a-change-affects) with the
+same revision gives the verdict on what the change affects. Both use the same selection.
 
 ### Matrix
 
@@ -991,8 +993,7 @@ req:billing/fr-008#1      -       linked  linked  passed       broken dependency
 
 Missing, outdated, failed and unavailable are told apart, and each gap is named: a test that passed does not hide code that
 was written for an older revision. If [approvals](#approvals) are enabled, they have a column of their own and are no gap.
-`--html-report FILE` writes the table as one file without external assets. The exit code is `0`; `trace` and `verify` give
-the verdict.
+`--html-report FILE` writes the table as one file without external assets. The exit code is `0`; `gate` gives the verdict.
 
 ### Scenarios
 
@@ -1056,17 +1057,16 @@ specknit scenarios approve --feature checkout --scenario "The payment is accepte
 If the file has several reviews, `git log -p` on it shows which commit has yours.
 
 **What counts.** The ID, revision, title and text of the requirement; the name, kind, `Applies`, contract and projects of the
-scenario; and for each linked test its ID, file, name and source. White space in a text does not count, nor do white space and
-comments in the source of a test. Other tests in the file, line numbers, the order of the table and the column Reviewed do not
-count either.
-
-**What does not count.** The source of a test is the declaration at its tag, from its first to its last line. Hooks such as
-`beforeEach`, helpers, fixtures, mocks and constants outside of it are not compared, and neither is the content of the
-contract. A change there does not make a review stale, so keep the assertions that matter in the test.
+scenario; the content of the contract; for each linked test its ID, file, name and source; and [what the test relies
+on](#what-a-test-relies-on), such as helpers, hooks and fixtures. White space in a text does not count, nor do white space and
+comments in code. Other tests in the file, line numbers, the order of the table and the column Reviewed do not count either.
 
 **When it is not certain.** The review is `unverifiable` if the source of a test cannot be isolated, for example because
-`test.each` or a macro makes the test, the function is declared elsewhere, or no runner in `specknit.toml` knows the file.
-Such a scenario cannot be approved either.
+`test.each` or a macro makes the test, the function is declared elsewhere, or no runner in `specknit.toml` knows the file. The same
+is true if an import on the way cannot be resolved. Such a scenario cannot be approved either.
+
+**Older reviews.** A `reviews.json` with version 1 does not say what the tests relied on. Its reviews are `unverifiable`, also if nothing changed. Nobody can
+fill that in afterwards. Look at each one again with `specknit scenarios approve`, whose preview now lists the inputs.
 
 **Names and IDs.** A scenario is found by its exact name. If a name repeats, or if you want to be able to change it, add a
 column `ID` with a value such as `S001` for each line and use that for `--scenario`. When a scenario without an ID gets a new
@@ -1118,6 +1118,36 @@ production code last. For a lockout after three invalid codes, whose test only l
 
 [`tests/fixtures/test-review`](tests/fixtures/test-review) is a project to try it on, with the expected findings.
 
+#### What a test relies on
+
+A test can stay the same to the byte and lose its assertion, because it was in a helper. So specknit follows the source from the test,
+without running it:
+
+| Tests | Followed |
+|---|---|
+| Vitest, Playwright | The helpers, constants and hooks that the test uses or that run around it, through imports, re-exports, aliases of `tsconfig.json`, `package.json` and Vite, and packages of the workspace. Fixtures, mocks and `__mocks__`, snapshots, files that a string names, and the configuration of the runner with its setup files |
+| Rust | The items of the file that the test names, and the whole files of the modules that they refer to, also in other crates of the project. Files in `include_str!` and the like |
+
+- **The code under test does not count.** That is each file with a tag for an implementation, together with what it imports. A review is about
+  the tests, and the results of the tests are about the code.
+- **Single declarations** are compared where they can be told apart. A change of another helper in the same file does not matter.
+- **Packages from a registry** count by their name only.
+
+A stale review names the input and the way to it, for example `test/pay.test.ts → test/expect.ts`.
+
+**What the source does not say.** An import with a computed name makes the review `unverifiable`. Other things leave no trace: a path that
+is computed for reading a file, any file that a Rust test reads at run time, a module that is loaded only for its effect, and matchers that a
+plugin adds. Declare them, and `of` names the files that rely on them:
+
+```toml
+[[scenarios.inputs]]
+of = ["test/plugins.ts"]
+paths = ["test/plugins/*.ts"]
+```
+
+Files that are added, changed or removed under `paths` then count. The gate uses the same inputs to find out which results are too old
+and [what a change affects](#only-what-a-change-affects).
+
 ### Edge cases
 
 A requirement can have passing tests and still leave something open. "At least $10" says nothing about $10.001, or about
@@ -1155,7 +1185,93 @@ allow several. It changes nothing before you answer. Then the decisions go into 
   case needs another look.
 - `/specknit-clarify` asks the open questions, `/specknit-tasks` makes a task for each missing case, and the output names
   the tasks that quote it. Repeat the analysis as often as you like: it starts from what is there.
-- The exit code is `1` while a case is missing, unresolved or needs another look. No other command looks at `edges.md`.
+- The exit code is `1` while a case is missing, unresolved or needs another look. [`specknit gate`](#one-gate) looks at `edges.md` too.
+
+## One gate
+
+`specknit gate` answers the question before a merge or a release: do the requirements still hold? It brings together what
+`trace`, `verify`, `scenarios`, `edges` and the recorded reviews say, and names everything that is wrong, not only the first
+thing. It runs no tests, records nothing and changes no file.
+
+```text
+FAIL  full  1 of 1 requirements evaluated
+
+req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  review=stale
+  ✘ tests.failed  test:checkout/fr-002#1 failed  test/pay.test.ts:5
+  ✘ scenarios.open  "The card is declined" is open  specs/001-checkout/scenarios.md:5
+      test:checkout/fr-002: failed
+  ✘ review.stale  the review of "The card is declined" is about something else than now  specs/001-checkout/scenarios.md:5
+      Look at the changes, and renew the review if the tests still check the outcome.
+      `expectDeclined` in test/expect.ts changed  test/expect.ts:1
+        test/pay.test.ts → test/expect.ts
+```
+
+| Verdict | Exit code | Meaning |
+|---|---|---|
+| `PASS` | `0` | All required checks passed |
+| `FAIL` | `1` | There is a known defect |
+| `ERROR` | `2` | Something could not be evaluated, for example because a report is missing. Known defects are still listed |
+
+- **What counts.** Broken links and missing approvals in the whole project. For each requirement its tests, the outcomes that
+  apply in `scenarios.md`, the cases in `edges.md`, and reviews that are no longer current. A missing review is a defect only with
+  [`scenarios.require_current_review`](#reviews-of-scenarios).
+- **What is optional.** A feature without `scenarios.md` or `edges.md` passes, and the check is shown as `not_configured`. To demand
+  the documents, set `gate.require_scenarios` or `gate.require_edges`, for both profiles or for one.
+- **Covered is not passed.** An edge case can be covered while its test fails. Both are shown.
+- **Results have to be newer** than everything that the test [relies on](#what-a-test-relies-on), test data included.
+- `lint` and `untraced` are about documents and files and stay commands of their own.
+
+`--json` has every evaluated requirement with the state of each check, and a stable `code` for each finding. `--html-report` and
+`--github-actions` work as for `verify`, see [Reports](#reports).
+
+### Only what a change affects
+
+In a large workspace, a pull request should not wait for the tests of every package:
+
+```sh
+specknit tests --base origin/main   # which packages to test, and the commands. Run them
+specknit gate --base origin/main    # evaluates the affected requirements
+```
+
+The working tree is compared with the merge base. A requirement is evaluated, in full, if one of these changed:
+
+- its definition or its links, the scenarios, edge cases or reviews of its feature, or the contract of one of its scenarios
+- the package with its code or tests, or a package that this one depends on
+- a file that its code or tests import, directly or through others, before or after the change
+- a requirement that it relies on
+
+The output gives the reason for each one. Reports of other packages are not needed and not looked at. The links are always checked
+for the whole project.
+
+**In doubt, everything is evaluated,** and the output says why:
+
+| Reason | What to do |
+|---|---|
+| A file outside of all packages changed that is no document, such as the lock file or a workflow | Nothing, it can affect everything |
+| The project is no pnpm workspace, and more than documents changed | Nothing. A Rust project is one unit, because its tests start programs that the source does not name |
+| The base cannot be compared | Fetch it, in CI with `fetch-depth: 0` |
+
+An import that cannot be resolved selects its requirement with every change that is not only one of documents. If a change affects
+nothing, such as a corrected README, the gate passes and says `no_impact`.
+
+**A part is not the whole.** The output gives the number of requirements that were left out, and what nobody declares is not found: a test
+that needs another package without an import or a dependency in `package.json`. Run all tests and `specknit gate` without `--base`
+on `main`, on a schedule and before a release. The [example](examples/turborepo#in-ci) has a workflow with both.
+
+Each entry of [`verify.reports`](#several-reports) needs its `root`. Without it, a missing report could be about any package, and
+the gate asks for it.
+
+**What it saves.** `mise run benchmark` generates a workspace with 40 packages, 200 requirements and 2,000 tests, 10 packages
+of which share a test helper. These are the counts, with the times of one machine:
+
+| Run | Requirements | Reports | Files parsed | Time |
+|---|---|---|---|---|
+| Everything | 200 | 40 | 42 | 1.7 s |
+| One package changed | 5 | 1 | 82 | 0.7 s |
+| The shared helper changed | 50 | 10 | 82 | 1.0 s |
+
+With a base, imports are followed on both sides, so more files are parsed. The larger gain is that the tests of the other packages do
+not have to run.
 
 ## Configuration
 
@@ -1185,6 +1301,8 @@ enabled = true
 | `reports.codeowners.path` | The file to use, relative to the root of the repository | the platform's locations |
 | `approvals` | Who has to approve which files, see [Approvals](#approvals). The same in both profiles | not enabled |
 | `scenarios.require_current_review` | `true` accepts only [recorded reviews](#reviews-of-scenarios) that are current, not the column Reviewed. The same in both profiles | `false` |
+| `scenarios.inputs` | A list of tables with `of` and `paths`: files that tests rely on although their source does not say so, see [What a test relies on](#what-a-test-relies-on). The same in both profiles | none |
+| `gate.require_scenarios`, `gate.require_edges` | `true` makes `specknit gate` fail for a feature with requirements and without `scenarios.md` or `edges.md` | `false` |
 | `untraced.strict` | `true` has the effect of `--strict`, see [Files without a requirement](#files-without-a-requirement) | `false` |
 | `verify.reports` | A list of tables with `runner`, `results` and `root`, and for the runner `specknit` also `source`, `projects` and `shards`, see [Several reports](#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | The default reports that exist |
 | `verify.evidence.path` | The directory with [execution evidence](#execution-evidence), relative to the root of the project | none |
@@ -1196,7 +1314,7 @@ the result on your computer:
 ```yaml
 - run: specknit --profile ci lint
 - run: specknit --profile ci trace
-- run: specknit --profile ci verify
+- run: specknit --profile ci gate
 ```
 
 A value comes from the first place that has it: the options of the command (`--github-actions`, `--no-github-actions`),
@@ -1214,12 +1332,15 @@ Ignore what the test runners generate, such as `.turbo/`, `test-results/` and th
 specknit and flashtrace skip what `.gitignore` or `.ignore` hides. `specknit check` names generated directories that are
 traced.
 
+In a pull request, [`specknit tests` and `specknit gate --base`](#only-what-a-change-affects) take only the packages that the change
+affects.
+
 [examples/turborepo](examples/turborepo) has an app, a shared package and a package with end-to-end tests. Its README
 explains the setup, and CI runs it.
 
 ## Reports
 
-`lint`, `trace`, `verify` and `untraced` can publish the report they print, and [`matrix`](#matrix) can write it as HTML. What they print stays the same.
+`lint`, `trace`, `verify`, `gate` and `untraced` can publish the report they print, and [`matrix`](#matrix) can write it as HTML. What they print stays the same.
 
 `--html-report FILE` writes the full report as one HTML file without external assets. An existing file is replaced.
 `verify` does not count such a report as a changed source file.

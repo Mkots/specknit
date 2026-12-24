@@ -341,7 +341,7 @@ fn the_text_never_claims_more_than_a_part() {
         "Packages that might be affected\n  @example/web  apps/web\n    • depends on @example/greeting\n",
         "    writes .specknit/results/e2e.json\n",
         "Selected tests\n  5 passed\n",
-        "This is a partial view. Run the full suite and `specknit verify` before the merge.\n",
+        "This is a partial view. `specknit gate --base` checks what the change affects, and `specknit verify` the full suite.\n",
     ] {
         assert!(text.contains(part), "{part} missing\n{result}");
     }
