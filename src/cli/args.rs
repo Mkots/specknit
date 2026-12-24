@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use clap::{ArgGroup, Args, Parser, Subcommand};
 
+use crate::auto::Reviewer;
 use crate::config::Profile;
 use crate::query::Target;
 use crate::verify::execution::Percent;
@@ -38,6 +39,10 @@ pub enum Command {
     /// Create a feature's tasks.md, or show the order of its tasks
     #[command(subcommand)]
     Tasks(TasksCommand),
+    /// Keep the record of an implementation loop, for the skill /specknit-auto.
+    /// Starts no agents
+    #[command(subcommand)]
+    Auto(AutoCommand),
     /// Catch what flashtrace skips silently
     Lint(LintArgs),
     /// Run flashtrace over the whole project
@@ -360,6 +365,213 @@ pub enum TasksCommand {
     Waves(FeatureArgs),
     /// Show all tasks and what they wait for
     Graph(TaskGraphArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AutoCommand {
+    /// Check that the feature is ready, and begin a run
+    Start(AutoStartArgs),
+    /// Go on with a run in a new session, which replaces the former one
+    Resume(AutoResumeArgs),
+    /// Show the next step and everything that happened. Changes nothing
+    Status(FeatureArgs),
+    /// Start an attempt at tasks that `status` offers
+    Begin(AutoBeginArgs),
+    /// Show what a running task has changed. Changes nothing
+    Inspect(AutoInspectArgs),
+    /// Let a running task change a file that it does not name
+    Widen(AutoWidenArgs),
+    /// Declare that the user changed a file during the run
+    Keep(AutoKeepArgs),
+    /// Accept a task after its checks and its review, and check its box
+    Pass(AutoPassArgs),
+    /// Record a failed or rejected attempt
+    Fail(AutoFailArgs),
+    /// Open a task that is done, because it needs another look
+    Reopen(AutoReopenArgs),
+    /// Record a round of convergence, after its tasks were appended
+    Converge(AutoConvergeArgs),
+    /// Check the whole project, and complete the run
+    Finish(AutoFinishArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct AutoStartArgs {
+    #[command(flatten)]
+    pub feature: FeatureArgs,
+    /// Tasks at a time [default: 3]
+    #[arg(long, value_name = "N", value_parser = limit)]
+    pub max_parallel: Option<usize>,
+    /// Failed attempts for each task [default: 3]
+    #[arg(long, value_name = "N", value_parser = limit)]
+    pub max_attempts: Option<usize>,
+    /// Rounds of convergence [default: 3]
+    #[arg(long, value_name = "N", value_parser = limit)]
+    pub max_rounds: Option<usize>,
+    /// Go on with open checklist items, if the user agreed
+    #[arg(long)]
+    pub accept_checklists: bool,
+    /// Give up an unfinished run of this feature
+    #[arg(long)]
+    pub discard: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct AutoResumeArgs {
+    #[command(flatten)]
+    pub feature: FeatureArgs,
+    /// Tasks at a time [default: as before]
+    #[arg(long, value_name = "N", value_parser = limit)]
+    pub max_parallel: Option<usize>,
+    /// Failed attempts for each task [default: as before]
+    #[arg(long, value_name = "N", value_parser = limit)]
+    pub max_attempts: Option<usize>,
+    /// Rounds of convergence [default: as before]
+    #[arg(long, value_name = "N", value_parser = limit)]
+    pub max_rounds: Option<usize>,
+    /// Go on with open checklist items, if the user agreed
+    #[arg(long)]
+    pub accept_checklists: bool,
+    /// Try a task again that was set aside, if the user agreed; can be repeated
+    #[arg(long, value_name = "ID")]
+    pub retry: Vec<String>,
+    /// Take a checked box as done, if the user said so; can be repeated
+    #[arg(long, value_name = "ID")]
+    pub confirm: Vec<String>,
+}
+
+/// A number from 1.
+fn limit(text: &str) -> Result<usize, String> {
+    match text.parse() {
+        Ok(0) => Err("it has to be at least 1".to_string()),
+        Ok(number) => Ok(number),
+        Err(error) => Err(format!("{error}")),
+    }
+}
+
+/// Who changes a run.
+#[derive(Debug, Args)]
+pub struct ControllerArgs {
+    #[command(flatten)]
+    pub feature: FeatureArgs,
+    /// The number that `start` or `resume` gave
+    #[arg(long, value_name = "N")]
+    pub controller: u32,
+}
+
+#[derive(Debug, Args)]
+pub struct AutoBeginArgs {
+    /// Such as T012
+    #[arg(required = true, value_name = "TASK")]
+    pub tasks: Vec<String>,
+    #[command(flatten)]
+    pub by: ControllerArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct AutoInspectArgs {
+    /// Such as T012
+    #[arg(value_name = "TASK")]
+    pub task: String,
+    #[command(flatten)]
+    pub feature: FeatureArgs,
+    /// Also show the difference, without what was there before the task
+    #[arg(long)]
+    pub diff: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct AutoWidenArgs {
+    /// Such as T012
+    #[arg(value_name = "TASK")]
+    pub task: String,
+    /// From the root of the project
+    #[arg(long, value_name = "FILE")]
+    pub path: String,
+    /// Why the task needs it
+    #[arg(long, value_name = "TEXT")]
+    pub reason: String,
+    #[command(flatten)]
+    pub by: ControllerArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct AutoKeepArgs {
+    /// From the root of the project
+    #[arg(value_name = "FILE")]
+    pub path: String,
+    #[command(flatten)]
+    pub by: ControllerArgs,
+}
+
+#[derive(Debug, Args)]
+#[command(group = ArgGroup::new("before").required(true))]
+pub struct AutoPassArgs {
+    /// Such as T012
+    #[arg(value_name = "TASK")]
+    pub task: String,
+    /// A check with its result; can be repeated
+    #[arg(long = "check", value_name = "TEXT", required = true)]
+    pub checks: Vec<String>,
+    /// The test that failed before the change, and how
+    #[arg(long, value_name = "TEXT", group = "before")]
+    pub failing_test: Option<String>,
+    /// Why no test failed before the change
+    #[arg(long, value_name = "REASON", group = "before")]
+    pub no_failing_test: Option<String>,
+    /// What the review said
+    #[arg(long, value_name = "TEXT")]
+    pub review: String,
+    /// Who reviewed
+    #[arg(long, value_enum)]
+    pub reviewer: Reviewer,
+    #[command(flatten)]
+    pub by: ControllerArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct AutoFailArgs {
+    /// Such as T012
+    #[arg(value_name = "TASK")]
+    pub task: String,
+    /// What was wrong
+    #[arg(long, value_name = "TEXT")]
+    pub reason: String,
+    /// What shows it, such as the output of a test or a finding with its place
+    #[arg(long, value_name = "TEXT")]
+    pub evidence: String,
+    #[command(flatten)]
+    pub by: ControllerArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct AutoReopenArgs {
+    /// Such as T012
+    #[arg(value_name = "TASK")]
+    pub task: String,
+    /// Why it needs another look
+    #[arg(long, value_name = "TEXT")]
+    pub reason: String,
+    #[command(flatten)]
+    pub by: ControllerArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct AutoConvergeArgs {
+    /// Something that only the user can answer; can be repeated
+    #[arg(long = "question", value_name = "TEXT")]
+    pub questions: Vec<String>,
+    #[command(flatten)]
+    pub by: ControllerArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct AutoFinishArgs {
+    /// The command of the full test suite with its result; can be repeated
+    #[arg(long, value_name = "TEXT", required = true)]
+    pub tests: Vec<String>,
+    #[command(flatten)]
+    pub by: ControllerArgs,
 }
 
 #[derive(Debug, Args)]

@@ -76,6 +76,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `matrix/` | the gaps of each requirement, and how they are shown (`report`) |
 | `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`). The brief of a change (`brief/`), its size (`limit`) and its Markdown (`report`) |
 | `task_graph/` | who waits for whom (`order`), broken plans and points to review (`problems`), groups and waves (`schedule`), and how they are shown (`report`, `mermaid`). The parser is in `context/tasks` |
+| `auto/` | the record of an implementation loop (`record`), what stands in the way of it (`preflight`), the working tree (`snapshot`) and what a task may change (`scope`), attempts (`attempts`), outdated acceptances (`stale`), going on (`resume`), the end (`closing`), and the next step (`status`, `report`) |
 | `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
 | `edges/` | the table in `edges.md` (`table`), the state of each case, and how it is shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
@@ -95,6 +96,8 @@ Where a change goes:
 - **A report destination**: a module in `publish/`, a field of `Destinations`, a call in `publish()`, and the option in
   `cli/args.rs`. The commands do not change: they describe their findings with `Publish`.
 
+- **The skill `specknit-auto`**: try it on the project in `tests/fixtures/auto/`, as its README says. What can be computed
+  belongs into `src/auto/` with a test, and not into the text of the skill.
 - **The skill `specknit-review-tests`**: try it on the project in `tests/fixtures/test-review/`, as its README says. CI checks
   the expected findings, but calls no model.
 

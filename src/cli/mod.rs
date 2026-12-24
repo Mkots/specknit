@@ -4,6 +4,7 @@
 //! The arguments are in `args`, and how they override settings in `overrides`.
 
 mod args;
+mod auto;
 mod overrides;
 
 use std::ffi::OsString;
@@ -14,7 +15,7 @@ use clap::Parser;
 
 pub use args::Cli;
 use args::{Command, FeatureCommand, ScenariosCommand, SetupCommand, TasksCommand};
-use overrides::configured_inputs;
+pub(crate) use overrides::configured_inputs;
 
 use crate::codeowners::Codeowners;
 use crate::config::Config;
@@ -139,6 +140,11 @@ pub fn run_with(
                 &feature::tasks_setup(&project, args.feature.as_deref())?,
                 args.json,
             )
+        }
+        Command::Auto(command) => {
+            let project = Project::require(cwd)?;
+            let config = Config::load(&project, profile, runners)?;
+            auto::run(command, project, config, runners)
         }
         Command::Lint(args) => {
             let project = Project::find_or_at(cwd);
@@ -323,7 +329,7 @@ pub fn run_with(
     }
 }
 
-fn review_settings(config: &Config) -> scenarios::Settings<'_> {
+pub(crate) fn review_settings(config: &Config) -> scenarios::Settings<'_> {
     scenarios::Settings {
         require_current_review: config.scenarios.require_current_review,
         policy: config.approvals.as_ref(),

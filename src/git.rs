@@ -127,6 +127,25 @@ impl Comparison {
     }
 }
 
+/// The commit of `HEAD`.
+pub fn head(project: &Project) -> Result<String> {
+    Ok(head_and(project.root(), "HEAD")?.0)
+}
+
+/// The files of the project that differ from a commit, whatever `HEAD` is now.
+pub fn changed_since(project: &Project, commit: &str) -> Result<BTreeMap<String, Change>> {
+    changed_files(project.root(), commit)
+}
+
+/// A file of the project in a commit, or `None` if the commit has none.
+pub fn content_in(project: &Project, commit: &str, file: &str) -> Result<Option<Vec<u8>>> {
+    let root = project.root();
+    if git(root, &["ls-tree", "-z", commit, "--", file])?.is_empty() {
+        return Ok(None);
+    }
+    git(root, &["cat-file", "blob", &format!("{commit}:./{file}")]).map(Some)
+}
+
 /// The project as it was. Removed when dropped.
 #[derive(Debug)]
 pub struct BaseTree {

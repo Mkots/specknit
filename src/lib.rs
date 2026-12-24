@@ -6,6 +6,7 @@
 
 pub mod approval;
 pub mod artifacts;
+pub mod auto;
 pub mod check;
 pub mod cli;
 pub mod codeowners;

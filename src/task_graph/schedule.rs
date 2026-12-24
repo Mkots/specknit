@@ -105,10 +105,25 @@ fn alone(task: &Task) -> Option<Alone> {
 /// The next group when the tasks in `done` are done. Whoever comes first in
 /// the document goes first.
 pub fn next_group(tasks: &[Task], order: &Order, done: &[bool]) -> Group {
-    let is_free = |&index: &usize| !done[index] && order.needs(index).keys().all(|&n| done[n]);
-    let mut group: Vec<usize> = Vec::new();
+    group_beside(tasks, order, done, &[], &[])
+}
+
+/// The tasks that can join those in `running`. Tasks in `aside` are open, but
+/// do not start and are in nobody's way.
+pub fn group_beside(
+    tasks: &[Task],
+    order: &Order,
+    done: &[bool],
+    running: &[usize],
+    aside: &[usize],
+) -> Group {
+    let is_free = |index: &usize| {
+        let taken = done[*index] || running.contains(index) || aside.contains(index);
+        !taken && order.needs(*index).keys().all(|&n| done[n])
+    };
+    let mut group: Vec<usize> = running.to_vec();
     let mut waiting: Vec<(usize, Vec<Conflict>)> = Vec::new();
-    let mut seen: Vec<usize> = Vec::new();
+    let mut seen: Vec<usize> = running.to_vec();
     for index in (0..tasks.len()).filter(is_free) {
         let task = &tasks[index];
         // also those that wait: they keep their place in the line
@@ -138,7 +153,7 @@ pub fn next_group(tasks: &[Task], order: &Order, done: &[bool]) -> Group {
         }
     }
     Group {
-        tasks: group,
+        tasks: group.split_off(running.len()),
         waiting,
     }
 }
@@ -190,13 +205,13 @@ pub fn shared_path(a: &Task, b: &Task) -> Option<String> {
     })
 }
 
-fn overlap(a: &str, b: &str) -> bool {
+pub fn overlap(a: &str, b: &str) -> bool {
     parts(a).iter().zip(&parts(b)).all(|(a, b)| a == b)
 }
 
 /// The names in a path, up to the first wildcard. Some file systems do not
 /// tell upper and lower case apart.
-fn parts(path: &str) -> Vec<String> {
+pub fn parts(path: &str) -> Vec<String> {
     let mut parts: Vec<String> = Vec::new();
     for part in path.split('/') {
         match part {
