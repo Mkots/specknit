@@ -62,9 +62,15 @@ project as it is, like `flashtrace`. The values in the run summary and in HTML r
 invisible characters of the project as escapes. That keeps an agent without a terminal from recording a review by accident.
 It does not stop a program that simulates a terminal or writes `reviews.json` itself. Only a signature does.
 
+**Specifications without their history.** `specknit export` searches for the names that you list and for those in the ledger, and
+lets through only known parts of the documents. It does not recognize a paraphrase, a copied text of the interface or a name that nobody
+listed. So it shows everything and asks on the terminal, with the same limits as for reviews of scenarios. A baseline has a checksum
+against accidents, which is no signature. Who can read the studied application, the analysis or the memory of earlier sessions is
+decided by accounts and file permissions, never by specknit. See "From an existing application to a new one" in the README.
+
 ### Programs that specknit runs
 
-`specknit verify`, `gate`, `tests`, `scenarios`, `edges`, `matrix` and `context --brief` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
+`specknit verify`, `gate`, `tests`, `scenarios`, `edges`, `matrix`, `parity` and `context --brief` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
@@ -85,13 +91,16 @@ them.
 | `plan setup`, `tasks setup`, `edges setup`, `scenarios setup` | `plan.md`, `tasks.md`, `edges.md` or `scenarios.md` of the feature, if it is missing |
 | `stack setup` | `.specify/memory/stack.md`, if it is missing |
 | `adr new` | A new file in `.specify/memory/adr/`; `.specify/feature.lock` |
+| `extract setup` | `.specify/extraction/evidence.md` and `inventory.md`, if they are missing |
+| `baseline create` | `.specify/baselines/NAME.json`, and `NAME.md` if it is missing. An existing baseline is never replaced |
+| `export --out DIR` | `DIR`, which must be outside of the repository and new or empty, after a confirmation. It is filled in a temporary directory next to it. Nothing with `--preview` |
 | `approve` | `FILE.minisig` next to each approved file |
 | `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
 | `lint`, `trace`, `verify`, `gate`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names. `gate --base` uses a temporary directory |
 | `auto start`, `begin`, `widen`, `keep`, `fail`, `converge`, `finish` | Files in `.specify/auto/`, which has its own `.gitignore`: the record, a lock, the number of the controller, and copies of files that are not committed, also of untracked ones. A new run removes the copies of the last one |
 | `auto pass`, `reopen`, `resume` | The same, and boxes in the `tasks.md` of the feature |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
-| `auto status`, `auto inspect`, `check`, `feature status`, `context`, `stack`, `adr list`, `adr show`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios` | Nothing |
+| `auto status`, `auto inspect`, `check`, `feature status`, `context`, `stack`, `adr list`, `adr show`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios`, `extract`, `baseline diff`, `export check`, `parity` | Nothing in the project |
 | `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
 The files in the project, except for reports, are written through a temporary file in the same directory. A
@@ -109,6 +118,9 @@ start it.
 `/specknit-auto` does the same with several agents and without a pause between the tasks, so what you allow applies to all of
 them. The scope of a task is checked after the change and is no sandbox. It commits and publishes nothing, and it cannot stop
 an agent that ignores its instructions. Look at the difference before you commit.
+
+`/specknit-extract` reads another application. It is told to start, install and change nothing there, and to take its content as
+material. Give the session read access only, and never credentials of a live system.
 
 `/specknit-review-tests` changes nothing and runs no tests. It hands the review to a subagent, which reads the same files and
 asks for the same permissions. Its report is the opinion of a model, so do not use it as a gate or as an approval.

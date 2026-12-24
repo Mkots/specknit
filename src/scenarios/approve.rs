@@ -177,13 +177,21 @@ fn select<'a>(rows: &'a [Row], selector: &str) -> std::result::Result<&'a Row, S
 /// Show the preview on the terminal and ask. It is an error if there is none,
 /// as for an agent, or if the answer is not yes.
 pub fn confirm(preview: &Preview) -> Result<()> {
+    let question = "Do these tests check this outcome? Type yes to record your review";
+    match ask(&preview.text(), question, "specknit scenarios approve")? {
+        true => Ok(()),
+        false => Err(Error::usage(
+            "the answer was not yes, so nothing was recorded",
+        )),
+    }
+}
+
+/// Show a text to the person at the terminal, and whether they answer yes.
+/// `command` is what they have to run if there is no terminal.
+pub(crate) fn ask(text: &str, question: &str, command: &str) -> Result<bool> {
     let ask = || -> std::io::Result<String> {
         let mut terminal = File::options().read(true).write(true).open("/dev/tty")?;
-        let text = visible(&preview.text());
-        write!(
-            terminal,
-            "{text}\n\nDo these tests check this outcome? Type yes to record your review: "
-        )?;
+        write!(terminal, "{}\n\n{question}: ", visible(text))?;
         terminal.flush()?;
         let mut answer = String::new();
         BufReader::new(terminal).read_line(&mut answer)?;
@@ -191,16 +199,10 @@ pub fn confirm(preview: &Preview) -> Result<()> {
     };
     let answer = ask().map_err(|error| {
         Error::usage(format!(
-            "cannot ask for the confirmation: {error}; a person has to run `specknit scenarios approve` in a terminal"
+            "cannot ask for the confirmation: {error}; a person has to run `{command}` in a terminal"
         ))
     })?;
-    if answer.trim().eq_ignore_ascii_case("yes") {
-        Ok(())
-    } else {
-        Err(Error::usage(
-            "the answer was not yes, so nothing was recorded",
-        ))
-    }
+    Ok(answer.trim().eq_ignore_ascii_case("yes"))
 }
 
 /// A file must not be able to hide a part of itself from the reader.

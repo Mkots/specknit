@@ -29,6 +29,7 @@ use crate::runners::Registry;
 use crate::trace::{Requirement, Requirements};
 use crate::verify::{Declarations, Input, InspectedTag, Inspection, Shared, TestReport, TestState};
 
+pub(crate) use approve::ask;
 pub use approve::{Preview, PreviewedTest, Recorded, confirm, preview, record};
 use record::Records;
 pub use report::{

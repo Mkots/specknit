@@ -39,6 +39,12 @@ pub struct Config {
     /// Left out unless something is set.
     #[serde(skip_serializing_if = "Gate::is_default")]
     pub gate: Gate,
+    /// Left out unless something is set. The same in both profiles.
+    #[serde(skip_serializing_if = "Export::is_default")]
+    pub export: Export,
+    /// Left out unless something is set. The same in both profiles.
+    #[serde(skip_serializing_if = "Parity::is_default")]
+    pub parity: Parity,
     /// Left out unless enabled. The same in both profiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approvals: Option<Policy>,
@@ -99,6 +105,33 @@ pub struct Scenarios {
 }
 
 impl Scenarios {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// What `specknit export` looks for.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Export {
+    /// Names of the studied application. An empty list says that there are
+    /// none, and `None` that nobody has thought about it.
+    pub aliases: Option<Vec<String>>,
+}
+
+impl Export {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// The test projects of the environments that `specknit parity` compares.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Parity {
+    pub baseline: Vec<String>,
+    pub target: Vec<String>,
+}
+
+impl Parity {
     fn is_default(&self) -> bool {
         *self == Self::default()
     }

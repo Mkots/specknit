@@ -42,7 +42,7 @@ pub use graph::{
     Direction, Edge, Graph, Node, Reached, Relation, Resolution, Traversal, feature_of,
 };
 pub use report::TraceReport;
-pub use requirements::{Link, Requirement, Requirements, can_be_traced, is_test, same_id};
+pub use requirements::{Link, Requirement, Requirements, can_be_traced, fits, is_test, same_id};
 
 #[derive(Debug, Clone, Default)]
 pub struct Options {

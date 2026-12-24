@@ -15,7 +15,8 @@ use clap::Parser;
 
 pub use args::Cli;
 use args::{
-    AdrCommand, Command, FeatureCommand, ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
+    AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand, FeatureCommand,
+    ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
 };
 use overrides::configured_evidence;
 pub(crate) use overrides::configured_inputs;
@@ -29,8 +30,9 @@ use crate::project::Project;
 use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
-    approval, check, context, edges, feature, gate, impact, init, lint, matrix, memory, query,
-    review, scenarios, task_graph, test_plan, trace, untraced, verify,
+    approval, baseline, check, context, edges, export, extract, feature, gate, impact, init, lint,
+    matrix, memory, parity, query, review, scenarios, task_graph, test_plan, trace, untraced,
+    verify,
 };
 
 /// Run the command of this process.
@@ -333,6 +335,53 @@ pub fn run_with(
             let feature = args.view.feature.as_deref();
             let report = scenarios::scenarios(&project, feature, runners, &inputs, settings)?;
             emit(&report, args.view.json)
+        }
+        Command::Extract(args) => {
+            let project = Project::require(cwd)?;
+            match args.command {
+                Some(ExtractCommand::Setup(args)) => emit(&extract::setup(&project)?, args.json),
+                None => emit(&extract::extract(&project)?, args.view.json),
+            }
+        }
+        Command::Baseline(BaselineCommand::Create(args)) => {
+            let project = Project::require(cwd)?;
+            emit(&baseline::create(&project, &args.name)?, args.json)
+        }
+        Command::Baseline(BaselineCommand::Diff(args)) => {
+            let project = Project::require(cwd)?;
+            emit(&baseline::diff(&project, &args.name)?, args.json)
+        }
+        Command::Export(args) => {
+            if let Some(ExportCommand::Check(args)) = args.command {
+                return emit(&export::check(&cwd.join(args.dir))?, args.json);
+            }
+            let project = Project::require(cwd)?;
+            let config = Config::load(&project, profile, runners)?;
+            let out = args.out.map(|out| cwd.join(out));
+            if let Some(out) = &out {
+                export::check_target(&project, out)?;
+            }
+            let handoff = export::prepare(&export::Request {
+                project: &project,
+                baseline: args.baseline.as_deref(),
+                aliases: config.export.aliases.as_deref(),
+                policy: config.approvals.as_ref(),
+            })?;
+            match out {
+                Some(out) if handoff.ok && !args.preview => {
+                    export::confirm(&handoff)?;
+                    emit(&export::write(&project, &handoff, &out)?, args.json)
+                }
+                _ => emit(&handoff, args.json),
+            }
+        }
+        Command::Parity(args) => {
+            let project = Project::require(cwd)?;
+            let config = Config::load(&project, profile, runners)?;
+            let inputs = configured_inputs(&project, &config, runners)?;
+            let report =
+                parity::parity(&project, &args.baseline, &config.parity, runners, &inputs)?;
+            emit(&report, args.json)
         }
         Command::Gate(args) => {
             let project = Project::find_or_at(cwd);

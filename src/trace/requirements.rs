@@ -85,6 +85,11 @@ pub fn is_test(id: &str) -> bool {
     id.starts_with("test:")
 }
 
+/// Whether a need asks for this ID, with its revision.
+pub fn fits(need: &str, id: &str) -> bool {
+    key_of(need) == key_of(id) && id_matches(need, id)
+}
+
 /// Whether two IDs differ in more than the spelling of the revision.
 pub fn same_id(a: &str, b: &str) -> bool {
     canonical_id(a) == canonical_id(b)

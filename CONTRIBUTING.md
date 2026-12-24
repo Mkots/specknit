@@ -88,6 +88,10 @@ directory is the entry point, and its submodules are private unless another modu
 | `auto/` | the record of an implementation loop (`record`), what stands in the way of it (`preflight`), the working tree (`snapshot`) and what a task may change (`scope`), attempts (`attempts`), outdated acceptances (`stale`), going on (`resume`), the end (`closing`), and the next step (`status`, `report`) |
 | `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
 | `edges/` | the table in `edges.md` (`table`), the state of each case, and how it is shown (`report`) |
+| `extract/` | the private ledger and inventory (`ledger`) held against the requirements, and how that is shown (`report`) |
+| `baseline/` | the file of a baseline (`snapshot`), the private table of what was removed, renamed or split (`decisions`), the comparison, and how it is shown (`report`) |
+| `export/` | what can be handed over (`collect`), without its history (`clean`) and with new numbers (`rewrite`), the search for private names (`private`), what a document may consist of (`form`), the check without other sources (`check`), and how it is shown (`report`) |
+| `parity/` | the results of two environments held against a baseline and the target, and how they are shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
 | `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what one leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
 | `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), and how it is shown (`report`) |
@@ -110,6 +114,7 @@ Where a change goes:
 - **A report destination**: a module in `publish/`, a field of `Destinations`, a call in `publish()`, and the option in
   `cli/args.rs`. The commands do not change: they describe their findings with `Publish`.
 
+- **The skill `specknit-extract`**: try it on the project in `tests/fixtures/rewrite/`, as its README says.
 - **The skill `specknit-auto`**: try it on the project in `tests/fixtures/auto/`, as its README says. What can be computed
   belongs into `src/auto/` with a test, and not into the text of the skill.
 - **The skill `specknit-review-tests`**: try it on the project in `tests/fixtures/test-review/`, as its README says. CI checks

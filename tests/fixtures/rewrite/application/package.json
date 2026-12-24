@@ -1,0 +1,1 @@
+{ "name": "larkspur", "private": true, "scripts": { "postinstall": "node setup.js" } }
