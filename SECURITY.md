@@ -96,6 +96,9 @@ prompt injection but does not remove it. In a project you do not trust, read the
 `/specknit-implement` runs the build and test commands of the project and changes its code. Review `tasks.md` before you
 start it.
 
+`/specknit-review-tests` changes nothing and runs no tests. It hands the review to a subagent, which reads the same files and
+asks for the same permissions. Its report is the opinion of a model, so do not use it as a gate or as an approval.
+
 To be asked less often, allow single commands in `.claude/settings.local.json`. `Bash(specknit:*)` is broader than it
 looks, because `--html-report` can replace any file you can write, and `verify` runs `cargo`:
 
