@@ -16,7 +16,7 @@
 
 - [x] T004 [US2] Test the comparison in tests/impact.rs (`req:impact/fr-003#1`)
 - [x] T005 [US2] Join both sides in src/trace/graph.rs (`req:impact/fr-003#1`)
-- [x] T006 [US2] Use the links in src/review/, src/test_plan/ and src/context/ (`req:review/fr-008#1`, `req:test-plan/fr-002#2`, `req:context/fr-008#1`)
+- [x] T006 [US2] Use the links in src/review/, src/test_plan/ and src/context/ (`req:review/fr-008#1`, `req:test-plan/fr-002#3`, `req:context/fr-008#1`)
 
 ## Phase 3: Polish
 

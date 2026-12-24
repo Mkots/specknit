@@ -16,6 +16,7 @@ use crate::approval::Policy;
 pub use crate::codeowners::Settings as Codeowners;
 use crate::error::{Error, Result};
 use crate::files;
+use crate::inputs::Declared;
 use crate::lint::Severity;
 use crate::project::Project;
 use crate::runners::Registry;
@@ -35,6 +36,9 @@ pub struct Config {
     #[serde(skip_serializing_if = "Scenarios::is_default")]
     pub scenarios: Scenarios,
     pub untraced: Untraced,
+    /// Left out unless something is set.
+    #[serde(skip_serializing_if = "Gate::is_default")]
+    pub gate: Gate,
     /// Left out unless enabled. The same in both profiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approvals: Option<Policy>,
@@ -89,6 +93,9 @@ pub struct Verify {
 pub struct Scenarios {
     /// Whether only a review of the present state counts.
     pub require_current_review: bool,
+    /// What tests rely on although their source does not say so.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<Declared>,
 }
 
 impl Scenarios {
@@ -101,6 +108,21 @@ impl Scenarios {
 pub struct Untraced {
     /// Whether a file without a requirement makes `specknit untraced` fail.
     pub strict: bool,
+}
+
+/// What `specknit gate` demands.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Gate {
+    /// Whether every feature with requirements needs a `scenarios.md`.
+    pub require_scenarios: bool,
+    /// The same for `edges.md`.
+    pub require_edges: bool,
+}
+
+impl Gate {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// What the tests executed.
@@ -137,6 +159,7 @@ impl Config {
             None => ConfigFile::default(),
         };
         let approvals = file.approvals.policy(&path)?;
+        let inputs = file.scenarios.inputs(&path)?;
         let path = text.map(|_| path.display().to_string());
         // a mistake in the other profile counts as well
         for profile in [Profile::Local, Profile::Ci] {
@@ -163,10 +186,10 @@ impl Config {
                 )));
             }
         }
-        Ok(Self {
-            approvals,
-            ..Self::resolve(path, &file, profile)
-        })
+        let mut config = Self::resolve(path, &file, profile);
+        config.approvals = approvals;
+        config.scenarios.inputs = inputs;
+        Ok(config)
     }
 }
 

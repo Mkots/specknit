@@ -9,10 +9,10 @@
 //! To support another runner, implement [`Runner`], add it to [`RUNNERS`] and
 //! check it with the conformance helper in `tests/common/adapter.rs`.
 
-mod js_tests;
+pub(crate) mod js_tests;
 mod junit;
 mod nextest;
-mod rust_tests;
+pub(crate) mod rust_tests;
 mod specknit;
 
 use std::path::{Path, PathBuf};

@@ -202,8 +202,8 @@ impl TestReport {
         format!("{} {}{context}", self.suite, self.name)
     }
 
-    fn line(&self) -> String {
-        format!("    • {}: {}", self.title(), self.status())
+    pub(crate) fn line(&self) -> String {
+        format!("{}: {}", self.title(), self.status())
     }
 }
 
@@ -215,7 +215,7 @@ impl Report for VerifyReport {
                 .tests
                 .iter()
                 .filter(|test| test.status != Status::Passed)
-                .map(TestReport::line)
+                .map(|test| format!("    • {}", test.line()))
                 .collect();
             if report.verified && shown.is_empty() {
                 continue;

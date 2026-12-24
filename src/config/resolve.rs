@@ -3,14 +3,15 @@
 
 use super::file::ConfigFile;
 use super::{
-    Codeowners, Config, Evidence, GithubActions, Lint, Profile, Reports, Scenarios, TestReport,
-    Untraced, Verify,
+    Codeowners, Config, Evidence, Gate, GithubActions, Lint, Profile, Reports, Scenarios,
+    TestReport, Untraced, Verify,
 };
 use crate::lint::Severity;
 
 impl Config {
     // [impl:config/fr-003#1]
-    /// The settings that depend on the profile. The caller adds the approvals.
+    /// The settings that depend on the profile. The caller adds the approvals
+    /// and the declared inputs.
     pub(super) fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
         let selected = match profile {
             Profile::Local => &file.profiles.local,
@@ -20,6 +21,9 @@ impl Config {
         let github_actions = selected.reports.github_actions.enabled;
         let github_actions = github_actions.or(file.reports.github_actions.enabled);
         let strict = selected.untraced.strict.or(file.untraced.strict);
+        let (own, shared) = (&selected.gate, &file.gate);
+        let require_scenarios = own.require_scenarios.or(shared.require_scenarios);
+        let require_edges = own.require_edges.or(shared.require_edges);
         // [impl:codeowners/fr-001#1]
         let (own, shared) = (&selected.reports.codeowners, &file.reports.codeowners);
         let codeowners = Codeowners {
@@ -74,10 +78,15 @@ impl Config {
             },
             scenarios: Scenarios {
                 require_current_review: file.scenarios.require_current_review,
+                inputs: Vec::new(),
             },
             // [impl:untraced/fr-005#1]
             untraced: Untraced {
                 strict: strict.unwrap_or(false),
+            },
+            gate: Gate {
+                require_scenarios: require_scenarios.unwrap_or(false),
+                require_edges: require_edges.unwrap_or(false),
             },
             approvals: None,
         }

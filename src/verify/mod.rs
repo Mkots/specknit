@@ -7,7 +7,7 @@
 //! `matching` finds the results behind a tag, `evaluation` decides about
 //! it, and `report` holds the verdict. `inspection` looks at the same results
 //! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
-//! linked to their requirements.
+//! linked to their requirements. `shared` keeps what is needed several times.
 
 mod declarations;
 mod evaluation;
@@ -17,6 +17,7 @@ mod inspection;
 mod matching;
 mod report;
 mod reports;
+mod shared;
 mod source;
 
 use std::path::Path;
@@ -32,6 +33,7 @@ use source::Source;
 pub use declarations::Declarations;
 pub use inspection::{InspectedReport, InspectedTag, Inspection, ReportState, TestState, inspect};
 pub use report::{Attempt, SourceReport, Summary, TagReport, TestReport, VerifyReport};
+pub use shared::Shared;
 pub use source::Input;
 
 /// Check the project against the results that `inputs` name.
@@ -49,7 +51,7 @@ pub fn verify(
     let evidence = trace::evidence(project, cwd)?;
     let sources = inputs
         .iter()
-        .map(|input| Source::load(project, runners, input))
+        .map(|input| Source::load(project, runners, input, None))
         .collect::<Result<Vec<_>>>()?;
     let sources: Vec<Source> = sources.into_iter().flatten().collect();
     let with_origin = sources.iter().filter(|source| source.run.origin.is_some());

@@ -11,7 +11,7 @@ use std::path::Path;
 
 use crate::context::tasks::{self, Task};
 use crate::error::{Error, Result};
-use crate::feature;
+use crate::feature::{self, FeatureReport};
 use crate::files;
 use crate::project::Project;
 use crate::runners::Registry;
@@ -19,7 +19,7 @@ use crate::scaffold::manifest;
 use crate::scenarios::table::target;
 use crate::scenarios::{self, Evidence, NamedRequirement, Scenario, Settings};
 use crate::trace::{Requirement, Requirements};
-use crate::verify::Input;
+use crate::verify::{Input, Shared};
 
 pub use report::{Case, CaseTask, CheckedRequirement, EdgesReport, State};
 use table::Entry;
@@ -41,7 +41,8 @@ pub fn edges(
     inputs: &[Input],
     settings: Settings,
 ) -> Result<EdgesReport> {
-    let requirements = Requirements::load(project)?;
+    let shared = Shared::new(project, runners, inputs);
+    let requirements = shared.requirements()?;
     // [impl:edges/fr-007#1]
     let (status, only) = match selection {
         Selection::Feature(feature) => (feature::status(project, feature.as_deref())?, None),
@@ -56,6 +57,21 @@ pub fn edges(
             (status, Some(item.key.as_str()))
         }
     };
+    let scenarios = scenarios::of_feature(&shared, &status, settings)?;
+    let scenarios = scenarios.map_or_else(Vec::new, |report| report.scenarios);
+    of_feature(&shared, status, only, scenarios)
+}
+
+/// The edge cases of a feature, or of the requirement with the key `only`,
+/// with what is loaded already and its
+/// scenarios.
+pub(crate) fn of_feature(
+    shared: &Shared,
+    status: FeatureReport,
+    only: Option<&str>,
+    scenarios: Vec<Scenario>,
+) -> Result<EdgesReport> {
+    let (project, requirements) = (shared.project, shared.requirements()?);
     let path = |name: &str| format!("{}/{name}", status.feature_directory);
     let read = |file: &str| files::read_text_optional(&project.root().join(file));
 
@@ -64,17 +80,14 @@ pub fn edges(
     let exists = text.is_some();
     let entries = text.map_or(Ok(Vec::new()), |text| table::parse(&text));
     let entries = entries.map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
-    let scenarios =
-        scenarios::of_feature(project, &status, &requirements, runners, inputs, settings)?;
     let tasks = read(&status.tasks_file)?.unwrap_or_default();
     let context = Context {
-        requirements: &requirements,
+        requirements,
         group: &status.group,
         dir: &project.root().join(&status.feature_directory),
         root: project.root(),
         tasks: tasks::parse(&tasks, &status.group, project.root()),
     };
-    let scenarios = scenarios.map_or_else(Vec::new, |report| report.scenarios);
     let mut cases = context.cases(entries, scenarios);
     let position = |case: &Case| {
         let id = case.requirement.as_ref().map(|requirement| &requirement.id);

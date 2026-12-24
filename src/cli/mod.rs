@@ -17,6 +17,7 @@ pub use args::Cli;
 use args::{
     AdrCommand, Command, FeatureCommand, ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
 };
+use overrides::configured_evidence;
 pub(crate) use overrides::configured_inputs;
 
 use crate::codeowners::Codeowners;
@@ -28,8 +29,8 @@ use crate::project::Project;
 use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
-    approval, check, context, edges, feature, impact, init, lint, matrix, memory, query, review,
-    scenarios, task_graph, test_plan, trace, untraced, verify,
+    approval, check, context, edges, feature, gate, impact, init, lint, matrix, memory, query,
+    review, scenarios, task_graph, test_plan, trace, untraced, verify,
 };
 
 /// Run the command of this process.
@@ -226,7 +227,13 @@ pub fn run_with(
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config, runners)?;
-            let report = test_plan::plan(&project, &args.base, runners, &inputs)?;
+            let report = test_plan::plan(
+                &project,
+                &args.base,
+                runners,
+                &inputs,
+                &config.scenarios.inputs,
+            )?;
             emit(&report, args.json)
         }
         Command::Query(args) => {
@@ -327,6 +334,31 @@ pub fn run_with(
             let report = scenarios::scenarios(&project, feature, runners, &inputs, settings)?;
             emit(&report, args.view.json)
         }
+        Command::Gate(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners);
+            let result = config.as_ref().map_err(ToString::to_string);
+            let result = result.and_then(|config| {
+                let inputs = configured_inputs(&project, config, runners);
+                let inputs = inputs.map_err(|error| error.to_string())?;
+                Ok(gate::gate(&gate::Request {
+                    project: &project,
+                    cwd,
+                    config,
+                    runners,
+                    inputs: &inputs,
+                    execution: configured_evidence(&project, config),
+                    trusted_base: args.approvals.trusted_base.as_deref(),
+                    base: args.base.as_deref(),
+                }))
+            });
+            let report = result.unwrap_or_else(|message| {
+                let error = Error::usage(message);
+                gate::GateReport::failed(profile, args.base.as_deref(), &error)
+            });
+            let destinations = args.publish.destinations(cwd, config.as_ref().ok());
+            publish(&destinations, printed(Ok(report), args.json))
+        }
         Command::Verify(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners);
@@ -356,6 +388,8 @@ pub(crate) fn review_settings(config: &Config) -> scenarios::Settings<'_> {
     scenarios::Settings {
         require_current_review: config.scenarios.require_current_review,
         policy: config.approvals.as_ref(),
+        declared: &config.scenarios.inputs,
+        ..scenarios::Settings::default()
     }
 }
 

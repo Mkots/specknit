@@ -13,7 +13,7 @@ use crate::error::Result;
 use crate::git::Comparison;
 use crate::project::Project;
 use crate::review::{self, Compared, ReviewReport, State};
-use crate::trace::{Direction, Graph, Requirements, Traversal, is_test};
+use crate::trace::{Direction, Graph, Requirements, Traversal, can_be_traced, is_test};
 
 pub use report::{Affected, Basis, Changed, FeatureImpact, ImpactReport, Reason, TestToReview};
 
@@ -80,8 +80,8 @@ pub fn impact_on(
         }
         Change::Since(base) => {
             let comparison = Comparison::new(project, base)?;
-            let compared = review::compare(project, comparison, requirements)?;
-            let Compared { review, graph } = &compared;
+            let compared = review::compare(project, comparison, requirements, can_be_traced)?;
+            let Compared { review, graph, .. } = &compared;
             let effect = of_review(requirements, review, graph, depth);
             let untraced = review::unlinked_files(review, requirements);
             Ok(effect.report(Some(review), untraced))
@@ -286,6 +286,12 @@ impl<'a> Effect<'a> {
             let tests = item.links.iter().filter(|link| link.is_test());
             tests.map(|test| (item.id.as_str(), test.id.as_str(), test.file.as_str()))
         })
+    }
+
+    /// Everything that the change is about, with its reasons.
+    pub fn reasons(&self) -> impl Iterator<Item = (usize, &Reason)> {
+        let seeds = self.changed.iter();
+        seeds.flat_map(|(&index, reasons)| reasons.iter().map(move |reason| (index, reason)))
     }
 
     /// The definitions that the change is about, apart from those of which only

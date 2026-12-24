@@ -8,9 +8,10 @@
 mod report;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use crate::error::Result;
-use crate::git::Comparison;
+use crate::git::{BaseTree, Comparison};
 use crate::project::Project;
 use crate::trace::{Graph, Link, Requirement, Requirements, can_be_traced, same_id};
 
@@ -20,7 +21,7 @@ pub use report::{ChangedNeed, Evidence, Kind, RequirementChange, ReviewReport, S
 pub fn review(project: &Project, base: &str) -> Result<ReviewReport> {
     let comparison = Comparison::new(project, base)?;
     let after = Requirements::load(project)?;
-    Ok(compare(project, comparison, &after)?.review)
+    Ok(compare(project, comparison, &after, can_be_traced)?.review)
 }
 
 /// The changes, and the links between the items of both sides.
@@ -28,15 +29,20 @@ pub struct Compared {
     pub review: ReviewReport,
     /// That of the working tree, see [`Graph::with_base`].
     pub graph: Graph,
+    /// The other side.
+    pub before: Requirements,
+    pub base: BaseTree,
 }
 
-/// Like [`review`], for a project whose requirements are loaded already.
+/// Like [`review`], for a project whose requirements are loaded already. The
+/// base has the files that `wanted` accepts, at least what can be traced.
 pub fn compare(
     project: &Project,
     comparison: Comparison,
     after: &Requirements,
+    wanted: fn(&Path) -> bool,
 ) -> Result<Compared> {
-    let tree = comparison.base_tree(project, can_be_traced)?;
+    let tree = comparison.base_tree(project, wanted)?;
     let before = Requirements::load(&tree.project)?;
     let mut changes = Vec::new();
     for (old, new) in pairs(&before.items, &after.items) {
@@ -54,6 +60,8 @@ pub fn compare(
     Ok(Compared {
         review: ReviewReport::new(comparison, changes),
         graph,
+        before,
+        base: tree,
     })
 }
 

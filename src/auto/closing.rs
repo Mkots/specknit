@@ -20,7 +20,7 @@ use crate::project::Project;
 use crate::publish::Publish;
 use crate::scenarios;
 use crate::trace;
-use crate::verify;
+use crate::verify::{self, Shared};
 
 /// What a round of convergence brought.
 #[derive(Debug, Serialize)]
@@ -261,15 +261,9 @@ impl Session<'_> {
         }
 
         let status = feature::status(project, Some(&self.run.feature))?;
-        let (settings, requirements) = (review_settings(&env.config), &self.requirements);
-        let scenarios = scenarios::of_feature(
-            project,
-            &status,
-            requirements,
-            env.runners,
-            &inputs,
-            settings,
-        )?;
+        let shared = Shared::new(project, env.runners, &inputs);
+        let settings = review_settings(&env.config);
+        let scenarios = scenarios::of_feature(&shared, &status, settings)?;
         if let Some(report) = scenarios {
             let open = report.scenarios.iter().filter(|scenario| {
                 use scenarios::Evidence;

@@ -785,6 +785,7 @@ dependencies = [
  "minijinja",
  "minisign",
  "proc-macro2",
+ "quote",
  "regex",
  "roxmltree",
  "rpassword",

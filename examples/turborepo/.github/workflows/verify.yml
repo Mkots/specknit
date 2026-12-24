@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Everything, whatever changed
+  schedule:
+    - cron: "17 3 * * 1-5"
 
 permissions:
   contents: read
@@ -16,6 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A pull request is compared with its merge base.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -29,9 +34,20 @@ jobs:
 
       - run: specknit --profile ci lint
       - run: specknit --profile ci trace
-      - id: tests
-        run: pnpm exec turbo run test --continue
+
+      # A pull request: only what it affects. Without bounds, both steps take
+      # everything.
+      - id: affected
+        if: ${{ github.event_name == 'pull_request' }}
+        run: node scripts/test-affected.mjs "origin/$GITHUB_BASE_REF"
       # Not a Turborepo task, so every run has its summary. It also runs after
       # failed tests, and the job stays failed.
+      - if: ${{ !cancelled() && steps.affected.outcome != 'skipped' }}
+        run: specknit --profile ci gate --base "origin/$GITHUB_BASE_REF"
+
+      # main and the schedule: everything
+      - id: tests
+        if: ${{ github.event_name != 'pull_request' }}
+        run: pnpm exec turbo run test --continue
       - if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
-        run: specknit --profile ci verify
+        run: specknit --profile ci gate

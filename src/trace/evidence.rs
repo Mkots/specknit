@@ -3,9 +3,10 @@
 
 use std::path::{Path, PathBuf};
 
+use flashtrace::report_json::ReportDocument;
 use serde::Serialize;
 
-use super::analysis;
+use super::analysis::{self, Analysis};
 use crate::error::Result;
 use crate::project::Project;
 
@@ -31,7 +32,10 @@ pub struct TestTag {
 
 pub fn evidence(project: &Project, cwd: &Path) -> Result<Evidence> {
     let traced = analysis::run(project)?;
-    let document = traced.document(cwd);
+    Ok(of(&traced, &traced.document(cwd)))
+}
+
+pub(super) fn of(traced: &Analysis, document: &ReportDocument) -> Evidence {
     let test_tags = document
         .items
         .iter()
@@ -43,9 +47,9 @@ pub fn evidence(project: &Project, cwd: &Path) -> Result<Evidence> {
             wanted_by: item.wanted_by.iter().map(|by| by.id.clone()).collect(),
         })
         .collect();
-    Ok(Evidence {
+    Evidence {
         test_tags,
         files: traced.files.iter().map(PathBuf::from).collect(),
         defects: document.summary.defective_items + document.summary.problems,
-    })
+    }
 }

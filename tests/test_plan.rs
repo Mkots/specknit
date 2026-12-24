@@ -93,7 +93,7 @@ mod the_workspace {
     }
 }
 
-// [test:test-plan/fr-002#2]
+// [test:test-plan/fr-002#3]
 #[test]
 fn packages_are_selected_with_their_reasons() {
     let plan = plan(&changed());
@@ -316,7 +316,8 @@ mod the_results {
         let plan = plan(&project);
         assert_eq!(
             plan["summary"],
-            json!({"selected": {"passed": 1}, "outside": {"passed": 4}})
+            // the same requirement has a test in the shared package
+            json!({"selected": {"passed": 3}, "outside": {"passed": 2}})
         );
     }
 }
@@ -340,7 +341,7 @@ fn the_text_never_claims_more_than_a_part() {
         "Packages that might be affected\n  @example/web  apps/web\n    • depends on @example/greeting\n",
         "    writes .specknit/results/e2e.json\n",
         "Selected tests\n  5 passed\n",
-        "This is a partial view. Run the full suite and `specknit verify` before the merge.\n",
+        "This is a partial view. `specknit gate --base` checks what the change affects, and `specknit verify` the full suite.\n",
     ] {
         assert!(text.contains(part), "{part} missing\n{result}");
     }

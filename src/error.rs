@@ -2,7 +2,8 @@
 //!
 //! Exit codes match flashtrace: `0` clean, `1` the command ran and found
 //! defects, `2` it could not run (usage, missing prerequisites, I/O). An
-//! [`Error`] always means `2`; findings are not errors, see [`Outcome`].
+//! [`Error`] always means `2`, and so does a report about something that could
+//! not be evaluated; findings are not errors, see [`Outcome`].
 
 use std::fmt;
 use std::io;
@@ -77,6 +78,8 @@ impl std::error::Error for Error {
 pub enum Outcome {
     Clean,
     Defects,
+    /// Something could not be evaluated, and the report says what.
+    Incomplete,
 }
 
 impl Outcome {
@@ -92,6 +95,7 @@ impl From<Outcome> for ExitCode {
         match outcome {
             Outcome::Clean => ExitCode::from(0),
             Outcome::Defects => ExitCode::from(1),
+            Outcome::Incomplete => ExitCode::from(2),
         }
     }
 }

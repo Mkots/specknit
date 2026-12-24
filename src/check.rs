@@ -211,8 +211,18 @@ fn settings(config: &Config) -> Check {
     if config.scenarios.require_current_review {
         tests += ", scenarios.require_current_review = true";
     }
+    match config.scenarios.inputs.len() {
+        0 => {}
+        count => tests += &format!(", {count} of [[scenarios.inputs]]"),
+    }
     if config.untraced.strict {
         tests += ", untraced.strict = true";
+    }
+    if config.gate.require_scenarios {
+        tests += ", gate.require_scenarios = true";
+    }
+    if config.gate.require_edges {
+        tests += ", gate.require_edges = true";
     }
     passed(
         "config",

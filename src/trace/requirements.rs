@@ -104,9 +104,12 @@ pub struct Requirements {
 impl Requirements {
     // [impl:review/fr-003#2]
     pub fn load(project: &Project) -> Result<Self> {
-        let traced = analysis::run(project)?;
+        Ok(Self::of(&analysis::run(project)?, project))
+    }
+
+    pub(super) fn of(traced: &Analysis, project: &Project) -> Self {
         let root = project.root();
-        let index = Index::new(&traced, root);
+        let index = Index::new(traced, root);
         let documents = traced.items.iter().filter(|i| i.origin == Origin::Spec);
         let mut texts: HashMap<&str, Vec<String>> = HashMap::new();
         for item in documents.clone() {
@@ -141,12 +144,12 @@ impl Requirements {
         let code = traced.items.iter().filter(|i| i.origin == Origin::Code);
         let tags = code.map(|item| index.link(item, false)).collect();
         let files = traced.files.iter().map(|file| relative(root, file));
-        Ok(Self {
+        Self {
             items,
             tags,
             files: files.collect(),
             graph,
-        })
+        }
     }
 
     /// The places of the tags that fit a requirement or a design item, in any

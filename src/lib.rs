@@ -4,6 +4,7 @@
 //! [`output::Report`]; `cli` parses arguments, prints the report as text or
 //! JSON and turns its outcome into the exit code.
 
+pub mod affected;
 pub mod approval;
 pub mod artifacts;
 pub mod auto;
@@ -16,9 +17,11 @@ pub mod edges;
 pub mod error;
 pub mod feature;
 pub mod files;
+pub mod gate;
 pub mod git;
 pub mod ident;
 pub mod impact;
+pub mod inputs;
 pub mod lint;
 pub mod matrix;
 pub mod memory;

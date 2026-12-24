@@ -10,6 +10,8 @@ specknit() { cargo run --locked --quiet -- "$@"; }
 specknit --profile ci lint
 specknit --profile ci trace
 specknit --profile ci verify
+# The same results once more, together with scenarios, edge cases and reviews.
+specknit --profile ci gate
 flashtrace
 # No new files without a requirement. The old ones are listed by `specknit untraced`.
 specknit --profile ci untraced --base "origin/${GITHUB_BASE_REF:-main}"

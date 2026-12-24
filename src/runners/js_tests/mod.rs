@@ -5,13 +5,14 @@
 //! never run, so it gives the place of a declaration, and a run says how many
 //! cases it has and what they are called.
 
-mod declarations;
-mod literal;
+pub(crate) mod declarations;
+pub(crate) mod literal;
 mod selection;
 
 use std::path::{Path, PathBuf};
 
 use super::{Declaration, Selection, Suite, TestSources, Unresolved, real};
+pub use selection::Surroundings;
 use selection::{declaration, select};
 use tree_sitter::Language;
 
@@ -69,6 +70,28 @@ const DIALECT: Dialect = Dialect {
     untitled_suites: true,
 };
 
+/// The grammar for a file, or `None` if it is not JavaScript or TypeScript.
+pub fn language(file: &Path) -> Option<Language> {
+    let extension = file.extension()?.to_string_lossy();
+    let is = |extensions: &[&str]| extensions.contains(&extension.as_ref());
+    if is(&TYPESCRIPT) {
+        Some(tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into())
+    } else if is(&TSX) {
+        Some(tree_sitter_typescript::LANGUAGE_TSX.into())
+    } else {
+        None
+    }
+}
+
+/// See [`selection::surroundings`].
+pub fn surroundings(
+    text: &str,
+    language: &Language,
+    line: Option<usize>,
+) -> Result<Surroundings, String> {
+    selection::surroundings(text, language, &DIALECT, line)
+}
+
 /// The path of a test. A suite without a title does not show up in it.
 pub fn path<'a>(suites: impl Iterator<Item = &'a String>, title: &'a String) -> Vec<String> {
     let titles = suites.chain([title]).filter(|title| !title.is_empty());
@@ -94,16 +117,10 @@ impl JsTests {
     /// The real path of a file of this workspace, its grammar and its text.
     fn read(&self, file: &Path) -> Result<(PathBuf, Language, String), Unresolved> {
         let file = real(file);
-        let extension = file.extension().unwrap_or_default().to_string_lossy();
-        let is = |extensions: &[&str]| extensions.contains(&extension.as_ref());
-        let language = if is(&TYPESCRIPT) {
-            tree_sitter_typescript::LANGUAGE_TYPESCRIPT
-        } else if is(&TSX) {
-            tree_sitter_typescript::LANGUAGE_TSX
-        } else {
+        let language = language(&file).ok_or_else(|| {
             let reason = "the file is not JavaScript or TypeScript";
-            return Err(Unresolved::Elsewhere(reason.to_string()));
-        };
+            Unresolved::Elsewhere(reason.to_string())
+        })?;
         if !file.starts_with(&self.root) {
             return Err(Unresolved::Elsewhere(format!(
                 "the file is not in the workspace {}",
@@ -112,7 +129,7 @@ impl JsTests {
         }
         let text =
             std::fs::read_to_string(&file).map_err(|error| Unresolved::Here(error.to_string()))?;
-        Ok((file, language.into(), text))
+        Ok((file, language, text))
     }
 }
 

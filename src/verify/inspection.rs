@@ -3,13 +3,16 @@
 //! [`super::verify`] gives a verdict on the whole project or none. This keeps
 //! going when a report is missing or outdated, and says so for each test.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
 use super::evaluation::check_tag;
-use super::freshness::outdated;
+use super::freshness::{Ran, outdated, too_old};
+use super::matching;
 use super::report::{TagReport, TestReport};
+use super::reports;
 use super::source::{Input, Source};
 use crate::error::Result;
 use crate::project::Project;
@@ -20,10 +23,13 @@ use crate::trace::{self, TestTag};
 pub struct Inspection {
     pub reports: Vec<InspectedReport>,
     pub tags: Vec<InspectedTag>,
+    /// Why the reports do not belong together, if they do not.
+    #[serde(skip)]
+    pub mixed: Option<String>,
 }
 
 /// A report of a test run. Paths start at the root of the project.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct InspectedReport {
     pub runner: Option<String>,
     pub results: Option<String>,
@@ -31,6 +37,25 @@ pub struct InspectedReport {
     pub state: ReportState,
     /// Why it cannot be used.
     pub reason: Option<String>,
+    /// Why the run proves less than its tests say.
+    #[serde(skip)]
+    pub problems: Vec<String>,
+    /// `None` if there is no run.
+    #[serde(skip)]
+    ran: Option<Ran>,
+}
+
+impl InspectedReport {
+    /// Why the results are too old for a file that a test relies on, if they
+    /// are.
+    pub fn is_older_than(&mut self, project: &Project, file: &str) -> Result<Option<String>> {
+        let Some(ran) = &mut self.ran else {
+            return Ok(None);
+        };
+        let is_old = ran.is_before(project, &project.root().join(file), false)?;
+        let results = self.results.as_deref().unwrap_or_default();
+        Ok(is_old.then(|| too_old(&results, &file)))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -49,6 +74,9 @@ pub struct InspectedTag {
     pub state: TestState,
     pub tests: Vec<TestReport>,
     pub reason: Option<String>,
+    /// The current reports that are about it, as [`InspectedReport::results`].
+    #[serde(skip)]
+    pub results: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -99,29 +127,54 @@ impl TestState {
 /// cannot be traced or that the age of a file is unknown.
 pub fn inspect(project: &Project, runners: &Registry, inputs: &[Input]) -> Result<Inspection> {
     let evidence = trace::evidence(project, project.root())?;
+    inspect_traced(project, runners, inputs, &evidence, None)
+}
+
+/// The same for a trace that is there already, and only for the tests in some
+/// files if `only` is set.
+pub(super) fn inspect_traced(
+    project: &Project,
+    runners: &Registry,
+    inputs: &[Input],
+    evidence: &trace::Evidence,
+    only: Option<&BTreeSet<String>>,
+) -> Result<Inspection> {
+    let wanted: Option<Vec<PathBuf>> = only.map(|files| {
+        let files = files.iter().map(|file| project.root().join(file));
+        files.map(|file| real(&file)).collect()
+    });
+    let wanted = wanted.as_deref();
     let mut loaded = Vec::new();
-    let mut reports = Vec::new();
+    let mut found = Vec::new();
     let mut unusable: Vec<&Path> = Vec::new();
     for input in inputs {
-        match Source::load(project, runners, input) {
+        if !is_about(&real(&input.root), wanted) {
+            continue;
+        }
+        match Source::load(project, runners, input, wanted) {
             Ok(sources) => loaded.extend(sources),
             Err(error) => {
                 unusable.push(&input.root);
-                reports.push(InspectedReport {
+                found.push(InspectedReport {
                     runner: input.runner.clone(),
                     results: input.expected_results(project, runners),
                     root: project.relative(&input.root),
                     state: ReportState::Unusable,
                     reason: Some(error.to_string()),
+                    problems: Vec::new(),
+                    ran: None,
                 });
             }
         }
     }
+    let with_origin = loaded.iter().filter(|source| source.run.origin.is_some());
+    let runs = with_origin.map(|source| (source.results.as_path(), &source.run));
+    let mixed = reports::one_run(runs).err();
     let mut ages = Vec::new();
     for source in &loaded {
         let outdated = outdated(project, source, &loaded, &evidence.files)?;
         ages.push(outdated.is_some());
-        reports.push(InspectedReport {
+        found.push(InspectedReport {
             runner: Some(source.producer().to_string()),
             results: Some(project.relative(&source.results)),
             root: project.relative(&source.root),
@@ -130,6 +183,8 @@ pub fn inspect(project: &Project, runners: &Registry, inputs: &[Input]) -> Resul
                 None => ReportState::Current,
             },
             reason: outdated,
+            problems: source.run.problems.clone(),
+            ran: Some(Ran::of(&source.run)),
         });
     }
     let mut ages = ages.into_iter();
@@ -137,12 +192,27 @@ pub fn inspect(project: &Project, runners: &Registry, inputs: &[Input]) -> Resul
         loaded.into_iter().partition(|_| ages.next() == Some(true));
 
     let root = project.root();
-    let tags = evidence.test_tags.into_iter();
-    let tags = tags.map(|tag| inspect_tag(tag, root, &current, &old, &unusable));
+    let tags = evidence.test_tags.iter();
+    let tags = tags.filter(|tag| only.is_none_or(|only| only.contains(&tag.file)));
+    let tags = tags.cloned();
+    let tags = tags.map(|tag| {
+        let mut found = inspect_tag(tag, root, &current, &old, &unusable);
+        let file = root.join(&found.tag.file);
+        let about = matching::select(&file, found.tag.line, &current).unwrap_or_default();
+        let results = about.iter().map(|(source, _)| &source.results);
+        found.results = results.map(|path| project.relative(path)).collect();
+        found
+    });
     Ok(Inspection {
         tags: tags.collect(),
-        reports,
+        reports: found,
+        mixed: mixed.map(|error| error.to_string()),
     })
+}
+
+/// Whether a report about the directory `root` matters.
+pub(super) fn is_about(root: &Path, wanted: Option<&[PathBuf]>) -> bool {
+    wanted.is_none_or(|files| files.iter().any(|file| file.starts_with(root)))
 }
 
 fn inspect_tag(
@@ -175,6 +245,7 @@ fn inspect_tag(
         state,
         tests,
         reason,
+        results: BTreeSet::new(),
     }
 }
 

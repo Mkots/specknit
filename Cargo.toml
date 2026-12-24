@@ -16,6 +16,10 @@ path = "src/lib.rs"
 name = "specknit"
 path = "src/main.rs"
 
+[[bench]]
+name = "gate"
+harness = false
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 # Pinned exactly: pre-1.0, no stability promise. Only src/trace/ and src/lint/ may use it.
@@ -26,6 +30,7 @@ jiff = { version = "1.1.1", features = ["serde"] }
 minisign = "0.11"
 minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "macros", "multi_template", "serde"] }
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
+quote = { version = "1", default-features = false }
 regex = "1"
 roxmltree = "0.21"
 # A version and no password, whatever the scanner thinks of the name.

@@ -1,0 +1,870 @@
+//! Reviews that know what a test relies on.
+
+mod common;
+
+use std::fs;
+
+use common::example::edit;
+use common::report::Report;
+use common::review::{approve, show, try_approve};
+use common::{Sandbox, tag};
+use serde_json::{Value, json};
+use specknit::project::Project;
+use specknit::scenarios::record;
+
+const CONFIG: &str = "specknit.toml";
+const SPEC: &str = "specs/001-pay/spec.md";
+const REVIEWS: &str = "specs/001-pay/reviews.json";
+const TESTS: &str = "packages/shop/pay.test.ts";
+const FIXTURE: &str = "packages/shop/fixtures.ts";
+const HELPER: &str = "packages/testing/src/expect.ts";
+const INDEX: &str = "packages/testing/src/index.ts";
+const DECLINED: &str = "The card is declined";
+const REFUNDED: &str = "The payment is refunded";
+
+/// Two tests of a workspace. That for a declined card gets an assertion of
+/// another package through a fixture, and that for a refund does without.
+fn shop() -> Sandbox {
+    let project = Sandbox::initialized();
+    project.write(CONFIG, "[scenarios]\nrequire_current_review = true\n");
+    project.write(".gitignore", ".specknit/\n");
+    project.write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
+    project.write("package.json", "{\"private\": true}\n");
+    project.write(
+        "packages/shop/package.json",
+        r##"{"name": "@x/shop", "devDependencies": {"@x/testing": "workspace:*"}, "imports": {"#text": "./text.ts"}}"##,
+    );
+    project.write(
+        "packages/testing/package.json",
+        r#"{"name": "@x/testing", "exports": {".": {"types": "./dist/index.d.ts", "import": "./dist/index.js"}}}"#,
+    );
+    project.write(
+        "packages/testing/src/index.ts",
+        "export * from './expect.js';\nexport { unused } from './unused';\n",
+    );
+    project.write(
+        "packages/testing/src/unused.ts",
+        "export const unused = 1;\n",
+    );
+    project.write(
+        HELPER,
+        "import { expect } from 'vitest';\n\
+         export function expectDeclined(result: Result) {\n  expect(result.ok).toBe(false);\n  expect(result.reason).toBe('declined');\n}\n\
+         export const expectNothing = () => {};\n",
+    );
+    project.write(
+        FIXTURE,
+        "import { expectDeclined } from '@x/testing';\n\
+         export const card = { number: 1, check: expectDeclined };\n\
+         export const other = 2;\n",
+    );
+    project.write(
+        "packages/shop/pay.ts",
+        "import './database';\n".to_string()
+            + &tag("impl:pay/fr-001#1")
+            + "export const pay = () => ({ ok: false });\n",
+    );
+    project.write("packages/shop/database.ts", "export {};\n");
+    project.write(
+        SPEC,
+        "# Feature Specification: Pay\n\n\
+         #### FR-001: Pay\n\n`req:pay/fr-001#1`\n\nThe shop MUST show why.\n\nNeeds: impl, test\n\n\
+         #### FR-002: Refund\n\n`req:pay/fr-002#1`\n\nThe shop MUST refund.\n\nNeeds: test\n",
+    );
+    project.write("specs/001-pay/contracts/pay.md", "# Pay\n");
+    project.write(
+        "specs/001-pay/scenarios.md",
+        format!(
+            "# Scenarios\n\n\
+             | Scenario | Kind | Applies | Requirement | Contract | Tests | Projects | Reviewed |\n\
+             |---|---|---|---|---|---|---|---|\n\
+             | {DECLINED} | refusal | yes | FR-001 | contracts/pay.md | test:pay/fr-001 | | no |\n\
+             | {REFUNDED} | success | yes | FR-002 | | test:pay/fr-002 | | no |\n"
+        ),
+    );
+    project.write(
+        TESTS,
+        "import { describe, expect, test, beforeEach } from 'vitest';\n\
+         import { card } from './fixtures';\n\
+         import { pay } from './pay';\n\
+         const amount = 5;\n\
+         const refund = 6;\n\
+         describe('paying', () => {\n  beforeEach(() => prepare('card'));\n  "
+            .to_string()
+            + &tag("test:pay/fr-001#1")
+            + "  test('declines', () => {\n    card.check(pay(amount));\n  });\n});\n\
+               describe('refunding', () => {\n  beforeEach(() => prepare('refund'));\n  "
+            + &tag("test:pay/fr-002#1")
+            + "  test('refunds', () => {\n    expect(refund).toBe(6);\n  });\n});\n",
+    );
+    results(&project);
+    project
+}
+
+fn results(project: &Sandbox) {
+    Report::new("vitest", "shop", "packages/shop")
+        .test(project, "pay.test.ts", "declines", "passed")
+        .test(project, "pay.test.ts", "refunds", "passed")
+        .write(project);
+}
+
+fn reviewed() -> Sandbox {
+    let project = shop();
+    approve(&project, "pay", DECLINED);
+    approve(&project, "pay", REFUNDED);
+    assert_states(&project, "current", "current");
+    project
+}
+
+#[track_caller]
+fn reviews(project: &Sandbox) -> [Value; 2] {
+    let report = project
+        .run(&["scenarios", "--feature", "pay", "--json"])
+        .json();
+    [0, 1].map(|at| report["scenarios"][at]["review"].clone())
+}
+
+#[track_caller]
+fn assert_states(project: &Sandbox, declined: &str, refunded: &str) -> [Value; 2] {
+    let reviews = reviews(project);
+    for (review, state) in reviews.iter().zip([declined, refunded]) {
+        assert_eq!(review["state"], state, "{review:#}");
+    }
+    reviews
+}
+
+/// The changes of the first review, which is stale, while the other is not.
+#[track_caller]
+fn changes(project: &Sandbox) -> Vec<String> {
+    messages(&assert_states(project, "stale", "current")[0])
+}
+
+fn messages(review: &Value) -> Vec<String> {
+    let changes = review["changes"].as_array().unwrap().iter();
+    let messages = changes.map(|change| change["message"].as_str().unwrap().to_string());
+    messages.collect()
+}
+
+/// The names or files of everything that a test relies on.
+#[track_caller]
+fn inputs(project: &Sandbox, scenario: &str) -> Vec<String> {
+    let shown = show(project, "pay", scenario, Some("specknit")).unwrap();
+    shown.inputs.iter().map(|input| input.describe()).collect()
+}
+
+// [test:review-inputs/fr-001#1]
+mod a_test_relies_on {
+    use super::*;
+
+    #[test]
+    fn an_assertion_of_another_package_through_a_fixture() {
+        let project = reviewed();
+        let lost = "  expect(result.reason).toBe('declined');\n";
+        edit(&project, HELPER, lost, "");
+        let [review, _] = assert_states(&project, "stale", "current");
+        assert_eq!(
+            review["changes"],
+            json!([{
+                "input": "dependency",
+                "message": format!("`expectDeclined` in {HELPER} changed"),
+                "file": HELPER,
+                "line": 2,
+                "way": [TESTS, FIXTURE, INDEX, HELPER],
+            }])
+        );
+        let text = project.run(&["scenarios", "--feature", "pay"]);
+        let way = format!("{TESTS} → {FIXTURE} → {INDEX} → {HELPER}");
+        assert!(text.stdout().contains(&way), "{text}");
+    }
+
+    #[test]
+    fn constants_and_hooks_around_it_only() {
+        for (from, to, message) in [
+            ("amount = 5", "amount = 4", "`amount`"),
+            (
+                "prepare('card')",
+                "prepare()",
+                "`around the tests in \"paying\"`",
+            ),
+        ] {
+            let project = reviewed();
+            edit(&project, TESTS, from, to);
+            assert_eq!(changes(&project), [format!("{message} in {TESTS} changed")]);
+        }
+        let project = reviewed();
+        edit(&project, TESTS, "prepare('refund')", "prepare()");
+        assert_states(&project, "current", "stale");
+        // for every test of the file
+        let project = reviewed();
+        edit(
+            &project,
+            TESTS,
+            "describe('paying'",
+            "beforeEach(reset);\ndescribe('paying'",
+        );
+        assert_states(&project, "stale", "stale");
+    }
+
+    #[test]
+    fn the_content_of_the_contract() {
+        let project = reviewed();
+        let contract = "specs/001-pay/contracts/pay.md";
+        project.write(contract, "# Pay\n\nThe reason is in the body.\n");
+        assert_eq!(changes(&project), [format!("{contract} changed")]);
+    }
+
+    #[test]
+    fn what_a_circle_of_modules_has() {
+        let project = shop();
+        project.write(
+            "packages/shop/circle.ts",
+            "import { card } from './fixtures';\nexport const back = () => card;\n",
+        );
+        edit(&project, FIXTURE, "number: 1", "number: back()");
+        let import = "import { back } from './circle';\nimport { expectDeclined }";
+        edit(&project, FIXTURE, "import { expectDeclined }", import);
+        approve(&project, "pay", DECLINED);
+        let found = inputs(&project, DECLINED);
+        let back = "`back` in packages/shop/circle.ts".to_string();
+        assert_eq!(found.iter().filter(|name| **name == back).count(), 1);
+    }
+
+    #[test]
+    fn no_comment_and_no_line_break() {
+        let project = reviewed();
+        edit(
+            &project,
+            HELPER,
+            "(result: Result) {\n",
+            "(result: Result)\n{ // why\n",
+        );
+        edit(&project, FIXTURE, "card = {", "card = {\n");
+        assert_states(&project, "current", "current");
+    }
+}
+
+// [test:review-inputs/fr-002#1]
+#[test]
+fn code_under_test_counts_by_its_place() {
+    let project = reviewed();
+    edit(&project, "packages/shop/pay.ts", "ok: false", "ok: true");
+    project.write("packages/shop/database.ts", "export const changed = 1;\n");
+    assert_states(&project, "current", "current");
+    let found = inputs(&project, DECLINED);
+    assert!(
+        found.contains(&"packages/shop/pay.ts".to_string()),
+        "{found:?}"
+    );
+    assert!(
+        found.contains(&"the package vitest".to_string()),
+        "{found:?}"
+    );
+
+    // a declaration counts more
+    let project = shop();
+    let declared = "\n[[scenarios.inputs]]\nof = [\"packages/shop/pay.test.ts\"]\npaths = [\"packages/shop/pay.ts\"]\n";
+    project.write(CONFIG, project.read(CONFIG) + declared);
+    approve(&project, "pay", DECLINED);
+    edit(&project, "packages/shop/pay.ts", "ok: false", "ok: true");
+    let [review, _] = reviews(&project);
+    assert_eq!(messages(&review), ["packages/shop/pay.ts changed"]);
+}
+
+// [test:review-inputs/fr-003#1]
+mod javascript {
+    use super::*;
+
+    #[test]
+    fn has_single_declarations() {
+        let project = reviewed();
+        edit(
+            &project,
+            HELPER,
+            "expectNothing = () => {}",
+            "expectNothing = () => 1",
+        );
+        edit(&project, FIXTURE, "other = 2", "other = 3");
+        edit(&project, "packages/testing/src/unused.ts", "1", "2");
+        assert_states(&project, "current", "current");
+        assert_eq!(
+            inputs(&project, DECLINED),
+            [
+                "specs/001-pay/contracts/pay.md",
+                "packages/shop/pay.ts",
+                "`card` in packages/shop/fixtures.ts",
+                "`amount` in packages/shop/pay.test.ts",
+                "`expectDeclined` in packages/testing/src/expect.ts",
+                "`around the tests in \"paying\"` in packages/shop/pay.test.ts",
+                "the package vitest",
+            ]
+        );
+    }
+
+    #[test]
+    fn has_conditions_around_a_test() {
+        let project = shop();
+        project.write(
+            TESTS,
+            "import { test, expect } from 'vitest';\nconst enabled = 1;\nif (enabled) {\n  "
+                .to_string()
+                + &tag("test:pay/fr-001#1")
+                + "  test('declines', () => { expect(1).toBeTruthy(); });\n}\n"
+                + &tag("test:pay/fr-002#1")
+                + "test('refunds', () => {});\n",
+        );
+        let found = inputs(&project, DECLINED);
+        assert!(
+            found.contains(&format!("`enabled` in {TESTS}")),
+            "{found:?}"
+        );
+    }
+}
+
+/// A review is stale after `changed` got another content, if the test uses
+/// `text` from `statement`.
+#[track_caller]
+fn assert_followed(statement: &str, changed: &str) {
+    let project = shop();
+    let shop = |file: &str, text: &str| project.write(format!("packages/shop/{file}"), text);
+    shop(
+        "src/lib/text.ts",
+        "export const text = 1;\nexport default text;\n",
+    );
+    shop("src/lib/index.ts", "export { default } from './text';\n");
+    shop(
+        "src/all.ts",
+        "import { text as inner } from './lib/text';\nexport { inner as text };\n",
+    );
+    shop("text.ts", "export * from './src/lib/text';\n");
+    shop("real.ts", "export {};\n");
+    shop("__mocks__/real.ts", "export const text = 1;\n");
+    shop("__snapshots__/pay.test.ts.snap", "1\n");
+    shop("src/data.json", "{\"text\": 1}\n");
+    shop(
+        "tsconfig.json",
+        "{ // for the editor\n \"compilerOptions\": {\"paths\": {\"@/*\": [\"./src/*\"],}}}\n",
+    );
+    shop(
+        "vitest.config.ts",
+        "export default { resolve: { alias: { '~': path.resolve(__dirname, 'src/lib') } } };\n",
+    );
+    let used = format!("{statement};\nconst amount = text;");
+    edit(&project, TESTS, "const amount = 5;", &used);
+    edit(
+        &project,
+        TESTS,
+        "pay(amount)",
+        "pay(amount).toMatchSnapshot()",
+    );
+    if let Err(error) = try_approve(&project, "pay", DECLINED) {
+        panic!("{statement}: {error}");
+    }
+    edit(&project, &format!("packages/shop/{changed}"), "1", "2");
+    let [review, _] = reviews(&project);
+    assert_eq!(review["state"], "stale", "{statement}: {review:#}");
+}
+
+// [test:review-inputs/fr-009#1]
+mod an_import {
+    use super::*;
+
+    #[test]
+    fn is_followed_however_it_is_written() {
+        for import in [
+            "import { text } from './src/lib/text'",
+            "import * as text from './src/lib/text.js'",
+            "import text from './src/lib'",
+            "import { text } from '#text'",
+            "import { text } from '@/lib/text'",
+            "import { text } from '~/text'",
+            "import { text } from './src/all'",
+        ] {
+            assert_followed(import, "src/lib/text.ts");
+        }
+    }
+
+    #[test]
+    fn can_lead_to_another_file_than_before() {
+        let project = shop();
+        let config = |dir: &str| {
+            let paths =
+                format!("{{\"compilerOptions\": {{\"paths\": {{\"@/*\": [\"./{dir}/*\"]}}}}}}\n");
+            project.write("packages/shop/tsconfig.json", paths);
+        };
+        config("old");
+        for dir in ["old", "new"] {
+            let file = format!("packages/shop/{dir}/text.ts");
+            project.write(file, "export const text = 1;\n");
+        }
+        let import = "import { text } from '@/text';\nconst amount = text;";
+        edit(&project, TESTS, "const amount = 5;", import);
+        approve(&project, "pay", DECLINED);
+        config("new");
+        let [review, _] = reviews(&project);
+        assert_eq!(
+            messages(&review),
+            ["`text` in packages/shop/new/text.ts was in packages/shop/old/text.ts"]
+        );
+    }
+}
+
+// [test:review-inputs/fr-010#1]
+mod a_runner {
+    use super::*;
+
+    #[test]
+    fn has_a_configuration_with_setup_files() {
+        let project = shop();
+        let config = "packages/shop/vitest.config.ts";
+        project.write(
+            config,
+            "export default { test: { setupFiles: ['./setup.ts'] } };\n",
+        );
+        project.write("packages/shop/setup.ts", "import './matchers';\n");
+        project.write("packages/shop/matchers.ts", "expect.extend({});\n");
+        approve(&project, "pay", DECLINED);
+        approve(&project, "pay", REFUNDED);
+        edit(&project, "packages/shop/matchers.ts", "{}", "{ toFit }");
+        let [review, _] = assert_states(&project, "stale", "stale");
+        assert_eq!(
+            review["changes"][0]["way"],
+            json!([
+                TESTS,
+                config,
+                "packages/shop/setup.ts",
+                "packages/shop/matchers.ts"
+            ])
+        );
+        fs::remove_file(project.path().join("packages/shop/matchers.ts")).unwrap();
+        let [review, _] = assert_states(&project, "stale", "stale");
+        assert!(
+            review["reasons"][0]
+                .as_str()
+                .unwrap()
+                .contains("./matchers"),
+            "{review:#}"
+        );
+    }
+
+    #[test]
+    fn has_fixtures_of_playwright() {
+        let project = shop();
+        project.write(
+            "packages/shop/playwright.config.ts",
+            "export default { globalSetup: require.resolve('./start') };\n",
+        );
+        project.write("packages/shop/start.ts", "export default 1;\n");
+        project.write("packages/shop/vitest.config.ts", "export default {};\n");
+        project.write(
+            FIXTURE,
+            "import { test as base } from '@playwright/test';\n\
+             export const test = base.extend({ card: async ({}, use) => use(1) });\n",
+        );
+        project.write(
+            TESTS,
+            "import { test } from './fixtures';\n".to_string()
+                + &tag("test:pay/fr-001#1")
+                + "test('declines', ({ card }) => {});\n"
+                + &tag("test:pay/fr-002#1")
+                + "test('refunds', () => {});\n",
+        );
+        approve(&project, "pay", DECLINED);
+        let found = inputs(&project, DECLINED);
+        for name in ["playwright.config.ts", "start.ts"] {
+            assert!(
+                found.contains(&format!("packages/shop/{name}")),
+                "{found:?}"
+            );
+        }
+        assert!(
+            !found.iter().any(|name| name.contains("vitest")),
+            "{found:?}"
+        );
+        edit(&project, FIXTURE, "use(1)", "use(2)");
+        let [review, _] = reviews(&project);
+        assert_eq!(messages(&review), [format!("`test` in {FIXTURE} changed")]);
+    }
+}
+
+// [test:review-inputs/fr-011#1]
+#[test]
+fn what_is_loaded_without_an_import_is_followed() {
+    for (statement, changed) in [
+        ("const text = require('./src/lib/text')", "src/lib/text.ts"),
+        (
+            "const text = await import('./src/lib/text')",
+            "src/lib/text.ts",
+        ),
+        (
+            "const text = import.meta.glob('./src/lib/{text,none}.ts')",
+            "src/lib/text.ts",
+        ),
+        ("const text = 1; vi.mock('./real')", "__mocks__/real.ts"),
+        ("const text = read('./src/data.json')", "src/data.json"),
+        ("const text = 1", "__snapshots__/pay.test.ts.snap"),
+    ] {
+        assert_followed(statement, changed);
+    }
+    // a file that Git ignores is what a run leaves behind
+    let project = shop();
+    project.write("packages/shop/.gitignore", "out/\n");
+    edit(&project, TESTS, "amount = 5", "amount = './out/log.txt'");
+    let before = inputs(&project, DECLINED);
+    project.write("packages/shop/out/log.txt", "1\n");
+    assert_eq!(inputs(&project, DECLINED), before);
+}
+
+// [test:review-inputs/fr-004#1]
+mod rust {
+    use super::*;
+
+    const LIB: &str = "src/lib.rs";
+    const TEST: &str = "tests/pay.rs";
+
+    fn wallet() -> Sandbox {
+        let project = Sandbox::initialized();
+        project.write(CONFIG, "[scenarios]\nrequire_current_review = true\n");
+        project.write(
+            "Cargo.toml",
+            "[package]\nname = \"the-wallet\"\nedition = \"2024\"\n\n[dev-dependencies]\nserde_json = \"1\"\nhelp = { path = \"help\" }\n\n[workspace]\n",
+        );
+        project.write(
+            "help/Cargo.toml",
+            "[package]\nname = \"help\"\nedition = \"2024\"\n",
+        );
+        project.write("help/src/lib.rs", "pub mod check;\nmod unused;\n");
+        project.write(
+            "help/src/check.rs",
+            "pub fn declined() { assert!(true); }\n",
+        );
+        project.write("help/src/unused.rs", "");
+        project.write(LIB, tag("impl:pay/fr-001#1") + "pub fn pay() {}\n");
+        project.write("tests/common/mod.rs", "pub mod shop;\npub mod other;\n");
+        project.write(
+            "tests/common/shop.rs",
+            "use super::other::Name;\npub fn shop() -> Name { Name }\n",
+        );
+        project.write("tests/common/other.rs", "pub struct Name;\n");
+        project.write("tests/data.txt", "1\n");
+        project.write(
+            TEST,
+            "mod common;\nuse common::shop::shop as open;\nuse std::fmt;\n\
+             const DATA: &str = include_str!(\"data.txt\");\nconst OTHER: u8 = 1;\n\
+             struct Case;\nimpl Case {\n    fn check(&self) { help::check::declined(); }\n}\n"
+                .to_string()
+                + &tag("test:pay/fr-001#1")
+                + "#[test]\nfn declines() {\n    open();\n    the_wallet::pay();\n    Case.check();\n    let _ = serde_json::json!({ \"a\": DATA });\n}\n",
+        );
+        project.write(SPEC, "`req:pay/fr-001#1`\n\nPay.\n\nNeeds: impl, test\n");
+        project.write(
+            "specs/001-pay/scenarios.md",
+            format!(
+                "| Scenario | Kind | Applies | Requirement | Contract | Tests | Projects | Reviewed |\n\
+                 |---|---|---|---|---|---|---|---|\n\
+                 | {DECLINED} | refusal | yes | FR-001 | | test:pay/fr-001 | | no |\n"
+            ),
+        );
+        project
+    }
+
+    fn approve(project: &Sandbox) {
+        let shown = show(project, "pay", DECLINED, None).unwrap();
+        record(&Project::at(project.path()), &shown).unwrap();
+    }
+
+    #[test]
+    fn has_items_of_the_file_and_whole_modules() {
+        let project = wallet();
+        approve(&project);
+        let shown = show(&project, "pay", DECLINED, None).unwrap();
+        let found: Vec<String> = shown.inputs.iter().map(|i| i.describe()).collect();
+        assert_eq!(
+            found,
+            [
+                "src/lib.rs",
+                "`Case` in tests/pay.rs",
+                "`DATA` in tests/pay.rs",
+                "`check` in tests/pay.rs",
+                "help/src/check.rs",
+                "tests/common/other.rs",
+                "tests/common/shop.rs",
+                "tests/data.txt",
+                "the package serde_json",
+            ]
+        );
+        for (file, from, to, state) in [
+            (TEST, "OTHER: u8 = 1", "OTHER: u8 = 2", "current"),
+            (LIB, "fn pay() {}", "fn pay() { }\nfn more() {}", "current"),
+            (
+                "tests/common/other.rs",
+                "pub struct Name;",
+                "// why\npub struct Name ;",
+                "current",
+            ),
+            ("tests/common/other.rs", "Name", "Name<T>", "stale"),
+        ] {
+            edit(&project, file, from, to);
+            let review = &reviews(&project)[0];
+            assert_eq!(review["state"], state, "{file} {to}: {review:#}");
+        }
+        for (file, from, to) in [
+            ("help/src/check.rs", "true", "1 > 0"),
+            ("tests/data.txt", "1", "2"),
+            (TEST, "check::declined();", "check::declined(); return;"),
+        ] {
+            let project = wallet();
+            approve(&project);
+            edit(&project, file, from, to);
+            let review = &reviews(&project)[0];
+            assert_eq!(review["state"], "stale", "{file} {to}: {review:#}");
+        }
+    }
+
+    #[test]
+    fn has_traits_that_only_their_methods_name() {
+        let project = wallet();
+        project.write(
+            "help/src/check.rs",
+            "pub trait Holds {\n    fn holds(&self) { assert!(true); }\n}\nimpl Holds for u8 {}\npub fn declined() {}\n",
+        );
+        project.write("help/src/unused.rs", "pub struct Unused;\n");
+        project.write("help/src/lib.rs", "pub mod check;\npub mod unused;\n");
+        project.write(
+            TEST,
+            "use help::check::Holds;\nuse help::unused::Unused;\n\
+             trait Fits {\n    fn fits(&self) { assert!(true); }\n}\nimpl Fits for u8 {}\n"
+                .to_string()
+                + &tag("test:pay/fr-001#1")
+                + "#[test]\nfn declines() {\n    1.holds();\n    1.fits();\n}\n\
+                   #[test]\nfn other() { let _ = Unused; }\n",
+        );
+        approve(&project);
+        edit(&project, "help/src/unused.rs", "Unused;", "Unused(u8);");
+        assert_eq!(reviews(&project)[0]["state"], "current");
+        for file in ["help/src/check.rs", TEST] {
+            edit(&project, file, "assert!(true)", "");
+            assert_eq!(reviews(&project)[0]["state"], "stale", "{file}");
+            approve(&project);
+        }
+    }
+
+    #[test]
+    fn has_unit_tests_beside_the_code() {
+        let project = wallet();
+        project.write(
+            LIB,
+            tag("impl:pay/fr-001#1")
+                + "pub fn pay() -> u8 { 1 }\n#[cfg(test)]\nmod tests {\n    use super::*;\n    const LIMIT: u8 = 1;\n    "
+                + &tag("test:pay/fr-001#1")
+                + "    #[test]\n    fn declines() { assert_eq!(pay(), LIMIT); }\n}\n",
+        );
+        fs::remove_file(project.path().join(TEST)).unwrap();
+        approve(&project);
+        edit(&project, LIB, "u8 { 1 }", "u8 { 2 - 1 }");
+        assert_eq!(reviews(&project)[0]["state"], "current");
+        edit(&project, LIB, "LIMIT: u8 = 1", "LIMIT: u8 = 2");
+        assert_eq!(
+            messages(&reviews(&project)[0]),
+            ["`tests::LIMIT` in src/lib.rs changed"]
+        );
+    }
+
+    #[test]
+    fn can_be_in_doubt() {
+        let project = wallet();
+        edit(
+            &project,
+            TEST,
+            "include_str!(\"data.txt\")",
+            "include_str!(env!(\"DATA\"))",
+        );
+        let error = show(&project, "pay", DECLINED, None).unwrap_err();
+        assert!(error.contains("which file is included"), "{error}");
+        let project = wallet();
+        fs::remove_file(project.path().join("tests/common/shop.rs")).unwrap();
+        let error = show(&project, "pay", DECLINED, None).unwrap_err();
+        assert!(error.contains("common::shop does not exist"), "{error}");
+    }
+}
+
+const PLUGINS: &str = "packages/shop/plugins";
+
+/// The fixture loads something that only a run knows.
+fn computed() -> Sandbox {
+    let project = shop();
+    project.write(format!("{PLUGINS}/visa.ts"), "export const fee = 1;\n");
+    edit(
+        &project,
+        FIXTURE,
+        "number: 1",
+        "number: await import(`./plugins/${name}.ts`)",
+    );
+    project
+}
+
+// [test:review-inputs/fr-005#1]
+#[test]
+fn declared_inputs_settle_a_doubt() {
+    let project = computed();
+    let declared =
+        format!("\n[[scenarios.inputs]]\nof = [\"{FIXTURE}\"]\npaths = [\"{PLUGINS}/*.ts\"]\n");
+    project.write(CONFIG, project.read(CONFIG) + &declared);
+    let try_all = || {
+        approve(&project, "pay", DECLINED);
+        approve(&project, "pay", REFUNDED);
+    };
+    try_all();
+    assert_states(&project, "current", "current");
+    edit(&project, &format!("{PLUGINS}/visa.ts"), "1", "2");
+    assert_eq!(changes(&project), [format!("{PLUGINS}/visa.ts changed")]);
+    try_all();
+    project.write(format!("{PLUGINS}/other.ts"), "export {};\n");
+    assert_eq!(
+        changes(&project),
+        [format!("{PLUGINS}/other.ts is new for the tests")]
+    );
+    try_all();
+    fs::remove_file(project.path().join(PLUGINS).join("other.ts")).unwrap();
+    assert_eq!(
+        changes(&project),
+        [format!(
+            "the tests do not rely on {PLUGINS}/other.ts any more"
+        )]
+    );
+
+    edit(&project, CONFIG, "plugins/*.ts", "none/*.ts");
+    let error = try_approve(&project, "pay", DECLINED).unwrap_err();
+    assert!(
+        error.contains("none/*.ts` in scenarios.inputs fits no file"),
+        "{error}"
+    );
+    edit(&project, CONFIG, &format!("[\"{FIXTURE}\"]"), "[]");
+    let result = project.run(&["scenarios", "--feature", "pay"]);
+    let message = result.assert_code(2).stderr();
+    assert!(message.contains("needs `of` and `paths`"), "{result}");
+}
+
+// [test:review-inputs/fr-006#1]
+#[test]
+fn doubt_is_neither_current_nor_stale() {
+    let project = reviewed();
+    for (from, to, reason) in [
+        (
+            "number: 1",
+            "number: await import(name)",
+            "only a run knows what `import(name)` loads",
+        ),
+        (
+            "'@x/testing'",
+            "'@x/unknown'",
+            "is no file, no alias and no dependency",
+        ),
+        ("'@x/testing'", "'./gone'", "leads to no file"),
+        ("card = {", "card = {{", "cannot be understood"),
+    ] {
+        let before = project.read(FIXTURE);
+        // in a declaration that the test does not use, so that nothing changes
+        edit(&project, FIXTURE, from, to);
+        let [review, _] = reviews(&project);
+        let reasons = review["reasons"].to_string();
+        assert!(reasons.contains(reason), "{review:#}");
+        assert!(reasons.contains(FIXTURE), "{review:#}");
+        assert_ne!(review["state"], "current");
+        let error = try_approve(&project, "pay", DECLINED).unwrap_err();
+        assert!(error.contains(reason), "{error}");
+        project.write(FIXTURE, before);
+    }
+    // nothing that is known has changed
+    edit(
+        &project,
+        HELPER,
+        "import { expect } from 'vitest';",
+        "import { expect } from 'vitest';\nawait import(name);",
+    );
+    project.write(
+        REVIEWS,
+        project
+            .read(REVIEWS)
+            .replace("\"version\": 2", "\"version\": 1"),
+    );
+    let [review, _] = reviews(&project);
+    assert!(
+        review["reasons"]
+            .to_string()
+            .contains("[[scenarios.inputs]]"),
+        "{review:#}"
+    );
+}
+
+// [test:review-inputs/fr-007#1]
+#[test]
+fn an_old_review_has_to_be_renewed() {
+    let project = reviewed();
+    let mut records: Value = serde_json::from_str(&project.read(REVIEWS)).unwrap();
+    assert_eq!(records["version"], 2);
+    let inputs = records["reviews"][0]["inputs"].as_array().unwrap();
+    let helper = inputs.iter().find(|input| input["file"] == HELPER).unwrap();
+    assert_eq!(helper["name"], "expectDeclined");
+    assert_eq!(helper["via"], json!([TESTS, FIXTURE, INDEX]));
+    assert!(helper["source"].as_str().unwrap().starts_with("sha256:"));
+
+    records["version"] = 1.into();
+    for review in records["reviews"].as_array_mut().unwrap() {
+        review.as_object_mut().unwrap().remove("inputs");
+    }
+    let old = records.to_string();
+    project.write(REVIEWS, &old);
+    let [review, _] = assert_states(&project, "unverifiable", "unverifiable");
+    assert!(
+        review["reasons"][0].as_str().unwrap().contains("renew it"),
+        "{review:#}"
+    );
+    show(&project, "pay", DECLINED, Some("specknit")).unwrap();
+    project.run(&["gate", "--json"]);
+    assert_eq!(project.read(REVIEWS), old);
+
+    approve(&project, "pay", DECLINED);
+    assert_states(&project, "current", "unverifiable");
+    edit(&project, TESTS, "toBe(6)", "toBe(7)");
+    assert_states(&project, "current", "stale");
+}
+
+// [test:review-inputs/fr-008#1]
+#[test]
+fn the_preview_shows_the_inputs_and_what_changed() {
+    let project = reviewed();
+    let before = project.read(REVIEWS);
+    edit(&project, HELPER, "toBe(false)", "toBeFalsy()");
+    edit(&project, FIXTURE, "number: 1", "number: more");
+    edit(
+        &project,
+        FIXTURE,
+        "export const other",
+        "export const more = 1;\nexport const other",
+    );
+    edit(&project, TESTS, "pay(amount)", "pay(5)");
+    let result = project.run(&[
+        "scenarios",
+        "approve",
+        "--feature",
+        "pay",
+        "--scenario",
+        DECLINED,
+        "--preview",
+    ]);
+    let text = result.assert_code(0).stdout();
+    for line in [
+        "The tests rely on",
+        "    the contract specs/001-pay/contracts/pay.md",
+        "    the code under test in packages/shop/pay.ts",
+        &format!(
+            "    `expectDeclined` in {HELPER}\n        {TESTS} → {FIXTURE} → {INDEX} → {HELPER}"
+        ),
+        &format!("`expectDeclined` in {HELPER} changed"),
+        &format!("`more` in {FIXTURE} is new for the tests"),
+        &format!("the tests do not rely on `amount` in {TESTS} any more"),
+    ] {
+        assert!(text.contains(line), "{line}\n{result}");
+    }
+    assert_eq!(project.read(REVIEWS), before);
+}

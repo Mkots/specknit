@@ -82,10 +82,11 @@ Needs: impl, test, req:scenarios/fr-002#*
 
 #### FR-003: What a review is about
 
-`req:scenario-review/fr-003#1`
+`req:scenario-review/fr-003#2`
 
 A review MUST hold the ID and revision of the requirement and a fingerprint of its title and text, the name, kind, applicability, contract and
-projects of the scenario, and for each test its ID, file, name and a fingerprint of its source. It does not hold the column
+projects of the scenario, and for each test its ID, file, name and a fingerprint of its source, and what the tests
+rely on (`req:review-inputs/fr-007`). It does not hold the column
 Reviewed, line numbers, or results. White space does not count in a text, and neither white space nor comments count in the
 source of a test.
 
@@ -142,10 +143,10 @@ Needs: test
 
 #### FR-009: The file
 
-`req:scenario-review/fr-009#1`
+`req:scenario-review/fr-009#2`
 
 The reviews of a feature MUST be stored in its `reviews.json`, with a version, paths from the root of the project and an order
-that does not depend on the table. A file that cannot be read, has another version, or has two reviews of the same scenario
+that does not depend on the table. A file that cannot be read, has an unknown version, or has two reviews of the same scenario
 is an error that names it.
 
 Needs: impl, test
@@ -163,7 +164,7 @@ Needs: impl, test
 
 ## Assumptions
 
-- Hooks, helpers, fixtures, mocks and constants outside of the declaration are not part of the review. Neither is the content
-  of the contract.
+- What is outside of the declaration, such as hooks and helpers, and the content of the contract are inputs of the review
+  (`specs/032-review-inputs`).
 - Whoever can write `reviews.json` can claim a review. Only a signature shows who made it.
 - Only tests of the supported runners can be reviewed, because others cannot be found from their tags.

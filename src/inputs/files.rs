@@ -1,0 +1,391 @@
+//! The files of a project, each read once, and what is declared about them in
+//! `specknit.toml`.
+
+use std::cell::{OnceCell, RefCell};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use ignore::WalkBuilder;
+use serde::Serialize;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+use super::javascript::Module;
+use super::rust::{Crate, Source, Trees};
+use super::{Doubt, Node, Step};
+use crate::approval::Pattern;
+use crate::files::normalize;
+use crate::project::Project;
+use crate::runners::js_tests;
+use crate::trace::{Requirements, is_test};
+use crate::workspace::Workspace;
+
+/// Languages with imports that nobody follows here.
+const NOT_FOLLOWED: [&str; 5] = ["vue", "svelte", "astro", "mdx", "coffee"];
+
+/// `[[scenarios.inputs]]`: what the source does not say.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Declared {
+    /// The files that rely on something.
+    pub of: Vec<Pattern>,
+    /// What they rely on.
+    pub paths: Vec<Pattern>,
+}
+
+/// What a file has for the walk.
+pub(super) enum Content {
+    JavaScript(Box<Module>),
+    Rust(Source),
+    /// Nothing leads on from it. With its fingerprint.
+    Data(String),
+    /// It cannot be read or understood, and why.
+    Unknown {
+        line: usize,
+        message: String,
+    },
+}
+
+/// The files of one state of a project. Paths start at its root and have `/`
+/// between their parts.
+pub struct Files {
+    root: PathBuf,
+    /// Files with a tag for something else than a test.
+    code: BTreeSet<String>,
+    declared: Vec<Declared>,
+    /// Directories of the packages in the project, by name.
+    packages: BTreeMap<String, String>,
+    listed: OnceCell<Vec<String>>,
+    read: RefCell<HashMap<String, Rc<Content>>>,
+    json: RefCell<HashMap<String, Option<Rc<Value>>>>,
+    pub(super) crates: OnceCell<Vec<Crate>>,
+    pub(super) trees: RefCell<Trees>,
+}
+
+impl Files {
+    pub fn new(project: &Project, requirements: &Requirements, declared: &[Declared]) -> Self {
+        let code = requirements.tags.iter().filter(|tag| !is_test(&tag.id));
+        let mut files = Self {
+            root: project.root().to_path_buf(),
+            code: code.map(|tag| tag.file.clone()).collect(),
+            declared: declared.to_vec(),
+            packages: BTreeMap::new(),
+            listed: OnceCell::new(),
+            read: RefCell::default(),
+            json: RefCell::default(),
+            crates: OnceCell::new(),
+            trees: RefCell::default(),
+        };
+        files.packages = files.find_packages(project);
+        files
+    }
+
+    /// Those of the workspace. Without one, every manifest is one of a package,
+    /// as with npm and Yarn.
+    fn find_packages(&self, project: &Project) -> BTreeMap<String, String> {
+        if let Ok(Some(workspace)) = Workspace::load(project) {
+            let packages = workspace.packages.into_iter();
+            return packages
+                .map(|package| (package.name, package.dir))
+                .collect();
+        }
+        let manifests = self.listed().iter();
+        let manifests = manifests.filter(|file| name_of(file) == "package.json");
+        let named = manifests.filter_map(|file| {
+            let manifest = self.json(file)?;
+            let name = manifest["name"].as_str()?.to_string();
+            Some((name, parent(file).to_string()))
+        });
+        named.collect()
+    }
+
+    /// The directory of a package in the project.
+    pub(super) fn package(&self, name: &str) -> Option<&str> {
+        self.packages.get(name).map(String::as_str)
+    }
+
+    /// Whether a file is code under test.
+    pub(super) fn is_code(&self, file: &str) -> bool {
+        self.code.contains(file)
+    }
+
+    /// How many source files were parsed.
+    pub fn parsed(&self) -> usize {
+        let read = self.read.borrow();
+        let parsed = read
+            .values()
+            .filter(|content| !matches!(***content, Content::Data(_)));
+        parsed.count()
+    }
+
+    pub(crate) fn exists(&self, file: &str) -> bool {
+        self.root.join(file).is_file()
+    }
+
+    /// Every file that Git does not ignore, sorted.
+    pub(super) fn listed(&self) -> &[String] {
+        self.listed.get_or_init(|| {
+            let project = Project::at(&self.root);
+            let walker = WalkBuilder::new(&self.root)
+                .hidden(false)
+                .require_git(false)
+                .filter_entry(|entry| {
+                    entry.file_name() != ".git" && entry.file_name() != "node_modules"
+                })
+                .build();
+            let files = walker.filter_map(|entry| {
+                let entry = entry.ok()?;
+                let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
+                is_file.then(|| project.relative(entry.path()))
+            });
+            let mut files: Vec<String> = files.collect();
+            files.sort();
+            files
+        })
+    }
+
+    pub(super) fn content(&self, file: &str) -> Rc<Content> {
+        if let Some(content) = self.read.borrow().get(file) {
+            return content.clone();
+        }
+        let content = Rc::new(self.load(file));
+        self.read
+            .borrow_mut()
+            .insert(file.to_string(), content.clone());
+        content
+    }
+
+    // [impl:review-inputs/fr-007#1]
+    fn load(&self, file: &str) -> Content {
+        let unknown = |line: usize, reason: &str| Content::Unknown {
+            line,
+            message: format!("{file} cannot be understood: {reason}"),
+        };
+        let bytes = match std::fs::read(self.root.join(file)) {
+            Ok(bytes) => bytes,
+            Err(error) => return unknown(1, &error.to_string()),
+        };
+        let path = Path::new(file);
+        let extension = path.extension().unwrap_or_default().to_string_lossy();
+        let is_rust = extension == "rs";
+        let language = js_tests::language(path);
+        if !is_rust && language.is_none() {
+            if NOT_FOLLOWED.contains(&extension.as_ref()) {
+                return unknown(
+                    1,
+                    &format!("imports in .{extension} files are not followed"),
+                );
+            }
+            return Content::Data(data(&extension, &bytes));
+        }
+        let text = match String::from_utf8(bytes) {
+            Ok(text) => text,
+            Err(_) => return unknown(1, "it is not UTF-8"),
+        };
+        let parsed = match language {
+            Some(language) => Module::parse(&text, &language)
+                .map(Box::new)
+                .map(Content::JavaScript),
+            None => Source::parse(&text).map(Content::Rust),
+        };
+        parsed.unwrap_or_else(|reason| unknown(1, &reason))
+    }
+
+    pub(super) fn text(&self, file: &str) -> Option<String> {
+        std::fs::read_to_string(self.root.join(file)).ok()
+    }
+
+    /// The fingerprint of a file, however little is known about its format.
+    pub(super) fn raw(&self, file: &str) -> Option<String> {
+        let bytes = std::fs::read(self.root.join(file)).ok()?;
+        let extension = Path::new(file).extension().unwrap_or_default();
+        Some(data(&extension.to_string_lossy(), &bytes))
+    }
+
+    /// A JSON file, also one with comments. `None` if it is absent or broken.
+    pub(super) fn json(&self, file: &str) -> Option<Rc<Value>> {
+        if let Some(value) = self.json.borrow().get(file) {
+            return value.clone();
+        }
+        let value = self.text(file);
+        let value = value.and_then(|text| serde_json::from_str(&without_comments(&text)).ok());
+        let value = value.map(Rc::new);
+        self.json
+            .borrow_mut()
+            .insert(file.to_string(), value.clone());
+        value
+    }
+
+    // [impl:review-inputs/fr-005#1]
+    /// Whether the settings say what this file relies on.
+    pub(super) fn is_declared_for(&self, file: &str) -> bool {
+        self.declared
+            .iter()
+            .any(|declared| matches(&declared.of, file))
+    }
+
+    /// Add what the settings say about a file.
+    pub(super) fn add_declared(&self, file: &str, step: &mut Step) {
+        let declared = self.declared.iter();
+        for declared in declared.filter(|declared| matches(&declared.of, file)) {
+            for pattern in &declared.paths {
+                let mut found = self
+                    .listed()
+                    .iter()
+                    .filter(|path| pattern.matches(path) && *path != file)
+                    .peekable();
+                if found.peek().is_none() {
+                    step.unmatched.push(Doubt {
+                        file: "specknit.toml".to_string(),
+                        line: 1,
+                        message: format!(
+                            "the pattern `{}` in scenarios.inputs fits no file",
+                            pattern.as_str()
+                        ),
+                    });
+                }
+                step.next
+                    .extend(found.map(|path| Node::Named(path.clone())));
+            }
+        }
+    }
+
+    /// A path in a source, from the root. `None` if it leaves the project.
+    pub fn join(&self, dir: &str, path: &str) -> Option<String> {
+        let joined = normalize(&self.root.join(dir).join(path));
+        let inside = joined.strip_prefix(&self.root).ok()?;
+        Some(inside.to_string_lossy().replace('\\', "/"))
+    }
+}
+
+fn matches(patterns: &[Pattern], file: &str) -> bool {
+    patterns.iter().any(|pattern| pattern.matches(file))
+}
+
+pub(super) fn parent(file: &str) -> &str {
+    file.rsplit_once('/').map_or("", |(dir, _)| dir)
+}
+
+pub(super) fn name_of(file: &str) -> &str {
+    file.rsplit_once('/').map_or(file, |(_, name)| name)
+}
+
+/// A path in a directory, which can be the root.
+pub(super) fn below(dir: &str, name: &str) -> String {
+    if dir.is_empty() {
+        name.to_string()
+    } else {
+        format!("{dir}/{name}")
+    }
+}
+
+/// `dir` and the directories around it, up to the root.
+pub(super) fn ancestors(dir: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(dir), |dir| (!dir.is_empty()).then(|| parent(dir)))
+}
+
+/// No part contains the character that separates them.
+pub fn fingerprint<'a>(parts: impl Iterator<Item = &'a str>) -> String {
+    let mut hasher = Sha256::new();
+    for part in parts {
+        hasher.update(part.as_bytes());
+        hasher.update(b"\0");
+    }
+    named(hasher)
+}
+
+fn named(hasher: Sha256) -> String {
+    let hash = hasher.finalize();
+    let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("sha256:{hash}")
+}
+
+/// Fingerprint of a file that is no source code. White space between the
+/// values of a JSON file says nothing.
+fn data(extension: &str, bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    if extension == "json" && serde_json::from_slice::<serde::de::IgnoredAny>(bytes).is_ok() {
+        let (mut in_string, mut escaped) = (false, false);
+        for byte in bytes {
+            if !in_string && byte.is_ascii_whitespace() {
+                continue;
+            }
+            hasher.update([*byte]);
+            if *byte == b'"' && !escaped {
+                in_string = !in_string;
+            }
+            escaped = in_string && *byte == b'\\' && !escaped;
+        }
+    } else {
+        hasher.update(bytes);
+    }
+    named(hasher)
+}
+
+/// JSON as TypeScript reads it: with comments, and with a comma at the end.
+fn without_comments(text: &str) -> String {
+    let mut clean = String::with_capacity(text.len());
+    let mut chars = text.trim_start_matches('\u{feff}').chars().peekable();
+    let mut in_string = false;
+    while let Some(c) = chars.next() {
+        if in_string {
+            clean.push(c);
+            match c {
+                '\\' => clean.extend(chars.next()),
+                '"' => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        match (c, chars.peek()) {
+            ('/', Some('/')) => while chars.next_if(|c| *c != '\n').is_some() {},
+            ('/', Some('*')) => {
+                let mut last = ' ';
+                chars.next();
+                for c in chars.by_ref() {
+                    if last == '*' && c == '/' {
+                        break;
+                    }
+                    last = c;
+                }
+            }
+            ('}' | ']', _) => {
+                let end = clean.trim_end().len();
+                if clean[..end].ends_with(',') {
+                    clean.truncate(end - 1);
+                }
+                clean.push(c);
+            }
+            _ => {
+                in_string = c == '"';
+                clean.push(c);
+            }
+        }
+    }
+    clean
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_with_comments_is_read() {
+        let text = "{ // one\n \"a\": \"// no\", /* two */ \"b\": [1, 2,\n ],\n}";
+        let value: Value = serde_json::from_str(&without_comments(text)).unwrap();
+        assert_eq!(value, serde_json::json!({"a": "// no", "b": [1, 2]}));
+    }
+
+    #[test]
+    fn white_space_counts_only_inside_of_the_values_of_json() {
+        let json = |text: &str| data("json", text.as_bytes());
+        assert_eq!(
+            json("{\"a\": \"b \\\" c\"}"),
+            json("{ \"a\":\"b \\\" c\" }\n")
+        );
+        assert_ne!(json("{\"a\": \"b c\"}"), json("{\"a\": \"bc\"}"));
+        // not JSON at all
+        assert_ne!(json("{ a }"), json("{a}"));
+        assert_ne!(data("txt", b"a b"), data("txt", b"a  b"));
+    }
+}

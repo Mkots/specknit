@@ -61,11 +61,17 @@ pub struct Source {
 }
 
 impl Source {
-    /// Everything that `input` stands for.
-    pub fn load(project: &Project, runners: &Registry, input: &Input) -> Result<Vec<Self>> {
+    /// Everything that `input` stands for, as far as it is about the files in
+    /// `wanted`, if that is set.
+    pub fn load(
+        project: &Project,
+        runners: &Registry,
+        input: &Input,
+        wanted: Option<&[PathBuf]>,
+    ) -> Result<Vec<Self>> {
         let runner = input.runner(runners)?;
         if let Some(directory) = runner.directory() {
-            return reports::load(project, runner, input, directory);
+            return reports::load(project, runner, input, directory, wanted);
         }
         let tests = runner.sources(project.root(), &input.root)?;
         let results = input.results.clone().or_else(|| tests.default_report());

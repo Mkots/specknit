@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% macro findings(title, entries) %}{% if entries -%}
+<h2>{{ title }}</h2>
+<table>
+<thead><tr><th>Finding</th><th>Requirement</th><th>Reason</th><th>Place</th></tr></thead>
+<tbody>
+{% for finding in entries -%}
+<tr>
+<td><span class="{% if finding.kind == "error" %}warning{% else %}error{% endif %}"><code>{{ finding.code }}</code></span></td>
+<td>{% if finding.requirement is not none %}<code>{{ finding.requirement }}</code>{% else %}<span class="muted">project</span>{% endif %}</td>
+<td>{{ finding.message }}{% if finding.notes is defined or finding.changes is defined %}<ul>
+{% if finding.notes is defined %}{% for note in finding.notes -%}
+<li>{{ note }}</li>
+{% endfor %}{% endif -%}
+{% if finding.changes is defined %}{% for change in finding.changes -%}
+<li>{{ change.message }} <code>{{ change.file }}:{{ change.line }}</code>{% if change.way is defined %}<br><span class="muted">{{ change.way | join(" → ") }}</span>{% endif %}</li>
+{% endfor %}{% endif -%}
+</ul>{% endif %}</td>
+<td>{% if finding.file is defined %}<code>{{ finding.file }}{% if finding.line is defined %}:{{ finding.line }}{% endif %}</code>{% endif %}</td>
+</tr>
+{% endfor -%}
+</tbody>
+</table>
+{% endif %}{% endmacro %}
+{% block details -%}
+<p class="muted">Scope: {{ report.scope.effective }}, profile <code>{{ report.profile }}</code></p>
+{{ findings("Could not be evaluated", report.findings | selectattr("kind", "eq", "error") | list) }}
+{{ findings("Defects", report.findings | selectattr("kind", "eq", "defect") | list) }}
+{% for requirement in report.requirements -%}
+{% if loop.first -%}
+<h2>Evaluated requirements</h2>
+<table>
+<thead><tr><th>Requirement</th><th>Trace</th><th>Tests</th><th>Scenarios</th><th>Edge cases</th><th>Review</th></tr></thead>
+<tbody>
+{% endif -%}
+<tr>
+<td><code>{{ requirement.id }}</code> {{ requirement.title or "" }}</td>
+{% for name in ["trace", "tests", "scenarios", "edges", "review"] -%}
+{% set check = requirement.checks[name] -%}
+<td><span class="{% if check.state == "pass" %}ok{% elif check.state in ["fail", "error"] %}error{% else %}muted{% endif %}">{% if check.detail is defined %}{{ check.detail | replace("_", " ") }}{% else %}{{ check.state | replace("_", " ") }}{% endif %}</span></td>
+{% endfor -%}
+</tr>
+{% if loop.last -%}
+</tbody>
+</table>
+{% endif -%}
+{% endfor -%}
+{% endblock %}

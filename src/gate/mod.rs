@@ -1,0 +1,510 @@
+//! `specknit gate`: one verdict from the links, the results, the scenarios, the
+//! edge cases and the reviews.
+//!
+//! The evaluators are those of the other commands, and nothing here has a
+//! second opinion about them. They share what was read of the project, so the
+//! gate only turns their answers into findings. It writes nothing and runs
+//! nothing.
+//!
+//! `scope` says which requirements count, `findings` translates, and `report` holds the verdict.
+
+mod findings;
+mod report;
+mod scope;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use crate::affected;
+use crate::approval;
+use crate::config::Config;
+use crate::edges;
+use crate::error::Result;
+use crate::feature::{self, FeatureReport};
+use crate::project::Project;
+use crate::runners::Registry;
+use crate::scenarios::{self, Settings};
+use crate::trace::Requirement;
+use crate::verify::{
+    self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, execution,
+};
+use findings::Results;
+pub use report::{
+    Check, Checked, Evaluated, Finding, GateReport, Kind, State, Summary, Verdict, Work,
+};
+pub use scope::{Base, Extent, Scope};
+
+/// What to evaluate, and with which settings.
+pub struct Request<'a> {
+    pub project: &'a Project,
+    /// Where the project was looked for.
+    pub cwd: &'a Path,
+    pub config: &'a Config,
+    pub runners: &'a Registry,
+    pub inputs: &'a [Input],
+    /// Set if what the tests executed counts as well.
+    pub execution: Option<execution::Settings>,
+    pub trusted_base: Option<&'a str>,
+    /// Set to evaluate only what changed since can affect.
+    pub base: Option<&'a str>,
+}
+
+// [impl:gate/fr-001#1]
+/// Evaluate the project. What cannot be evaluated is a finding too, so there is
+/// always a report.
+pub fn gate(request: &Request) -> GateReport {
+    evaluate(request)
+        .unwrap_or_else(|error| GateReport::failed(request.config.profile, request.base, &error))
+}
+
+/// An error means that not even the links are known.
+fn evaluate(request: &Request) -> Result<GateReport> {
+    let mut shared = Shared::new(request.project, request.runners, request.inputs);
+    let (scope, mut selection) = match request.base {
+        Some(base) => scope::since(request, &shared, base)?,
+        None => (Scope::full(), None),
+    };
+    if let Some(selection) = &mut selection {
+        let ids = selection.keys().cloned().collect();
+        let files = affected::test_files(request.project, shared.requirements()?, &ids)?;
+        shared.limit_to(files);
+    }
+    let traced = shared.traced()?;
+    let requirements = &traced.requirements;
+    let all = requirements.items.iter().enumerate();
+    let all = all.filter(|(index, _)| !requirements.graph.is_design(*index));
+    let all: Vec<&Requirement> = all.map(|(_, item)| item).collect();
+    // [impl:affected/fr-004#1]
+    let selected = all.iter().copied();
+    let selected = selected.filter(|item| {
+        let selection = selection.as_ref();
+        selection.is_none_or(|selection| selection.contains_key(&item.id))
+    });
+    let selected: Vec<&Requirement> = selected.collect();
+
+    let mut gate = Gate {
+        request,
+        shared: &shared,
+        ids: selected.iter().map(|item| item.id.clone()).collect(),
+        selected,
+        results: Results::default(),
+    };
+    for item in &gate.selected {
+        gate.results.select(&item.id);
+        gate.results.mark(&item.id, Check::Trace, State::Pass, None);
+    }
+    gate.results.trace(&traced.defects);
+    gate.approvals();
+    let reports = gate.tests()?;
+    gate.features()?;
+    let Gate {
+        selected, results, ..
+    } = gate;
+    let Results {
+        mut states,
+        mut findings,
+    } = results;
+    sort(&mut findings, &all);
+    let evaluated = selected.into_iter().filter_map(|item| {
+        Some(Evaluated {
+            checks: states.remove(&item.id)?,
+            id: item.id.clone(),
+            title: item.title.clone(),
+            file: item.file.clone(),
+            line: item.line,
+            selected_by: selection
+                .as_mut()
+                .and_then(|selection| selection.remove(&item.id))
+                .unwrap_or_default(),
+        })
+    });
+    let evaluated: Vec<Evaluated> = evaluated.collect();
+    Ok(GateReport::new(
+        request.config.profile,
+        scope,
+        distinct(&all),
+        Work {
+            reports,
+            files: shared.parsed(),
+        },
+        evaluated,
+        findings,
+    ))
+}
+
+/// Requirements by ID, because one can be defined twice.
+fn distinct(all: &[&Requirement]) -> usize {
+    let ids: BTreeSet<&str> = all.iter().map(|item| item.id.as_str()).collect();
+    ids.len()
+}
+
+/// In the order of the requirements, and those of the project last.
+fn sort(findings: &mut [Finding], all: &[&Requirement]) {
+    findings.sort_by_cached_key(|finding| {
+        let id = finding.requirement.as_ref();
+        let position = id.and_then(|id| all.iter().position(|item| item.id == *id));
+        (
+            position.unwrap_or(all.len()),
+            finding.check,
+            finding.file.clone(),
+            finding.line,
+            finding.code.clone(),
+            finding.message.clone(),
+        )
+    });
+}
+
+struct Gate<'a> {
+    request: &'a Request<'a>,
+    shared: &'a Shared<'a>,
+    /// What is evaluated.
+    selected: Vec<&'a Requirement>,
+    ids: BTreeSet<String>,
+    results: Results,
+}
+
+impl Gate<'_> {
+    fn approvals(&mut self) {
+        let Request {
+            project,
+            cwd,
+            config,
+            trusted_base,
+            ..
+        } = self.request;
+        let policy = config.approvals.as_ref();
+        match approval::check(project, cwd, policy, *trusted_base) {
+            Ok(report) => {
+                for problem in report.iter().flat_map(|report| &report.problems) {
+                    let finding = Finding::new(
+                        "approval.missing",
+                        Check::Trace,
+                        format!("not approved: {}", problem.reason),
+                    );
+                    self.results.add(finding.at(&problem.path, None), None);
+                }
+            }
+            Err(error) => {
+                let finding = Finding::error("approval.unusable", Check::Trace, &error);
+                self.results.add(finding, None);
+            }
+        }
+    }
+
+    /// The number of reports that were read.
+    fn tests(&mut self) -> Result<usize> {
+        let inspection = self.shared.inspection()?;
+        let tags_of = |item: &Requirement| -> Vec<&InspectedTag> {
+            let links = item.links.iter().filter(|link| link.is_test());
+            let found = links.filter_map(|link| {
+                let mut tags = inspection.tags.iter();
+                tags.find(|found| {
+                    let tag = &found.tag;
+                    (tag.id.as_str(), tag.file.as_str(), tag.line) == link.place()
+                })
+            });
+            found.collect()
+        };
+        let selected: Vec<_> = self
+            .selected
+            .iter()
+            .map(|item| (*item, tags_of(item)))
+            .collect();
+        let files: BTreeSet<&str> = selected
+            .iter()
+            .flat_map(|(_, tags)| tags.iter().map(|found| found.tag.file.as_str()))
+            .collect();
+        let is_about = |report: &&InspectedReport| {
+            files
+                .iter()
+                .any(|file| Path::new(file).starts_with(&report.root))
+        };
+        let unusable: Vec<&InspectedReport> = inspection
+            .reports
+            .iter()
+            .filter(|report| report.state == ReportState::Unusable)
+            .collect();
+        let configured = !self.request.config.verify.reports.is_empty();
+        // One broken file can be in the way of several configured reports.
+        let mut known = BTreeSet::new();
+        for report in &unusable {
+            let reason = report.reason.clone().unwrap_or_default();
+            if (!is_about(report) && !configured) || !known.insert(reason.clone()) {
+                continue;
+            }
+            let error = crate::error::Error::usage(reason);
+            let mut finding = Finding::error("reports.unusable", Check::Tests, &error);
+            finding.file.clone_from(&report.results);
+            self.results.add(finding, None);
+        }
+        let none = inspection.reports.is_empty() && !files.is_empty();
+        if none {
+            let mut finding = Finding::new(
+                "reports.missing",
+                Check::Tests,
+                "there are tagged tests, and no report of a test run",
+            );
+            finding.kind = Kind::Error;
+            let runners = self.request.runners.iter();
+            finding
+                .notes
+                .extend(runners.map(|runner| runner.hint().to_string()));
+            self.results.add(finding, None);
+        }
+        if let Some(reason) = &inspection.mixed {
+            let error = crate::error::Error::usage(reason.clone());
+            let finding = Finding::error("reports.mixed_runs", Check::Tests, &error);
+            self.results.add(finding, None);
+        }
+        for report in inspection.reports.iter().filter(is_about) {
+            for problem in &report.problems {
+                let mut finding = Finding::new("tests.partial_run", Check::Tests, problem);
+                finding.file.clone_from(&report.results);
+                self.results.add(finding, None);
+            }
+        }
+        let is_lost = |found: &InspectedTag| {
+            let file = Path::new(&found.tag.file);
+            none || unusable.iter().any(|report| file.starts_with(&report.root))
+        };
+        let is_old = |found: &InspectedTag| {
+            let file = Path::new(&found.tag.file);
+            let mut reports = inspection.reports.iter();
+            let report = reports.find(|report| {
+                report.state == ReportState::Outdated && file.starts_with(&report.root)
+            });
+            report
+                .filter(|_| found.state == verify::TestState::Outdated)
+                .and_then(|report| report.reason.clone())
+        };
+        let passed = selected.iter().flat_map(|(_, tags)| tags.iter().copied());
+        let passed = passed.filter(|found| found.state == verify::TestState::Passed);
+        let too_old = self.older_than_inputs(passed)?;
+        for (item, tags) in &selected {
+            self.results.tests(item, tags, is_lost, |found| {
+                let place = (found.tag.file.as_str(), found.tag.line);
+                is_old(found).or_else(|| too_old.get(&place).cloned())
+            });
+        }
+        self.execution(selected.iter().flat_map(|(_, tags)| tags.iter().copied()));
+        let read = inspection.reports.iter();
+        let read = read.filter(|report| report.state != ReportState::Unusable);
+        Ok(read.count())
+    }
+
+    // [impl:gate/fr-010#1]
+    /// The tests, by the place of their tags, that rely on something newer than
+    /// their results, such as test data that has no part in the trace.
+    fn older_than_inputs<'t>(
+        &self,
+        tags: impl Iterator<Item = &'t InspectedTag>,
+    ) -> Result<BTreeMap<(&'t str, usize), String>> {
+        let project = self.request.project;
+        let files = self.shared.files(&self.request.config.scenarios.inputs)?;
+        let declarations = self.shared.declarations()?;
+        let mut reports = self.shared.inspection()?.reports.clone();
+        // by report
+        let mut known: Vec<BTreeMap<String, Option<String>>> = vec![BTreeMap::new(); reports.len()];
+        let mut found = BTreeMap::new();
+        for InspectedTag { tag, results, .. } in tags {
+            let place = (tag.file.as_str(), tag.line);
+            let path = project.root().join(&tag.file);
+            let Ok(declaration) = declarations.at(&path, tag.line) else {
+                continue;
+            };
+            if found.contains_key(&place) {
+                continue;
+            }
+            let inputs = files.of_test(&tag.file, declaration.first_line);
+            let inputs: BTreeSet<&String> = inputs.list.iter().flat_map(|i| &i.file).collect();
+            for (report, known) in reports.iter_mut().zip(&mut known) {
+                let is_about = |path: &String| results.contains(path);
+                if !report.results.as_ref().is_some_and(is_about) {
+                    continue;
+                }
+                for file in &inputs {
+                    if !known.contains_key(*file) {
+                        let reason = report.is_older_than(project, file)?;
+                        known.insert((*file).clone(), reason);
+                    }
+                    if let Some(reason) = &known[*file] {
+                        found.entry(place).or_insert_with(|| reason.clone());
+                    }
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// Whether enough of the tests ran the code that is linked to them.
+    fn execution<'t>(&mut self, tags: impl Iterator<Item = &'t InspectedTag>) {
+        let Some(settings) = &self.request.execution else {
+            return;
+        };
+        let mut reports: Vec<TagReport> = Vec::new();
+        for found in tags {
+            if reports.iter().any(|report| report.tag == found.tag) {
+                continue;
+            }
+            reports.push(TagReport {
+                verified: found.state == verify::TestState::Passed && found.reason.is_none(),
+                tag: found.tag.clone(),
+                tests: found.tests.clone(),
+                reason: found.reason.clone(),
+                ownership: None,
+            });
+        }
+        let project = self.request.project;
+        match execution::measure(project, project.root(), &reports, settings.clone()) {
+            Ok(execution) if !execution.ok => {
+                let finding = Finding::new(
+                    "tests.not_executed",
+                    Check::Tests,
+                    format!(
+                        "too few tests executed the code that is linked to their requirement: {}",
+                        execution.share()
+                    ),
+                );
+                self.results.add(finding, None);
+            }
+            Ok(_) => {}
+            Err(error) => {
+                let finding = Finding::error("execution.unusable", Check::Tests, &error);
+                self.results.add(finding, None);
+            }
+        }
+    }
+
+    fn features(&mut self) -> Result<()> {
+        for feature in self.request.project.features()? {
+            let name = self.request.project.relative(&feature.dir);
+            let status = feature
+                .group
+                .map_err(|error| crate::error::Error::usage(error.to_string()))
+                .and_then(|_| feature::status(self.request.project, Some(&name)));
+            match status {
+                Ok(status) => self.feature(status),
+                Err(error) => {
+                    let finding = Finding::error("feature.unusable", Check::Scenarios, &error);
+                    self.results.add(finding.at(&name, None), None);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    // [impl:gate/fr-007#1]
+    fn feature(&mut self, status: FeatureReport) {
+        let dir = status.feature_directory.clone();
+        let prefix = format!("req:{}/", status.group);
+        let selected = self.selected.iter();
+        let own = selected.filter(|item| item.key.starts_with(&prefix));
+        let own: Vec<String> = own.map(|item| item.id.clone()).collect();
+        let exists = |name: &str| self.request.project.root().join(&dir).join(name).exists();
+        let (has_scenarios, has_edges) = (exists("scenarios.md"), exists("edges.md"));
+        let required = self.request.config.gate;
+        for (check, there, required, name) in [
+            (
+                Check::Scenarios,
+                has_scenarios,
+                required.require_scenarios,
+                "scenarios",
+            ),
+            (Check::Edges, has_edges, required.require_edges, "edges"),
+        ] {
+            if there {
+                for id in &own {
+                    self.results.mark(id, check, State::NotApplicable, None);
+                }
+            } else if required && !own.is_empty() {
+                for id in &own {
+                    self.results.mark(id, check, State::Fail, Some("missing"));
+                }
+                let finding = Finding::new(
+                    format!("{name}.required"),
+                    check,
+                    format!("{dir}/{name}.md does not exist, and the settings demand it"),
+                );
+                self.results.add(finding.at(&dir, None), None);
+            }
+        }
+
+        let config = &self.request.config;
+        let mut settings = Settings {
+            require_current_review: config.scenarios.require_current_review,
+            policy: config.approvals.as_ref(),
+            declared: &config.scenarios.inputs,
+            only: Some(&self.ids),
+            ignore_records: false,
+        };
+        if let Err(error) = scenarios::check_records(self.request.project, &status) {
+            settings.ignore_records = true;
+            let finding = Finding::error("review.malformed", Check::Review, &error);
+            let file = format!("{dir}/reviews.json");
+            for id in &own {
+                self.results
+                    .mark(id, Check::Review, State::Error, Some("unknown"));
+            }
+            self.results.add(finding.at(&file, None), None);
+        }
+        let file = format!("{dir}/scenarios.md");
+        let found = match scenarios::of_feature(self.shared, &status, settings) {
+            Ok(report) => report,
+            Err(error) => {
+                for id in &own {
+                    for check in [Check::Scenarios, Check::Edges, Check::Review] {
+                        self.results.mark(id, check, State::Error, Some("unknown"));
+                    }
+                }
+                let finding = Finding::error("scenarios.malformed", Check::Scenarios, &error);
+                self.results.add(finding.at(&file, None), None);
+                return;
+            }
+        };
+        for scenario in found.iter().flat_map(|report| &report.scenarios) {
+            self.results.scenario(&file, scenario);
+            if let Some(review) = scenario
+                .review
+                .as_ref()
+                .filter(|_| !settings.ignore_records)
+            {
+                let required = settings.require_current_review;
+                self.results.review(&file, scenario, review, required);
+            }
+        }
+        let reviews = found.as_ref().and_then(|report| report.reviews.as_ref());
+        if let Some(reviews) = reviews {
+            for name in &reviews.without_scenario {
+                let finding = Finding::new(
+                    "review.obsolete",
+                    Check::Review,
+                    format!("\"{name}\" was reviewed, and there is no such scenario any more"),
+                );
+                self.results.add(finding.at(&reviews.file, None), None);
+            }
+        }
+        if !has_edges {
+            return;
+        }
+        let file = format!("{dir}/edges.md");
+        let scenarios = found.map_or_else(Vec::new, |report| report.scenarios);
+        match edges::of_feature(self.shared, status, None, scenarios) {
+            Ok(report) => {
+                for case in &report.cases {
+                    let requirement = case.requirement.as_ref();
+                    if requirement.is_none_or(|item| self.ids.contains(&item.id)) {
+                        self.results.edge(&file, case);
+                    }
+                }
+            }
+            Err(error) => {
+                for id in &own {
+                    self.results
+                        .mark(id, Check::Edges, State::Error, Some("unknown"));
+                }
+                let finding = Finding::error("edges.malformed", Check::Edges, &error);
+                self.results.add(finding.at(&file, None), None);
+            }
+        }
+    }
+}

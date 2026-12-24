@@ -20,17 +20,20 @@ impl PublishArgs {
         config: Result<Config>,
         command: impl FnOnce(&Config) -> Result<Printed<R>>,
     ) -> Result<Outcome> {
-        // [impl:config/fr-005#1]
-        let configured = config
-            .as_ref()
-            .is_ok_and(|config| config.reports.github_actions.enabled);
+        publish(
+            &self.destinations(cwd, config.as_ref().ok()),
+            config.and_then(|config| command(&config)),
+        )
+    }
+
+    // [impl:config/fr-005#1]
+    /// Without settings, only the options count.
+    pub fn destinations(&self, cwd: &Path, config: Option<&Config>) -> Destinations {
+        let configured = config.is_some_and(|config| config.reports.github_actions.enabled);
         let github_actions = self.github_actions || (configured && !self.no_github_actions);
         let html = self.html_report.as_deref();
         let env = |name: &str| std::env::var_os(name);
-        publish(
-            &Destinations::new(cwd, html, github_actions, env),
-            config.and_then(|config| command(&config)),
-        )
+        Destinations::new(cwd, html, github_actions, env)
     }
 }
 
@@ -74,15 +77,11 @@ impl VerifyArgs {
         cwd: &Path,
         config: &Config,
     ) -> Result<Option<execution::Settings>> {
-        let configured = config.verify.evidence.as_ref();
-        let path = configured.and_then(|evidence| evidence.path.as_ref());
-        let path = match &self.evidence {
-            Some(path) => Some(cwd.join(path)),
-            None => path.map(|path| project.root().join(path)),
-        };
-        let minimum = configured.and_then(|evidence| evidence.min_hit_percent);
+        let configured = configured_evidence(project, config);
+        let named = self.evidence.as_ref().map(|path| cwd.join(path));
+        let minimum = configured.as_ref().and_then(|evidence| evidence.minimum);
         let minimum = self.min_hit_percent.or(minimum);
-        match path {
+        match named.or(configured.map(|evidence| evidence.path)) {
             Some(path) => Ok(Some(execution::Settings { path, minimum })),
             None if minimum.is_some() => Err(Error::usage(
                 "--min-hit-percent needs evidence: name its directory with --evidence",
@@ -90,6 +89,15 @@ impl VerifyArgs {
             None => Ok(None),
         }
     }
+}
+
+/// What `specknit.toml` says about the evidence of what the tests executed.
+pub fn configured_evidence(project: &Project, config: &Config) -> Option<execution::Settings> {
+    let evidence = config.verify.evidence.as_ref()?;
+    Some(execution::Settings {
+        path: project.root().join(evidence.path.as_ref()?),
+        minimum: evidence.min_hit_percent,
+    })
 }
 
 /// The reports in `specknit.toml`, or else those that are where the runners

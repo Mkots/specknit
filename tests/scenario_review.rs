@@ -71,33 +71,13 @@ fn passed(project: &Sandbox) {
         .write(project);
 }
 
-/// What the command does after the person said yes.
 #[track_caller]
 fn approve(project: &Sandbox, scenario: &str) {
-    if let Err(error) = try_approve(project, scenario) {
-        panic!("{scenario} cannot be approved: {error}");
-    }
+    common::review::approve(project, "wallet", scenario);
 }
 
 fn try_approve(project: &Sandbox, scenario: &str) -> Result<(), String> {
-    let inputs = [Input {
-        runner: Some("specknit".into()),
-        root: project.path().to_path_buf(),
-        ..Input::default()
-    }];
-    let project = Project::at(project.path());
-    let settings = Settings::default();
-    preview(
-        &project,
-        Some("wallet"),
-        scenario,
-        RUNNERS,
-        &inputs,
-        settings,
-    )
-    .and_then(|preview| record(&project, &preview))
-    .map(|_| ())
-    .map_err(|error| error.to_string())
+    common::review::try_approve(project, "wallet", scenario)
 }
 
 /// The report, whatever the evidence is.
@@ -470,7 +450,7 @@ fn a_scenario_is_selected_by_name_or_id() {
     }
 }
 
-// [test:scenario-review/fr-003#1]
+// [test:scenario-review/fr-003#2]
 #[test]
 fn the_record_holds_what_was_reviewed_and_no_more() {
     let project = wallet();
@@ -499,7 +479,7 @@ fn the_record_holds_what_was_reviewed_and_no_more() {
         "6c4683cd007c6d6c2975505a1317f041984f782a93824d42587bfb21cdab1f7c"
     );
     let expected = json!({
-        "version": 1,
+        "version": 2,
         "reviews": [{
             "scenario": BALANCE,
             "kind": "success",
@@ -510,6 +490,14 @@ fn the_record_holds_what_was_reviewed_and_no_more() {
             "tests": [{
                 "id": "test:wallet/fr-001", "file": TESTS, "name": ["balance"], "source": null,
             }],
+            "inputs": [
+                {
+                    "kind": "contract",
+                    "file": "specs/001-wallet/contracts/wallet.md",
+                    "source": "sha256:adb70c1c0ec8c8784b6beb3df37f0302d00be32f4168cbdbbcfe85b05692f444",
+                },
+                {"kind": "package", "name": "vitest", "via": [TESTS]},
+            ],
         }],
     });
     assert_eq!(records, expected);
@@ -517,7 +505,7 @@ fn the_record_holds_what_was_reviewed_and_no_more() {
     assert_eq!(project.read(REVIEWS), text);
 }
 
-// [test:scenario-review/fr-009#1]
+// [test:scenario-review/fr-009#2]
 #[test]
 fn a_file_that_cannot_be_trusted_is_an_error() {
     let project = wallet();
@@ -533,8 +521,8 @@ fn a_file_that_cannot_be_trusted_is_an_error() {
 
     for (broken, reason) in [
         (
-            text.replace("\"version\": 1", "\"version\": 2"),
-            "has version 2",
+            text.replace("\"version\": 2", "\"version\": 3"),
+            "has version 3",
         ),
         (text.replace("\"kind\"", "\"sort\""), "unknown field `sort`"),
         (twice, "has two reviews of"),

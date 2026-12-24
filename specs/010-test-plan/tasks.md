@@ -12,8 +12,8 @@
 
 ## Phase 2: User Story 1 - Test what a change can break (P1)
 
-- [x] T002 [US1] Test selection, scope and commands in tests/test_plan.rs (`req:test-plan/fr-001#1`, `req:test-plan/fr-002#2`, `req:test-plan/fr-003#1`, `req:test-plan/fr-004#1`)
-- [x] T003 [US1] Select packages in src/test_plan/mod.rs (`req:test-plan/fr-002#2`, `req:test-plan/fr-003#1`)
+- [x] T002 [US1] Test selection, scope and commands in tests/test_plan.rs (`req:test-plan/fr-001#1`, `req:test-plan/fr-002#3`, `req:test-plan/fr-003#1`, `req:test-plan/fr-004#1`)
+- [x] T003 [US1] Select packages in src/test_plan/mod.rs (`req:test-plan/fr-002#3`, `req:test-plan/fr-003#1`)
 - [x] T004 [US1] Suggest commands in src/test_plan/commands.rs (`req:test-plan/fr-004#1`)
 
 ## Phase 3: User Story 2 - Know what is still open (P1)
