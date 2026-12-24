@@ -85,7 +85,7 @@ pub fn add_tokens(node: Node, text: &str, found: &mut Vec<String>) {
         }
         return;
     }
-    for child in (0..count(node.child_count())).filter_map(|i| node.child(i)) {
+    for child in (0..node.child_count()).filter_map(|i| node.child(i)) {
         add_tokens(child, text, found);
     }
     if kind.ends_with("_statement") {
@@ -434,8 +434,8 @@ fn is_function(node: Node) -> bool {
     matches!(node.kind(), "arrow_function" | "function_expression")
 }
 
-/// tree-sitter returns the number of children as `usize`, but takes an index as
-/// `u32`.
+/// tree-sitter returns the number of named children as `usize`, but takes an
+/// index as `u32`.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "the number is a u32 inside tree-sitter"
@@ -470,7 +470,7 @@ fn first_error(root: Node) -> Option<Node> {
         if node.is_error() || node.is_missing() {
             return Some(node);
         }
-        let mut children = (0..count(node.child_count())).filter_map(|i| node.child(i));
+        let mut children = (0..node.child_count()).filter_map(|i| node.child(i));
         node = children.find(|child| child.has_error())?;
     }
 }
