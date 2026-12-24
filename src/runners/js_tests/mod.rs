@@ -5,22 +5,20 @@
 //! never run, so it gives the place of a declaration, and a run says how many
 //! cases it has and what they are called.
 
-pub(crate) mod declarations;
-pub(crate) mod literal;
+mod declarations;
 mod selection;
+pub(crate) mod syntax;
 
 use std::path::{Path, PathBuf};
+
+use oxc_span::SourceType;
 
 use super::{Declaration, Selection, Suite, TestSources, Unresolved, real};
 pub use selection::Surroundings;
 use selection::{declaration, select};
-use tree_sitter::Language;
 
 pub const SEPARATOR: &str = " > ";
 
-const TYPESCRIPT: [&str; 3] = ["ts", "mts", "cts"];
-/// A grammar that has JSX and is a superset of JavaScript.
-const TSX: [&str; 5] = ["tsx", "js", "jsx", "mjs", "cjs"];
 /// Files that change what is tested and that the trace does not read.
 const MANIFESTS: [&str; 6] = [
     "package.json",
@@ -70,23 +68,17 @@ const DIALECT: Dialect = Dialect {
     untitled_suites: true,
 };
 
-/// The grammar for a file, or `None` if it is not JavaScript or TypeScript.
-pub fn language(file: &Path) -> Option<Language> {
-    let extension = file.extension()?.to_string_lossy();
-    let is = |extensions: &[&str]| extensions.contains(&extension.as_ref());
-    if is(&TYPESCRIPT) {
-        Some(tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into())
-    } else if is(&TSX) {
-        Some(tree_sitter_typescript::LANGUAGE_TSX.into())
-    } else {
-        None
-    }
+/// The language of a file, or `None` if it is not JavaScript or TypeScript.
+/// JavaScript can have JSX, whatever the name of the file says.
+pub fn language(file: &Path) -> Option<SourceType> {
+    let language = SourceType::from_path(file).ok()?;
+    Some(language.with_jsx(language.is_javascript() || language.is_jsx()))
 }
 
 /// See [`selection::surroundings`].
 pub fn surroundings(
     text: &str,
-    language: &Language,
+    language: SourceType,
     line: Option<usize>,
 ) -> Result<Surroundings, String> {
     selection::surroundings(text, language, &DIALECT, line)
@@ -114,8 +106,8 @@ impl JsTests {
         }
     }
 
-    /// The real path of a file of this workspace, its grammar and its text.
-    fn read(&self, file: &Path) -> Result<(PathBuf, Language, String), Unresolved> {
+    /// The real path of a file of this workspace, its language and its text.
+    fn read(&self, file: &Path) -> Result<(PathBuf, SourceType, String), Unresolved> {
         let file = real(file);
         let language = language(&file).ok_or_else(|| {
             let reason = "the file is not JavaScript or TypeScript";
@@ -137,7 +129,7 @@ impl TestSources for JsTests {
     // [impl:runners/fr-005#2]
     fn select(&self, file: &Path, line: usize) -> Result<Vec<Selection>, Unresolved> {
         let (file, language, text) = self.read(file)?;
-        let selected = select(&text, &language, &DIALECT, line).map_err(Unresolved::Here)?;
+        let selected = select(&text, language, &DIALECT, line).map_err(Unresolved::Here)?;
         Ok(vec![Selection {
             suite: Suite::File(file),
             names: selected.names,
@@ -148,7 +140,7 @@ impl TestSources for JsTests {
 
     fn declaration(&self, file: &Path, line: usize) -> Result<Declaration, Unresolved> {
         let (_, language, text) = self.read(file)?;
-        declaration(&text, &language, &DIALECT, line).map_err(Unresolved::Here)
+        declaration(&text, language, &DIALECT, line).map_err(Unresolved::Here)
     }
 
     fn inputs(&self) -> &[PathBuf] {

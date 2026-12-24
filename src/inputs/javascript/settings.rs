@@ -2,14 +2,19 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use tree_sitter::Node as Syntax;
+use oxc_allocator::Allocator;
+use oxc_ast::ast::{
+    ArrayExpressionElement, BindingIdentifier, Expression, IdentifierReference, ObjectExpression,
+    ObjectProperty, ObjectPropertyKind, PropertyKey, StringLiteral, TemplateLiteral,
+};
+use oxc_ast_visit::{Visit, walk};
+use oxc_span::GetSpan;
 
 use super::super::files::{ancestors, below, name_of, parent};
-use super::module::constant;
 use super::resolve::Target;
 use super::{Content, Doubt, Files, Module, Node, Step, declare};
-use crate::runners::js_tests::declarations::{descendants, first_line, named, parse};
 use crate::runners::js_tests::language;
+use crate::runners::js_tests::syntax::{Lines, constant, constant_template, parse, range};
 
 const EXTENSIONS: [&str; 6] = ["ts", "mts", "cts", "js", "mjs", "cjs"];
 /// Options whose value is a file that every test relies on.
@@ -113,16 +118,22 @@ impl Files {
             return;
         };
         let dir = parent(config);
+        let lines = Lines::new(&text);
         options(&text, config, |name, value| {
             if !LOADED.contains(&name) {
                 return;
             }
-            let entries: Vec<Syntax> = match value.kind() {
-                "array" => named(value).collect(),
-                _ => vec![value],
+            let entries: Vec<_> = match value {
+                Expression::ArrayExpression(entries) => {
+                    let entries = entries.elements.iter();
+                    let entries = entries.filter(|entry| !entry.is_elision());
+                    let entries = entries.map(|it| (it.span(), it.as_expression()));
+                    entries.collect()
+                }
+                _ => vec![(value.span(), Some(value))],
             };
-            for entry in entries {
-                let path = path_in(&text, entry);
+            for (span, entry) in entries {
+                let path = entry.and_then(path_in);
                 let target = path.as_ref().and_then(|path| {
                     let base = self.join(dir, path)?;
                     self.find(&base)
@@ -136,10 +147,10 @@ impl Files {
                     .is_some_and(|path| matches!(self.resolve(config, path), Target::Package(_)));
                 match target {
                     Some(target) => step.next.push(Node::Whole(target)),
-                    None if package || matches!(entry.kind(), "undefined" | "null") => {}
+                    None if package || entry.is_some_and(is_nothing) => {}
                     None => step.doubts.push(Doubt {
                         file: config.to_string(),
-                        line: first_line(entry),
+                        line: lines.at(span.start as usize),
                         message: format!(
                             "`{name}` does not say which file is loaded; {}",
                             declare(config)
@@ -181,28 +192,33 @@ impl Files {
             if name != "alias" {
                 return;
             }
-            for entry in named(value) {
-                let (find, replacement) = match entry.kind() {
-                    "pair" => (
-                        entry.child_by_field_name("key"),
-                        entry.child_by_field_name("value"),
-                    ),
-                    "object" => {
-                        let field = |wanted: &str| {
-                            let mut pairs = named(entry).filter(|pair| pair.kind() == "pair");
-                            let pair = pairs.find(|pair| {
-                                let key = pair.child_by_field_name("key");
-                                key.is_some_and(|key| key_of(&text, key) == wanted)
-                            });
-                            pair.and_then(|pair| pair.child_by_field_name("value"))
-                        };
-                        (field("find"), field("replacement"))
+            let mut add = |find: String, replacement: &Expression| {
+                aliases.push((find, path_in(replacement)));
+            };
+            match value {
+                Expression::ObjectExpression(entries) => {
+                    for entry in pairs(entries) {
+                        add(key_of(&text, &entry.key), &entry.value);
                     }
-                    _ => continue,
-                };
-                if let (Some(find), Some(replacement)) = (find, replacement) {
-                    aliases.push((key_of(&text, find), path_in(&text, replacement)));
                 }
+                Expression::ArrayExpression(entries) => {
+                    for entry in &entries.elements {
+                        let ArrayExpressionElement::ObjectExpression(entry) = entry else {
+                            continue;
+                        };
+                        let field = |wanted: &str| {
+                            let pair = pairs(entry).find(|pair| key_of(&text, &pair.key) == wanted);
+                            pair.map(|pair| &pair.value)
+                        };
+                        if let (Some(find), Some(replacement)) =
+                            (field("find"), field("replacement"))
+                        {
+                            let source = || text[range(find.span())].to_string();
+                            add(constant(find).unwrap_or_else(source), replacement);
+                        }
+                    }
+                }
+                _ => {}
             }
         });
         aliases.into_iter().find_map(|(find, replacement)| {
@@ -221,47 +237,96 @@ impl Files {
     }
 }
 
-fn key_of(text: &str, key: Syntax) -> String {
-    constant(text, key).unwrap_or_else(|| text[key.byte_range()].to_string())
+/// The properties of an object that have a name and a value.
+fn pairs<'o, 'a>(object: &'o ObjectExpression<'a>) -> impl Iterator<Item = &'o ObjectProperty<'a>> {
+    object
+        .properties
+        .iter()
+        .filter_map(|property| match property {
+            ObjectPropertyKind::ObjectProperty(pair) if !pair.shorthand => Some(&**pair),
+            _ => None,
+        })
+}
+
+fn key_of(text: &str, key: &PropertyKey) -> String {
+    let string = match key {
+        PropertyKey::StaticStringLiteral(string) => string.value.as_str(),
+        _ => None,
+    };
+    string.unwrap_or(&text[range(key.span())]).to_string()
+}
+
+fn is_nothing(value: &Expression) -> bool {
+    match value {
+        Expression::NullLiteral(_) => true,
+        Expression::Identifier(name) => name.name == "undefined",
+        _ => false,
+    }
 }
 
 /// Every option in a configuration, at any depth.
-fn options(text: &str, file: &str, mut see: impl FnMut(&str, Syntax)) {
-    let Some(tree) = language(file.as_ref()).and_then(|language| parse(text, &language).ok())
-    else {
-        return;
-    };
-    for node in descendants(tree.root_node(), |_| true) {
-        if node.kind() == "pair"
-            && let Some(key) = node.child_by_field_name("key")
-            && let Some(value) = node.child_by_field_name("value")
-        {
-            see(&key_of(text, key), value);
+fn options(text: &str, file: &str, see: impl FnMut(&str, &Expression)) {
+    let allocator = Allocator::default();
+    let parsed = language(file.as_ref()).and_then(|it| parse(&allocator, text, it).ok());
+    if let Some(parsed) = parsed {
+        Options { text, see }.visit_program(&parsed.program);
+    }
+}
+
+struct Options<'t, F> {
+    text: &'t str,
+    see: F,
+}
+
+impl<'a, F: FnMut(&str, &Expression)> Visit<'a> for Options<'_, F> {
+    fn visit_object_property(&mut self, pair: &ObjectProperty<'a>) {
+        if !pair.shorthand {
+            (self.see)(&key_of(self.text, &pair.key), &pair.value);
         }
+        walk::walk_object_property(self, pair);
     }
 }
 
 /// The path that an expression such as `resolve(__dirname, 'src')` or
 /// `new URL('./src', import.meta.url)` stands for, from its constant parts.
-fn path_in(text: &str, value: Syntax) -> Option<String> {
-    let strings = descendants(value, |node| node.kind() != "string");
-    let strings = strings.into_iter().filter_map(|node| constant(text, node));
-    let parts: Vec<String> = strings.collect();
-    let is_known = descendants(value, |_| true).iter().all(|node| {
-        node.kind() != "identifier" || {
-            let name = &text[node.byte_range()];
-            [
-                "path",
-                "resolve",
-                "join",
-                "URL",
-                "fileURLToPath",
-                "url",
-                "__dirname",
-                "require",
-            ]
-            .contains(&name)
-        }
-    });
-    (is_known && !parts.is_empty()).then(|| parts.join("/"))
+fn path_in(value: &Expression) -> Option<String> {
+    let mut found = PathParts::default();
+    found.visit_expression(value);
+    (!found.has_unknown && !found.parts.is_empty()).then(|| found.parts.join("/"))
+}
+
+#[derive(Default)]
+struct PathParts {
+    parts: Vec<String>,
+    /// Whether there is a name that can stand for anything.
+    has_unknown: bool,
+}
+
+impl<'a> Visit<'a> for PathParts {
+    fn visit_string_literal(&mut self, string: &StringLiteral<'a>) {
+        self.parts.extend(string.value.as_str().map(str::to_string));
+    }
+
+    fn visit_template_literal(&mut self, template: &TemplateLiteral<'a>) {
+        self.parts.extend(constant_template(template));
+        walk::walk_template_literal(self, template);
+    }
+
+    fn visit_binding_identifier(&mut self, _: &BindingIdentifier<'a>) {
+        self.has_unknown = true;
+    }
+
+    fn visit_identifier_reference(&mut self, name: &IdentifierReference<'a>) {
+        let known = [
+            "path",
+            "resolve",
+            "join",
+            "URL",
+            "fileURLToPath",
+            "url",
+            "__dirname",
+            "require",
+        ];
+        self.has_unknown |= !known.contains(&name.name.as_str());
+    }
 }

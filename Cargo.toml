@@ -29,6 +29,13 @@ ignore = "0.4"
 jiff = { version = "1.1.1", features = ["serde"] }
 minisign = "0.11"
 minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "macros", "multi_template", "serde"] }
+# Pinned exactly: pre-1.0, and most releases break something. All crates of oxc have one version.
+oxc_allocator = "=0.164.0"
+oxc_ast = "=0.164.0"
+oxc_ast_visit = "=0.164.0"
+oxc_parser = "=0.164.0"
+oxc_span = "=0.164.0"
+oxc_syntax = "=0.164.0"
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 quote = { version = "1", default-features = false }
 regex = "1"
@@ -42,8 +49,6 @@ strsim = "0.11"
 syn = { version = "3", default-features = false, features = ["full", "parsing", "printing", "visit"] }
 tempfile = "3"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
-tree-sitter = "0.27"
-tree-sitter-typescript = "0.23.2"
 similar = "3"
 
 # Beyond the default groups of Clippy. CONTRIBUTING.md says how to add one.

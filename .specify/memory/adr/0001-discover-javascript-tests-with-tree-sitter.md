@@ -1,12 +1,14 @@
 # ADR-0001 — Discover JavaScript tests with tree-sitter
 
-**Status** Accepted
+**Status** Superseded
 
 **Date** 2026-12-23
 
 **Scope** Test results of JavaScript and TypeScript
 
 **Supersedes** None
+
+**Superseded by** [ADR-0003](0003-read-javascript-and-typescript-with-oxc.md)
 
 ## Context
 

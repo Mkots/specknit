@@ -183,7 +183,7 @@ impl Files {
             Err(_) => return unknown(1, "it is not UTF-8"),
         };
         let parsed = match language {
-            Some(language) => Module::parse(&text, &language)
+            Some(language) => Module::parse(&text, language)
                 .map(Box::new)
                 .map(Content::JavaScript),
             None => Source::parse(&text).map(Content::Rust),

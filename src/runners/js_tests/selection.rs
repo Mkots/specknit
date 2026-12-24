@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use tree_sitter::Language;
+use oxc_span::SourceType;
 
 use super::declarations::{self, Entry, What};
 use super::{Dialect, SEPARATOR};
@@ -32,7 +32,7 @@ struct Located<'a> {
 /// What belongs to the tag at `line`.
 pub fn select(
     text: &str,
-    language: &Language,
+    language: SourceType,
     dialect: &Dialect,
     line: usize,
 ) -> Result<Selected, String> {
@@ -75,7 +75,7 @@ pub fn select(
 /// The source of what [`select`] finds, if it does not depend on a run.
 pub fn declaration(
     text: &str,
-    language: &Language,
+    language: SourceType,
     dialect: &Dialect,
     line: usize,
 ) -> Result<Declaration, String> {
@@ -96,7 +96,7 @@ pub fn declaration(
         path,
         first_line: entry.first_line,
         text: text[entry.bytes.clone()].to_string(),
-        tokens: declarations::tokens(text, language, entry.bytes.clone())?,
+        tokens: declarations::tokens(text, language, &entry.bytes)?,
     })
 }
 
@@ -125,7 +125,7 @@ pub struct Enclosing {
 /// the file if there is no line.
 pub fn surroundings(
     text: &str,
-    language: &Language,
+    language: SourceType,
     dialect: &Dialect,
     line: Option<usize>,
 ) -> Result<Surroundings, String> {
@@ -369,8 +369,8 @@ mod tests {
 
     /// The titles at a line, or the reason.
     fn at(source: &str, line: usize) -> Result<String, String> {
-        let language = tree_sitter_typescript::LANGUAGE_TSX.into();
-        let entries = declarations::read(source, &language, &DIALECT)?;
+        let language = SourceType::tsx();
+        let entries = declarations::read(source, language, &DIALECT)?;
         let found = locate(&entries, line, &[])?;
         let path = shown(&found.titles, found.entry.first_line).join(SEPARATOR);
         Ok(match found.entry.what {
@@ -424,8 +424,8 @@ test.describe.skip('other', () => it('third', () => {}))
     }
 
     fn source_at(source: &str, line: usize) -> Result<Declaration, String> {
-        let language = tree_sitter_typescript::LANGUAGE_TSX.into();
-        declaration(source, &language, &DIALECT, line)
+        let language = SourceType::tsx();
+        declaration(source, language, &DIALECT, line)
     }
 
     #[test]
@@ -485,6 +485,35 @@ test.describe.skip('other', () => it('third', () => {}))
     }
 
     #[test]
+    fn current_syntax_is_understood() {
+        for before in [
+            "vi.mock('./m', async (original) => ({ ...(await original<typeof import('./m')>()) }))",
+            "for (using x of xs) { f(x) }",
+            "import defer * as ns from './x'",
+            "export type * as T from './t'",
+            "export { default } from './x.json' with { type: 'json' }",
+            "interface A<in out T> { x: T }",
+        ] {
+            let source = format!("{before}\ntest('works', () => {{}})");
+            assert_eq!(at(&source, 2), Ok("works".into()), "{before}");
+        }
+    }
+
+    #[test]
+    fn a_title_has_the_value_that_javascript_gives_it() {
+        for (title, value) in [
+            (r"'\'a\' \\ \n'", "'a' \\ \n"),
+            (r"'\x41\u0042\u{43}'", "ABC"),
+            (r"'\ud83e\udd80 \u{1F980}'", "🦀 🦀"),
+            ("'a\\\nb'", "ab"),
+            ("`a\r\nb`", "a\nb"),
+        ] {
+            let source = format!("test({title}, () => {{}})");
+            assert_eq!(at(&source, 1), Ok(value.into()), "{title}");
+        }
+    }
+
+    #[test]
     fn a_title_that_is_computed_is_replaced_by_its_place() {
         for source in [
             "test(name, () => {})",
@@ -503,8 +532,8 @@ test.describe.skip('other', () => it('third', () => {}))
     }
 
     fn selected(source: &str, line: usize) -> Result<Selected, String> {
-        let language = tree_sitter_typescript::LANGUAGE_TSX.into();
-        select(source, &language, &DIALECT, line)
+        let language = SourceType::tsx();
+        select(source, language, &DIALECT, line)
     }
 
     #[test]
@@ -516,6 +545,8 @@ test.describe.skip('other', () => it('third', () => {}))
             ("test.each([1])('a', f)", 15),
             ("test.skipIf(x)('a', f)", 15),
             ("test.for([1])('a', f)", 14),
+            ("test.each`a`('a', f)", 13),
+            ("test.each([1]) /* ( */ <A>('a', f)", 27),
             ("for (const x of y) test('a', f)", 20),
             ("[1].forEach((n) => { test('a', f) })", 22),
         ] {
