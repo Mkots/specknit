@@ -31,6 +31,7 @@ pub struct Config {
     pub lint: Lint,
     pub reports: Reports,
     pub verify: Verify,
+    pub untraced: Untraced,
     /// Left out unless enabled. The same in both profiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approvals: Option<Policy>,
@@ -79,6 +80,12 @@ pub struct Verify {
     /// Left out unless configured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Evidence>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Untraced {
+    /// Whether a file without a requirement makes `specknit untraced` fail.
+    pub strict: bool,
 }
 
 /// What the tests executed.
