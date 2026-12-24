@@ -37,7 +37,7 @@ strsim = "0.11"
 syn = { version = "3", default-features = false, features = ["full", "parsing", "printing", "visit"] }
 tempfile = "3"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
-tree-sitter = "0.26"
+tree-sitter = "0.27"
 tree-sitter-typescript = "0.23.2"
 similar = "3"
 
