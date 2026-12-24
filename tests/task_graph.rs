@@ -389,6 +389,21 @@ fn the_graph_shows_states_reasons_and_conflicts() {
     assert_eq!(states, ["completed", "ready", "waiting", "blocked"]);
     assert_eq!(graph["conflicts"][0]["path"], "src/server.rs");
 
+    // a broken plan can be looked at, but does not pass
+    let cycle = CONTRACT.replace("shop.md", "shop.md (depends on T004)");
+    let graph = plan(&project(&cycle), "graph", 1);
+    assert_eq!(graph["tasks"][0]["needs"][0]["id"], "T004");
+    assert_eq!(graph["problems"][0]["kind"], "cycle");
+}
+
+// [test:task-graph/fr-011#1]
+#[test]
+fn the_diagram_shows_the_graph() {
+    let shared = CONTRACT
+        .replace("src/client.rs", "src/server.rs")
+        .replace("[ ] T001", "[x] T001")
+        .replace("Try both", "Try \"both\"");
+    let sandbox = project(&shared);
     let mermaid = ["tasks", "graph", "--feature", "shop", "--mermaid"];
     let result = sandbox.run(&mermaid);
     let diagram = result.assert_code(0).stdout();
@@ -401,10 +416,10 @@ fn the_graph_shows_states_reasons_and_conflicts() {
         assert!(diagram.contains(line), "{line}{result}");
     }
     assert!(diagram.contains("<br>#91;P#93; Serve it in src/server.rs"));
+    assert!(diagram.contains("Try #34;both#34; in"), "{result}");
     let both = [&mermaid[..], &["--json"]].concat();
     sandbox.run(&both).assert_code(2);
 
-    // a broken plan can be looked at, but does not pass
     let cycle = CONTRACT.replace("shop.md", "shop.md (depends on T004)");
     let result = project(&cycle).run(&mermaid);
     let diagram = result.assert_code(1).stdout();

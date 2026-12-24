@@ -137,8 +137,8 @@ Needs: impl, test
 `req:task-graph/fr-007#1`
 
 `specknit tasks graph` MUST give all tasks with their state, what each waits for and why, and which tasks without an order
-have a file in common. Prerequisites are always shown, other reasons only if they do not follow from the rest. `--mermaid`
-prints it as a diagram. A broken plan is shown too, with its problems.
+have a file in common. Prerequisites are always shown, other reasons only if they do not follow from the rest. A broken
+plan is shown too, with its problems.
 
 Needs: impl, test
 
@@ -171,6 +171,16 @@ tasks and the convergence MUST check the plan, and the one for the implementatio
 `specknit tasks ready`.
 
 Needs: test
+
+#### FR-011: Diagram
+
+`req:task-graph/fr-011#1`
+
+With `--mermaid`, `specknit tasks graph` MUST print a Mermaid flowchart instead, by phase, that tells apart the states,
+prerequisites, the order of the document and shared paths. The text of a task MUST NOT break it. Problems and points to
+review go to the error stream, and the exit code stays the same.
+
+Needs: impl, test
 
 ### Key Entities
 

@@ -24,9 +24,9 @@
 
 ## Phase 4: User Story 2 - See the whole plan (P1)
 
-- [x] T008 [US2] Test waves and the graph in tests/task_graph.rs (`req:task-graph/fr-006#1`, `req:task-graph/fr-007#1`)
+- [x] T008 [US2] Test waves and the graph in tests/task_graph.rs (`req:task-graph/fr-006#1`, `req:task-graph/fr-007#1`, `req:task-graph/fr-011#1`)
 - [x] T009 [US2] Preview the waves in src/task_graph/schedule.rs (depends on T006) (`req:task-graph/fr-006#1`)
-- [x] T010 [US2] Show the graph in src/task_graph/report.rs and src/task_graph/mermaid.rs (depends on T007) (`req:task-graph/fr-007#1`)
+- [x] T010 [US2] Show the graph in src/task_graph/report.rs and src/task_graph/mermaid.rs (depends on T007) (`req:task-graph/fr-007#1`, `req:task-graph/fr-011#1`)
 
 ## Phase 5: Polish
 

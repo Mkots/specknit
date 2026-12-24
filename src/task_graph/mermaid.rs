@@ -10,6 +10,7 @@ use crate::query::escape;
 /// Longer titles are cut.
 const TITLE: usize = 60;
 
+// [impl:task-graph/fr-011#1]
 /// Arrows point from a task to the one that waits for it, in the direction of
 /// the work. Lines with a cross are conflicts.
 pub fn diagram(report: &GraphReport) -> String {
