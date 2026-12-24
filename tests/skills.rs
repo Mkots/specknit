@@ -3,9 +3,10 @@
 use flashtrace::parse_markdown::parse_markdown;
 use specknit::skills::agent;
 
-const NAMES: [&str; 11] = [
+const NAMES: [&str; 12] = [
     "constitution",
     "specify",
+    "edges",
     "clarify",
     "plan",
     "tasks",
@@ -68,11 +69,10 @@ fn no_skill_defines_a_flashtrace_item() {
 /// shows that the test above can fail.
 #[test]
 fn requirement_samples_are_valid_once_the_group_is_filled_in() {
-    let files = agent("claude").unwrap().files();
-    let specify = files[1].content.replace("<group>", "login");
+    let specify = skill("specify").replace("<group>", "login");
     assert_eq!(trace_entries(&specify), 1);
     // The design item and its forwarding.
-    let plan = files[3].content.replace("<group>", "login");
+    let plan = skill("plan").replace("<group>", "login");
     assert_eq!(trace_entries(&plan), 2);
 }
 
@@ -153,6 +153,80 @@ fn skills_explain_references_to_other_features() {
             "never change the reference only to",
         ];
         assert!(rules.iter().any(|rule| skill.contains(rule)), "{name}");
+    }
+}
+
+// [test:edges/fr-001#1]
+#[test]
+fn the_analysis_of_edge_cases_invents_no_rule() {
+    let skill = skill("edges");
+    for part in [
+        "specknit edges --json",
+        "--requirement <group>/fr-001",
+        "everything in `contracts/`",
+        "**not a checklist**",
+        "precision and rounding",
+        "Never invent a business rule",
+        "Write a question instead",
+    ] {
+        assert!(skill.contains(part), "{part}");
+    }
+}
+
+// [test:edges/fr-002#1]
+#[test]
+fn edge_cases_are_proposed_before_a_file_changes() {
+    let skill = skill("edges");
+    let position = |part: &str| skill.find(part).unwrap_or_else(|| panic!("{part}"));
+    let asks = position("Change **no file** before the user has answered");
+    assert!(asks < position("specknit edges setup` if"));
+    for part in [
+        "Create no tests, no tags and no code",
+        "keep every line and every table as they are",
+        "**Reviewed** is `no`. Only a person changes it",
+        "A dismissal needs a reason in the user's words",
+    ] {
+        position(part);
+    }
+}
+
+// [test:edges/fr-009#1]
+#[test]
+fn the_other_skills_carry_edge_cases_on() {
+    assert!(skill("specify").contains("/specknit-edges"));
+    for (name, parts) in [
+        ("clarify", ["`unresolved`", "**Decision** `accepted`"]),
+        ("plan", ["`missing`", "do not decide them in the design"]),
+        (
+            "tasks",
+            [
+                "`missing`",
+                "Skip a case that has an open entry under `tasks`",
+            ],
+        ),
+        ("analyze", ["`missing`", "names no open task"]),
+        ("converge", ["`missing`", "names no open task"]),
+    ] {
+        let skill = skill(name);
+        assert!(skill.contains("specknit edges --json"), "{name}");
+        for part in parts {
+            assert!(skill.contains(part), "{name}: {part}");
+        }
+    }
+    // without the option they would read the cases of the active feature
+    for file in agent("claude").unwrap().files() {
+        let rule = file.content.split("add `--feature <feature>`").nth(1);
+        let rule = rule.and_then(|rest| rest.split('.').next());
+        for command in ["edges", "scenarios"] {
+            if file.content.contains(&format!("specknit {command} --json")) {
+                let named = rule.is_some_and(|rule| rule.contains(&format!("`{command}")));
+                assert!(named, "{}: {command}", file.path);
+            }
+        }
+    }
+    // both write and read the name of a case in the same way
+    for name in ["tasks", "converge"] {
+        assert!(skill(name).contains("in double quotes"), "{name}");
     }
 }
 

@@ -10,7 +10,7 @@ argument-hint: "constraints for the task list (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup`, `context`, `edges` and `scenarios` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -36,6 +36,8 @@ If `"created"` is `false`, a task list already exists. Keep the completed tasks 
 
 For each requirement in `spec.md`, note its ID with the revision, its user story, and its needs. If `plan.md` forwards it to a `dsn:` item, take the needs from there. Each `impl` need gets at least one implementation task, and each `test` need gets a test task. Tests are therefore **not optional** for a requirement that needs them.
 
+If `artifacts` has `edges.md` or `scenarios.md`, also run `specknit edges --json`. Each case with the state `missing` needs one task for its test, and one for the code if the expected result is not implemented. Skip a case that has an open entry under `tasks`. Create no tasks for cases in other states, and name the unresolved ones in the report.
+
 ### 3. Write the tasks
 
 Replace all sample tasks in `tasks_file`. Use these phases:
@@ -55,6 +57,7 @@ Each task is one line:
 - `[US1]` appears on the tasks of user story phases only.
 - The description names the action and the exact file path.
 - The requirement IDs that the task serves are at the end of the **same line**, in backticks, copied with the current revision. Use the `req:` ID even when a design item exists. Never put an ID on a line of its own, because flashtrace would read it as a second definition.
+- A task for an edge case quotes the name of the case letter for letter in double quotes, such as `Test "Withdraw $9.99 with sufficient funds" in tests/withdraw.py`. `specknit edges` finds the task by it. Name the test ID without a revision in the same line.
 - When a field has constraints in `data-model.md`, cite the document and `Entity.field` instead of copying the rule.
 
 Only one place in the code and one in the tests can carry the tag of a requirement. When several tasks serve the same requirement, write `(tag)` after the ID on the task that builds the main part, and on the main test task.
@@ -68,6 +71,7 @@ Add the dependencies between phases and stories, examples of parallel work, and 
 ### 5. Verify
 
 - Every requirement with an `impl` or `test` need has a matching task. Every task in a story phase refers to a requirement or an acceptance scenario.
+- Every case that `specknit edges` shows as missing names a task, and no case has two open tasks for the same work.
 - Every ID in `tasks.md` exists in `spec.md` with the same revision.
 - `specknit lint` exits `0`.
 

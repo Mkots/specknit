@@ -83,7 +83,7 @@ Do not read `plan.md`, `tasks.md`, commit messages, pull requests or notes about
 
 Before you open any test, diff or production code, also if your task names changed files:
 
-1. Run `specknit query <ID> --json` for each requirement. `statement` is the authoritative text, and `id` has the revision. Read the acceptance scenarios and edge cases about it in the feature's `spec.md`. If the feature has a `scenarios.md`, run `specknit scenarios --feature <feature> --json`, and read the contracts that it names for these requirements.
+1. Run `specknit query <ID> --json` for each requirement. `statement` is the authoritative text, and `id` has the revision. Read the acceptance scenarios and edge cases about it in the feature's `spec.md`. If the feature has a `scenarios.md`, run `specknit scenarios --feature <feature> --json`, and read the contracts that it names for these requirements. If it has an `edges.md`, the accepted cases for these requirements are conditions with the expected result given there, and the open ones are questions about the spec.
 2. Split each requirement into conditions that can be observed from outside. A condition has a situation, an action and an outcome. Boundaries, "until", "only", "keep" and "again" usually give conditions of their own. Numbers in the text are exact.
 3. Write down the expected outcome of each condition. If the text does not say what should happen, it is **unspecified**: a question about the spec, not a missing test. Do not fill the gap with what seems usual, and not with what the code does.
 

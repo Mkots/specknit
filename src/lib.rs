@@ -11,6 +11,7 @@ pub mod cli;
 pub mod codeowners;
 pub mod config;
 pub mod context;
+pub mod edges;
 pub mod error;
 pub mod feature;
 pub mod files;
