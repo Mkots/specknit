@@ -343,6 +343,17 @@ mod groups {
     }
 
     #[test]
+    fn do_not_create_the_same_new_file_twice() {
+        let tasks = "\
+- [ ] T001 [P] Create config.json and src/a.rs
+- [ ] T002 [P] Create config.json and src/b.rs
+- [ ] T003 [P] Create other.json and src/c.rs
+";
+        assert_eq!(waves(tasks), ["T001 T003", "T002"]);
+        assert_eq!(waiting(tasks)[0]["conflicts"][0]["path"], "config.json");
+    }
+
+    #[test]
     fn are_only_for_tasks_that_say_what_they_do() {
         let tasks = "\
 - [ ] T001 [P] Edit src/a.rs

@@ -175,8 +175,11 @@ pub fn waves(tasks: &[Task], order: &Order) -> Vec<Wave> {
 /// A path that both tasks name, or that one names inside of a directory of the
 /// other one.
 pub fn shared_path(a: &Task, b: &Task) -> Option<String> {
-    a.files.iter().find_map(|a| {
-        let other = b.files.iter().find(|b| overlap(a, b))?;
+    // a name that is no file yet counts too, since both may be about to create it
+    let paths = |task: &Task| [&task.files[..], &task.possible_files].concat();
+    let others = paths(b);
+    paths(a).iter().find_map(|a| {
+        let other = others.iter().find(|b| overlap(a, b))?;
         // the narrower one
         let narrower = if parts(a).len() >= parts(other).len() {
             a

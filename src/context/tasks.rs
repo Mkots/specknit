@@ -24,6 +24,10 @@ pub struct Task {
     pub phase: Option<String>,
     /// Paths that the text names, as written.
     pub files: Vec<String>,
+    /// Names without a directory that no file has yet. Each could be a new file
+    /// in the root, or something else, such as `Node.js`.
+    #[serde(skip)]
+    pub possible_files: Vec<String>,
     pub requirements: Vec<Reference>,
     /// The IDs in `(depends on T001, T002)`.
     pub prerequisites: Vec<String>,
@@ -90,6 +94,7 @@ pub fn parse(text: &str, group: &str, root: &Path) -> Vec<Task> {
                 story: None,
                 phase: phase.clone(),
                 files: Vec::new(),
+                possible_files: Vec::new(),
                 requirements: Vec::new(),
                 prerequisites: Vec::new(),
                 unread_prerequisites: Vec::new(),
@@ -146,7 +151,7 @@ impl Task {
             }
             rest = &rest[m[0].len()..];
         }
-        self.files = files(rest, root);
+        (self.files, self.possible_files) = files(rest, root);
         self.requirements = references(rest, group);
         (self.prerequisites, self.unread_prerequisites) = prerequisites(rest);
         let known = [
@@ -159,9 +164,13 @@ impl Task {
     }
 }
 
-fn files(text: &str, root: &Path) -> Vec<String> {
+/// The paths in a text, and the names that could be new files.
+fn files(text: &str, root: &Path) -> (Vec<String>, Vec<String>) {
+    static NAME: LazyLock<Regex> =
+        LazyLock::new(|| regex(r"^\.?[\w-]+(?:\.[\w-]+)*\.[A-Za-z]\w*$|^\.[A-Za-z][\w-]*$"));
     static LINES: LazyLock<Regex> = LazyLock::new(|| regex(r":\d+(?:-\d+)?$"));
     let mut files: Vec<String> = Vec::new();
+    let mut possible: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         let word = word
             .trim_start_matches(['`', '(', '"', '\''])
@@ -176,11 +185,19 @@ fn files(text: &str, root: &Path) -> Vec<String> {
         let looks_like_path =
             word.contains('/') && (name.is_empty() || name.trim_start_matches('.').contains('.'));
         let is_path = looks_like_path || (word.contains(['/', '.']) && root.join(word).exists());
-        if is_path && !files.iter().any(|file| file == word) {
-            files.push(word.to_string());
+        let abbreviation = matches!(word, "e.g" | "i.e");
+        let found = if is_path {
+            &mut files
+        } else if NAME.is_match(word) && !abbreviation {
+            &mut possible
+        } else {
+            continue;
+        };
+        if !found.iter().any(|file| file == word) {
+            found.push(word.to_string());
         }
     }
-    files
+    (files, possible)
 }
 
 // [impl:task-graph/fr-001#1]
@@ -280,6 +297,13 @@ mod tests {
     fn a_line_number_does_not_hide_a_file() {
         let task = task("Edit src/a.rs:12, `src/b.rs:3-4` at 10:30");
         assert_eq!(task.files, ["src/a.rs", "src/b.rs"]);
+    }
+
+    #[test]
+    fn names_that_no_file_has_yet_are_kept_apart() {
+        let task = task("Create `config.json`, .env and src/a.rs, e.g. with 1.2.3 of it. Done");
+        assert_eq!(task.files, ["src/a.rs"]);
+        assert_eq!(task.possible_files, ["config.json", ".env"]);
     }
 
     #[test]
