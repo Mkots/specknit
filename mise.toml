@@ -1,7 +1,7 @@
 # Tools and tasks for the development of specknit. `mise tasks` lists the tasks.
 # A task with more than single commands is a script in scripts/tasks/.
 # CONTRIBUTING.md says how to use it and how to raise a version.
-min_version = "2026.12.16"
+min_version = "2026.12.15"
 
 [settings]
 # mise.lock has the checksum of each download.

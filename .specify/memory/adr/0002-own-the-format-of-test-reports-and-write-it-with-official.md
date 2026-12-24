@@ -1,6 +1,6 @@
 # ADR-0002 — Own the format of test reports and write it with official reporters
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-24
 

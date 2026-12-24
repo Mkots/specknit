@@ -23,11 +23,6 @@ url = "https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/bette
 checksum = "sha256:3a6dd8b2ccef0d6afedb5cffa32b5fcdafd19dda249f4df6a7366ab3f3c364a4"
 url = "https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_darwin_x64.tar.gz"
 
-[[tools."cargo:flashtrace"]]
-version = "0.15.1"
-backend = "cargo:flashtrace"
-specifiers = ["0.15.1"]
-
 [[tools.cargo-nextest]]
 version = "0.9.154"
 backend = "aqua:nextest-rs/nextest/cargo-nextest"
@@ -48,6 +43,11 @@ url = "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9
 [tools.cargo-nextest."platforms.macos-x64"]
 checksum = "sha256:0418664e66de28e13d9e2cf8c3e0db947b2f59c6d5133c593538aef4e23f4ca8"
 url = "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.154/cargo-nextest-0.9.154-universal-apple-darwin.tar.gz"
+
+[[tools."cargo:flashtrace"]]
+version = "0.15.1"
+backend = "cargo:flashtrace"
+specifiers = ["0.15.1"]
 
 [[tools.node]]
 version = "24.24.0"
@@ -115,8 +115,11 @@ url = "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-darwin-x64.t
 [[tools.rust]]
 version = "1.100.1"
 backend = "core:rust"
-options = { components = "clippy,llvm-tools,rustfmt", profile = "minimal" }
 specifiers = ["1.100.1"]
+
+[tools.rust.options]
+components = "clippy,llvm-tools,rustfmt"
+profile = "minimal"
 
 [[tools.zizmor]]
 version = "1.33.1"
