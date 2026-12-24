@@ -4,9 +4,9 @@
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use super::table::Row;
+use crate::inputs::{Doubt, Input as Dependency, Inputs, Kind, fingerprint};
 use crate::runners::Declaration;
 use crate::trace::{Requirement, same_id};
 
@@ -25,6 +25,10 @@ pub struct Snapshot {
     pub contract: String,
     pub projects: BTreeSet<String>,
     pub tests: Vec<TestSnapshot>,
+    /// What the tests rely on, and the content of the contract. `None` in a
+    /// review by a version that did not look at it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inputs: Option<Vec<Dependency>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +62,8 @@ pub struct Subject<'a> {
     pub requirement: Result<&'a Requirement, String>,
     /// In the order of their IDs, each once.
     pub tests: Vec<Test>,
+    /// What the tests with a certain source rely on.
+    pub inputs: Inputs,
 }
 
 pub struct Test {
@@ -79,12 +85,19 @@ pub struct Change {
     pub message: String,
     pub file: String,
     pub line: usize,
+    /// The files from the test to a changed input, if there is one between.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub way: Vec<String>,
 }
 
 impl Change {
     /// What it is, and where.
     pub(crate) fn lines(&self) -> Vec<String> {
-        vec![format!("{}  {}:{}", self.message, self.file, self.line)]
+        let mut lines = vec![format!("{}  {}:{}", self.message, self.file, self.line)];
+        if !self.way.is_empty() {
+            lines.push(format!("  {}", self.way.join(" → ")));
+        }
+        lines
     }
 }
 
@@ -98,9 +111,11 @@ pub enum Input {
     Contract,
     Projects,
     Test,
+    /// Something that a test relies on, or the content of the contract.
+    Dependency,
 }
 
-// [impl:scenario-review/fr-003#1]
+// [impl:scenario-review/fr-003#2]
 impl Subject<'_> {
     /// What a review of the present state would hold, or why there cannot be
     /// one.
@@ -119,6 +134,11 @@ impl Subject<'_> {
                 source: source(declaration),
             })
         });
+        // [impl:review-inputs/fr-006#1]
+        let mut doubts = self.inputs.doubts.iter();
+        if let Some(doubt) = doubts.next() {
+            return Err(doubt.text());
+        }
         Ok(Snapshot {
             id: Some(self.row.id.clone()).filter(|id| !id.is_empty()),
             scenario: self.row.name.clone(),
@@ -131,6 +151,7 @@ impl Subject<'_> {
             contract: self.row.contract.clone(),
             projects: self.projects(),
             tests: tests.collect::<Result<_, String>>()?,
+            inputs: Some(self.inputs.list.clone()),
         })
     }
 
@@ -138,14 +159,16 @@ impl Subject<'_> {
         self.row.projects.iter().cloned().collect()
     }
 
-    /// Tests whose source is uncertain, although they are there.
+    /// Tests whose source, or what they rely on, is uncertain, although they
+    /// are there.
     pub fn uncertain(&self) -> Vec<String> {
         let tests = self.tests.iter().filter(|test| test.tag.is_some());
         let reasons = tests.filter_map(|test| {
             let reason = test.declaration.as_ref().err()?;
             Some(format!("{}: {reason}", test.id))
         });
-        reasons.collect()
+        let doubts = self.inputs.doubts.iter().map(Doubt::text);
+        reasons.chain(doubts).collect()
     }
 
     /// What is different from a review.
@@ -159,6 +182,7 @@ impl Subject<'_> {
                 message,
                 file: self.file.to_string(),
                 line: row.line,
+                way: Vec::new(),
             });
         };
         if row.name != review.scenario {
@@ -191,7 +215,84 @@ impl Subject<'_> {
             let before = review.tests.iter().find(|before| before.id == test.id);
             changes.extend(self.test_change(test, before));
         }
+        if let Some(before) = &review.inputs
+            && self.has_tests_of(review)
+        {
+            self.add_input_changes(before, row.contract == review.contract, &mut changes);
+        }
         changes
+    }
+
+    /// Whether the tests are those of the review, whatever their source is now.
+    /// Others rely on other things, which says nothing new.
+    fn has_tests_of(&self, review: &Snapshot) -> bool {
+        self.tests.len() == review.tests.len()
+            && self.tests.iter().zip(&review.tests).all(|(now, before)| {
+                let file = now.tag.as_ref().map(|(file, _)| file);
+                now.id == before.id && file == Some(&before.file) && now.declaration.is_ok()
+            })
+    }
+
+    // [impl:review-inputs/fr-008#1]
+    /// What the tests rely on now and did not before, or the other way round,
+    /// and what has another content.
+    fn add_input_changes(
+        &self,
+        before: &[Dependency],
+        same_contract: bool,
+        changes: &mut Vec<Change>,
+    ) {
+        let counts = |input: &&Dependency| same_contract || input.kind != Kind::Contract;
+        let now: Vec<&Dependency> = self.inputs.list.iter().filter(counts).collect();
+        let before: Vec<&Dependency> = before.iter().filter(counts).collect();
+        let is_in = |list: &[&Dependency], input: &Dependency| {
+            list.iter().any(|other| other.key() == input.key())
+        };
+        // The same name in another file, such as behind an alias.
+        let moved = |list: &[&Dependency], others: &[&Dependency], input: &Dependency| {
+            let same = |other: &&&Dependency| {
+                input.kind == Kind::Declaration
+                    && other.kind == input.kind
+                    && other.name == input.name
+                    && !is_in(others, other)
+            };
+            list.iter().find(same).and_then(|other| other.file.clone())
+        };
+        let tag = self.tests.iter().find_map(|test| test.tag.clone());
+        let (file, line) = tag.unwrap_or((self.file.to_string(), self.row.line));
+        let mut add = |input: &Dependency, message: String, is_there: bool| {
+            let place = input.file.clone().filter(|_| is_there);
+            let way = input.way();
+            changes.push(Change {
+                input: Input::Dependency,
+                id: None,
+                message,
+                line: if place.is_some() {
+                    input.line.max(1)
+                } else {
+                    line
+                },
+                file: place.unwrap_or_else(|| file.clone()),
+                way: if way.len() > 1 { way } else { Vec::new() },
+            });
+        };
+        for input in &now {
+            let what = input.describe();
+            match before.iter().find(|other| other.key() == input.key()) {
+                Some(other) if other.source == input.source && other.kind == input.kind => {}
+                Some(_) => add(input, format!("{what} changed"), true),
+                None => match moved(&before, &now, input) {
+                    Some(from) => add(input, format!("{what} was in {from}"), true),
+                    None => add(input, format!("{what} is new for the tests"), true),
+                },
+            }
+        }
+        for input in before.iter().filter(|input| !is_in(&now, input)) {
+            if moved(&now, &before, input).is_none() {
+                let message = format!("the tests do not rely on {} any more", input.describe());
+                add(input, message, false);
+            }
+        }
     }
 
     fn requirement_change(&self, before: &RequirementSnapshot) -> Option<Change> {
@@ -202,6 +303,7 @@ impl Subject<'_> {
                 message,
                 file: file.to_string(),
                 line,
+                way: Vec::new(),
             })
         };
         let now = match &self.requirement {
@@ -230,6 +332,7 @@ impl Subject<'_> {
                 message,
                 file: file.to_string(),
                 line,
+                way: Vec::new(),
             })
         };
         let Some(before) = before else {
@@ -278,16 +381,4 @@ fn text(requirement: &Requirement) -> String {
 /// Fingerprint of a test. Its name and place are kept beside it.
 fn source(declaration: &Declaration) -> String {
     fingerprint(declaration.tokens.iter().map(String::as_str))
-}
-
-/// No part contains the character that separates them.
-fn fingerprint<'a>(parts: impl Iterator<Item = &'a str>) -> String {
-    let mut hasher = Sha256::new();
-    for part in parts {
-        hasher.update(part.as_bytes());
-        hasher.update(b"\0");
-    }
-    let hash = hasher.finalize();
-    let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
-    format!("sha256:{hash}")
 }

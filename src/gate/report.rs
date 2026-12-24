@@ -65,6 +65,8 @@ pub struct Summary {
 #[derive(Debug, Default, Serialize)]
 pub struct Work {
     pub reports: usize,
+    /// Source files that were parsed for what tests rely on.
+    pub files: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]

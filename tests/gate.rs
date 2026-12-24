@@ -3,7 +3,9 @@
 mod common;
 
 use std::collections::BTreeMap;
+use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use common::example::edit;
 use common::report::Report;
@@ -770,4 +772,71 @@ fn the_report_goes_to_other_places_too() {
     let (summary, html) = publish(2, "error");
     assert!(summary.contains("reports.unusable"), "{summary}");
     assert!(html.contains("Could not be evaluated"));
+}
+
+// [test:gate/fr-010#1]
+#[test]
+fn a_result_is_older_than_the_data_of_its_test() {
+    let project = shop();
+    project.write("web/refund.csv", "2\n");
+    edit(
+        &project,
+        TESTS,
+        "expect(2)",
+        "expect(read(\"./refund.csv\"))",
+    );
+    results(&project, "passed", "passed");
+    approve(&project, "shop", DECLINED);
+    gate(&project, 0);
+
+    project.write("web/refund.csv", "3\n");
+    let later = SystemTime::now() + Duration::from_secs(3600);
+    let data = project.path().join("web/refund.csv");
+    let data = File::options().append(true).open(data).unwrap();
+    data.set_modified(later).unwrap();
+    approve(&project, "shop", DECLINED);
+    let report = gate(&project, 1);
+    assert_eq!(field(&report["findings"], "code"), ["tests.outdated"]);
+    let finding = &report["findings"][0];
+    assert_eq!(finding["requirement"], "req:shop/fr-002#1");
+    let note = finding["notes"][0].as_str().unwrap();
+    assert!(note.contains("older than web/refund.csv"), "{note}");
+
+    data.set_modified(SystemTime::now()).unwrap();
+    results(&project, "passed", "passed");
+    gate(&project, 0);
+}
+
+// [test:gate/fr-011#1]
+#[test]
+fn it_agrees_with_the_other_commands() {
+    let project = shop();
+    results(&project, "passed", "failed");
+    edit(&project, EDGES, "| dismissed |", "| later |");
+    edit(&project, TESTS, "toBe(1)", "toBeTruthy()");
+    results(&project, "passed", "failed");
+    let report = gate(&project, 1);
+    let run = |command: &str| {
+        let result = project.run(&[command, "--feature", "shop", "--json"]);
+        result.json()
+    };
+    let (scenarios, edges) = (run("scenarios"), run("edges"));
+    assert_eq!(
+        field(&scenarios["scenarios"], "evidence"),
+        ["passed", "open"]
+    );
+    assert_eq!(scenarios["scenarios"][0]["review"]["state"], "stale");
+    assert_eq!(edges["ok"], false);
+    let codes = field(&report["findings"], "code");
+    for code in ["tests.failed", "scenarios.open", "review.stale"] {
+        assert!(codes.contains(&code), "{codes:?}");
+    }
+    assert!(
+        codes.iter().any(|code| code.starts_with("edges.")),
+        "{codes:?}"
+    );
+    let changes = &scenarios["scenarios"][0]["review"]["changes"];
+    let mut findings = report["findings"].as_array().unwrap().iter();
+    let stale = findings.find(|finding| finding["code"] == "review.stale");
+    assert_eq!(stale.unwrap()["changes"], *changes);
 }

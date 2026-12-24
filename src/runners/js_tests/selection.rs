@@ -1,5 +1,7 @@
 //! Second stage: from the line of a tag to the declaration it belongs to.
 
+use std::ops::Range;
+
 use tree_sitter::Language;
 
 use super::declarations::{self, Entry, What};
@@ -96,6 +98,73 @@ pub fn declaration(
         text: text[entry.bytes.clone()].to_string(),
         tokens: declarations::tokens(text, language, entry.bytes.clone())?,
     })
+}
+
+/// What is around a test in its file, besides other tests.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Surroundings {
+    /// The statement at the tag.
+    pub test: Range<usize>,
+    /// The suites and blocks that enclose it, from the outermost.
+    pub enclosing: Vec<Enclosing>,
+    /// Top-level statements with tests.
+    pub tests: Vec<Range<usize>>,
+}
+
+/// A suite, or a block such as `for`, around a test.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Enclosing {
+    pub title: String,
+    /// What comes before its first statement, such as a table of cases.
+    pub head: Range<usize>,
+    /// Its statements besides tests, such as hooks.
+    pub others: Vec<Range<usize>>,
+}
+
+/// The surroundings of what [`select`] finds at `line`, or only the tests of
+/// the file if there is no line.
+pub fn surroundings(
+    text: &str,
+    language: &Language,
+    dialect: &Dialect,
+    line: Option<usize>,
+) -> Result<Surroundings, String> {
+    let entries = declarations::read(text, language, dialect)?;
+    let is_test = |entry: &&Entry| !matches!(entry.what, What::Other | What::Unknown(_));
+    let tests = entries.iter().filter(is_test);
+    let mut found = Surroundings {
+        tests: tests.map(|entry| entry.bytes.clone()).collect(),
+        ..Surroundings::default()
+    };
+    let Some(line) = line else {
+        return Ok(found);
+    };
+    found.test = locate(&entries, line, &[])?.entry.bytes.clone();
+    let mut inside: &[Entry] = &entries;
+    while let Some(entry) = inside.iter().find(|entry| {
+        entry.bytes.start <= found.test.start
+            && entry.bytes.end >= found.test.end
+            && entry.bytes != found.test
+    }) {
+        let (title, body) = match &entry.what {
+            What::Suite { title, body, .. } => (title.clone().unwrap_or_default(), body),
+            What::Block(body) | What::Loop(body) => (String::new(), body),
+            _ => break,
+        };
+        let others = body
+            .iter()
+            .filter(|entry| matches!(entry.what, What::Other | What::Unknown(_)));
+        let start = body
+            .first()
+            .map_or(entry.bytes.end, |first| first.bytes.start);
+        found.enclosing.push(Enclosing {
+            title,
+            head: entry.bytes.start..start,
+            others: others.map(|entry| entry.bytes.clone()).collect(),
+        });
+        inside = body;
+    }
+    Ok(found)
 }
 
 /// Line of the first test whose function is not part of its declaration.

@@ -12,8 +12,8 @@
 
 ## Phase 2: User Story 1 - Notice an assertion that got lost in a helper (P1)
 
-- [ ] T002 [US1] Test inputs of both languages in tests/review_inputs.rs (`req:review-inputs/fr-001#1`, `req:review-inputs/fr-002#1`, `req:review-inputs/fr-003#1`, `req:review-inputs/fr-004#1`)
-- [ ] T003 [US1] Read modules and resolve imports in src/inputs/javascript/ (`req:review-inputs/fr-003#1`)
+- [ ] T002 [US1] Test inputs of both languages in tests/review_inputs.rs (`req:review-inputs/fr-001#1`, `req:review-inputs/fr-002#1`, `req:review-inputs/fr-003#1`, `req:review-inputs/fr-004#1`, `req:review-inputs/fr-009#1`, `req:review-inputs/fr-010#1`, `req:review-inputs/fr-011#1`)
+- [ ] T003 [US1] Read modules and resolve imports in src/inputs/javascript/ (`req:review-inputs/fr-003#1`, `req:review-inputs/fr-009#1`, `req:review-inputs/fr-010#1`, `req:review-inputs/fr-011#1`)
 - [ ] T004 [US1] Follow items and modules in src/inputs/rust.rs (`req:review-inputs/fr-004#1`)
 - [ ] T005 [US1] Store and compare the inputs in src/scenarios/ (`req:review-inputs/fr-007#1`, `req:review-inputs/fr-008#1`)
 

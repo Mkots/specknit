@@ -1,6 +1,7 @@
 //! Whether results still say something about the code.
 
 use std::collections::BTreeSet;
+use std::fmt::Display;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -12,6 +13,7 @@ use crate::artifacts::is_html_report;
 use crate::error::{Error, Result};
 use crate::git;
 use crate::project::Project;
+use crate::runners::TestRun;
 
 // [impl:verify/fr-006#1]
 // [impl:runners/fr-008#1]
@@ -44,8 +46,7 @@ pub fn outdated(
         })
     };
     // [impl:reporters/fr-013#1]
-    // A checkout gives every file a new time, but Git knows what was tested.
-    let mut tested: Option<BTreeSet<String>> = None;
+    let mut run = Ran::of(&source.run);
     let traced = traced.iter().filter(|file| !is_output(file));
     let required = traced.chain(source.tests.inputs());
     let required = required.map(|file| (file, true));
@@ -54,28 +55,51 @@ pub fn outdated(
         if documents.iter().any(|dir| file.starts_with(dir)) {
             continue;
         }
-        let modified = std::fs::metadata(file).and_then(|data| data.modified());
-        let modified = change_time(file, modified, required)?;
-        if modified.is_some_and(|modified| modified > source.run.started) && !is_html_report(file) {
-            let commit = source
-                .run
-                .origin
-                .as_ref()
-                .and_then(|origin| origin.commit.as_ref());
-            let tested = tested.get_or_insert_with(|| {
-                commit.map_or_else(BTreeSet::new, |commit| git::unchanged_in(project, commit))
-            });
-            if tested.contains(&project.relative(file)) {
-                continue;
-            }
-            return Ok(Some(format!(
-                "the test results in {} are older than {}; run the tests again",
-                source.results.display(),
-                file.display()
-            )));
+        if run.is_before(project, file, required)? && !is_html_report(file) {
+            return Ok(Some(too_old(&source.results.display(), &file.display())));
         }
     }
     Ok(None)
+}
+
+pub(super) fn too_old(results: &impl Display, file: &impl Display) -> String {
+    format!("the test results in {results} are older than {file}; run the tests again")
+}
+
+/// When a run was, and what it was about.
+#[derive(Debug, Clone)]
+pub struct Ran {
+    started: Timestamp,
+    commit: Option<String>,
+    /// Files that are the same as in the commit. A checkout gives every file a
+    /// new time, but Git knows what was tested.
+    tested: Option<BTreeSet<String>>,
+}
+
+impl Ran {
+    pub fn of(run: &TestRun) -> Self {
+        let origin = run.origin.as_ref();
+        Self {
+            started: run.started,
+            commit: origin.and_then(|origin| origin.commit.clone()),
+            tested: None,
+        }
+    }
+
+    /// Whether the file was changed after the run started.
+    pub fn is_before(&mut self, project: &Project, file: &Path, required: bool) -> Result<bool> {
+        let modified = std::fs::metadata(file).and_then(|data| data.modified());
+        let modified = change_time(file, modified, required)?;
+        if modified.is_none_or(|modified| modified <= self.started) {
+            return Ok(false);
+        }
+        let commit = &self.commit;
+        let tested = self.tested.get_or_insert_with(|| {
+            let commit = commit.as_ref();
+            commit.map_or_else(BTreeSet::new, |commit| git::unchanged_in(project, commit))
+        });
+        Ok(!tested.contains(&project.relative(file)))
+    }
 }
 
 // [impl:verify/fr-009#1]

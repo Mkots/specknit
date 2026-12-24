@@ -25,6 +25,7 @@
 
 ## Phase 4: Polish
 
+- [x] T010 Compare the age of results with what tests rely on in src/gate/mod.rs and tests/gate.rs (`req:gate/fr-010#1`, `req:gate/fr-011#1`)
 - [ ] T009 Describe the command in README.md, SECURITY.md and CONTRIBUTING.md
 
 ## Dependencies & Execution Order

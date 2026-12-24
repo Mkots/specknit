@@ -7,10 +7,12 @@ use super::declarations::Declarations;
 use super::inspection::{Inspection, inspect_traced};
 use super::source::Input;
 use crate::error::Result;
+use crate::inputs::{Declared, Files};
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::trace::{Requirements, Traced};
 
+// [impl:gate/fr-011#1]
 pub struct Shared<'a> {
     pub project: &'a Project,
     pub runners: &'a Registry,
@@ -18,6 +20,7 @@ pub struct Shared<'a> {
     traced: OnceCell<Traced>,
     inspection: OnceCell<Inspection>,
     declarations: OnceCell<Declarations>,
+    files: OnceCell<Files>,
 }
 
 impl<'a> Shared<'a> {
@@ -29,6 +32,7 @@ impl<'a> Shared<'a> {
             traced: OnceCell::new(),
             inspection: OnceCell::new(),
             declarations: OnceCell::new(),
+            files: OnceCell::new(),
         }
     }
 
@@ -51,6 +55,18 @@ impl<'a> Shared<'a> {
         once(&self.declarations, || {
             Declarations::load(self.project, self.runners, self.inputs)
         })
+    }
+
+    /// For what tests rely on. `declared` is the same in every call.
+    pub fn files(&self, declared: &[Declared]) -> Result<&Files> {
+        once(&self.files, || {
+            Ok(Files::new(self.project, self.requirements()?, declared))
+        })
+    }
+
+    /// How many sources were read for what tests rely on.
+    pub fn parsed(&self) -> usize {
+        self.files.get().map_or(0, Files::parsed)
     }
 }
 

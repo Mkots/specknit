@@ -78,8 +78,7 @@ Needs: impl, test
 `req:review-inputs/fr-003#1`
 
 For tests of Vitest and Playwright the inputs MUST be single declarations where they can be told apart, and whole files otherwise.
-Relative imports, re-exports, aliases of `tsconfig.json`, `package.json` and Vite, and packages of the workspace are followed.
-Another test in the same file is no input.
+Statements of the file and of the suites and conditions around the test are inputs. Another test in the same file is none.
 
 Needs: impl, test
 
@@ -130,6 +129,35 @@ another file, with the way from the test.
 
 Needs: impl, test
 
+#### FR-009: Where an import leads
+
+`req:review-inputs/fr-009#1`
+
+For JavaScript and TypeScript, relative imports, re-exports, aliases of `tsconfig.json`, `package.json` and Vite, and packages of the
+workspace MUST be followed to the source, also if the manifest names what a build writes. The tag of an implementation ends the way
+(`req:review-inputs/fr-002`).
+
+Needs: impl, test
+
+#### FR-010: What a runner loads
+
+`req:review-inputs/fr-010#1`
+
+The configuration of Vitest or Playwright for a test MUST be an input, whichever runner the test imports, and so MUST the setup
+and teardown files that it names.
+
+Needs: impl, test
+
+#### FR-011: Loaded without an import statement
+
+`req:review-inputs/fr-011#1`
+
+In JavaScript and TypeScript, `import()` and `require()` with a constant, `import.meta.glob`, files in `__mocks__` for a mocked module,
+snapshots, and an existing file that a string with `/` names MUST be inputs. A computed `import()` or `require()` is a reason for
+doubt.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Input**: a declaration, a file or the name of a package that a test relies on.
@@ -143,6 +171,6 @@ Needs: impl, test
 
 ## Assumptions
 
-- Only the source is read. A path that the test computes for reading a file, a module that is only loaded for its effect by an
+- Only the source is read. A path that a test computes for reading a file, any path that a Rust test reads at run time, a module that is only loaded for its effect by an
   import that the test does not use, and a matcher that a plugin of the runner adds are not seen. They can be declared.
 - Reviews with inputs become stale more often. That is the purpose.

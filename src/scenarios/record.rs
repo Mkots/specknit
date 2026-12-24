@@ -9,7 +9,9 @@ use crate::files;
 use crate::output;
 use crate::project::Project;
 
-const VERSION: u32 = 1;
+/// Version 1 does not say what the tests rely on.
+const VERSION: u32 = 2;
+const OLDEST: u32 = 1;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,7 +26,7 @@ struct Header {
     version: u32,
 }
 
-// [impl:scenario-review/fr-009#1]
+// [impl:scenario-review/fr-009#2]
 impl Records {
     /// `file` starts at the root of the project. `None` if it does not exist.
     pub fn load(project: &Project, file: &str) -> Result<Option<Self>> {
@@ -33,9 +35,9 @@ impl Records {
         };
         let refused = |error: serde_json::Error| Error::usage(format!("{file}: {error}"));
         let Header { version } = serde_json::from_str(&text).map_err(refused)?;
-        if version != VERSION {
+        if !(OLDEST..=VERSION).contains(&version) {
             return Err(Error::usage(format!(
-                "{file} has version {version}, and this specknit only knows version {VERSION}"
+                "{file} has version {version}, and this specknit only knows the versions {OLDEST} to {VERSION}"
             )));
         }
         let records: Self = serde_json::from_str(&text).map_err(refused)?;

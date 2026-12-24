@@ -76,7 +76,7 @@ pub fn tokens(text: &str, language: &Language, bytes: Range<usize>) -> Result<Ve
     Ok(found)
 }
 
-fn add_tokens(node: Node, text: &str, found: &mut Vec<String>) {
+pub fn add_tokens(node: Node, text: &str, found: &mut Vec<String>) {
     let kind = node.kind();
     // White space counts in a string, and it is no node of its own.
     if node.child_count() == 0 || matches!(kind, "string" | "template_string") {
@@ -93,7 +93,7 @@ fn add_tokens(node: Node, text: &str, found: &mut Vec<String>) {
     }
 }
 
-fn parse(text: &str, language: &Language) -> Result<Tree, String> {
+pub fn parse(text: &str, language: &Language) -> Result<Tree, String> {
     let mut parser = Parser::new();
     parser
         .set_language(language)
@@ -445,14 +445,14 @@ fn count(children: usize) -> u32 {
 }
 
 /// The children that are not punctuation or comments.
-fn named(node: Node) -> impl DoubleEndedIterator<Item = Node> {
+pub fn named(node: Node) -> impl DoubleEndedIterator<Item = Node> {
     let children = (0..count(node.named_child_count())).filter_map(move |i| node.named_child(i));
     children.filter(|child| child.kind() != "comment")
 }
 
 /// `node` and what is below it, in the order of the source, entering only
 /// what `enter` accepts.
-fn descendants<'t>(node: Node<'t>, enter: impl Fn(Node) -> bool) -> Vec<Node<'t>> {
+pub fn descendants<'t>(node: Node<'t>, enter: impl Fn(Node) -> bool) -> Vec<Node<'t>> {
     let mut found = Vec::new();
     let mut open = vec![node];
     while let Some(node) = open.pop() {
@@ -475,7 +475,7 @@ fn first_error(root: Node) -> Option<Node> {
     }
 }
 
-fn first_line(node: Node) -> usize {
+pub fn first_line(node: Node) -> usize {
     node.start_position().row + 1
 }
 

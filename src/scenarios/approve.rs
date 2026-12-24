@@ -13,6 +13,7 @@ use super::table::Row;
 use super::{Context, NamedRequirement, Settings, missing};
 use crate::error::{Error, Result};
 use crate::feature;
+use crate::inputs::{Input as Dependency, Kind};
 use crate::output::Report;
 use crate::project::Project;
 use crate::runners::Registry;
@@ -35,6 +36,8 @@ pub struct Preview {
     /// The text of the requirement.
     pub statement: String,
     pub tests: Vec<PreviewedTest>,
+    /// What the tests rely on, and the contract.
+    pub inputs: Vec<Dependency>,
     /// Open questions about the evidence, such as a test that also stands for
     /// another scenario.
     pub notes: Vec<String>,
@@ -100,6 +103,7 @@ pub fn preview(
     let subject = context.subject(row);
     let snapshot = subject.snapshot().map_err(|reason| refused(&reason))?;
     let requirement = subject.requirement.map_err(|reason| refused(&reason))?;
+    let inputs = subject.inputs.list;
     let scenario = context.scenario(row);
     let tests = subject.tests.into_iter().filter_map(|test| {
         let mut named = scenario.tests.iter();
@@ -127,6 +131,7 @@ pub fn preview(
         requirement: NamedRequirement::of(requirement),
         statement: requirement.statement.clone(),
         tests: tests.collect(),
+        inputs,
         notes: scenario.notes,
         review: scenario.review.filter(|_| earlier.is_some()),
         obsolete: context.obsolete().map(|r| r.scenario.clone()).collect(),
@@ -267,6 +272,22 @@ impl Report for Preview {
                 let _ = writeln!(text, "{:>5} | {source}", line + at);
             }
         }
+        text.push_str("\nThe tests rely on\n");
+        for input in &self.inputs {
+            let what = match input.kind {
+                Kind::Contract => "the contract ",
+                Kind::Code => "the code under test in ",
+                _ => "",
+            };
+            let _ = writeln!(text, "    {what}{}", input.describe());
+            let way = input.way();
+            if way.len() > 2 {
+                let _ = writeln!(text, "        {}", way.join(" → "));
+            }
+        }
+        if self.inputs.is_empty() {
+            text.push_str("    nothing else\n");
+        }
         let mut notes = self.notes.clone();
         if let Some(review) = &self.review {
             notes.push(format!("the earlier review is {}", review.state.as_str()));
@@ -283,7 +304,7 @@ impl Report for Preview {
             }
         }
         text.push_str(
-            "\nHooks, helpers, fixtures and mocks outside of these tests are not part of the review.",
+            "\nThe content of the code under test and of packages from a registry is not part of the review.",
         );
         text
     }

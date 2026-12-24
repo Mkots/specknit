@@ -318,7 +318,7 @@ pub fn split(path: &str) -> Vec<String> {
 }
 
 /// `#[test]`, `#[tokio::test]` and the like, `#[rstest]` and `#[test_case]`.
-fn is_test(attribute: &Attribute) -> bool {
+pub fn is_test(attribute: &Attribute) -> bool {
     let last = attribute.path().segments.last();
     last.is_some_and(|name| {
         ["test", "rstest", "test_case"]
@@ -336,7 +336,7 @@ fn is_case(attribute: &Attribute) -> bool {
             .is_some_and(|name| name.ident == "test_case")
 }
 
-fn path_attribute(attribute: &Attribute) -> Option<String> {
+pub fn path_attribute(attribute: &Attribute) -> Option<String> {
     let Meta::NameValue(meta) = &attribute.meta else {
         return None;
     };
@@ -412,7 +412,7 @@ fn elsewhere(item: &Item) -> Option<String> {
 
 /// The tokens in order. Comments are none, and a doc comment, which is an
 /// attribute, is left out.
-fn tokens(stream: TokenStream, found: &mut Vec<String>) {
+pub fn tokens(stream: TokenStream, found: &mut Vec<String>) {
     let mut trees = stream.into_iter().peekable();
     while let Some(tree) = trees.next() {
         match tree {

@@ -23,6 +23,7 @@ use crate::approval::{self, Policy};
 use crate::error::{Error, Result};
 use crate::feature::{self, FeatureReport};
 use crate::files;
+use crate::inputs::{Declared, Files};
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::trace::{Requirement, Requirements};
@@ -45,6 +46,8 @@ pub struct Settings<'a> {
     pub require_current_review: bool,
     /// Set if approvals are enabled.
     pub policy: Option<&'a Policy>,
+    /// What tests rely on although their source does not say so.
+    pub declared: &'a [Declared],
     /// The IDs of the only requirements whose scenarios matter. A scenario
     /// without a requirement always does.
     pub only: Option<&'a BTreeSet<String>>,
@@ -137,6 +140,7 @@ struct Context<'a> {
     requirements: &'a Requirements,
     inspection: &'a Inspection,
     declarations: &'a Declarations,
+    sources: &'a Files,
     root: PathBuf,
     reviews_file: String,
     /// `None` if there is no such file.
@@ -177,6 +181,7 @@ impl<'a> Context<'a> {
             requirements: shared.requirements()?,
             inspection: shared.inspection()?,
             declarations: shared.declarations()?,
+            sources: shared.files(settings.declared)?,
             root: project.root().to_path_buf(),
             require_current_review: settings.require_current_review,
             status,

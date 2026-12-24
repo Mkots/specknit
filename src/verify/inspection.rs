@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::evaluation::check_tag;
-use super::freshness::outdated;
+use super::freshness::{Ran, outdated, too_old};
 use super::report::{TagReport, TestReport};
 use super::reports;
 use super::source::{Input, Source};
@@ -38,6 +38,22 @@ pub struct InspectedReport {
     /// Why the run proves less than its tests say.
     #[serde(skip)]
     pub problems: Vec<String>,
+    /// `None` if there is no run.
+    #[serde(skip)]
+    ran: Option<Ran>,
+}
+
+impl InspectedReport {
+    /// Why the results are too old for a file that a test relies on, if they
+    /// are.
+    pub fn is_older_than(&mut self, project: &Project, file: &str) -> Result<Option<String>> {
+        let Some(ran) = &mut self.ran else {
+            return Ok(None);
+        };
+        let is_old = ran.is_before(project, &project.root().join(file), false)?;
+        let results = self.results.as_deref().unwrap_or_default();
+        Ok(is_old.then(|| too_old(&results, &file)))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -131,6 +147,7 @@ pub(super) fn inspect_traced(
                     state: ReportState::Unusable,
                     reason: Some(error.to_string()),
                     problems: Vec::new(),
+                    ran: None,
                 });
             }
         }
@@ -152,6 +169,7 @@ pub(super) fn inspect_traced(
             },
             reason: outdated,
             problems: source.run.problems.clone(),
+            ran: Some(Ran::of(&source.run)),
         });
     }
     let mut ages = ages.into_iter();

@@ -10,7 +10,8 @@ use crate::lint::Severity;
 
 impl Config {
     // [impl:config/fr-003#1]
-    /// The settings that depend on the profile. The caller adds the approvals.
+    /// The settings that depend on the profile. The caller adds the approvals
+    /// and the declared inputs.
     pub(super) fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
         let selected = match profile {
             Profile::Local => &file.profiles.local,
@@ -77,6 +78,7 @@ impl Config {
             },
             scenarios: Scenarios {
                 require_current_review: file.scenarios.require_current_review,
+                inputs: Vec::new(),
             },
             // [impl:untraced/fr-005#1]
             untraced: Untraced {

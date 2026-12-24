@@ -381,6 +381,7 @@ pub(crate) fn review_settings(config: &Config) -> scenarios::Settings<'_> {
     scenarios::Settings {
         require_current_review: config.scenarios.require_current_review,
         policy: config.approvals.as_ref(),
+        declared: &config.scenarios.inputs,
         ..scenarios::Settings::default()
     }
 }

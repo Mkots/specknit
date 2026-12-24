@@ -11,7 +11,7 @@
 mod findings;
 mod report;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::approval;
@@ -103,7 +103,10 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         request.config.profile,
         scope,
         distinct(&all),
-        Work { reports },
+        Work {
+            reports,
+            files: shared.parsed(),
+        },
         evaluated.collect(),
         findings,
     ))
@@ -252,13 +255,62 @@ impl Gate<'_> {
                 .filter(|_| found.state == verify::TestState::Outdated)
                 .and_then(|report| report.reason.clone())
         };
+        let passed = selected.iter().flat_map(|(_, tags)| tags.iter().copied());
+        let passed = passed.filter(|found| found.state == verify::TestState::Passed);
+        let too_old = self.older_than_inputs(passed)?;
         for (item, tags) in &selected {
-            self.results.tests(item, tags, is_lost, is_old);
+            self.results.tests(item, tags, is_lost, |found| {
+                let place = (found.tag.file.as_str(), found.tag.line);
+                is_old(found).or_else(|| too_old.get(&place).cloned())
+            });
         }
         self.execution(selected.iter().flat_map(|(_, tags)| tags.iter().copied()));
         let read = inspection.reports.iter();
         let read = read.filter(|report| report.state != ReportState::Unusable);
         Ok(read.count())
+    }
+
+    // [impl:gate/fr-010#1]
+    /// The tests, by the place of their tags, that rely on something newer than
+    /// their results, such as test data that has no part in the trace.
+    fn older_than_inputs<'t>(
+        &self,
+        tags: impl Iterator<Item = &'t InspectedTag>,
+    ) -> Result<BTreeMap<(&'t str, usize), String>> {
+        let project = self.request.project;
+        let files = self.shared.files(&self.request.config.scenarios.inputs)?;
+        let declarations = self.shared.declarations()?;
+        let mut reports = self.shared.inspection()?.reports.clone();
+        // by report
+        let mut known: Vec<BTreeMap<String, Option<String>>> = vec![BTreeMap::new(); reports.len()];
+        let mut found = BTreeMap::new();
+        for tag in tags.map(|found| &found.tag) {
+            let place = (tag.file.as_str(), tag.line);
+            let path = project.root().join(&tag.file);
+            let Ok(declaration) = declarations.at(&path, tag.line) else {
+                continue;
+            };
+            if found.contains_key(&place) {
+                continue;
+            }
+            let inputs = files.of_test(&tag.file, declaration.first_line);
+            let inputs: BTreeSet<&String> = inputs.list.iter().flat_map(|i| &i.file).collect();
+            for (report, known) in reports.iter_mut().zip(&mut known) {
+                if !path.starts_with(project.root().join(&report.root)) {
+                    continue;
+                }
+                for file in &inputs {
+                    if !known.contains_key(*file) {
+                        let reason = report.is_older_than(project, file)?;
+                        known.insert((*file).clone(), reason);
+                    }
+                    if let Some(reason) = &known[*file] {
+                        found.entry(place).or_insert_with(|| reason.clone());
+                    }
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Whether enough of the tests ran the code that is linked to them.
@@ -358,6 +410,7 @@ impl Gate<'_> {
         let mut settings = Settings {
             require_current_review: config.scenarios.require_current_review,
             policy: config.approvals.as_ref(),
+            declared: &config.scenarios.inputs,
             only: Some(&self.ids),
             ignore_records: false,
         };

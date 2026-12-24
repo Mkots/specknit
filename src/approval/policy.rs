@@ -52,7 +52,8 @@ impl Policy {
             if let Some(name) = signers.iter().find(|name| !keys.contains_key(*name)) {
                 return Err(format!("the signer `{name}` has no key in approvals.keys"));
             }
-            let paths = paths.into_iter().map(Pattern::new);
+            let paths = paths.into_iter();
+            let paths = paths.map(|path| Pattern::new(path, "approvals.rules"));
             Ok(Rule {
                 paths: paths.collect::<Result<_, _>>()?,
                 signers,
@@ -101,7 +102,8 @@ fn public_key(text: &str) -> Result<PublicKey, String> {
 pub struct Pattern(String);
 
 impl Pattern {
-    fn new(pattern: String) -> Result<Self, String> {
+    /// `setting` is where the pattern comes from.
+    pub fn new(pattern: String, setting: &str) -> Result<Self, String> {
         let valid = |part: &str| {
             !matches!(part, "" | "." | "..")
                 && !part.contains(['\\', '?', '[', ']', '{', '}', '!'])
@@ -111,7 +113,7 @@ impl Pattern {
             return Ok(Self(pattern));
         }
         Err(format!(
-            "invalid pattern `{pattern}` in approvals.rules, expected a path from the root of the \
+            "invalid pattern `{pattern}` in {setting}, expected a path from the root of the \
              project, in which `*` stands for a part of a name and `**` for directories"
         ))
     }
@@ -173,7 +175,7 @@ mod tests {
     use super::*;
 
     fn pattern(text: &str) -> Pattern {
-        Pattern::new(text.to_string()).unwrap()
+        Pattern::new(text.to_string(), "a test").unwrap()
     }
 
     #[test]
@@ -194,7 +196,7 @@ mod tests {
             ("specs/**/*.md", "specs/a.md", true),
             ("specs/**/*.md", "docs/a.md", false),
         ] {
-            let Ok(pattern) = Pattern::new(text.to_string()) else {
+            let Ok(pattern) = Pattern::new(text.to_string(), "a test") else {
                 assert!(!expected, "{text}");
                 continue;
             };
@@ -222,7 +224,7 @@ mod tests {
         for text in [
             "", "/a", "a/", "a//b", "../a", "./a", "a**", "[ab]", "a?", "!a", "a\\b",
         ] {
-            assert!(Pattern::new(text.to_string()).is_err(), "{text}");
+            assert!(Pattern::new(text.to_string(), "a test").is_err(), "{text}");
         }
     }
 }

@@ -211,6 +211,10 @@ fn settings(config: &Config) -> Check {
     if config.scenarios.require_current_review {
         tests += ", scenarios.require_current_review = true";
     }
+    match config.scenarios.inputs.len() {
+        0 => {}
+        count => tests += &format!(", {count} of [[scenarios.inputs]]"),
+    }
     if config.untraced.strict {
         tests += ", untraced.strict = true";
     }

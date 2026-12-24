@@ -10,9 +10,10 @@ use std::path::{Component, Path};
 use serde::Deserialize;
 use toml::Spanned;
 
-use crate::approval::Policy;
+use crate::approval::{Pattern, Policy};
 use crate::codeowners::Format;
 use crate::error::{Error, Result};
+use crate::inputs::Declared;
 use crate::lint::Severity;
 use crate::runners::{self, Registry};
 use crate::verify::execution::Percent;
@@ -48,6 +49,14 @@ pub struct Approvals {
 #[serde(default, deny_unknown_fields)]
 pub struct Scenarios {
     pub require_current_review: bool,
+    pub inputs: Vec<InputRule>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InputRule {
+    pub of: Vec<String>,
+    pub paths: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -68,6 +77,30 @@ impl Approvals {
         Policy::new(self.project.clone(), self.keys.clone(), rules.collect())
             .map(Some)
             .map_err(|message| Error::usage(format!("{}: {message}", path.display())))
+    }
+}
+
+impl Scenarios {
+    pub fn inputs(&self, path: &Path) -> Result<Vec<Declared>> {
+        let refused = |message: String| Error::usage(format!("{}: {message}", path.display()));
+        let patterns = |list: &[String]| {
+            if list.is_empty() {
+                let message = "an entry of scenarios.inputs needs `of` and `paths`";
+                return Err(refused(message.to_string()));
+            }
+            let list = list.iter().cloned();
+            let patterns = list.map(|path| Pattern::new(path, "scenarios.inputs"));
+            patterns
+                .collect::<std::result::Result<_, _>>()
+                .map_err(refused)
+        };
+        let declared = self.inputs.iter().map(|rule| {
+            Ok(Declared {
+                of: patterns(&rule.of)?,
+                paths: patterns(&rule.paths)?,
+            })
+        });
+        declared.collect()
     }
 }
 

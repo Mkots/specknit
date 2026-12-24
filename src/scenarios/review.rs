@@ -5,6 +5,7 @@ use serde::Serialize;
 use super::snapshot::{Change, Snapshot, Subject, Test};
 use super::table::Row;
 use super::{Context, requirement};
+use crate::inputs::{Input as Dependency, Inputs};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Review {
@@ -100,6 +101,11 @@ impl Context<'_> {
             ));
         }
         reasons.extend(self.not_approved.clone());
+        if record.inputs.is_none() {
+            reasons.push(
+                "the review does not say what the tests rely on, because an older specknit recorded it; look at the tests and what they use, and renew it".to_string(),
+            );
+        }
         let changes = subject.changes(record);
         Some(Review {
             state: if !changes.is_empty() {
@@ -130,12 +136,33 @@ impl Context<'_> {
             .collect();
         ids.sort_unstable();
         ids.dedup();
+        let tests: Vec<Test> = ids.into_iter().map(|id| self.subject_test(id)).collect();
         Subject {
             row,
             file: &self.file,
             requirement,
-            tests: ids.into_iter().map(|id| self.subject_test(id)).collect(),
+            inputs: self.inputs(row, &tests),
+            tests,
         }
+    }
+
+    /// The content of the contract, and what the tests rely on.
+    fn inputs(&self, row: &Row, tests: &[Test]) -> Inputs {
+        let path = row.contract.split('#').next().unwrap_or_default();
+        let contract = Some(path).filter(|path| !path.is_empty());
+        let contract = contract
+            .and_then(|path| self.sources.join(&self.status.feature_directory, path))
+            .and_then(|path| Dependency::contract(self.sources, &path));
+        let contract = Inputs {
+            list: contract.into_iter().collect(),
+            doubts: Vec::new(),
+        };
+        let tests = tests.iter().filter_map(|test| {
+            let (file, _) = test.tag.as_ref()?;
+            let line = test.declaration.as_ref().ok()?.first_line;
+            Some(self.sources.of_test(file, line))
+        });
+        Inputs::join([contract].into_iter().chain(tests))
     }
 
     fn subject_test(&self, id: &str) -> Test {
