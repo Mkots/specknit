@@ -33,5 +33,7 @@
 # Parts of the reporters. The code that uses them has the tags
 /packages/playwright/src/arguments.ts
 /packages/playwright/test/arguments.test.ts
+/packages/vitest/src/focus.ts
+/packages/vitest/test/focus.test.ts
 /packages/reporter-core/src/environment.ts
 /packages/reporter-core/src/index.ts

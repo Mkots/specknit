@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   extent,
   message,
@@ -13,6 +14,7 @@ import {
 import type { SerializedError } from 'vitest';
 import type { Reporter, TestCase, TestModule, TestRunEndReason, TestSuite, Vitest } from 'vitest/node';
 import manifest from '../package.json' with { type: 'json' };
+import { readFocus } from './focus.js';
 
 export type { ReporterOptions };
 
@@ -54,7 +56,7 @@ export class SpecknitReporter implements Reporter {
     }
     const failed = errors.length > 0 && reason === 'passed';
     file.finish({
-      ...this.extent(),
+      ...this.extent(modules),
       projects: [...new Set(this.vitest.projects.map((project) => project.name))].filter(Boolean),
       complete: reason !== 'interrupted',
       status: failed ? 'failed' : reason,
@@ -76,7 +78,7 @@ export class SpecknitReporter implements Reporter {
     });
   }
 
-  private extent(): Extent {
+  private extent(modules: ReadonlyArray<TestModule>): Extent {
     const { config } = this.vitest;
     const filtered: string[] = [];
     const unknown: string[] = [];
@@ -97,11 +99,20 @@ export class SpecknitReporter implements Reporter {
       if (Array.isArray(value) ? value.length > 0 : value) filtered.push(names);
     }
     if (options.mergeReports) unknown.push('merged from other reports');
+    const focus = modules.map(focusOf);
+    if (focus.includes('filtered')) filtered.push('test.only');
+    if (focus.includes('unknown')) unknown.push('a file with skipped tests has `only`');
     return extent({ filtered, unknown });
   }
 }
 
 export default SpecknitReporter;
+
+function focusOf(module: TestModule): Extent['scope'] {
+  const { task } = module as unknown as { task?: { containsOnly?: boolean } };
+  const hasSkipped = [...module.children.allTests('skipped')].length > 0;
+  return readFocus(task?.containsOnly, hasSkipped, () => readFileSync(module.moduleId, 'utf8'));
+}
 
 function readTest(test: TestCase): Test {
   const { state } = test.result();

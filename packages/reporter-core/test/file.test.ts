@@ -68,6 +68,13 @@ describe('a report file', () => {
     expect(readdirSync(results()).sort()).toEqual(['cart-e2e.json', 'cart.1-of-2.json'].sort());
   });
 
+  test('with a name of its own leaves no older division either', () => {
+    const options = { sourceId: 'cart', output: '.specknit/results/report.json' };
+    for (const index of [1, 2]) new ReportFile(options, start(index, 2));
+    new ReportFile(options, start());
+    expect(readdirSync(results())).toEqual(['report.json']);
+  });
+
   test('can be somewhere else', () => {
     const output = (output: string, shard = start()) => new ReportFile({ sourceId: 'cart', output }, shard).path;
     expect(output('out')).toBe(join(findProject(root), 'out/cart.json'));

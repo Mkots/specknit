@@ -44,6 +44,8 @@ A shard has a file of its own, such as `cart-unit.1-of-3.json`. `specknit verify
 
 - `--reporter` on the command line replaces the reporters of the configuration, this one included.
 - Watch mode writes no report, because a rerun has only some of the tests.
-- With a filter such as `-t`, `--project` or a file, the report says so, and `specknit verify` is not clean.
+- With a filter such as `-t`, `--project`, a file or `test.only`, the report says so, and `specknit verify` is not clean.
+- Vitest 4 does not tell about `test.only`. The reporter then looks for `only` in files with skipped tests, and does not see one that
+  is in a helper. In CI, Vitest refuses `test.only` by default.
 - Vitest reports a wrong line for tests behind a table in a template string. Use an array for `test.each` there.
 - If the report cannot be written, the run fails.

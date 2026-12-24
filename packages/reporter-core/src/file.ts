@@ -71,7 +71,7 @@ export class ReportFile {
       startedAt: new Date().toISOString(),
       shard: start.shard,
     };
-    prepare(this.root, this.path, sourceId, start.shard);
+    prepare(this.root, this.path, start.shard);
     const commit = cleanCommit(this.root);
     if (commit) this.head.commit = commit;
     this.write(this.workspace() ?? '.', {
@@ -121,24 +121,29 @@ export class ReportFile {
   }
 }
 
+function suffix({ index, total }: Shard): string {
+  return total > 1 ? `.${index}-of-${total}` : '';
+}
+
 function place(root: string, output: string | undefined, sourceId: string, shard: Shard): string {
-  const part = shard.total > 1 ? `.${shard.index}-of-${shard.total}` : '';
+  const part = suffix(shard);
   const target = resolve(root, output ?? join(HOME, 'results'));
   if (target.endsWith('.json')) return `${target.slice(0, -'.json'.length)}${part}.json`;
   return join(target, `${sourceId}${part}.json`);
 }
 
 /** Make the directory, and remove what an earlier division into shards left. */
-function prepare(root: string, path: string, sourceId: string, shard: Shard): void {
+function prepare(root: string, path: string, shard: Shard): void {
   const dir = dirname(path);
   mkdirSync(dir, { recursive: true });
   const home = join(root, HOME);
   if (path.startsWith(home) && !existsSync(join(home, '.gitignore'))) {
     writeFileSync(join(home, '.gitignore'), '*\n');
   }
+  const stem = basename(path).slice(0, -(suffix(shard).length + '.json'.length));
   for (const name of readdirSync(dir)) {
-    if (!name.startsWith(sourceId)) continue;
-    const found = /^(?:\.\d+-of-(\d+))?\.json$/.exec(name.slice(sourceId.length));
+    if (!name.startsWith(stem)) continue;
+    const found = /^(?:\.\d+-of-(\d+))?\.json$/.exec(name.slice(stem.length));
     if (found && Number(found[1] ?? 1) !== shard.total) rmSync(join(dir, name));
   }
   rmSync(path, { force: true });

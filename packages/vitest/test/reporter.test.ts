@@ -74,6 +74,14 @@ describe.concurrent('the report of Vitest', () => {
     expect({ scope, scopeReason }, output).toEqual({ scope: 'filtered', scopeReason: reason });
   });
 
+  test('tells that a focus left tests out', async ({ expect }) => {
+    const only = files['a.test.ts'].replace("test('passes'", "test.only('passes'");
+    const project = new Project(home, { ...files, 'a.test.ts': only });
+    const { output } = await run(project);
+    const { scope, scopeReason } = project.report();
+    expect({ scope, scopeReason }, output).toEqual({ scope: 'filtered', scopeReason: 'test.only' });
+  });
+
   test('keeps projects with the same files apart', async ({ expect }) => {
     const project = new Project(home, {
       'vitest.config.ts': config("projects: ['packages/*']"),
