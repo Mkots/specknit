@@ -1,5 +1,6 @@
 //! What a document says about its own history does not go along.
 
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -13,7 +14,8 @@ use crate::scenarios::table as scenarios;
 // [impl:export/fr-003#1]
 /// Remove the fields above the first section of a specification, which say
 /// when and from which request it was made, and the answers of `clarify`.
-pub fn spec(document: &mut Document, left_out: &mut Vec<LeftOut>) {
+/// Returns the numbers of the lines that stay.
+pub fn spec(document: &mut Document, left_out: &mut Vec<LeftOut>) -> BTreeSet<usize> {
     static FIELD: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^\s*\*\*(?:Feature Branch|Created|Status|Input|Feature|Date|Branch)\*\*\s*:|^\s*\*\*(?:Feature Branch|Created|Status|Input|Feature|Date|Branch):\*\*")
             .expect("the pattern is a valid constant")
@@ -21,9 +23,10 @@ pub fn spec(document: &mut Document, left_out: &mut Vec<LeftOut>) {
     let lines: Vec<String> = document.text.lines().map(str::to_string).collect();
     let hidden = hidden_lines(&lines);
     let mut kept: Vec<&str> = Vec::new();
+    let mut numbers = BTreeSet::new();
     let (mut in_head, mut in_field, mut in_answers) = (true, false, false);
     let mut fields = false;
-    for (line, hidden) in lines.iter().zip(hidden) {
+    for (index, (line, hidden)) in lines.iter().zip(hidden).enumerate() {
         let is_section = !hidden && (line.starts_with("## ") || line.starts_with("# "));
         if is_section {
             in_head &= line.starts_with("# ");
@@ -44,6 +47,7 @@ pub fn spec(document: &mut Document, left_out: &mut Vec<LeftOut>) {
         let is_double = is_blank(line) && kept.last().is_some_and(|last| is_blank(last));
         if !in_field && !in_answers && !(is_double && in_head) {
             kept.push(line);
+            numbers.insert(index + 1);
         }
     }
     if fields {
@@ -53,6 +57,7 @@ pub fn spec(document: &mut Document, left_out: &mut Vec<LeftOut>) {
         });
     }
     document.text = kept.join("\n") + "\n";
+    numbers
 }
 
 /// A cell as it is written in a table.

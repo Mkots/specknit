@@ -125,10 +125,14 @@ pub fn prepare(request: &Request) -> Result<Handoff> {
             }
             name => {
                 // Findings about the source need its lines, so they come first.
-                document.text = names.rewrite(&document, &mut findings);
+                let mut problems = Vec::new();
+                document.text = names.rewrite(&document, &mut problems);
                 if name == Some("spec.md") {
-                    clean::spec(&mut document, &mut left_out);
+                    let kept = clean::spec(&mut document, &mut left_out);
+                    // What is left out can refer to anything.
+                    problems.retain(|found| found.line.is_none_or(|line| kept.contains(&line)));
                 }
+                findings.append(&mut problems);
                 Some(document.text.clone())
             }
         };

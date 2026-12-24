@@ -190,6 +190,54 @@ mod missing_evidence {
     }
 
     #[test]
+    fn an_error_of_the_whole_run_concerns_both_sides() {
+        let project = compared(&[]);
+        report(&project, &[])
+            .with("errors", serde_json::json!([{ "message": "no memory" }]))
+            .with("status", "failed")
+            .write(&project);
+        let result = parity(&project, 1);
+        assert_eq!(result.json()["summary"]["unverified"], 6, "{result}");
+        assert!(result.stdout().contains("no memory"), "{result}");
+    }
+
+    #[test]
+    fn a_filtered_run_does_not_know_all_cases() {
+        let project = compared(&[]);
+        let (one, table) = (
+            "test(\"hides disabled fields\", async",
+            "for (const field of FIELDS) test(\"hides disabled fields\" + field, async",
+        );
+        edit(&project, TESTS, one, table);
+        let run = |scope: &str| {
+            let mut run = report(
+                &project,
+                &[
+                    ("hides disabled fields", BEFORE, "none"),
+                    ("hides disabled fields", AFTER, "none"),
+                ],
+            );
+            run = run.with("scope", scope);
+            for environment in [BEFORE, AFTER] {
+                run = run.test_in(
+                    &project,
+                    "registration.spec.ts",
+                    "hides disabled fields",
+                    environment,
+                    "passed",
+                );
+            }
+            run.write(&project);
+        };
+        run("full");
+        parity(&project, 0);
+        run("filtered");
+        let result = parity(&project, 1);
+        assert_eq!(verdict(&result, "registration/fr-001"), "unverified");
+        assert!(result.stdout().contains("how many cases"), "{result}");
+    }
+
+    #[test]
     fn an_absent_report_is_no_verdict() {
         let project = compared(&[]);
         std::fs::remove_dir_all(project.path().join(".specknit")).unwrap();

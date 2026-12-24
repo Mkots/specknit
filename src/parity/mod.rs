@@ -214,6 +214,18 @@ fn side(tests: &[String], projects: &[String], inspection: &Inspection) -> Side 
                 side.lacks(format!("{id}: {}{reason}", tag.state.as_str()));
                 continue;
             }
+            // Such as a filtered run, which does not know all cases. A failure
+            // still counts.
+            if let Some(reason) = &tag.reason {
+                side.lacks(format!("{id}: {reason}"));
+            }
+            // An error of the whole run, or a test that never ran, belongs to
+            // no project, so it can concern each of them.
+            let nowhere = tag.tests.iter().filter(|test| test.context.is_none());
+            for test in nowhere.filter(|test| !test.passed()) {
+                let state = TestState::of(std::slice::from_ref(test)).as_str();
+                side.lacks(format!("{id}: {state} without a project, {}", test.name));
+            }
             for project in projects {
                 let there = tag.tests.iter();
                 let there = there.filter(|test| test.context.as_ref() == Some(project));

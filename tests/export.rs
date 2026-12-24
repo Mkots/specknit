@@ -294,6 +294,20 @@ fn the_history_stays() {
     ] {
         assert!(!all.contains(word), "{word}\n{all}");
     }
+    // what is left out may name what is not exported
+    edit(
+        &project,
+        SPEC,
+        "Larkspur never used it.",
+        "No, see FR-003 and [the plan](./plan.md).",
+    );
+    edit(
+        &project,
+        SPEC,
+        "as it is today",
+        "with FR-003 as it is today",
+    );
+    self::documents(&project);
     // the receiver can go on with the edge cases
     let received = Sandbox::new();
     for (path, text) in prepared(&project)
