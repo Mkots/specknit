@@ -209,6 +209,17 @@ fn the_other_skills_carry_edge_cases_on() {
             assert!(skill.contains(part), "{name}: {part}");
         }
     }
+    // without the option they would read the cases of the active feature
+    for file in agent("claude").unwrap().files() {
+        let rule = file.content.split("add `--feature <feature>`").nth(1);
+        let rule = rule.and_then(|rest| rest.split('.').next());
+        for command in ["edges", "scenarios"] {
+            if file.content.contains(&format!("specknit {command} --json")) {
+                let named = rule.is_some_and(|rule| rule.contains(&format!("`{command}")));
+                assert!(named, "{}: {command}", file.path);
+            }
+        }
+    }
     // both write and read the name of a case in the same way
     for name in ["tasks", "converge"] {
         assert!(skill(name).contains("in double quotes"), "{name}");
