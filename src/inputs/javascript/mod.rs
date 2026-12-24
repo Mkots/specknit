@@ -283,14 +283,15 @@ impl Files {
         }
     }
 
-    /// A path in a string, if there is such a file.
+    /// A path in a string, if there is such a file. One that Git ignores is
+    /// what a run leaves behind and no input.
     fn data_at(&self, file: &str, path: &str) -> Option<String> {
         let dir = parent(file);
         let package = self.package_dir(dir);
         [dir, package, ""]
             .into_iter()
             .filter_map(|dir| self.join(dir, path))
-            .find(|path| self.exists(path) && path != file)
+            .find(|path| self.listed().binary_search(path).is_ok() && path != file)
     }
 
     /// What the runner compares with, if the test asks for it.

@@ -153,7 +153,8 @@ Needs: impl, test
 `req:review-inputs/fr-011#1`
 
 In JavaScript and TypeScript, `import()` and `require()` with a constant, `import.meta.glob`, files in `__mocks__` for a mocked module,
-snapshots, and an existing file that a string with `/` names MUST be inputs. A computed `import()` or `require()` is a reason for
+snapshots, and a file that a string with `/` names MUST be inputs. A string names only a file that exists and that Git does not ignore,
+because others are what a run leaves behind. A computed `import()` or `require()` is a reason for
 doubt.
 
 Needs: impl, test

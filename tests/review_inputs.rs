@@ -505,6 +505,13 @@ fn what_is_loaded_without_an_import_is_followed() {
     ] {
         assert_followed(statement, changed);
     }
+    // a file that Git ignores is what a run leaves behind
+    let project = shop();
+    project.write("packages/shop/.gitignore", "out/\n");
+    edit(&project, TESTS, "amount = 5", "amount = './out/log.txt'");
+    let before = inputs(&project, DECLINED);
+    project.write("packages/shop/out/log.txt", "1\n");
+    assert_eq!(inputs(&project, DECLINED), before);
 }
 
 // [test:review-inputs/fr-004#1]

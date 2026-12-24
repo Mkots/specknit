@@ -1125,7 +1125,7 @@ without running it:
 
 | Tests | Followed |
 |---|---|
-| Vitest, Playwright | The helpers, constants and hooks that the test uses or that run around it, through imports, re-exports, aliases of `tsconfig.json`, `package.json` and Vite, and packages of the workspace. Fixtures, mocks and `__mocks__`, snapshots, files that a string names, and the configuration of the runner with its setup files |
+| Vitest, Playwright | The helpers, constants and hooks that the test uses or that run around it, through imports, re-exports, aliases of `tsconfig.json`, `package.json` and Vite, and packages of the workspace. Fixtures, mocks and `__mocks__`, snapshots, files that a string names unless Git ignores them, and the configuration of the runner with its setup files |
 | Rust | The items of the file that the test names, and the whole files of the modules that they refer to, also in other crates of the project. Files in `include_str!` and the like |
 
 - **The code under test does not count.** That is each file with a tag for an implementation, together with what it imports. A review is about
