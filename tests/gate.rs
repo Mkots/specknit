@@ -1,0 +1,773 @@
+//! `specknit gate`: one verdict over everything that is known.
+
+mod common;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use common::example::edit;
+use common::report::Report;
+use common::review::approve;
+use common::{CliResult, Sandbox, field, tag};
+use jiff::Timestamp;
+use serde_json::{Value, json};
+
+const SPEC: &str = "specs/001-shop/spec.md";
+const SCENARIOS: &str = "specs/001-shop/scenarios.md";
+const EDGES: &str = "specs/001-shop/edges.md";
+const REVIEWS: &str = "specs/001-shop/reviews.json";
+const TESTS: &str = "web/shop.test.ts";
+const REPORT: &str = ".specknit/results/web.json";
+const PAID: &str = "The card is charged";
+const DECLINED: &str = "The card is declined";
+
+/// Something that happens to a project.
+type Step<'a> = &'a dyn Fn(&Sandbox);
+
+/// Paying and refunding, each with code and a test, both linked, passed,
+/// decided and reviewed. The help only needs a text.
+fn shop() -> Sandbox {
+    let project = Sandbox::initialized();
+    project.write(".gitignore", ".specknit/\n");
+    project.write(
+        SPEC,
+        "# Feature Specification: Shop\n\n\
+         #### FR-001: Pay\n\n`req:shop/fr-001#1`\n\nThe shop MUST charge the card.\n\n\
+         Needs: impl, test\n\n\
+         #### FR-002: Refund\n\n`req:shop/fr-002#1`\n\nThe shop MUST refund a payment.\n\n\
+         Needs: impl, test\n\n\
+         #### FR-003: Help\n\n`req:shop/fr-003#1`\n\nThe shop MUST explain the refund.\n\n\
+         Needs: impl\n",
+    );
+    project.write(
+        "web/shop.ts",
+        tag("impl:shop/fr-001#1")
+            + "export const pay = 1;\n"
+            + &tag("impl:shop/fr-002#1")
+            + "export const refund = 2;\n"
+            + &tag("impl:shop/fr-003#1")
+            + "export const help = \"\";\n",
+    );
+    project.write(
+        TESTS,
+        "import { expect, test } from \"vitest\";\n".to_string()
+            + &tag("test:shop/fr-001#1")
+            + "test(\"pays\", () => {\n  expect(1).toBe(1);\n});\n"
+            + &tag("test:shop/fr-002#1")
+            + "test(\"refunds\", () => {\n  expect(2).toBe(2);\n});\n",
+    );
+    project.write(
+        SCENARIOS,
+        "# Scenarios\n\n\
+         | Scenario | Kind | Applies | Requirement | Contract | Tests | Projects | Reviewed |\n\
+         |---|---|---|---|---|---|---|---|\n\
+         | The card is charged | success | yes | FR-001 | | test:shop/fr-001 | | no |\n\
+         | The card is declined | refusal | yes | FR-002 | | test:shop/fr-002 | | no |\n",
+    );
+    let decided = |project: &Sandbox| {
+        let edges = project
+            .run(&["edges", "--feature", "shop", "--json"])
+            .json();
+        field(&edges["requirements"], "fingerprint")
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+    let now = decided(&project);
+    project.write(
+        EDGES,
+        format!(
+            "# Edge cases\n\n\
+             | Case | Requirement | Decision | Expected | Source | Reason | Decided by | Checked against |\n\
+             |---|---|---|---|---|---|---|---|\n\
+             | {PAID} | FR-001 | accepted | It is charged | spec.md | | | {} |\n\
+             | {DECLINED} | FR-002 | accepted | Nothing is charged | spec.md | | | {} |\n\
+             | A refund of nothing | FR-002 | dismissed | | | The form refuses it | Ada | {} |\n",
+            now[0], now[1], now[1]
+        ),
+    );
+    results(&project, "passed", "passed");
+    approve(&project, "shop", PAID);
+    approve(&project, "shop", DECLINED);
+    project
+}
+
+fn results(project: &Sandbox, pays: &str, refunds: &str) {
+    Report::new("vitest", "web", "web")
+        .test(project, "shop.test.ts", "pays", pays)
+        .test(project, "shop.test.ts", "refunds", refunds)
+        .write(project);
+}
+
+#[track_caller]
+fn gate(project: &Sandbox, code: i32) -> Value {
+    let result = project.run(&["gate", "--json"]);
+    result.assert_code(code);
+    let report = result.json();
+    let verdict = ["pass", "fail", "error"][usize::try_from(code).unwrap()];
+    assert_eq!(report["verdict"], verdict, "{result}");
+    report
+}
+
+#[track_caller]
+fn codes(report: &Value) -> Vec<&str> {
+    field(&report["findings"], "code")
+}
+
+/// The finding with a code, which has to be there once.
+#[track_caller]
+fn finding<'a>(report: &'a Value, code: &str) -> &'a Value {
+    let findings = report["findings"].as_array().unwrap();
+    let mut found = findings.iter().filter(|finding| finding["code"] == code);
+    let Some(first) = found.next() else {
+        panic!("no {code} in {:#}", report["findings"]);
+    };
+    assert!(found.next().is_none(), "several {code}");
+    first
+}
+
+/// What the checks of a requirement say, in the order of the text.
+#[track_caller]
+fn states(report: &Value, id: &str) -> [String; 5] {
+    let requirements = report["requirements"].as_array().unwrap();
+    let requirement = requirements.iter().find(|found| found["id"] == id);
+    let checks = &requirement.expect("it is evaluated")["checks"];
+    ["trace", "tests", "scenarios", "edges", "review"].map(|name| {
+        let check = &checks[name];
+        let state = check["state"].as_str().unwrap();
+        match check["detail"].as_str() {
+            Some(detail) => format!("{state}:{detail}"),
+            None => state.to_string(),
+        }
+    })
+}
+
+/// Every file of the project with its content.
+fn files(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let mut open = vec![dir.to_path_buf()];
+    while let Some(dir) = open.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                open.push(path);
+            } else {
+                found.insert(path.clone(), std::fs::read(path).unwrap());
+            }
+        }
+    }
+    found
+}
+
+// [test:gate/fr-001#1]
+#[test]
+fn the_whole_project_is_evaluated_and_nothing_is_written() {
+    let project = shop();
+    let before = files(project.path());
+    for args in [&["gate"][..], &["gate", "--profile", "ci", "--json"]] {
+        project.run(args).assert_code(0);
+    }
+    results(&project, "failed", "passed");
+    let failed = files(project.path());
+    project.run(&["gate"]).assert_code(1);
+    assert_eq!(files(project.path()), failed);
+
+    results(&project, "passed", "passed");
+    let report = gate(&project, 0);
+    assert_eq!(report["scope"]["requested"], "full");
+    assert_eq!(report["scope"]["effective"], "full");
+    assert_eq!(report["summary"]["requirements"], 3);
+    assert_eq!(report["summary"]["evaluated"], 3);
+    assert_eq!(
+        states(&report, "req:shop/fr-002#1"),
+        ["pass", "pass", "pass", "pass:covered", "pass:current"]
+    );
+    let keys = |files: &BTreeMap<PathBuf, _>| files.keys().cloned().collect::<Vec<_>>();
+    assert_eq!(keys(&files(project.path())), keys(&before));
+}
+
+// [test:gate/fr-002#1]
+mod the_verdict {
+    use super::*;
+
+    /// Break one thing of each kind, all in different requirements or checks.
+    fn broken() -> Sandbox {
+        let project = shop();
+        edit(
+            &project,
+            "web/shop.ts",
+            "impl:shop/fr-003#1",
+            "impl:shop/fr-003#2",
+        );
+        edit(&project, EDGES, "| dismissed |", "| open |");
+        edit(
+            &project,
+            TESTS,
+            "expect(2).toBe(2)",
+            "expect(2).toBeTruthy()",
+        );
+        results(&project, "failed", "passed");
+        project
+    }
+
+    #[test]
+    fn names_every_independent_reason_until_it_is_repaired() {
+        let all = [
+            "trace.uncovered-need",
+            "tests.failed",
+            "edges.unresolved",
+            "review.stale",
+        ];
+        let repairs: [Step; 4] = [
+            &|p| edit(p, "web/shop.ts", "impl:shop/fr-003#2", "impl:shop/fr-003#1"),
+            &|p| results(p, "passed", "passed"),
+            &|p| edit(p, EDGES, "| open |", "| dismissed |"),
+            &|p| approve(p, "shop", DECLINED),
+        ];
+        let project = broken();
+        let report = gate(&project, 1);
+        for code in all {
+            finding(&report, code);
+        }
+        for (repaired, repair) in repairs.iter().enumerate() {
+            let project = broken();
+            repair(&project);
+            let report = gate(&project, 1);
+            for (at, code) in all.iter().enumerate() {
+                let is_there = codes(&report).contains(code);
+                assert_eq!(is_there, at != repaired, "{code} after repair {repaired}");
+            }
+        }
+        for repair in repairs {
+            repair(&project);
+        }
+        gate(&project, 0);
+    }
+
+    #[test]
+    fn is_an_error_if_something_is_unknown_and_keeps_the_defects() {
+        let project = broken();
+        project.write(REPORT, "{");
+        let report = gate(&project, 2);
+        assert_eq!(finding(&report, "reports.unusable")["kind"], "error");
+        assert_eq!(
+            finding(&report, "reports.unusable")["file"],
+            ".specknit/results"
+        );
+        finding(&report, "review.stale");
+        finding(&report, "edges.unresolved");
+        assert!(!codes(&report).contains(&"tests.no_result"));
+        assert_eq!(states(&report, "req:shop/fr-001#1")[1], "error:unknown");
+        let text = project.run(&["gate"]);
+        text.assert_code(2);
+        assert!(text.stdout().starts_with("ERROR  full  3 of 3"), "{text}");
+
+        // the settings themselves
+        let project = shop();
+        project.write("specknit.toml", "[gate]\nrequire = true\n");
+        let report = gate(&project, 2);
+        let message = finding(&report, "project.unusable")["message"]
+            .as_str()
+            .unwrap();
+        assert!(message.contains("specknit.toml:2:1"), "{message}");
+    }
+}
+
+// [test:gate/fr-003#1]
+mod the_links {
+    use super::*;
+
+    #[test]
+    fn are_checked_in_the_whole_project() {
+        let project = shop();
+        project.write(
+            "docs/more.md",
+            "# More\n\n`req:more#1`\n\nText.\n\nNeeds: impl\n\n`req:more#1`\n\nAgain.\n",
+        );
+        project.write("web/more.ts", tag("impl:gone/fr-001#1") + "export {};\n");
+        let report = gate(&project, 1);
+        let own = |id: Value| -> Vec<&str> {
+            let findings = report["findings"].as_array().unwrap().iter();
+            let own = findings.filter(|finding| finding["requirement"] == id);
+            own.map(|finding| finding["code"].as_str().unwrap())
+                .collect()
+        };
+        assert!(own(json!("req:more#1")).contains(&"trace.duplicate-id"));
+        assert!(own(json!("req:more#1")).contains(&"trace.uncovered-need"));
+        assert_eq!(own(Value::Null), ["trace.unwanted-item"]);
+        let trace = project.run(&["trace", "--json"]);
+        trace.assert_code(1);
+        let trace = trace.json();
+        let defects = trace["items"].as_array().unwrap().iter();
+        let defects: usize = defects
+            .map(|item| item["defects"].as_array().unwrap().len())
+            .sum();
+        assert_eq!(report["findings"].as_array().unwrap().len(), defects);
+    }
+
+    #[test]
+    fn at_another_revision_belong_to_the_requirement() {
+        let project = shop();
+        edit(&project, SPEC, "`req:shop/fr-003#1`", "`req:shop/fr-003#2`");
+        let report = gate(&project, 1);
+        for finding in report["findings"].as_array().unwrap() {
+            assert_eq!(finding["requirement"], "req:shop/fr-003#2", "{finding}");
+        }
+        assert_eq!(states(&report, "req:shop/fr-003#2")[0], "fail");
+    }
+
+    #[test]
+    fn need_the_approvals_of_the_policy() {
+        let project = shop();
+        project.write(
+            "specknit.toml",
+            "[approvals]\nenabled = true\nproject = \"shop\"\n\n[approvals.keys]\n\
+             ada = \"RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3\"\n\n\
+             [[approvals.rules]]\npaths = [\"specs/**/spec.md\"]\nsigners = [\"ada\"]\n",
+        );
+        let report = gate(&project, 1);
+        assert_eq!(codes(&report), ["approval.missing"]);
+        assert_eq!(finding(&report, "approval.missing")["file"], SPEC);
+        // no repository, so the trusted base cannot be read
+        let report = project.run(&["gate", "--json", "--trusted-base", "main"]);
+        report.assert_code(2);
+        finding(&report.json(), "approval.unusable");
+    }
+}
+
+// [test:gate/fr-004#1]
+mod the_results {
+    use super::*;
+
+    #[test]
+    fn have_to_be_passed_and_current() {
+        let missing = |project: &Sandbox| {
+            Report::new("vitest", "web", "web")
+                .test(project, "shop.test.ts", "refunds", "passed")
+                .write(project);
+        };
+        let outdated = |project: &Sandbox| {
+            let long_ago: Timestamp = "2020-01-01T00:00:00Z".parse().unwrap();
+            Report::new("vitest", "web", "web")
+                .started(long_ago)
+                .test(project, "shop.test.ts", "pays", "passed")
+                .test(project, "shop.test.ts", "refunds", "passed")
+                .write(project);
+        };
+        let cases: [(&str, &str, Step); 5] = [
+            ("tests.failed", "fail:failed", &|p| {
+                results(p, "failed", "passed")
+            }),
+            ("tests.skipped", "fail:skipped", &|p| {
+                results(p, "skipped", "passed")
+            }),
+            ("tests.failed", "fail:failed", &|p| {
+                results(p, "expected-failure", "passed")
+            }),
+            ("tests.no_result", "fail:no_result", &missing),
+            ("tests.outdated", "fail:outdated", &outdated),
+        ];
+        for (code, state, change) in cases {
+            let project = shop();
+            change(&project);
+            let report = gate(&project, 1);
+            assert!(codes(&report).contains(&code), "{code}: {report:#}");
+            let [trace, tests, scenarios, edges, review] = states(&report, "req:shop/fr-001#1");
+            assert_eq!((trace.as_str(), tests.as_str()), ("pass", state));
+            // covered is not passed, and passed is not reviewed
+            assert_eq!(scenarios, "fail:open");
+            assert_eq!(
+                (edges.as_str(), review.as_str()),
+                ("pass:covered", "pass:current")
+            );
+        }
+        let project = shop();
+        results(&project, "flaky", "passed");
+        gate(&project, 0);
+    }
+
+    #[test]
+    fn of_a_part_of_the_tests_prove_nothing_as_a_whole() {
+        let project = shop();
+        Report::new("vitest", "web", "web")
+            .with("scope", "filtered")
+            .test(&project, "shop.test.ts", "pays", "passed")
+            .test(&project, "shop.test.ts", "refunds", "passed")
+            .write(&project);
+        assert_eq!(codes(&gate(&project, 1)), ["tests.partial_run"]);
+    }
+
+    #[test]
+    fn cannot_be_judged_without_a_report() {
+        let project = shop();
+        std::fs::remove_dir_all(project.path().join(".specknit")).unwrap();
+        let report = gate(&project, 2);
+        let none = finding(&report, "reports.missing");
+        assert!(none["notes"].to_string().contains("@mkots/specknit-vitest"));
+        assert_eq!(states(&report, "req:shop/fr-001#1")[1], "error:unknown");
+        assert_eq!(states(&report, "req:shop/fr-003#1")[1], "not_applicable");
+
+        project.write(
+            "specknit.toml",
+            "[[verify.reports]]\nrunner = \"specknit\"\n",
+        );
+        finding(&gate(&project, 2), "reports.unusable");
+
+        // reports of two runs
+        project.write("specknit.toml", "");
+        results(&project, "passed", "passed");
+        Report::new("vitest", "other", "web")
+            .with("runId", "7")
+            .test(&project, "shop.test.ts", "pays", "passed")
+            .write(&project);
+        let report = gate(&project, 2);
+        let message = finding(&report, "reports.unusable")["message"].to_string();
+        assert!(message.contains("SPECKNIT_RUN_ID"), "{message}");
+    }
+}
+
+// [test:gate/fr-005#1]
+mod outcomes_and_edge_cases {
+    use super::*;
+
+    #[test]
+    fn need_a_result_in_each_project() {
+        let project = shop();
+        edit(
+            &project,
+            SCENARIOS,
+            "test:shop/fr-001 | |",
+            "test:shop/fr-001 | phone |",
+        );
+        approve(&project, "shop", PAID);
+        let report = gate(&project, 1);
+        assert_eq!(codes(&report), ["scenarios.open"]);
+        let notes = &finding(&report, "scenarios.open")["notes"];
+        assert!(
+            notes
+                .to_string()
+                .contains("no result for the project phone"),
+            "{notes}"
+        );
+        assert_eq!(
+            states(&report, "req:shop/fr-001#1")[1..4],
+            ["pass", "fail:open", "pass:covered"]
+        );
+    }
+
+    #[test]
+    fn are_not_settled_by_an_old_decision() {
+        let project = shop();
+        // the text of the requirement changed after the decision
+        edit(&project, SPEC, "refund a payment", "refund a payment twice");
+        results(&project, "passed", "passed");
+        let report = gate(&project, 1);
+        let outdated = codes(&report)
+            .iter()
+            .filter(|code| **code == "edges.outdated")
+            .count();
+        assert_eq!(outdated, 2);
+        assert_eq!(states(&report, "req:shop/fr-002#1")[3], "fail:outdated");
+        assert_eq!(states(&report, "req:shop/fr-001#1")[3], "pass:covered");
+    }
+
+    #[test]
+    fn do_not_disappear_with_their_scenario() {
+        let project = shop();
+        edit(
+            &project,
+            SCENARIOS,
+            "| The card is declined | refusal | yes | FR-002 | | test:shop/fr-002 | | no |\n",
+            "",
+        );
+        let report = gate(&project, 1);
+        assert_eq!(codes(&report), ["edges.missing", "review.obsolete"]);
+        assert_eq!(finding(&report, "edges.missing")["line"], 6);
+    }
+
+    #[test]
+    fn need_no_test_if_they_are_dismissed_or_do_not_apply() {
+        let project = shop();
+        edit(
+            &project,
+            EDGES,
+            "| accepted | Nothing is charged | spec.md | | | ",
+            "| not applicable | | | No cards | Ada | ",
+        );
+        edit(&project, SCENARIOS, "refusal | yes |", "refusal | no |");
+        std::fs::remove_file(project.path().join(REVIEWS)).unwrap();
+        approve(&project, "shop", PAID);
+        let report = gate(&project, 0);
+        assert_eq!(
+            states(&report, "req:shop/fr-002#1")[2..],
+            ["not_applicable", "pass:not_applicable", "not_configured"]
+        );
+    }
+}
+
+// [test:gate/fr-006#1]
+mod a_review {
+    use super::*;
+
+    #[test]
+    fn is_not_renewed_by_a_run_or_a_word() {
+        let project = shop();
+        edit(
+            &project,
+            TESTS,
+            "expect(2).toBe(2)",
+            "expect(2).toBeTruthy()",
+        );
+        edit(
+            &project,
+            SCENARIOS,
+            "test:shop/fr-002 | | no |",
+            "test:shop/fr-002 | | yes, Ada |",
+        );
+        let records = project.read(REVIEWS);
+        for _ in 0..2 {
+            results(&project, "passed", "passed");
+            let report = gate(&project, 1);
+            assert_eq!(codes(&report), ["review.stale"]);
+            assert_eq!(
+                states(&report, "req:shop/fr-002#1"),
+                ["pass", "pass", "pass", "pass:covered", "fail:stale"]
+            );
+            let changes = &finding(&report, "review.stale")["changes"];
+            assert_eq!(changes[0]["id"], "test:shop/fr-002");
+        }
+        assert_eq!(project.read(REVIEWS), records);
+    }
+
+    #[test]
+    fn has_to_exist_only_if_the_project_says_so() {
+        let project = shop();
+        std::fs::remove_file(project.path().join(REVIEWS)).unwrap();
+        assert_eq!(
+            states(&gate(&project, 0), "req:shop/fr-001#1")[4],
+            "not_configured"
+        );
+        project.write(
+            "specknit.toml",
+            "[scenarios]\nrequire_current_review = true\n",
+        );
+        let report = gate(&project, 1);
+        assert_eq!(codes(&report), ["review.missing", "review.missing"]);
+        assert_eq!(states(&report, "req:shop/fr-003#1")[4], "not_configured");
+    }
+
+    #[test]
+    fn cannot_be_judged_in_a_broken_file() {
+        let project = shop();
+        project.write(REVIEWS, "{");
+        results(&project, "failed", "passed");
+        let report = gate(&project, 2);
+        assert_eq!(finding(&report, "review.malformed")["file"], REVIEWS);
+        finding(&report, "tests.failed");
+        assert_eq!(
+            states(&report, "req:shop/fr-002#1")[2..],
+            ["pass", "pass:covered", "error:unknown"]
+        );
+    }
+}
+
+// [test:gate/fr-007#1]
+mod a_document {
+    use super::*;
+
+    fn without_documents() -> Sandbox {
+        let project = shop();
+        for file in [SCENARIOS, EDGES, REVIEWS] {
+            std::fs::remove_file(project.path().join(file)).unwrap();
+        }
+        project
+    }
+
+    #[test]
+    fn is_optional_unless_the_profile_wants_it() {
+        let project = without_documents();
+        let report = gate(&project, 0);
+        assert_eq!(
+            states(&report, "req:shop/fr-001#1")[2..],
+            ["not_configured", "not_configured", "not_configured"]
+        );
+        project.write(
+            "specknit.toml",
+            "[profiles.ci.gate]\nrequire_scenarios = true\nrequire_edges = true\n",
+        );
+        gate(&project, 0);
+        let ci = project.run(&["gate", "--profile", "ci", "--json"]);
+        let report = ci.assert_code(1).json();
+        assert_eq!(codes(&report), ["scenarios.required", "edges.required"]);
+        assert_eq!(
+            states(&report, "req:shop/fr-001#1")[2..4],
+            ["fail:missing", "fail:missing"]
+        );
+        let settings = project.run(&["check", "--profile", "ci"]);
+        assert!(
+            settings.stdout().contains("gate.require_edges = true"),
+            "{settings}"
+        );
+        // the shared table counts for both
+        project.write("specknit.toml", "[gate]\nrequire_edges = true\n");
+        assert_eq!(codes(&gate(&project, 1)), ["edges.required"]);
+    }
+
+    #[test]
+    fn that_names_no_case_for_a_requirement_does_not_fail_it() {
+        let report = gate(&shop(), 0);
+        assert_eq!(
+            states(&report, "req:shop/fr-003#1"),
+            [
+                "pass",
+                "not_applicable",
+                "not_applicable",
+                "not_applicable",
+                "not_configured"
+            ]
+        );
+    }
+
+    #[test]
+    fn that_cannot_be_read_is_never_skipped() {
+        for (file, code) in [
+            (SCENARIOS, "scenarios.malformed"),
+            (EDGES, "edges.malformed"),
+        ] {
+            let project = shop();
+            project.write(file, "# Nothing\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
+            let report = gate(&project, 2);
+            assert_eq!(finding(&report, code)["file"], file);
+            assert_eq!(states(&report, "req:shop/fr-001#1")[3], "error:unknown");
+        }
+    }
+}
+
+// [test:gate/fr-008#1]
+mod the_report {
+    use super::*;
+
+    fn failed() -> Sandbox {
+        let project = shop();
+        edit(
+            &project,
+            TESTS,
+            "expect(2).toBe(2)",
+            "expect(2).toBeTruthy()",
+        );
+        results(&project, "skipped", "passed");
+        project
+    }
+
+    #[test]
+    fn shows_requirements_with_findings_as_text() {
+        let project = failed();
+        let result = project.run(&["gate"]);
+        assert_eq!(
+            result.assert_code(1).stdout(),
+            "\
+FAIL  full  3 of 3 requirements evaluated
+
+req:shop/fr-001#1  trace=pass  tests=skipped  scenarios=open  edges=covered  review=current
+  ✘ tests.skipped  test:shop/fr-001#1 was skipped  web/shop.test.ts:2
+      web/shop.test.ts pays: skipped
+  ✘ scenarios.open  \"The card is charged\" is open  specs/001-shop/scenarios.md:5
+      test:shop/fr-001: skipped
+
+req:shop/fr-002#1  trace=pass  tests=pass  scenarios=pass  edges=covered  review=stale
+  ✘ review.stale  the review of \"The card is declined\" is about something else than now  specs/001-shop/scenarios.md:6
+      Look at the changes, and renew the review if the tests still check the outcome.
+      the source of test:shop/fr-002 changed  web/shop.test.ts:7
+
+Summary
+  trace      3 pass
+  tests      1 fail, 1 pass, 1 not_applicable
+  scenarios  1 fail, 1 pass, 1 not_applicable
+  edges      2 pass, 1 not_applicable
+  review     1 fail, 1 pass, 1 not_configured
+  defects    3
+  errors     0
+"
+        );
+    }
+
+    #[test]
+    fn has_every_requirement_and_no_time_as_json() {
+        let project = failed();
+        let text = |result: CliResult| result.assert_code(1).stdout().to_string();
+        let first = text(project.run(&["gate", "--json"]));
+        assert_eq!(text(project.run(&["gate", "--json"])), first);
+        let report: Value = serde_json::from_str(&first).unwrap();
+        assert_eq!(report["version"], 1);
+        assert_eq!(report["profile"], "local");
+        assert_eq!(
+            field(&report["requirements"], "id"),
+            [
+                "req:shop/fr-001#1",
+                "req:shop/fr-002#1",
+                "req:shop/fr-003#1"
+            ]
+        );
+        assert_eq!(report["summary"]["defects"], 3);
+        assert_eq!(report["summary"]["not_evaluated"], 0);
+        assert_eq!(
+            report["summary"]["checks"]["review"],
+            json!({"not_configured": 1, "pass": 1, "fail": 1})
+        );
+        assert_eq!(report["work"]["reports"], 1);
+        assert_eq!(
+            finding(&report, "tests.skipped"),
+            &json!({
+                "code": "tests.skipped", "check": "tests", "kind": "defect",
+                "requirement": "req:shop/fr-001#1",
+                "message": "test:shop/fr-001#1 was skipped",
+                "file": TESTS, "line": 2,
+                "notes": ["web/shop.test.ts pays: skipped"],
+            })
+        );
+    }
+}
+
+// [test:gate/fr-009#1]
+#[test]
+fn the_report_goes_to_other_places_too() {
+    let project = shop();
+    let publish = |code: i32, outcome: &str| {
+        for file in ["summary.md", "outputs"] {
+            let _ = std::fs::remove_file(project.path().join(file));
+        }
+        let result = project.run_with_env(
+            &["gate", "--github-actions", "--html-report", "gate.html"],
+            &[
+                ("GITHUB_STEP_SUMMARY", "summary.md"),
+                ("GITHUB_OUTPUT", "outputs"),
+            ],
+        );
+        result.assert_code(code);
+        let outputs = project.read("outputs");
+        assert!(
+            outputs.contains(&format!("outcome={outcome}\n")),
+            "{outputs}"
+        );
+        (project.read("summary.md"), project.read("gate.html"))
+    };
+    let (summary, html) = publish(0, "clean");
+    assert!(
+        summary.contains("| requirements | evaluated |"),
+        "{summary}"
+    );
+    assert!(html.contains("Evaluated requirements"));
+
+    results(&project, "failed", "passed");
+    let (summary, html) = publish(1, "defects");
+    assert!(
+        summary.contains("`req:shop/fr-001#1` `tests.failed` at"),
+        "{summary}"
+    );
+    assert!(html.contains("tests.failed"));
+
+    project.write(REPORT, "{");
+    let (summary, html) = publish(2, "error");
+    assert!(summary.contains("reports.unusable"), "{summary}");
+    assert!(html.contains("Could not be evaluated"));
+}

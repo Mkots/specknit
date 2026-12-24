@@ -1,0 +1,148 @@
+# Feature Specification: Check only what a change affects
+
+**Feature Branch**: `033-affected`
+
+**Created**: 2026-12-24
+
+**Status**: Implemented
+
+**Input**: User description: "Add a unified verification gate with dependency-aware reviews and incremental checks for monorepos" (issue 68, part 3)
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - A fast gate for a pull request (Priority: P1)
+
+A team has a workspace with many packages. A pull request changes one of them. CI should run the tests of the affected
+requirements and check these requirements in full, without the reports of the other packages.
+
+**Why this priority**: Without it, a large workspace runs everything for each change, or nothing useful.
+
+**Independent Test**: Change a helper that two of three packages use, and run `specknit gate --base main`.
+
+**Acceptance Scenarios**:
+
+1. **Given** a helper that two packages use, **When** it changes, **Then** the requirements of both are evaluated, both reviews are
+   stale, and the third package needs no report.
+2. **Given** the plan of `specknit tests --base main`, **When** its commands have run, **Then** the gate has every report that it
+   needs.
+3. **Given** a corrected sentence in a README, **When** the gate runs, **Then** it passes and says that nothing is affected.
+
+---
+
+### User Story 2 - No defect hides behind the selection (Priority: P1)
+
+The maintainer merges on the result of the affected part and wants to know that the full run would have found the same.
+
+**Independent Test**: Introduce single defects into a clean project, and compare both modes.
+
+**Acceptance Scenarios**:
+
+1. **Given** a removed tag or a deleted requirement, **When** the gate runs with a base, **Then** the broken links are named.
+2. **Given** a changed lock file or a base that is not there, **When** the gate runs, **Then** it evaluates everything and says why.
+
+### Edge Cases
+
+- A file was renamed or deleted, and only the base has it.
+- A requirement of another feature relies on the changed one, at any revision or at a fixed one.
+- An import cannot be resolved.
+- A changed file belongs to no package, or the project has none.
+- Changes are not committed yet.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+#### FR-001: Scope
+
+`req:affected/fr-001#1`
+
+`specknit gate --base REVISION` MUST compare the working tree with the merge base, uncommitted and untracked files included, and
+evaluate the requirements that the change can affect. The report names the requested and the effective scope, the commits, whether
+there are uncommitted changes, and how many requirements were not evaluated. A pass of a part is never called one of the project.
+
+Needs: impl, test, req:review/fr-001#*
+
+#### FR-002: Where the selection starts
+
+`req:affected/fr-002#1`
+
+A requirement MUST be selected if one of these differs between the base and now: its definition, its links, a file of the package
+that holds its code or tests, a file that its code or tests rely on, the contract of one of its scenarios, or the scenarios, edge
+cases or reviews of its feature. Files that only the base has count like changed ones.
+
+Needs: impl, test, req:review-inputs/fr-001#*
+
+#### FR-003: What relies on it
+
+`req:affected/fr-003#1`
+
+The selection MUST include the requirements that rely on a selected one, also in other features and through a reference to a fixed
+revision, and those with code or tests in a package that depends on a changed one. Each selected requirement has at least one reason
+with the way to it.
+
+Needs: impl, test, req:impact/fr-002#*
+
+#### FR-004: Every obligation
+
+`req:affected/fr-004#1`
+
+A selected requirement MUST be evaluated like in a full run, with all its tests, projects, scenarios, edge cases and reviews. The
+links of the whole project are always checked.
+
+Needs: impl, test, req:gate/fr-003#*
+
+#### FR-005: In doubt more
+
+`req:affected/fr-005#1`
+
+A requirement whose code or tests have an import that cannot be resolved MUST be selected with every change that is not only one of
+documents. The gate MUST evaluate the whole project if a file outside of all packages changed that is no document, if the project has
+no packages and such a file changed, or if the base cannot be compared. The reasons are part of the report.
+
+Needs: impl, test
+
+#### FR-006: Nothing affected
+
+`req:affected/fr-006#1`
+
+If the change affects no requirement and the links are sound, the gate MUST pass with the reason `no_impact`, which differs from
+every reason to evaluate more.
+
+Needs: impl, test
+
+#### FR-007: One selection for plan and gate
+
+`req:affected/fr-007#1`
+
+`specknit tests` MUST select every package with a test of a requirement that the gate would evaluate, and recommend the full suite
+if the gate would evaluate everything, with the same reasons.
+
+Needs: impl, test, req:test-plan/fr-002#*
+
+#### FR-008: Reports of other packages
+
+`req:affected/fr-008#1`
+
+Reports about other packages MUST NOT be needed, and what they say does not count. The gate gives the number of requirements it
+evaluated, and of the reports and source files it read.
+
+Needs: impl, test
+
+### Key Entities
+
+- **Selection**: the requirements to evaluate, each with its reasons.
+- **Fallback**: a reason to evaluate everything.
+
+## Success Criteria *(mandatory)*
+
+### Outcomes Checked by Hand
+
+- `mise run benchmark` compares a full run, a change in one package and one in a shared helper, and the localized change reads
+  only the reports of its package.
+
+## Assumptions
+
+- Packages are those of a pnpm workspace. A Rust project is one unit, because its tests start programs that the source does not
+  name.
+- The packages in the manifests are trusted: a test that needs another package without an import or a dependency is not found.
+- A full run stays necessary on a schedule and before a release.

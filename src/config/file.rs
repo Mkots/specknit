@@ -27,6 +27,7 @@ pub struct ConfigFile {
     pub reports: ReportsLayer,
     pub verify: VerifyLayer,
     pub untraced: UntracedLayer,
+    pub gate: GateLayer,
     pub approvals: Approvals,
     pub scenarios: Scenarios,
     pub profiles: Profiles,
@@ -85,6 +86,14 @@ pub struct Layer {
     pub reports: ReportsLayer,
     pub verify: VerifyLayer,
     pub untraced: UntracedLayer,
+    pub gate: GateLayer,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GateLayer {
+    pub require_scenarios: Option<bool>,
+    pub require_edges: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]

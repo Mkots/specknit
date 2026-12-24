@@ -16,6 +16,7 @@ pub mod edges;
 pub mod error;
 pub mod feature;
 pub mod files;
+pub mod gate;
 pub mod git;
 pub mod ident;
 pub mod impact;

@@ -117,7 +117,7 @@ impl State {
         match result.as_ref().map(Publish::outcome) {
             Ok(Outcome::Clean) => Self::Clean,
             Ok(Outcome::Defects) => Self::Defects,
-            Err(_) => Self::Error,
+            Ok(Outcome::Incomplete) | Err(_) => Self::Error,
         }
     }
 

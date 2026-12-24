@@ -81,6 +81,13 @@ pub struct Change {
     pub line: usize,
 }
 
+impl Change {
+    /// What it is, and where.
+    pub(crate) fn lines(&self) -> Vec<String> {
+        vec![format!("{}  {}:{}", self.message, self.file, self.line)]
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Input {

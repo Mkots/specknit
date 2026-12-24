@@ -10,6 +10,7 @@ use serde::Serialize;
 use super::evaluation::check_tag;
 use super::freshness::outdated;
 use super::report::{TagReport, TestReport};
+use super::reports;
 use super::source::{Input, Source};
 use crate::error::Result;
 use crate::project::Project;
@@ -20,10 +21,13 @@ use crate::trace::{self, TestTag};
 pub struct Inspection {
     pub reports: Vec<InspectedReport>,
     pub tags: Vec<InspectedTag>,
+    /// Why the reports do not belong together, if they do not.
+    #[serde(skip)]
+    pub mixed: Option<String>,
 }
 
 /// A report of a test run. Paths start at the root of the project.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct InspectedReport {
     pub runner: Option<String>,
     pub results: Option<String>,
@@ -31,6 +35,9 @@ pub struct InspectedReport {
     pub state: ReportState,
     /// Why it cannot be used.
     pub reason: Option<String>,
+    /// Why the run proves less than its tests say.
+    #[serde(skip)]
+    pub problems: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -99,29 +106,43 @@ impl TestState {
 /// cannot be traced or that the age of a file is unknown.
 pub fn inspect(project: &Project, runners: &Registry, inputs: &[Input]) -> Result<Inspection> {
     let evidence = trace::evidence(project, project.root())?;
+    inspect_traced(project, runners, inputs, &evidence)
+}
+
+/// The same for a trace that is there already.
+pub(super) fn inspect_traced(
+    project: &Project,
+    runners: &Registry,
+    inputs: &[Input],
+    evidence: &trace::Evidence,
+) -> Result<Inspection> {
     let mut loaded = Vec::new();
-    let mut reports = Vec::new();
+    let mut found = Vec::new();
     let mut unusable: Vec<&Path> = Vec::new();
     for input in inputs {
         match Source::load(project, runners, input) {
             Ok(sources) => loaded.extend(sources),
             Err(error) => {
                 unusable.push(&input.root);
-                reports.push(InspectedReport {
+                found.push(InspectedReport {
                     runner: input.runner.clone(),
                     results: input.expected_results(project, runners),
                     root: project.relative(&input.root),
                     state: ReportState::Unusable,
                     reason: Some(error.to_string()),
+                    problems: Vec::new(),
                 });
             }
         }
     }
+    let with_origin = loaded.iter().filter(|source| source.run.origin.is_some());
+    let runs = with_origin.map(|source| (source.results.as_path(), &source.run));
+    let mixed = reports::one_run(runs).err();
     let mut ages = Vec::new();
     for source in &loaded {
         let outdated = outdated(project, source, &loaded, &evidence.files)?;
         ages.push(outdated.is_some());
-        reports.push(InspectedReport {
+        found.push(InspectedReport {
             runner: Some(source.producer().to_string()),
             results: Some(project.relative(&source.results)),
             root: project.relative(&source.root),
@@ -130,6 +151,7 @@ pub fn inspect(project: &Project, runners: &Registry, inputs: &[Input]) -> Resul
                 None => ReportState::Current,
             },
             reason: outdated,
+            problems: source.run.problems.clone(),
         });
     }
     let mut ages = ages.into_iter();
@@ -137,11 +159,12 @@ pub fn inspect(project: &Project, runners: &Registry, inputs: &[Input]) -> Resul
         loaded.into_iter().partition(|_| ages.next() == Some(true));
 
     let root = project.root();
-    let tags = evidence.test_tags.into_iter();
+    let tags = evidence.test_tags.iter().cloned();
     let tags = tags.map(|tag| inspect_tag(tag, root, &current, &old, &unusable));
     Ok(Inspection {
         tags: tags.collect(),
-        reports,
+        reports: found,
+        mixed: mixed.map(|error| error.to_string()),
     })
 }
 

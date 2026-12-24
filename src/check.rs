@@ -214,6 +214,12 @@ fn settings(config: &Config) -> Check {
     if config.untraced.strict {
         tests += ", untraced.strict = true";
     }
+    if config.gate.require_scenarios {
+        tests += ", gate.require_scenarios = true";
+    }
+    if config.gate.require_edges {
+        tests += ", gate.require_edges = true";
+    }
     passed(
         "config",
         format!(

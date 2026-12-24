@@ -1,0 +1,63 @@
+//! What several evaluations of one project need, each loaded when somebody asks
+//! for it and only once.
+
+use std::cell::OnceCell;
+
+use super::declarations::Declarations;
+use super::inspection::{Inspection, inspect_traced};
+use super::source::Input;
+use crate::error::Result;
+use crate::project::Project;
+use crate::runners::Registry;
+use crate::trace::{Requirements, Traced};
+
+pub struct Shared<'a> {
+    pub project: &'a Project,
+    pub runners: &'a Registry,
+    pub inputs: &'a [Input],
+    traced: OnceCell<Traced>,
+    inspection: OnceCell<Inspection>,
+    declarations: OnceCell<Declarations>,
+}
+
+impl<'a> Shared<'a> {
+    pub fn new(project: &'a Project, runners: &'a Registry, inputs: &'a [Input]) -> Self {
+        Self {
+            project,
+            runners,
+            inputs,
+            traced: OnceCell::new(),
+            inspection: OnceCell::new(),
+            declarations: OnceCell::new(),
+        }
+    }
+
+    pub fn traced(&self) -> Result<&Traced> {
+        once(&self.traced, || Traced::load(self.project))
+    }
+
+    pub fn requirements(&self) -> Result<&Requirements> {
+        Ok(&self.traced()?.requirements)
+    }
+
+    pub fn inspection(&self) -> Result<&Inspection> {
+        once(&self.inspection, || {
+            let evidence = &self.traced()?.evidence;
+            inspect_traced(self.project, self.runners, self.inputs, evidence)
+        })
+    }
+
+    pub fn declarations(&self) -> Result<&Declarations> {
+        once(&self.declarations, || {
+            Declarations::load(self.project, self.runners, self.inputs)
+        })
+    }
+}
+
+/// The value in `cell`. A failure is not kept.
+fn once<T>(cell: &OnceCell<T>, load: impl FnOnce() -> Result<T>) -> Result<&T> {
+    if cell.get().is_none() {
+        let _ = cell.set(load()?);
+    }
+    Ok(cell.get().expect("it was set"))
+}

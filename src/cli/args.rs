@@ -56,6 +56,9 @@ pub enum Command {
     Trace(TraceArgs),
     /// Check that the tagged tests passed in the last test run
     Verify(VerifyArgs),
+    /// Decide whether the requirements hold: links, results of tests, scenarios,
+    /// edge cases and reviews in one verdict. Runs no tests and changes nothing
+    Gate(GateArgs),
     /// Sign files that specknit.toml protects, after you reviewed them. Asks for
     /// the password of your Minisign key
     Approve(ApproveArgs),
@@ -308,6 +311,17 @@ pub struct BaseArgs {
     /// Print JSON instead of text
     #[arg(long)]
     pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct GateArgs {
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+    #[command(flatten)]
+    pub approvals: TrustedBaseArgs,
+    #[command(flatten)]
+    pub publish: PublishArgs,
 }
 
 #[derive(Debug, Args)]

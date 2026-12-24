@@ -16,8 +16,7 @@ use crate::feature;
 use crate::output::Report;
 use crate::project::Project;
 use crate::runners::Registry;
-use crate::trace::Requirements;
-use crate::verify::{Input, TestState};
+use crate::verify::{Input, Shared, TestState};
 
 /// What a person has to look at before they confirm it.
 #[derive(Debug, Serialize)]
@@ -84,9 +83,8 @@ pub fn preview(
     settings: Settings,
 ) -> Result<Preview> {
     let status = feature::status(project, feature)?;
-    let requirements = Requirements::load(project)?;
-    let context = Context::load(project, &status, &requirements, runners, inputs, settings)?
-        .ok_or_else(|| missing(&status))?;
+    let shared = Shared::new(project, runners, inputs);
+    let context = Context::load(&shared, &status, settings)?.ok_or_else(|| missing(&status))?;
     let row = select(&context.rows, selector)
         .map_err(|reason| Error::usage(format!("{}: {reason}", context.file)))?;
     let refused = |reason: &str| {

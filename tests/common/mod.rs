@@ -4,6 +4,7 @@
 pub mod adapter;
 pub mod example;
 pub mod report;
+pub mod review;
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};

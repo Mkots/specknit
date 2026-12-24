@@ -113,7 +113,7 @@ impl Case {
         self.requirement.as_ref().is_some_and(|item| item.id == id)
     }
 
-    fn is_settled(&self) -> bool {
+    pub(crate) fn is_settled(&self) -> bool {
         !matches!(self.state, State::Missing | State::Unresolved)
             && !self.needs_another_look
             && self.notes.is_empty()

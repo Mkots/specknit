@@ -26,9 +26,7 @@ use crate::files;
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::trace::{Requirement, Requirements};
-use crate::verify::{
-    Declarations, Input, InspectedTag, Inspection, TestReport, TestState, inspect,
-};
+use crate::verify::{Declarations, Input, InspectedTag, Inspection, Shared, TestReport, TestState};
 
 pub use approve::{Preview, PreviewedTest, Recorded, confirm, preview, record};
 use record::Records;
@@ -47,6 +45,21 @@ pub struct Settings<'a> {
     pub require_current_review: bool,
     /// Set if approvals are enabled.
     pub policy: Option<&'a Policy>,
+    /// The IDs of the only requirements whose scenarios matter. A scenario
+    /// without a requirement always does.
+    pub only: Option<&'a BTreeSet<String>>,
+    /// Go on without the reviews, for a caller that found out by
+    /// [`check_records`] that they cannot be read.
+    pub ignore_records: bool,
+}
+
+/// Whether the reviews of a feature can be read, if it has any.
+pub(crate) fn check_records(project: &Project, status: &FeatureReport) -> Result<()> {
+    Records::load(project, &reviews_file(status)).map(|_| ())
+}
+
+fn reviews_file(status: &FeatureReport) -> String {
+    format!("{}/reviews.json", status.feature_directory)
 }
 
 /// Read the scenarios of a feature, by default the active one, and the results
@@ -59,8 +72,8 @@ pub fn scenarios(
     settings: Settings,
 ) -> Result<ScenariosReport> {
     let status = feature::status(project, feature)?;
-    let requirements = Requirements::load(project)?;
-    let report = of_feature(project, &status, &requirements, runners, inputs, settings)?;
+    let shared = Shared::new(project, runners, inputs);
+    let report = of_feature(&shared, &status, settings)?;
     report.ok_or_else(|| missing(&status))
 }
 
@@ -71,21 +84,20 @@ fn missing(status: &FeatureReport) -> Error {
     ))
 }
 
-/// The same for requirements that are loaded already, or `None` if the feature
-/// has no `scenarios.md`.
+/// The same with what is loaded already, or `None` if the feature has no
+/// `scenarios.md`.
 pub(crate) fn of_feature(
-    project: &Project,
+    shared: &Shared,
     status: &FeatureReport,
-    requirements: &Requirements,
-    runners: &Registry,
-    inputs: &[Input],
     settings: Settings,
 ) -> Result<Option<ScenariosReport>> {
-    let context = Context::load(project, status, requirements, runners, inputs, settings)?;
+    let context = Context::load(shared, status, settings)?;
     let Some(context) = context else {
         return Ok(None);
     };
-    let scenarios: Vec<Scenario> = context.rows.iter().map(|r| context.scenario(r)).collect();
+    let rows = context.rows.iter();
+    let rows = rows.filter(|row| settings.only.is_none_or(|only| context.is_about(row, only)));
+    let scenarios: Vec<Scenario> = rows.map(|row| context.scenario(row)).collect();
     let prefix = format!("req:{}/", status.group);
     let named = |item: &Requirement| {
         let mut considered = scenarios
@@ -110,7 +122,7 @@ pub(crate) fn of_feature(
         context.file,
         scenarios,
         without,
-        context.inspection.reports,
+        context.inspection.reports.clone(),
         reviews,
     )))
 }
@@ -123,8 +135,8 @@ struct Context<'a> {
     file: String,
     rows: Vec<Row>,
     requirements: &'a Requirements,
-    inspection: Inspection,
-    declarations: Declarations,
+    inspection: &'a Inspection,
+    declarations: &'a Declarations,
     root: PathBuf,
     reviews_file: String,
     /// `None` if there is no such file.
@@ -137,21 +149,22 @@ struct Context<'a> {
 impl<'a> Context<'a> {
     /// `None` if there is no `scenarios.md`.
     fn load(
-        project: &Project,
+        shared: &'a Shared,
         status: &'a FeatureReport,
-        requirements: &'a Requirements,
-        runners: &Registry,
-        inputs: &[Input],
         settings: Settings,
     ) -> Result<Option<Self>> {
+        let project = shared.project;
         let file = format!("{}/scenarios.md", status.feature_directory);
         let Some(text) = files::read_text_optional(&project.root().join(&file))? else {
             return Ok(None);
         };
         let rows =
             table::parse(&text).map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
-        let reviews_file = format!("{}/reviews.json", status.feature_directory);
-        let records = Records::load(project, &reviews_file)?;
+        let reviews_file = reviews_file(status);
+        let records = match settings.ignore_records {
+            true => None,
+            false => Records::load(project, &reviews_file)?,
+        };
         let policy = settings
             .policy
             .filter(|policy| policy.protects(&reviews_file));
@@ -161,9 +174,9 @@ impl<'a> Context<'a> {
         };
         Ok(Some(Self {
             dir: project.root().join(&status.feature_directory),
-            requirements,
-            inspection: inspect(project, runners, inputs)?,
-            declarations: Declarations::load(project, runners, inputs)?,
+            requirements: shared.requirements()?,
+            inspection: shared.inspection()?,
+            declarations: shared.declarations()?,
             root: project.root().to_path_buf(),
             require_current_review: settings.require_current_review,
             status,
@@ -208,6 +221,11 @@ struct Notes {
 }
 
 impl Context<'_> {
+    fn is_about(&self, row: &Row, only: &BTreeSet<String>) -> bool {
+        requirement(self.requirements, &self.status.group, &row.requirement)
+            .is_none_or(|item| only.contains(&item.id))
+    }
+
     // [impl:scenarios/fr-003#1]
     fn scenario(&self, row: &Row) -> Scenario {
         let mut notes = Notes::default();

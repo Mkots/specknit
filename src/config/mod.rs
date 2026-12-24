@@ -35,6 +35,9 @@ pub struct Config {
     #[serde(skip_serializing_if = "Scenarios::is_default")]
     pub scenarios: Scenarios,
     pub untraced: Untraced,
+    /// Left out unless something is set.
+    #[serde(skip_serializing_if = "Gate::is_default")]
+    pub gate: Gate,
     /// Left out unless enabled. The same in both profiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approvals: Option<Policy>,
@@ -101,6 +104,21 @@ impl Scenarios {
 pub struct Untraced {
     /// Whether a file without a requirement makes `specknit untraced` fail.
     pub strict: bool,
+}
+
+/// What `specknit gate` demands.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Gate {
+    /// Whether every feature with requirements needs a `scenarios.md`.
+    pub require_scenarios: bool,
+    /// The same for `edges.md`.
+    pub require_edges: bool,
+}
+
+impl Gate {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// What the tests executed.

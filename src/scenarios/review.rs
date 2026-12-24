@@ -13,6 +13,9 @@ pub struct Review {
     pub changes: Vec<Change>,
     /// What cannot be compared, and why.
     pub reasons: Vec<String>,
+    /// Whether somebody recorded one.
+    #[serde(skip)]
+    pub recorded: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -45,9 +48,7 @@ impl Review {
 
     /// What is wrong, each with its place.
     pub(super) fn lines(&self) -> Vec<String> {
-        let changes = self.changes.iter();
-        let changes =
-            changes.map(|change| format!("{}  {}:{}", change.message, change.file, change.line));
+        let changes = self.changes.iter().flat_map(Change::lines);
         changes.chain(self.reasons.iter().cloned()).collect()
     }
 }
@@ -88,6 +89,7 @@ impl Context<'_> {
                 },
                 changes: Vec::new(),
                 reasons,
+                recorded: false,
             });
         };
         let others = self.rows.iter().filter(|other| other.line != row.line);
@@ -109,6 +111,7 @@ impl Context<'_> {
             },
             changes,
             reasons,
+            recorded: true,
         })
     }
 
