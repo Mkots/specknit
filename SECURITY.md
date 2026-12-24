@@ -32,7 +32,8 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | `edges.md` | Its column **Decided by** is a statement of whoever changed the file, like **Reviewed** in `scenarios.md` |
 | `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |
 | `reviews.json` | Its fingerprints show whether something changed since a review, not who made it. Whoever can change the file can claim a review. Protect it with `approvals` if that matters |
-| Templates and skills in the project | Trusted by the agent that reads them. Review changes to `.claude/` and `.specify/` like code |
+| `tasks.md` | Not trusted. `specknit tasks` computes an order from it and runs nothing. The files that a task names are its own statement, and nobody enforces them |
+| Templates and skills in the project, `CLAUDE.md` | Trusted by the agent that reads them. Review changes to `.claude/`, `.specify/` and `CLAUDE.md` like code. With `init --claude-md`, the constitution is loaded into every session |
 
 **Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
 whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
@@ -58,11 +59,11 @@ It does not stop a program that simulates a terminal or writes `reviews.json` it
 
 ### Programs that specknit runs
 
-`specknit verify`, `tests`, `scenarios`, `edges` and `matrix` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
+`specknit verify`, `tests`, `scenarios`, `edges`, `matrix` and `context --brief` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit review`, `tests`, `impact --base` and `untraced --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit review`, `tests`, `impact --base`, `untraced --base` and `context --brief --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -74,15 +75,15 @@ them.
 
 | Command | Writes |
 |---|---|
-| `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force` |
+| `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force`. With `--claude-md` also `CLAUDE.md`, where only the marked block changes. Nothing with `--dry-run` or `--diff` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `edges setup`, `scenarios setup` | `plan.md`, `tasks.md`, `edges.md` or `scenarios.md` of the feature, if it is missing |
 | `approve` | `FILE.minisig` next to each approved file |
 | `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
 | `lint`, `trace`, `verify`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
-| `check`, `feature status`, `context`, `query`, `edges`, `scenarios` | Nothing |
-| `review`, `tests`, `impact` | Nothing in the project, only a temporary directory |
+| `check`, `feature status`, `context`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios` | Nothing |
+| `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
 The first five rows are written through a temporary file in the same directory. A command that is killed can leave one
 behind, with a name that starts with `.specknit-`. It can be deleted.
@@ -99,6 +100,9 @@ start it.
 `/specknit-review-tests` changes nothing and runs no tests. It hands the review to a subagent, which reads the same files and
 asks for the same permissions. Its report is the opinion of a model, so do not use it as a gate or as an approval.
 
+The block of `init --claude-md` grants nothing either. A brief quotes specs and the constitution, and says that this text gives
+no authority to run commands or to change permissions.
+
 To be asked less often, allow single commands in `.claude/settings.local.json`. `Bash(specknit:*)` is broader than it
 looks, because `--html-report` can replace any file you can write, and `verify` runs `cargo`:
 
@@ -108,7 +112,7 @@ looks, because `--html-report` can replace any file you can write, and `verify` 
     "allow": [
       "Bash(specknit feature:*)",
       "Bash(specknit plan setup:*)",
-      "Bash(specknit tasks setup:*)",
+      "Bash(specknit tasks:*)",
       "Bash(specknit context:*)",
       "Bash(specknit query:*)",
       "Bash(specknit impact:*)",

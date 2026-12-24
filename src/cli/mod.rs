@@ -13,11 +13,12 @@ use std::process::ExitCode;
 use clap::Parser;
 
 pub use args::Cli;
-use args::{Command, FeatureCommand, ScenariosCommand, SetupCommand};
+use args::{Command, FeatureCommand, ScenariosCommand, SetupCommand, TasksCommand};
 use overrides::configured_inputs;
 
 use crate::codeowners::Codeowners;
 use crate::config::Config;
+use crate::context::brief;
 use crate::error::{Error, Outcome, Result};
 use crate::output::{Printed, Report, emit, print, print_line, print_message};
 use crate::project::Project;
@@ -25,7 +26,7 @@ use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
     approval, check, context, edges, feature, impact, init, lint, matrix, query, review, scenarios,
-    test_plan, trace, untraced, verify,
+    task_graph, test_plan, trace, untraced, verify,
 };
 
 /// Run the command of this process.
@@ -55,6 +56,12 @@ pub fn run_with(
             let options = init::Options {
                 agent: args.agent,
                 force: args.force,
+                claude_md: args.claude_md,
+                mode: if args.dry_run || args.diff {
+                    init::Mode::Preview { diff: args.diff }
+                } else {
+                    init::Mode::Write
+                },
             };
             emit(&init::init(&cwd.join(args.dir), &options)?, false)
         }
@@ -102,7 +109,31 @@ pub fn run_with(
                 args.json,
             )
         }
-        Command::Tasks(SetupCommand::Setup(args)) => {
+        Command::Tasks(TasksCommand::Ready(args)) => {
+            let project = Project::require(cwd)?;
+            let plan = task_graph::load(&project, args.feature.as_deref())?;
+            emit(&plan.ready(), args.json)
+        }
+        Command::Tasks(TasksCommand::Waves(args)) => {
+            let project = Project::require(cwd)?;
+            let plan = task_graph::load(&project, args.feature.as_deref())?;
+            emit(&plan.waves(), args.json)
+        }
+        Command::Tasks(TasksCommand::Graph(args)) => {
+            let project = Project::require(cwd)?;
+            let plan = task_graph::load(&project, args.feature.feature.as_deref())?;
+            let report = plan.graph();
+            if args.mermaid {
+                // the diagram has no place for them
+                for (kind, message) in report.head.messages() {
+                    print_message(kind, &message);
+                }
+                print_line(&task_graph::diagram(&report))?;
+                return Ok(report.outcome());
+            }
+            emit(&report, args.feature.json)
+        }
+        Command::Tasks(TasksCommand::Setup(args)) => {
             let project = Project::require(cwd)?;
             emit(
                 &feature::tasks_setup(&project, args.feature.as_deref())?,
@@ -134,6 +165,23 @@ pub fn run_with(
         }
         Command::Context(args) => {
             let project = Project::require(cwd)?;
+            if args.brief {
+                let config = Config::load(&project, profile, runners)?;
+                let inputs = configured_inputs(&project, &config);
+                let options = args.options;
+                let subject = match options.base {
+                    Some(base) => brief::About::Since(base),
+                    None if options.requirements.is_empty() => {
+                        brief::About::Feature(args.feature.feature)
+                    }
+                    None => brief::About::Requirements(options.requirements),
+                };
+                let policy = config.approvals.as_ref();
+                let brief =
+                    brief::brief(&project, &subject, options.depth, runners, &inputs, policy)?;
+                let json = args.feature.json;
+                return emit(&brief.within(options.max_bytes, json)?, json);
+            }
             let feature = args.feature.feature.as_deref();
             let report = context::context(&project, feature, &args.tasks)?;
             emit(&report, args.feature.json)

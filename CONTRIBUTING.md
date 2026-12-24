@@ -2,7 +2,7 @@
 
 A change of behaviour starts in the spec: `specs/` has the requirements, and `.specify/memory/constitution.md` the
 principles. Tag the code and the test with the ID of the requirement. Edit templates and skills in `assets/`, never the
-installed copies, and run `cargo run -- init` afterwards.
+installed copies, and run `cargo run -- init --claude-md` afterwards. `cargo run -- init --diff` shows before what changes.
 
 ## Run the checks of CI
 
@@ -22,7 +22,7 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 | test | `FLASHTRACE_BIN=flashtrace cargo nextest run --locked --no-fail-fast`, then `cargo run -- --profile ci lint`, and the same with `trace` and `verify`, and `flashtrace` |
 | no new files without a requirement | `cargo run -- --profile ci untraced --base origin/main` |
 | execution evidence | `rustup component add llvm-tools`, `scripts/evidence/collect.sh --locked --no-fail-fast`, then `cargo run -- verify --evidence target/specknit/evidence` |
-| installed copies | `cargo run -- init --force`, which must leave no difference in Git |
+| installed copies | `cargo run -- init --force --claude-md`, which must leave no difference in Git |
 | minimum Rust version | `cargo +1.100 test --locked` |
 | package (Linux) | `scripts/package.sh x86_64-unknown-linux-musl` and `scripts/smoke-test.sh dist/*.tar.gz`. Needs the Rust target and `musl-tools` |
 | npm packages | `scripts/package-gnu.sh`, `npm/build.mjs dist dist/npm`, `npm/verify.mjs dist/npm dist` and `npm/smoke-test.mjs dist/npm`. Needs Docker, Node.js and pnpm |
@@ -60,7 +60,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `cli/` | arguments (`args`), options that override settings (`overrides`), dispatch and exit codes |
 | `project/` | root of the project and the repository, fixed paths, the features in `specs/` |
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
-| `scaffold/` | `specknit init`, the manifest and what may be updated, the bundled templates and skills |
+| `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
 | `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
 | `workspace.rs` | the packages of a pnpm workspace |
@@ -74,7 +74,8 @@ directory is the entry point, and its submodules are private unless another modu
 | `impact/` | what follows from a change, and how it is shown (`report`) |
 | `untraced/` | files that lead to no requirement, the filter `.specknitignore` (`exclude`), what flashtrace does not see (`walk`), and how it is shown (`report`) |
 | `matrix/` | the gaps of each requirement, and how they are shown (`report`) |
-| `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`) |
+| `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`). The brief of a change (`brief/`), its size (`limit`) and its Markdown (`report`) |
+| `task_graph/` | who waits for whom (`order`), broken plans and points to review (`problems`), groups and waves (`schedule`), and how they are shown (`report`, `mermaid`). The parser is in `context/tasks` |
 | `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
 | `edges/` | the table in `edges.md` (`table`), the state of each case, and how it is shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |

@@ -33,6 +33,12 @@ shell or Python scripts.
 specknit serves one person. Features outside the current specs SHOULD wait until they are needed, and the simplest
 solution that meets the requirement SHOULD win.
 
+### VII. Scope of Responsibility
+
+Specknit manages requirements whose fulfillment can be traced to implementation or verification artifacts within the
+project. External systems remain responsible for their own configuration, behavior and operational state. Integration
+contracts are within scope when the project implements or tests them.
+
 ## Technical Constraints
 
 - The `flashtrace` crate MUST be pinned to an exact version, and only `src/trace/` and `src/lint/` may use it. The
@@ -52,4 +58,4 @@ This constitution takes precedence over other project documents. An amendment is
 version: MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording. Each
 plan checks its feature against the principles, and records any exception with its reason.
 
-**Version**: 1.0.1 | **Ratified**: 2026-12-22 | **Last Amended**: 2026-12-23
+**Version**: 1.1.0 | **Ratified**: 2026-12-22 | **Last Amended**: 2026-12-24

@@ -3,7 +3,10 @@
 //! Several agents can work in one repository, each on a feature of its own, so
 //! this only reads: neither the active feature nor any document changes. Paths
 //! start at the root of the project, wherever the command runs.
+//!
+//! With `--brief` it is about a change and not about tasks, see [`brief`].
 
+pub mod brief;
 mod report;
 mod sections;
 pub(crate) mod tasks;
@@ -106,14 +109,11 @@ fn select<'a>(all: &'a [Task], selected: &[String], file: &str) -> Result<Vec<&'
 /// Phases run in order, except that stories do not wait for each other.
 fn unfinished_phases(all: &[Task], selection: &[&Task], warnings: &mut Vec<Warning>) {
     for task in selection.iter().filter(|task| !task.done) {
-        let Some(phase) = &task.phase else {
+        if task.phase.is_none() {
             continue;
-        };
+        }
         let blocks = |other: &&Task| {
-            !other.done
-                && other.line < task.line
-                && other.phase.as_ref().is_some_and(|other| other != phase)
-                && !(task.story.is_some() && other.story.is_some())
+            !other.done && other.phase.is_some() && task.comes_after_phase_of(other)
         };
         let mut phases: Vec<(&str, Vec<String>)> = Vec::new();
         for other in all.iter().filter(blocks) {
@@ -147,7 +147,7 @@ fn shared_files(selection: &[&Task], warnings: &mut Vec<Warning>) {
     }
 }
 
-fn check_reference(
+pub(crate) fn check_reference(
     task: &Task,
     reference: &Reference,
     requirements: &Requirements,

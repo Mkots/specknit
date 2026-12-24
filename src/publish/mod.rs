@@ -7,7 +7,7 @@
 
 mod github;
 mod html;
-mod markdown;
+pub(crate) mod markdown;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

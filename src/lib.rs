@@ -28,6 +28,7 @@ pub mod review;
 pub mod runners;
 pub mod scaffold;
 pub mod scenarios;
+pub mod task_graph;
 pub mod test_plan;
 pub mod trace;
 pub mod untraced;

@@ -104,9 +104,9 @@ pub fn target(root: &Path, path: &Path) -> Result<PathBuf> {
 }
 
 /// Create or replace a file below `root`, and the directories above it.
-pub fn replace(root: &Path, path: &Path, text: &str) -> Result<()> {
+pub fn replace(root: &Path, path: &Path, text: impl AsRef<[u8]>) -> Result<()> {
     let real = target(root, path)?;
-    let file = prepare(&real, text).map_err(Error::io("write", path))?;
+    let file = prepare(&real, text.as_ref()).map_err(Error::io("write", path))?;
     if let Ok(found) = real.metadata() {
         file.as_file()
             .set_permissions(found.permissions())
@@ -121,7 +121,7 @@ pub fn replace(root: &Path, path: &Path, text: &str) -> Result<()> {
 /// and changes nothing if the file exists, even if it appeared just now.
 pub fn create(root: &Path, path: &Path, text: &str) -> Result<bool> {
     let real = target(root, path)?;
-    let file = prepare(&real, text).map_err(Error::io("write", path))?;
+    let file = prepare(&real, text.as_bytes()).map_err(Error::io("write", path))?;
     match file.persist_noclobber(&real) {
         Ok(_) => Ok(true),
         Err(error) if error.error.kind() == ErrorKind::AlreadyExists => Ok(false),
@@ -155,7 +155,7 @@ pub fn create_dir_with(root: &Path, path: &Path, name: &str, text: &str) -> Resu
 // [impl:core/fr-029#1]
 /// The finished content in a temporary file next to `real`, ready to be moved
 /// there in one step. It is removed when dropped.
-fn prepare(real: &Path, text: &str) -> io::Result<NamedTempFile> {
+fn prepare(real: &Path, text: &[u8]) -> io::Result<NamedTempFile> {
     let parent = parent(real)?;
     fs::create_dir_all(parent)?;
     let mut builder = tempfile::Builder::new();
@@ -163,7 +163,7 @@ fn prepare(real: &Path, text: &str) -> io::Result<NamedTempFile> {
     #[cfg(unix)]
     builder.permissions(mode(0o666));
     let mut file = builder.tempfile_in(parent)?;
-    file.write_all(text.as_bytes())?;
+    file.write_all(text)?;
     file.as_file().sync_all()?;
     Ok(file)
 }

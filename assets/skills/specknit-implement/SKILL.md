@@ -10,7 +10,7 @@ argument-hint: "tasks or phases to run (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -30,7 +30,15 @@ specknit feature status --json
 
 If `tasks.md` is not in `artifacts`, suggest `/specknit-tasks` and stop. Read `tasks_file`, `plan_file`, `spec_file`, the constitution, and the other design documents that exist.
 
-Then collect the context of your work, with one `--task` for each task that the user named, or without it for all open tasks:
+Then ask which tasks can start:
+
+```sh
+specknit tasks ready --json
+```
+
+Only the tasks in `ready` can start now, and they can run together. Those in `waiting` have a conflict with one of them, such as a shared file, and those in `blocked` need an open task first. The reasons are next to them. Exit code `1` means that the plan is broken: show the `problems`, and correct `tasks.md` only with the consent of the user. Look at the points in `review` before you rely on the order. If the user named tasks that are not ready, say what they wait for.
+
+Then collect the context of your work, with one `--task` for each task that you start:
 
 ```sh
 specknit context --task T012 --json
@@ -50,7 +58,7 @@ Run `specknit lint` and fix findings in the documents first: a requirement that 
 
 ### 4. Work through the tasks
 
-- Finish a phase before you start the next one. Tasks marked `[P]` can run together if they touch different files.
+- Take the next tasks from `specknit tasks ready --json`, and ask again each time you marked one as done. The files in the answer are those that the text of a task names, and no lock: if a task has to change another file, check first that no running task works on it.
 - Write the tests of a story first, and see them fail for the right reason.
 - Mark a task `[X]` in `tasks.md` as soon as it is done, and not before.
 - If a task fails, stop the tasks that depend on it and report the cause.

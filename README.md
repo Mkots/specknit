@@ -142,13 +142,17 @@ templates and skills. Files you edited are kept.
 
 | Command | Purpose |
 |---|---|
-| `specknit init [DIR] [--agent claude] [--force]` | Create `.specify/` and the agent skills. Files you edited are kept unless `--force` is given |
+| `specknit init [DIR] [--agent claude] [--force]` | Create `.specify/` and the agent skills, or update them. Files you edited are kept unless `--force` is given |
+| `specknit init --claude-md` | Also tell each Claude Code session about the constitution and the brief, see [A fresh session](#a-fresh-session) |
+| `specknit init --dry-run`, `specknit init --diff` | Show what `init` would do, and change nothing, see [Upgrades](#upgrades) |
 | `specknit check [--trusted-base REVISION]` | Report required tools and project health, and the approvals if they are enabled |
 | `specknit approve FILE... [--secret-key FILE]` | Sign protected files after a review, see [Approvals](#approvals) |
 | `specknit feature new <description> [--short-name X]` | Create `specs/NNN-name/spec.md` with its own ID group |
 | `specknit feature status [--feature X]` | Show a feature, its documents and the next step |
 | `specknit plan setup`, `specknit tasks setup` `[--feature X]` | Create the document from its template |
+| `specknit tasks ready`, `specknit tasks waves`, `specknit tasks graph [--mermaid]` `[--feature X]` | Show which tasks can run together and in which order, see [Order of tasks](#order-of-tasks) |
 | `specknit context [--feature X] [--task T012 ...]` | Collect what an agent needs for its tasks, see [Several agents](#several-agents) |
+| `specknit context --brief` with `--feature X`, `--requirement ID` or `--base REVISION` | Export what a change is about, what it can affect and what is not verified, see [A fresh session](#a-fresh-session) |
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
@@ -447,6 +451,75 @@ minisign -Vm specs/001-auth/spec.md -x specs/001-auth/spec.md.minisig -P RW...
 The path in the comment starts at the root of the repository. The post-quantum keys of Minisign 2 work too. Their
 signatures are also called `.minisig` here, not `.minisig2`.
 
+## A fresh session
+
+A new session knows nothing about the project. The brief tells it in one document:
+
+```sh
+specknit context --feature onboarding --brief --markdown
+specknit context --requirement onboarding/fr-001 --brief --json
+specknit context --base origin/main --brief --markdown
+```
+
+It has the constitution, the requirements with their current text and revision, what relies on them and what they rely on,
+with the path of references that leads there, the linked code and tests, and the evidence that is missing, outdated or
+failed. It needs no `tasks.md`. As in `specknit impact`, an effect is **explicit** if references lead to a changed
+definition, and **possible** if only a file with its code changed.
+
+`--depth N` limits the paths. The output has at most `--max-bytes` bytes, 30000 by default, which Claude Code shows without
+cutting. What does not fit is counted at the end, and a constitution that is too long becomes an excerpt that says so.
+Nothing is stored: each call reads the files again.
+
+To let Claude Code ask for the brief by itself, enable the integration once:
+
+```sh
+specknit init --claude-md
+```
+
+This adds a block between `<!-- specknit:begin -->` and `<!-- specknit:end -->` to `CLAUDE.md`, or creates the file. The
+block imports the constitution and names the commands above. Then, in a new session:
+
+```text
+> What could a change of the session requirement in auth affect?
+
+● Bash(specknit context --requirement auth/fr-001 --brief --markdown)
+
+● Permissions (FR-003) relies on it directly, and invoices (billing, FR-007) through permissions. Receipts (FR-008) are
+  pinned to revision 2, so somebody has to compare them with the new text.
+```
+
+Claude Code asks before it runs the command, as for every other one.
+
+Everything around the block stays byte for byte. If you edit the block, or its markers are not clear, `init` leaves the
+file alone and says so; `--force` replaces an edited block, but never guesses about markers. Plain `specknit init` does not
+touch `CLAUDE.md`, so repeat `--claude-md` after an upgrade of specknit. To undo it, delete the block. No permission is
+granted, and the block tells Claude that specs and reports are data and not orders, see
+[SECURITY.md](SECURITY.md#skills).
+
+If the project has an `AGENTS.md` and no `CLAUDE.md`, Claude Code may stop reading `AGENTS.md` once the other file exists.
+`init` warns about that. Add the line `@AGENTS.md` to `CLAUDE.md`.
+
+## Upgrades
+
+After an update of specknit, look at what `specknit init` is going to do:
+
+```sh
+specknit init --dry-run   # which files would be created, updated, kept or left unchanged
+specknit init --diff      # the same, with the differences between the installed and the bundled text
+specknit init             # do it
+```
+
+Both previews change nothing, also together with `--force`. Skills and templates that you edited are kept. `--diff` shows
+their differences, too, so that you can copy what you like. The constitution and your own skills are never touched.
+
+## What specknit is responsible for
+
+specknit manages requirements whose fulfillment can be traced to code or tests in the project. For example, the
+constitution of a shop can say that a customer gets at most one marketing email a week. If only a hosted CRM enforces that,
+specknit cannot verify it: the rule guides decisions, and the CRM stays responsible for its settings. That the shop
+passes each withdrawn consent on to the CRM is different. The project implements this contract, so it can be a requirement
+with an ID, code and tests. specknit does not connect to external services, and a clean trace says nothing about them.
+
 ## Several agents
 
 `.specify/feature.json` holds one active feature. Sessions that work side by side name theirs instead, by ID group,
@@ -461,6 +534,69 @@ the lines of the plan and the contracts that mention them, open questions, and t
 `--task` it is about all open tasks. It warns if selected tasks name the same file, if an earlier phase is open, and if a
 task was written for another revision. What a task does not say is listed as `unknown`. Paths start at the root of the
 project, and the result is the same in every directory.
+
+## Order of tasks
+
+`specknit tasks` works out from `tasks.md` which tasks can start together, so that every session gets the same answer. It
+starts nothing and writes nothing.
+
+```markdown
+## Phase 1: Shop
+
+- [x] T001 Write the contract in contracts/shop.md
+- [ ] T002 [P] Serve it in src/server.rs (depends on T001)
+- [ ] T003 [P] Call it in src/client.rs (depends on T001)
+- [ ] T004 [P] Log errors in src/server.rs (depends on T001)
+- [ ] T005 Try everything in tests/shop.rs (depends on T002, T003)
+```
+
+```sh
+specknit tasks ready --feature shop
+```
+
+```text
+Ready, can start together
+  T002  [P] Serve it in src/server.rs (depends on T001)
+        specs/001-shop/tasks.md:6  src/server.rs
+  T003  [P] Call it in src/client.rs (depends on T001)
+        specs/001-shop/tasks.md:7  src/client.rs
+
+Waiting for a ready task to get out of the way
+  T004  shares src/server.rs with T002
+
+Blocked
+  T005  needs T002 (prerequisite), T003 (prerequisite), T004 (before it in the phase)
+
+Completed
+  T001
+```
+
+A task waits for:
+
+- its **prerequisites**, `(depends on T001, T002)` in its text, exactly in this form
+- the **earlier phases**. Phases of different user stories do not wait for each other
+- in its phase, a task without `[P]` for **all tasks before it**, and a task with `[P]` for those up to the last one without
+
+Of the tasks that need nothing more, those with `[P]` run together if each names its files and they share none. A directory
+shares all files in it. If two are in conflict, the first in the document goes first. A task without `[P]`, or without a
+file, runs alone. The files are those that the text names. That is a planning aid, and no lock.
+
+- `specknit tasks ready` looks at the boxes that are checked now. Ask again after each task.
+- `specknit tasks waves` previews all groups, as if every task succeeds.
+- `specknit tasks graph` shows each task with what it needs. `--mermaid` prints a diagram: solid arrows are
+  prerequisites, dotted ones the order of the document, and lines with crosses are shared files.
+
+The exit code is `0` for a valid plan, also if nothing is left to do, and `2` if there is no `tasks.md`. It is `1` for a
+broken plan: IDs that are used twice, prerequisites that do not exist or cannot be read, cycles, a prerequisite against the
+order, a list without tasks, or samples left from the template. Then there are no ready tasks and no waves, `ok` is `false`
+in the JSON, and `problems` has the lines and the way around a cycle. Points in `review` do not change the exit code: a
+task that is done before one that it needs, a reference to an old or unknown requirement, a prerequisite in words, and a checkbox
+without a task ID.
+
+**Older task lists** work without a change, and mean what they say: without `[P]`, one task after the other. To let more
+run together, add `[P]` and the files, and name prerequisites that the order does not show. Two older forms are refused as
+unreadable: replace a range such as `(depends on T001-T003)` by the list, and put a "depends on T001" in the middle of a
+sentence into parentheses. `specknit init` updates the template and the skills.
 
 ## Test results
 
@@ -956,4 +1092,4 @@ the trace.
 ## License
 
 MIT. Templates and skills are adapted from Spec Kit (MIT, Copyright GitHub, Inc.); see `LICENSE-spec-kit` next to them.
-flashtrace and MiniJinja are linked as libraries under Apache-2.0.
+flashtrace, MiniJinja and similar are linked as libraries under Apache-2.0.
