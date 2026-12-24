@@ -1,11 +1,76 @@
 # specknit
 
-A single-binary counterpart to [GitHub Spec Kit](https://github.com/github/spec-kit) for personal use, written in
-Rust. It keeps the workflow (constitution, specify, clarify, plan, tasks, analyze, implement, converge) and makes every
-requirement traceable with [flashtrace](https://flashtrace.github.io/). Specs, code and tests produced with specknit
-can be checked by an unmodified `flashtrace`.
+[![npm](https://img.shields.io/npm/v/specknit)](https://www.npmjs.com/package/specknit)
+[![Release](https://img.shields.io/github/v/release/Mkots/specknit)](https://github.com/Mkots/specknit/releases/latest)
+[![CI](https://github.com/Mkots/specknit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mkots/specknit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/Mkots/specknit)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Mkots/specknit)](https://github.com/Mkots/specknit/stargazers)
+
+**A single-binary take on [GitHub Spec Kit](https://github.com/github/spec-kit), written in Rust, where every requirement
+is traceable to code and tests.**
+
+It keeps the Spec Kit workflow (constitution, specify, clarify, plan, tasks, analyze, implement, converge), and:
+
+- is one executable, with no Python and no uv
+- traces requirements with [flashtrace](https://flashtrace.github.io/): IDs with revisions, tags in code and tests, and
+  impact analysis. An unmodified `flashtrace` can check the result
+- is built for Claude Code and personal use
+
+Change the meaning of a requirement, raise its revision from `#1` to `#2`, and `specknit trace` names what is now stale
+(abridged):
+
+```text
+✘ impl:greeting/fr-001#1  apps/web/src/index.ts:5
+    • unwanted: no item needs impl:greeting/fr-001#1
+
+✘ req:greeting/fr-001#2 "FR-001: Greet by name"  specs/001-greeting/spec.md:7
+    • uncovered: needs impl:greeting/fr-001#2, which does not exist (revision mismatch: existing revision(s) of impl:greeting/fr-001: 1)
+```
+
+**[See the example →](examples/turborepo)**
 
 Status: before 1.0, see [Versions](CONTRIBUTING.md#versions). Claude Code is the only supported agent.
+
+## Quick start
+
+```sh
+npm install -g specknit   # or: pnpm add -g specknit
+mkdir demo && cd demo && git init
+specknit init
+specknit check
+claude
+```
+
+Then, in Claude Code:
+
+1. `/specknit-constitution` sets the project's principles (optional).
+2. `/specknit-specify <what you want to build>` writes the spec. Each requirement gets an ID.
+3. `/specknit-clarify` resolves open questions, and `/specknit-checklist <area>` tests how well the requirements are
+   written (both optional).
+4. `/specknit-plan` and `/specknit-tasks` write the plan and the task list.
+5. `/specknit-analyze` checks the documents against each other (optional).
+6. `/specknit-implement` writes code and tests and tags them with the requirement IDs.
+7. `/specknit-converge` compares the code with the documents and adds what is missing as new tasks. Repeat steps 6 and 7
+   until it finds nothing.
+
+Claude Code asks before it runs `specknit`. [SECURITY.md](SECURITY.md#skills) lists the commands that are reasonable to
+allow for a project, and what specknit trusts, runs and writes.
+
+`specknit trace` shows where you stand at any point. It exits `1` until the code and tests exist. To see how a changed
+requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2` and run `specknit trace` or
+`flashtrace` again: both list the code and test written for the old revision.
+
+## Example
+
+[`examples/turborepo`](examples/turborepo) is a finished project: a pnpm workspace with two features, where one relies on
+the other, Vitest and Playwright tests, and a CI workflow. Its requirements can be explored without Node.js:
+
+```sh
+git clone https://github.com/Mkots/specknit && cd specknit/examples/turborepo
+specknit trace
+specknit query greeting/fr-001 --downstream
+specknit impact --requirement greeting/fr-001
+```
 
 ## Install
 
@@ -58,34 +123,6 @@ Without `--tag` you get the current state of `main`.
 
 **Update**: repeat the installation with the new version. Then run `specknit init` in each project to update the
 templates and skills. Files you edited are kept.
-
-## Try it
-
-```sh
-mkdir demo && cd demo && git init
-specknit init
-specknit check
-claude
-```
-
-Then, in Claude Code:
-
-1. `/specknit-constitution` sets the project's principles (optional).
-2. `/specknit-specify <what you want to build>` writes the spec. Each requirement gets an ID.
-3. `/specknit-clarify` resolves open questions, and `/specknit-checklist <area>` tests how well the requirements are
-   written (both optional).
-4. `/specknit-plan` and `/specknit-tasks` write the plan and the task list.
-5. `/specknit-analyze` checks the documents against each other (optional).
-6. `/specknit-implement` writes code and tests and tags them with the requirement IDs.
-7. `/specknit-converge` compares the code with the documents and adds what is missing as new tasks. Repeat steps 6 and 7
-   until it finds nothing.
-
-Claude Code asks before it runs `specknit`. [SECURITY.md](SECURITY.md#skills) lists the commands that are reasonable to
-allow for a project, and what specknit trusts, runs and writes.
-
-`specknit trace` shows where you stand at any point. It exits `1` until the code and tests exist. To see how a changed
-requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2` and run `specknit trace` or
-`flashtrace` again: both list the code and test written for the old revision.
 
 ## Commands
 

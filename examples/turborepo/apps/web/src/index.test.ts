@@ -11,3 +11,8 @@ test("greets by name", () => {
 test("greets without a name", () => {
   expect(page("/")).toContain("<h1>Hello, world!</h1>");
 });
+
+// [test:escaping/fr-001#1]
+test("shows markup in a name as text", () => {
+  expect(page("/?name=<b>")).toContain("<h1>Hello, &lt;b&gt;!</h1>");
+});

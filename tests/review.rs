@@ -383,9 +383,11 @@ fn requirements_that_rely_on_a_changed_one_are_named() {
     let changes = report["changes"].as_array().unwrap();
     assert_eq!(changes.len(), 2, "{report:#}");
     let dependents = &changes[0]["dependents"];
-    assert_eq!(dependents[0]["from"], "req:mail/fr-001#1");
-    assert_eq!(dependents[0]["reference"], "req:greeting/fr-001#*");
-    assert_eq!(dependents[0]["resolution"], "matched");
+    // the example's own dependency comes first
+    assert_eq!(dependents[0]["from"], "req:escaping/fr-001#1");
+    assert_eq!(dependents[1]["from"], "req:mail/fr-001#1");
+    assert_eq!(dependents[1]["reference"], "req:greeting/fr-001#*");
+    assert_eq!(dependents[1]["resolution"], "matched");
     // the code of the greeting is not that of the mail
     assert_eq!(changes[1]["evidence"], json!([]));
     assert_eq!(

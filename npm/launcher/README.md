@@ -1,8 +1,9 @@
 # specknit
 
-Spec-driven development from the command line, with every requirement traceable by
-[flashtrace](https://flashtrace.github.io/). See the
-[documentation](https://github.com/Mkots/specknit#readme).
+A single-binary take on [GitHub Spec Kit](https://github.com/github/spec-kit), with every requirement traceable to code
+and tests by [flashtrace](https://flashtrace.github.io/). Built for Claude Code, with no Python. See the
+[documentation](https://github.com/Mkots/specknit#readme) and the
+[example](https://github.com/Mkots/specknit/tree/main/examples/turborepo).
 
 ```sh
 npm install -g specknit
