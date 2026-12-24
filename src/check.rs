@@ -208,6 +208,9 @@ fn settings(config: &Config) -> Check {
             tests += &format!(", verify.evidence.min_hit_percent = {minimum}");
         }
     }
+    if config.untraced.strict {
+        tests += ", untraced.strict = true";
+    }
     passed(
         "config",
         format!(
