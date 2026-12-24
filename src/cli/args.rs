@@ -66,6 +66,9 @@ pub enum Command {
     Matrix(MatrixArgs),
     /// List source and test files that lead to no requirement
     Untraced(UntracedArgs),
+    /// Show where the edge cases of a feature stand: covered by a scenario and
+    /// its tests, missing, unresolved, dismissed or not applicable
+    Edges(EdgesArgs),
     /// Show the outcomes in a feature's scenarios.md with their evidence
     Scenarios(ScenariosArgs),
 }
@@ -190,6 +193,19 @@ pub struct ScenariosArgs {
     pub command: Option<SetupCommand>,
     #[command(flatten)]
     pub view: FeatureArgs,
+}
+
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct EdgesArgs {
+    #[command(subcommand)]
+    pub command: Option<SetupCommand>,
+    #[command(flatten)]
+    pub view: FeatureArgs,
+    /// Show one requirement only, such as withdrawals/fr-001. It also selects
+    /// the feature
+    #[arg(long, value_name = "ID", conflicts_with = "feature")]
+    pub requirement: Option<String>,
 }
 
 #[derive(Debug, Args)]

@@ -61,7 +61,7 @@ pub enum Evidence {
     NotApplicable,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct NamedRequirement {
     pub id: String,
     pub title: Option<String>,
@@ -95,7 +95,7 @@ pub struct ProjectResult {
 }
 
 impl NamedRequirement {
-    pub(super) fn of(item: &Requirement) -> Self {
+    pub(crate) fn of(item: &Requirement) -> Self {
         Self {
             id: item.id.clone(),
             title: item.title.clone(),
@@ -116,7 +116,7 @@ impl Implementation {
 }
 
 impl Evidence {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Passed => "tests passed",
             Self::Open => "open",

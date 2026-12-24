@@ -134,6 +134,6 @@ specknit trace --feature <group>
 
 ## Report
 
-Give the feature directory, the spec path, the number of traced requirements, the checklist result, and the open points. Suggest `/specknit-clarify` if ambiguity remains, otherwise `/specknit-plan`.
+Give the feature directory, the spec path, the number of traced requirements, the checklist result, and the open points. Suggest `/specknit-clarify` if ambiguity remains, otherwise `/specknit-plan`. Offer `/specknit-edges` as an optional step before the plan, which looks for edge cases that the requirements leave undecided.
 
 <!-- Adapted from GitHub Spec Kit 1.5.1. MIT License, Copyright GitHub, Inc. https://github.com/github/spec-kit/blob/main/LICENSE -->
