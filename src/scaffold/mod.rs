@@ -5,6 +5,6 @@
 //! a later run can tell which ones the user edited.
 
 pub mod init;
-mod manifest;
+pub(crate) mod manifest;
 pub mod skills;
 pub mod templates;

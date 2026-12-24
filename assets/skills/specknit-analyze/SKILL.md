@@ -45,6 +45,8 @@ Exit code `1` means that there are findings, and `2` that the command could not 
 - Interpret the **trace** according to progress. While tasks are open, a missing `impl` or `test` item is expected if an open task covers it: count these, but do not list each one as a finding. It is a HIGH finding if no task covers it, or if all its tasks are done.
 - Always report duplicates, cycles, unwanted items, outdated revisions and forwardings to items that do not exist.
 
+If `artifacts` has `edges.md` or `scenarios.md`, also run `specknit edges --json`. A case that is `missing` and names no open task is a HIGH finding. One that is `unresolved` or needs another look is MEDIUM, or HIGH if tasks depend on the answer.
+
 ### 3. Compare the documents
 
 - **Coverage**: requirements without a task; needs for `test` without a test task; tasks without a requirement or story; IDs in `tasks.md` that are missing in `spec.md` or have an old revision; testable success criteria without a task
