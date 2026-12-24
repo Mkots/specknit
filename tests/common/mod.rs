@@ -251,3 +251,15 @@ pub fn items(dir: &Path) -> Vec<String> {
     }
     ids
 }
+
+/// Pretend that an older version of specknit installed `text` as this file.
+#[track_caller]
+pub fn outdated_file(project: &Sandbox, path: &str, text: &str) {
+    const MANIFEST: &str = ".specify/specknit.json";
+    let hash = |text: &str| specknit::init::hash(text.as_bytes());
+    let manifest = project.read(MANIFEST);
+    let current = hash(&project.read(path));
+    assert!(manifest.contains(&current), "{path} is not installed");
+    project.write(MANIFEST, manifest.replace(&current, &hash(text)));
+    project.write(path, text);
+}
