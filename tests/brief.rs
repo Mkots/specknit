@@ -162,6 +162,31 @@ mod paths {
     }
 
     #[test]
+    fn lead_through_the_design_of_the_change() {
+        let project = dependency_case("current");
+        project.run(&["init"]).assert_code(0);
+        edit(&project, AUTH, "Needs: impl, test", "Needs: dsn");
+        let design = "# Plan\n\n`dsn:auth/fr-001#2`\n\nA cookie.\n\nNeeds: impl, test\n";
+        project.write("specs/001-auth/plan.md", design);
+        let billing = "specs/003-billing/spec.md";
+        edit(&project, billing, "req:auth/fr-001#2", "dsn:auth/fr-001#2");
+        let report = brief(&project, &["--requirement", "auth/fr-001"]);
+        let path = |id: &str| entry(&report, "affected", id)["path"].clone();
+        assert_eq!(
+            path("req:billing/fr-008#1"),
+            json!([
+                "req:billing/fr-008#1",
+                "dsn:auth/fr-001#2",
+                "req:auth/fr-001#2"
+            ])
+        );
+        assert_eq!(
+            path("dsn:auth/fr-001#2"),
+            json!(["dsn:auth/fr-001#2", "req:auth/fr-001#2"])
+        );
+    }
+
+    #[test]
     fn end_in_a_cycle_and_name_broken_references() {
         let project = repository();
         edit(

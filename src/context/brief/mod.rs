@@ -23,7 +23,7 @@ use crate::matrix::{self, Approval, Gap, Row};
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::templates;
-use crate::trace::{Direction, Edge, Node, Requirements};
+use crate::trace::{Direction, Edge, Node, Relation, Requirements};
 use crate::verify::{Input, ReportState, TestState};
 
 /// What the brief is asked for.
@@ -255,12 +255,12 @@ pub fn brief(
     for node in nodes {
         names.entry(key(&node.id)).or_insert(&node.id);
     }
-    let goals = |wanted: &dyn Fn(Basis) -> bool| -> HashSet<&str> {
+    let goals = |wanted: &dyn Fn(Basis) -> bool| -> Goals {
         let changed = impact.changed.iter();
         let changed = changed.filter(|changed| {
             wanted(changed.basis) && changed.reasons.iter().any(Reason::has_effect)
         });
-        changed.map(|changed| key(&changed.node.id)).collect()
+        with_design(&impact.links, changed.map(|changed| key(&changed.node.id)))
     };
     let (explicit, any) = (goals(&|basis| basis == Basis::Explicit), goals(&|_| true));
     let affected = impact.affected.iter().map(|affected| {
@@ -276,7 +276,8 @@ pub fn brief(
         }
     });
     let affected: Vec<Affected> = affected.collect();
-    let focus_keys: HashSet<&str> = impact.changed.iter().map(|c| key(&c.node.id)).collect();
+    let focus_keys = impact.changed.iter().map(|c| (key(&c.node.id), None));
+    let focus_keys: Goals = focus_keys.collect();
     let reached = upstream.nodes.iter();
     let reached = reached.filter(|reached| !own.contains(&reached.index));
     let dependencies = reached.map(|reached| {
@@ -452,12 +453,37 @@ fn key(id: &str) -> &str {
     id.split_once('#').map_or(id, |(key, _)| key)
 }
 
+/// Where a path may end. A design item comes with what hands its obligations to
+/// it, one step closer to the item that the path is about.
+type Goals<'a> = BTreeMap<&'a str, Option<&'a str>>;
+
+/// The items `keys` and their own design: as in the impact, what relies on the
+/// design of an item relies on the item.
+fn with_design<'a>(links: &'a [Edge], keys: impl Iterator<Item = &'a str>) -> Goals<'a> {
+    let mut goals: Goals = keys.map(|key| (key, None)).collect();
+    let mut queue: VecDeque<&str> = goals.keys().copied().collect();
+    while let Some(at) = queue.pop_front() {
+        for link in links {
+            let to = key(&link.reference);
+            if key(&link.from) == at
+                && link.relation != Relation::Dependency
+                && !to.starts_with("req:")
+                && !goals.contains_key(to)
+            {
+                goals.insert(to, Some(at));
+                queue.push_back(to);
+            }
+        }
+    }
+    goals
+}
+
 /// A shortest way along `links` from `start` to one of `goals`, both included.
 /// `forward` follows the references, otherwise the way goes against them.
 fn path(
     links: &[Edge],
     start: &str,
-    goals: &HashSet<&str>,
+    goals: &Goals,
     forward: bool,
     names: &BTreeMap<&str, &str>,
 ) -> Vec<String> {
@@ -465,14 +491,13 @@ fn path(
     let mut before: BTreeMap<&str, Option<&str>> = BTreeMap::from([(start, None)]);
     let mut queue = VecDeque::from([start]);
     while let Some(at) = queue.pop_front() {
-        if goals.contains(at) {
-            let mut path = Vec::new();
-            let mut step = Some(at);
-            while let Some(at) = step {
-                path.push(names.get(at).unwrap_or(&at).to_string());
-                step = before[at];
-            }
+        if goals.contains_key(at) {
+            let name = |at: &str| names.get(at).map_or(at, |name| *name).to_string();
+            let way = std::iter::successors(Some(at), |at| before[at]);
+            let mut path: Vec<String> = way.map(name).collect();
             path.reverse();
+            let owners = std::iter::successors(goals[at], |at| goals[at]);
+            path.extend(owners.map(name));
             return path;
         }
         for link in links {
