@@ -24,6 +24,7 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 | installed copies | `cargo run -- init --force`, which must leave no difference in Git |
 | minimum Rust version | `cargo +1.100 test --locked` |
 | package (Linux) | `scripts/package.sh x86_64-unknown-linux-musl` and `scripts/smoke-test.sh dist/*.tar.gz`. Needs the Rust target and `musl-tools` |
+| npm packages | `scripts/package-gnu.sh`, `npm/build.mjs dist dist/npm`, `npm/verify.mjs dist/npm dist` and `npm/smoke-test.mjs dist/npm`. Needs Docker, Node.js and pnpm |
 | secrets | `betterleaks git . --revision HEAD --include merges --redact` |
 | dependencies | `osv-scanner scan source --config osv-scanner.toml --lockfile Cargo.lock` |
 | workflows | `zizmor .github` |
@@ -134,6 +135,8 @@ version in a comment. These versions are raised by hand:
   `tests/fixtures/conformance/README.md`
 - the evidence in `tests/fixtures/evidence/`, if nextest or `llvm-cov` changes its format, see the README there
 - nextest, OSV-Scanner, zizmor and Betterleaks in the workflows and in this file
+- the image in `scripts/package-gnu.sh`
+- pnpm in the job `npm packages` of `ci.yml`, and npm in `npm/bootstrap.sh`
 - Vitest and Playwright in `tests/fixtures/runners/package.json`, together with the reports next to it
 
 The minimum Rust version is `rust-version` in `Cargo.toml`. Raising it is a minor release and is also noted in the
@@ -150,8 +153,9 @@ not. The Rust library is internal and has no stable interface.
 1. Raise `version` in `Cargo.toml`, run `cargo build` to update `Cargo.lock` and `cargo run -- init` to update the
    installed copies, and merge this as a pull request.
 2. Optional dry run: start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by
-   hand on `main`. It builds, packages and tests everything and publishes nothing. The archives are attached to the run.
-   Every pull request does the same in its `package` jobs.
+   hand on `main`. It builds, packages and tests everything for Linux and publishes nothing. The archives are attached to the
+   run. Every pull request does the same in its `package` jobs. The binaries for macOS are only built for a tag. To try
+   those, release a version such as `0.2.0-rc.1`.
 3. Tag the merged commit and push the tag:
 
    ```sh
@@ -159,14 +163,48 @@ not. The Rust library is internal and has no stable interface.
    git tag v0.1.0 && git push origin v0.1.0
    ```
 
-   The workflow checks that the tag fits `Cargo.toml` and is on `main`, repeats all checks of CI, and publishes the
-   archives with checksums, release notes and provenance attestations. A version such as `0.2.0-rc.1` becomes a
-   pre-release.
+   The workflow checks that the tag fits `Cargo.toml` and is on `main`, repeats all checks of CI, builds for macOS,
+   and publishes the archives with checksums, release notes and provenance attestations. Then it publishes the same
+   executables to npm, with `specknit` as the last package. A version such as `0.2.0-rc.1` becomes a pre-release, and
+   gets the tag `next` on npm instead of `latest`.
 4. Verify the release: follow the installation in the README, including the checksum and `gh attestation verify`. Edit the
    release notes if the generated list does not explain a breaking change.
 
 If the workflow fails before it publishes, fix the cause on `main`, delete the tag and set it again. Never move the tag of
 a published release; publish a new patch version instead.
 
-Only the job `publish` can write to the repository. It checks out no code and builds nothing. Jobs that run code of a
-pull request have a read-only token and no secrets.
+If only `publish to npm` fails, run the failed job again. It skips what npm already has.
+
+Only the job `publish` can write to the repository, and only `publish to npm` can publish there. They check out no code
+and build nothing. Jobs that run code of a pull request have a read-only token and no secrets.
+
+### Set up npm
+
+This is needed once, shortly before the first release, because npm drops a trusted publisher that is not used within two
+days. There is no npm token in GitHub: npm trusts the workflow `release.yml` in the environment `npm`.
+
+1. Create the free organization `specknit` on [npmjs.com](https://www.npmjs.com/org/create), which owns the scope
+   `@specknit`. Your account needs two-factor authentication.
+2. Allow the environment only for tags of releases:
+
+   ```sh
+   gh api repos/Mkots/specknit/environments/npm --method PUT \
+     -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+   gh api repos/Mkots/specknit/environments/npm/deployment-branch-policies --method POST -f name='v*' -f type=tag
+   ```
+
+3. Reserve the four names with an empty version `0.0.0`, and register the workflow for them:
+
+   ```sh
+   npm login
+   npm/bootstrap.sh
+   ```
+
+4. After the first release, open the settings of each package, and under "Publishing access" choose "Require two-factor
+   authentication and disallow tokens".
+
+### Platforms of the npm package
+
+`npm/targets.mjs` lists them, with the oldest glibc and macOS that they support. `npm/verify.mjs` fails when an
+executable needs a newer one. In that case raise the version there, in `npm/launcher/` and in the README. For macOS it
+is set in `scripts/package.sh`, and for glibc it follows from the image in `scripts/package-gnu.sh`.

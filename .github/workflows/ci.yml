@@ -6,6 +6,11 @@ on:
   pull_request:
   # release.yml runs the same checks before it publishes
   workflow_call:
+    inputs:
+      macos:
+        description: Build the binaries for macOS, too. Only a release does.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -146,6 +151,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # for npm, see npm/targets.mjs
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
           - target: x86_64-unknown-linux-musl
             runner: ubuntu-24.04
           - target: aarch64-unknown-linux-musl
@@ -159,12 +167,80 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
       # flashtrace brings an allocator written in C
-      - run: sudo apt-get update && sudo apt-get install --yes musl-tools
-      - run: scripts/package.sh "$TARGET"
+      - if: endsWith(matrix.target, '-musl')
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - if: endsWith(matrix.target, '-musl')
+        run: scripts/package.sh "$TARGET"
+      - if: endsWith(matrix.target, '-gnu')
+        run: scripts/package-gnu.sh
       - run: scripts/smoke-test.sh dist/*.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.target }}
           path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Tests run on Linux only. The job `npm` checks these binaries without running them.
+  macos:
+    name: package ${{ matrix.target }}
+    if: inputs.macos
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: aarch64-apple-darwin
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
+      - run: scripts/package.sh "$TARGET"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Without macOS, the packages for it are left out.
+  npm:
+    name: npm packages
+    needs: [package, macos]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-24.04
+    env:
+      # The smoke test changes the other directories for caches.
+      COREPACK_HOME: ${{ github.workspace }}/target/corepack
+      ALL: ${{ inputs.macos && '--all' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable && corepack install --global pnpm@12.30.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - run: sha256sum --check ./*.sha256
+        working-directory: dist
+      - run: npm/build.mjs dist dist/npm $ALL
+      - run: npm/verify.mjs dist/npm dist $ALL
+      - run: npm/smoke-test.mjs dist/npm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: dist/npm/*.tgz
           if-no-files-found: error
           retention-days: 7
