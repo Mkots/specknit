@@ -1,4 +1,5 @@
 # Tools and tasks for the development of specknit. `mise tasks` lists the tasks.
+# A task with more than single commands is a script in scripts/tasks/.
 # CONTRIBUTING.md says how to use it and how to raise a version.
 min_version = "2026.12.16"
 
@@ -41,22 +42,7 @@ run = [
 
 [tasks.versions]
 description = "Rust and flashtrace have the versions of Cargo.toml"
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-minimum=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
-rust=$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)
-case "$rust" in
-  "$minimum" | "$minimum".*) ;;
-  *) echo "mise.toml has Rust ${rust:-?}, but rust-version in Cargo.toml is ${minimum:-?}" >&2; exit 1 ;;
-esac
-pin=$(sed -n 's/^flashtrace = "=\(.*\)"$/\1/p' Cargo.toml)
-flashtrace=$(sed -n 's/^"cargo:flashtrace" = "\(.*\)"$/\1/p' mise.toml)
-if [ -z "$pin" ] || [ "$pin" != "$flashtrace" ]; then
-  echo "mise.toml has flashtrace ${flashtrace:-?}, but Cargo.toml has ${pin:-?}" >&2
-  exit 1
-fi
-'''
+run = "scripts/tasks/versions.sh"
 
 [tasks.test]
 description = "All tests. Arguments go to nextest: mise run test -- npm"
@@ -66,31 +52,7 @@ run = "cargo nextest run --locked --no-fail-fast"
 
 [tasks.dogfood]
 description = "Check specknit with specknit. Needs the results of `test`"
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-cargo build --locked
-specknit() { cargo run --locked --quiet -- "$@"; }
-specknit --profile ci lint
-specknit --profile ci trace
-specknit --profile ci verify
-flashtrace
-# No new files without a requirement. The old ones are listed by `specknit untraced`.
-specknit --profile ci untraced --base "origin/${GITHUB_BASE_REF:-main}"
-
-# The installed templates and skills match assets/. This works on a copy, so it changes nothing here.
-specknit check
-copy=$(mktemp -d)
-trap 'rm -rf "$copy"' EXIT
-cp -R .specify .claude CLAUDE.md "$copy"
-specknit init --force --claude-md "$copy" > /dev/null
-for path in .specify .claude CLAUDE.md; do
-  diff -r "$path" "$copy/$path" || {
-    echo "The installed copies are outdated, run: cargo run -- init --force --claude-md" >&2
-    exit 1
-  }
-done
-'''
+run = "scripts/tasks/dogfood.sh"
 
 [tasks.evidence]
 description = "Which test ran which code, see \"Execution evidence\" in README.md"
@@ -118,31 +80,8 @@ run = "zizmor .github"
 
 [tasks.package]
 description = "Build and try a release archive: mise run package x86_64-unknown-linux-musl"
-usage = 'arg "<target>" help="Rust target. *-musl needs musl-tools, *-linux-gnu needs Docker"'
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-target=${usage_target:?}
-rustup target add "$target"
-case "$target" in
-  x86_64-unknown-linux-gnu) scripts/package-gnu.sh ;;
-  *) scripts/package.sh "$target" ;;
-esac
-# The smoke test is for Linux.
-case "$target" in
-  *-linux-*) scripts/smoke-test.sh dist/*-"$target".tar.gz ;;
-esac
-'''
+run = "scripts/tasks/package.sh"
 
 [tasks.npm]
-description = "Build and try the npm packages from the archives in dist/"
-usage = 'flag "--all" help="Fail if the archive of a platform is missing"'
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-options=()
-if [ "${usage_all:-false}" = true ]; then options+=(--all); fi
-npm/build.mjs dist dist/npm ${options[@]+"${options[@]}"}
-npm/verify.mjs dist/npm dist ${options[@]+"${options[@]}"}
-npm/smoke-test.mjs dist/npm
-'''
+description = "Build and try the npm packages from the archives in dist/. With --all, none may be missing"
+run = "scripts/tasks/npm.sh"

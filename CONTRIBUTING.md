@@ -16,7 +16,8 @@ mise install   # Rust, nextest, flashtrace, Node.js, pnpm and the scanners
 mise run ci    # all checks, except for the packages
 ```
 
-`mise tasks` lists the tasks. Each one also runs alone:
+`mise tasks` lists the tasks. Those with more than single commands are scripts in `scripts/tasks/`. Each task also runs
+alone:
 
 | Task | What it checks |
 |---|---|

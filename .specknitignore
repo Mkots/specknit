@@ -6,6 +6,7 @@
 /Cargo.toml
 /mise.toml
 /osv-scanner.toml
+/scripts/tasks/
 /specknit.toml
 
 # Presentation: the code that fills these templates has the tags

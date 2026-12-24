@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Check specknit with specknit. Needs the results of `mise run test`.
+# Usage: mise run dogfood
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+cargo build --locked
+specknit() { cargo run --locked --quiet -- "$@"; }
+specknit --profile ci lint
+specknit --profile ci trace
+specknit --profile ci verify
+flashtrace
+# No new files without a requirement. The old ones are listed by `specknit untraced`.
+specknit --profile ci untraced --base "origin/${GITHUB_BASE_REF:-main}"
+
+# The installed templates and skills match assets/. This works on a copy, so it changes nothing here.
+specknit check
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp -R .specify .claude CLAUDE.md "$copy"
+specknit init --force --claude-md "$copy" > /dev/null
+for path in .specify .claude CLAUDE.md; do
+  diff -r "$path" "$copy/$path" || {
+    echo "The installed copies are outdated, run: cargo run -- init --force --claude-md" >&2
+    exit 1
+  }
+done
