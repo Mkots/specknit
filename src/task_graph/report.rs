@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::Plan;
 use super::order::Because;
 use super::problems::{Finding, Place};
-use super::schedule::{Conflict, State, Wave, next_group, shared_path, waves};
+use super::schedule::{Conflict, State, Wave, group_beside, next_group, shared_path, waves};
 use crate::context::tasks::Task;
 use crate::error::Outcome;
 use crate::output::Report;
@@ -120,9 +120,23 @@ impl Plan {
 
     // [impl:task-graph/fr-004#1]
     pub fn ready(&self) -> ReadyReport {
-        let states = self.head.ok.then(|| {
+        ReadyReport {
+            head: self.head.clone(),
+            states: self.beside(&[], &[]),
+        }
+    }
+
+    /// What can start next to the running tasks, if those in `aside` do not
+    /// start at all. `None` if the plan has problems.
+    pub fn beside(&self, running: &[String], aside: &[String]) -> Option<States> {
+        self.head.ok.then(|| {
             let done = self.done();
-            let group = next_group(&self.tasks, &self.order, &done);
+            let indexes = |ids: &[String]| -> Vec<usize> {
+                let named = |&index: &usize| ids.contains(&self.tasks[index].id);
+                (0..self.tasks.len()).filter(named).collect()
+            };
+            let (running, aside) = (indexes(running), indexes(aside));
+            let group = group_beside(&self.tasks, &self.order, &done, &running, &aside);
             let mut blocked = Vec::new();
             for (index, task) in self.tasks.iter().enumerate() {
                 let needs = self.order.direct(index, |other| !done[other]);
@@ -147,11 +161,7 @@ impl Plan {
                 blocked,
                 completed: completed.map(Place::of).collect(),
             }
-        });
-        ReadyReport {
-            head: self.head.clone(),
-            states,
-        }
+        })
     }
 
     pub fn waves(&self) -> WavesReport {
@@ -247,6 +257,17 @@ impl Head {
 
     fn outcome(&self) -> Outcome {
         Outcome::of(self.ok)
+    }
+}
+
+impl Unready {
+    /// Why it cannot start.
+    pub fn why(&self) -> String {
+        if self.needs.is_empty() {
+            conflicts(&self.conflicts)
+        } else {
+            format!("needs {}", needs(&self.needs))
+        }
     }
 }
 

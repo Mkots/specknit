@@ -20,7 +20,7 @@ use crate::project::Project;
 use crate::trace::{Requirements, same_id};
 
 pub use report::{ContextReport, Warning};
-pub use sections::{Question, Section};
+pub use sections::{Question, Section, questions};
 pub use tasks::{Reference, Task};
 
 // [impl:context/fr-002#1]

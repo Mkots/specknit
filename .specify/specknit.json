@@ -3,6 +3,7 @@
   "agent": "claude",
   "files": {
     ".claude/skills/specknit-analyze/SKILL.md": "9508fc3014ed06bea7ca9854be018a0335a13c339075df7a98f6759a38e68bad",
+    ".claude/skills/specknit-auto/SKILL.md": "43ae5f607fe3865afe997a9f951179975e41258dca0c1d7bc32e7014e5520b8a",
     ".claude/skills/specknit-checklist/SKILL.md": "96b9eee1cd796feed6ed62e4b263e8d25e2720584995d08d4b61743c3c1ca9a7",
     ".claude/skills/specknit-clarify/SKILL.md": "d37a0e14ee066114ac4b528cdb6fd47405c03ee1e233f31a5a9c223c23b54b17",
     ".claude/skills/specknit-constitution/SKILL.md": "f771961eed58fa65e388a4553c517ab3f7c4bf7198927979101b1733f5003cb1",

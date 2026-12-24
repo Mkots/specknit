@@ -38,6 +38,7 @@ macro_rules! claude_skills {
 // [impl:test-review/fr-001#1]
 // [impl:edges/fr-001#1]
 // [impl:untraced/fr-007#1]
+// [impl:auto/fr-013#1]
 // [impl:discover/fr-001#1]
 // [impl:discover/fr-002#1]
 // [impl:discover/fr-003#1]
@@ -54,6 +55,7 @@ const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
     "implement",
     "review-tests",
     "converge",
+    "auto",
     "checklist",
     "discover",
 ];

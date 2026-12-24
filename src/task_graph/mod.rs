@@ -24,11 +24,12 @@ pub use mermaid::diagram;
 pub use problems::{Finding, Kind, Place};
 pub use report::{GraphReport, Head, Node, ReadyReport, States, Unready, WavesReport};
 pub use schedule::{Alone, Conflict, State, Wave};
+pub(crate) use schedule::{overlap, parts};
 
 /// The tasks of a feature with their order.
 pub struct Plan {
-    head: Head,
-    tasks: Vec<Task>,
+    pub(crate) head: Head,
+    pub(crate) tasks: Vec<Task>,
     order: Order,
 }
 

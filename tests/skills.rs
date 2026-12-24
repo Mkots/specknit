@@ -3,7 +3,7 @@
 use flashtrace::parse_markdown::parse_markdown;
 use specknit::skills::agent;
 
-const NAMES: [&str; 12] = [
+const NAMES: [&str; 13] = [
     "constitution",
     "specify",
     "edges",
@@ -14,6 +14,7 @@ const NAMES: [&str; 12] = [
     "implement",
     "review-tests",
     "converge",
+    "auto",
     "checklist",
     "discover",
 ];
@@ -94,8 +95,8 @@ fn skills_work_on_the_feature_that_the_user_names() {
         let explains = file.content.contains("add `--feature <feature>`");
         assert!(explains || !uses_feature, "{}", file.path);
         let consumes = file.content.contains("specknit context ");
-        let expected =
-            ["implement", "converge", "discover"].map(|name| format!("specknit-{name}/SKILL.md"));
+        let expected = ["implement", "converge", "auto", "discover"]
+            .map(|name| format!("specknit-{name}/SKILL.md"));
         let expected = expected.iter().any(|name| file.path.ends_with(name));
         assert_eq!(consumes, expected, "{}", file.path);
     }
@@ -443,4 +444,45 @@ fn files_without_a_requirement_are_for_the_user_to_decide() {
     }
     assert!(part.contains("for the user to decide"));
     assert!(part.contains("Never add a tag, a requirement or a line in `.specknitignore` just"));
+}
+
+// [test:auto/fr-013#1]
+#[test]
+fn the_loop_has_one_controller_and_independent_reviewers() {
+    let auto = skill("auto");
+    for rule in [
+        "--resume",
+        "specknit auto start",
+        "specknit auto resume",
+        "Only `specknit auto pass` and `reopen` change a box",
+        "Do not commit, push, publish, merge or deploy, and do not change permissions",
+        "Never weaken a requirement",
+        "nothing about how the change came to be",
+        "Never use a fork",
+        "--reviewer same-session",
+        "one at a time",
+        "/specknit-converge",
+        "Say \"complete\" only if `next` is `complete`",
+    ] {
+        assert!(auto.contains(rule), "{rule}");
+    }
+    // each command of the loop is one that exists, and each step is explained
+    let help = std::process::Command::new(env!("CARGO_BIN_EXE_specknit"))
+        .args(["auto", "--help"])
+        .output()
+        .unwrap();
+    let help = String::from_utf8(help.stdout).unwrap();
+    for command in auto.split("specknit auto ").skip(1) {
+        let name: String = command
+            .chars()
+            .take_while(char::is_ascii_lowercase)
+            .collect();
+        // "`specknit auto` keeps the record"
+        assert!(help.contains(&format!("\n  {name} ")), "{name}");
+    }
+    for step in [
+        "start", "wait", "recheck", "converge", "finish", "stop", "complete",
+    ] {
+        assert!(auto.contains(&format!("| `{step}` |")), "{step}");
+    }
 }

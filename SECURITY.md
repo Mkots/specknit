@@ -33,6 +33,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |
 | `reviews.json` | Its fingerprints show whether something changed since a review, not who made it. Whoever can change the file can claim a review. Protect it with `approvals` if that matters |
 | `tasks.md` | Not trusted. `specknit tasks` computes an order from it and runs nothing. The files that a task names are its own statement, and nobody enforces them |
+| `.specify/auto/` | The record of a run is a local file that every agent can write. What it says about checks and reviews is a statement. It is no approval and no proof for others |
 | Templates and skills in the project, `CLAUDE.md` | Trusted by the agent that reads them. Review changes to `.claude/`, `.specify/` and `CLAUDE.md` like code. With `init --claude-md`, the constitution is loaded into every session |
 
 **Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
@@ -63,7 +64,7 @@ It does not stop a program that simulates a terminal or writes `reviews.json` it
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit review`, `tests`, `impact --base`, `untraced --base` and `context --brief --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit auto`, `review`, `tests`, `impact --base`, `untraced --base` and `context --brief --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -81,12 +82,14 @@ them.
 | `approve` | `FILE.minisig` next to each approved file |
 | `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
 | `lint`, `trace`, `verify`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
+| `auto start`, `begin`, `widen`, `keep`, `fail`, `converge`, `finish` | Files in `.specify/auto/`, which has its own `.gitignore`: the record, a lock, the number of the controller, and copies of files that are not committed, also of untracked ones. A new run removes the copies of the last one |
+| `auto pass`, `reopen`, `resume` | The same, and boxes in the `tasks.md` of the feature |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
-| `check`, `feature status`, `context`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios` | Nothing |
+| `auto status`, `auto inspect`, `check`, `feature status`, `context`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios` | Nothing |
 | `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
-The first five rows are written through a temporary file in the same directory. A command that is killed can leave one
-behind, with a name that starts with `.specknit-`. It can be deleted.
+The files in the project, except for reports, are written through a temporary file in the same directory. A
+command that is killed can leave one behind, with a name that starts with `.specknit-`. It can be deleted.
 
 ### Skills
 
@@ -96,6 +99,10 @@ prompt injection but does not remove it. In a project you do not trust, read the
 
 `/specknit-implement` runs the build and test commands of the project and changes its code. Review `tasks.md` before you
 start it.
+
+`/specknit-auto` does the same with several agents and without a pause between the tasks, so what you allow applies to all of
+them. The scope of a task is checked after the change and is no sandbox. It commits and publishes nothing, and it cannot stop
+an agent that ignores its instructions. Look at the difference before you commit.
 
 `/specknit-review-tests` changes nothing and runs no tests. It hands the review to a subagent, which reads the same files and
 asks for the same permissions. Its report is the opinion of a model, so do not use it as a gate or as an approval.
