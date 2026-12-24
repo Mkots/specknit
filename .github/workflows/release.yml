@@ -102,7 +102,8 @@ jobs:
             if [ -z "$(integrity "$1")" ]; then
               npm publish "$file" --access public --tag "$tag" --ignore-scripts
             fi
-            for _ in $(seq 60); do
+            # npm shows a new version after some minutes: up to 15 of them
+            for _ in $(seq 180); do
               found=$(integrity "$1")
               if [ "$found" = "$expected" ]; then
                 echo "npm has $1@$version"
