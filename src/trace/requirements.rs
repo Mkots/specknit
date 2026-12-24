@@ -1,7 +1,7 @@
 //! The requirements of a project with their text and what is linked to them,
 //! whatever the revisions say. Other commands look requirements up here.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -73,6 +73,11 @@ impl Link {
     pub fn is_test(&self) -> bool {
         is_test(&self.id)
     }
+
+    /// ID, file and line, whether or not it is up to date.
+    pub fn place(&self) -> (&str, &str, usize) {
+        (&self.id, &self.file, self.line)
+    }
 }
 
 /// Whether an ID or the reference in a need is about a test.
@@ -142,6 +147,13 @@ impl Requirements {
             files: files.collect(),
             graph,
         })
+    }
+
+    /// The places of the tags that fit a requirement or a design item, in any
+    /// revision.
+    pub fn linked_tags(&self) -> HashSet<(&str, &str, usize)> {
+        let links = self.items.iter().flat_map(|item| &item.links);
+        links.map(Link::place).collect()
     }
 
     /// Look up by an ID or by an ID without a revision.

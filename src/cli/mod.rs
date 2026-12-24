@@ -25,7 +25,7 @@ use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
     approval, check, context, feature, impact, init, lint, matrix, query, review, scenarios,
-    task_graph, test_plan, trace, verify,
+    task_graph, test_plan, trace, untraced, verify,
 };
 
 /// Run the command of this process.
@@ -214,6 +214,20 @@ pub fn run_with(
                 matrix::matrix(&project, cwd, feature, runners, &inputs, policy)
             });
             publish(&destinations, printed(result, args.json))
+        }
+        Command::Untraced(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners);
+            args.publish.publish(cwd, config, |config| {
+                let options = untraced::Options {
+                    paths: args.paths,
+                    base: args.base,
+                    strict: args.strict || config.untraced.strict,
+                    include_unsupported: args.include_unsupported,
+                    show_ignored: args.show_ignored,
+                };
+                printed(untraced::untraced(&project, cwd, &options), args.json)
+            })
         }
         Command::Scenarios(args) => {
             let project = Project::require(cwd)?;

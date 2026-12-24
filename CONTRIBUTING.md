@@ -20,6 +20,7 @@ go install github.com/betterleaks/betterleaks/v2@v2.0.3
 |---|---|
 | lint | `cargo fmt --all --check`, `cargo clippy --all-targets --locked -- -D warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked` |
 | test | `FLASHTRACE_BIN=flashtrace cargo nextest run --locked --no-fail-fast`, then `cargo run -- --profile ci lint`, and the same with `trace` and `verify`, and `flashtrace` |
+| no new files without a requirement | `cargo run -- --profile ci untraced --base origin/main` |
 | execution evidence | `rustup component add llvm-tools`, `scripts/evidence/collect.sh --locked --no-fail-fast`, then `cargo run -- verify --evidence target/specknit/evidence` |
 | installed copies | `cargo run -- init --force`, which must leave no difference in Git |
 | minimum Rust version | `cargo +1.100 test --locked` |
@@ -71,6 +72,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `review/` | requirements that changed since a revision, and how it is shown (`report`) |
 | `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
 | `impact/` | what follows from a change, and how it is shown (`report`) |
+| `untraced/` | files that lead to no requirement, the filter `.specknitignore` (`exclude`), what flashtrace does not see (`walk`), and how it is shown (`report`) |
 | `matrix/` | the gaps of each requirement, and how they are shown (`report`) |
 | `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`) |
 | `task_graph/` | who waits for whom (`order`), broken plans and points to review (`problems`), groups and waves (`schedule`), and how they are shown (`report`, `mermaid`). The parser is in `context/tasks` |

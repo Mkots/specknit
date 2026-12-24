@@ -1,0 +1,19 @@
+# Files that need no requirement. Only `specknit untraced` reads this file.
+
+# Settings of tools
+/.config/
+/.github/dependabot.yml
+/Cargo.toml
+/osv-scanner.toml
+/specknit.toml
+
+# Presentation: the code that fills these templates has the tags
+/assets/reports/
+
+# Entry points and lists of modules
+/src/main.rs
+/src/lib.rs
+/src/scaffold/mod.rs
+
+# Shared parts of the tests
+/tests/common/

@@ -143,10 +143,11 @@ templates and skills. Files you edited are kept.
 | `specknit query <ID, feature> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](#dependencies-between-features) |
 | `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](#before-and-after-a-change) |
 | `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](#matrix) |
+| `specknit untraced [--path PATH] [--base REVISION] [--strict]` | List source and test files that lead to no requirement, see [Files without a requirement](#files-without-a-requirement) |
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](#focused-test-runs) |
 | `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](#scenarios) |
 
-`verify` takes `--trusted-base` like `check`. `lint`, `trace` and `verify` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
+`verify` takes `--trusted-base` like `check`. `lint`, `trace`, `verify` and `untraced` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
 
 All except `init` accept `--json`. `--profile ci` selects the CI profile, see [Configuration](#configuration). Exit codes are flashtrace's: `0` clean, `1` defects found, `2` could not run.
 If the output cannot be written, a clean result becomes `2` as well. The exception is the
@@ -282,6 +283,71 @@ req:greeting/fr-001#1 "FR-001: Greet by name": edited at the same revision
 - In CI, `actions/checkout` needs `fetch-depth: 0`. If the base is missing, the message says how to fetch it.
 
 With `reports.codeowners`, it also names the owners of the requirements and of the linked files.
+
+## Files without a requirement
+
+The trace starts at the requirements, so it is clean although nobody asked for some of the files. `specknit untraced` lists
+the source and test files that lead to no requirement:
+
+```sh
+specknit untraced                                # the whole project
+specknit untraced --path src/                    # a part of it
+specknit untraced --base origin/main --strict    # only what the current change adds
+```
+
+```text
+Files without a tag
+  src/legacy.rs
+Files whose tags fit no requirement
+  src/export.rs
+    • impl:reports/fr-012#1  line 4
+
+Summary
+  inspected         48
+  linked            46
+  untagged          1
+  unlinked          1
+```
+
+- One tag that fits a requirement is enough for a file, whatever its revision. Outdated and defective tags are up to
+  `trace`. Documents, `specs/`, `.specify/` and `.claude/` do not count.
+- The numbers count files, not lines. A linked file can still have code that nobody asked for.
+- It is advice, exit code `0`. `--strict` or `untraced.strict` in [`specknit.toml`](#configuration) turns it into a check.
+- `--include-unsupported` names files that flashtrace cannot read, and `--show-ignored` what was ignored and why.
+
+**Leave files out.** Some files need no requirement. Name them in `.specknitignore` in the root of the project, with the
+syntax of `.gitignore`:
+
+```gitignore
+# .specknitignore
+**/*.generated.ts
+/tests/common/
+!/src/checkout.generated.ts
+```
+
+It applies to this report only. `trace`, `verify`, `query` and `impact` still read the tags in these files. What
+`.gitignore`, `.ignore` or the exclude file of Git hides stays hidden, `!` cannot bring it back.
+
+**Adopt it step by step.** With `--base`, only new files and files that lost their last link count. A file that had none
+before can be edited freely, and is only counted. A renamed file is new. So an existing project can check each change now, and
+work on the full list later:
+
+```toml
+[profiles.ci.untraced]
+strict = true
+```
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  with:
+    fetch-depth: 0
+    persist-credentials: false
+- if: github.event_name == 'pull_request'
+  run: specknit --profile ci untraced --base "origin/$GITHUB_BASE_REF"
+```
+
+When it fails, there are three honest answers: tag the file for a requirement that it really serves, write the missing
+requirement, or add it to `.specknitignore`. `/specknit-converge` proposes one for each file.
 
 ## Approvals
 
@@ -685,6 +751,7 @@ enabled = true
 | `reports.codeowners.format` | `"github"` or `"gitlab"`. Required to enable the lookup | none |
 | `reports.codeowners.path` | The file to use, relative to the root of the repository | the platform's locations |
 | `approvals` | Who has to approve which files, see [Approvals](#approvals). The same in both profiles | not enabled |
+| `untraced.strict` | `true` has the effect of `--strict`, see [Files without a requirement](#files-without-a-requirement) | `false` |
 | `verify.reports` | A list of tables with `runner`, `results` and `root`, see [Several reports](#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | nextest's default report |
 | `verify.evidence.path` | The directory with [execution evidence](#execution-evidence), relative to the root of the project | none |
 | `verify.evidence.min_hit_percent` | The smallest share of hits, from 0 to 100 with up to two decimals. Needs a `path` | none, gaps are only shown |
@@ -718,7 +785,7 @@ explains the setup, and CI runs it.
 
 ## Reports
 
-`lint`, `trace` and `verify` can publish the report they print, and [`matrix`](#matrix) can write it as HTML. What they print stays the same.
+`lint`, `trace`, `verify` and `untraced` can publish the report they print, and [`matrix`](#matrix) can write it as HTML. What they print stays the same.
 
 `--html-report FILE` writes the full report as one HTML file without external assets. An existing file is replaced.
 `verify` does not count such a report as a changed source file.

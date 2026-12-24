@@ -40,6 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # `specknit untraced` compares with the merge base.
+          fetch-depth: 0
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       # Hold the golden reports against the official binary as well.
@@ -58,6 +60,9 @@ jobs:
       - run: specknit --profile ci trace
       - run: specknit --profile ci verify
       - run: flashtrace
+      # No new files without a requirement. The old ones are listed by `specknit untraced`.
+      - if: github.event_name == 'pull_request'
+        run: specknit --profile ci untraced --base "origin/$GITHUB_BASE_REF"
       - name: Installed templates and skills match assets/
         run: |
           specknit init --force

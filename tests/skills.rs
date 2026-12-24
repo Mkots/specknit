@@ -180,3 +180,20 @@ fn the_order_of_tasks_is_explained_checked_and_used() {
     let work = &skill[skill.find("### 4. Work").unwrap()..];
     assert!(work.contains("Take the next tasks from `specknit tasks ready"));
 }
+
+// [test:untraced/fr-007#1]
+#[test]
+fn files_without_a_requirement_are_for_the_user_to_decide() {
+    let skill = skill("converge");
+    let start = skill.find("specknit untraced --base <branch>").unwrap();
+    let part = skill[start..].split("\n### ").next().unwrap();
+    for choice in [
+        "**A link**",
+        "**A missing requirement**",
+        "**An exclusion**",
+    ] {
+        assert!(part.contains(choice), "{choice}");
+    }
+    assert!(part.contains("for the user to decide"));
+    assert!(part.contains("Never add a tag, a requirement or a line in `.specknitignore` just"));
+}

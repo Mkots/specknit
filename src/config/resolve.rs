@@ -3,7 +3,8 @@
 
 use super::file::ConfigFile;
 use super::{
-    Codeowners, Config, Evidence, GithubActions, Lint, Profile, Reports, TestReport, Verify,
+    Codeowners, Config, Evidence, GithubActions, Lint, Profile, Reports, TestReport, Untraced,
+    Verify,
 };
 use crate::lint::Severity;
 
@@ -18,6 +19,7 @@ impl Config {
         let fail_on = selected.lint.fail_on.or(file.lint.fail_on);
         let github_actions = selected.reports.github_actions.enabled;
         let github_actions = github_actions.or(file.reports.github_actions.enabled);
+        let strict = selected.untraced.strict.or(file.untraced.strict);
         // [impl:codeowners/fr-001#1]
         let (own, shared) = (&selected.reports.codeowners, &file.reports.codeowners);
         let codeowners = Codeowners {
@@ -62,6 +64,10 @@ impl Config {
             verify: Verify {
                 reports: reports.collect(),
                 evidence: is_set.then_some(evidence),
+            },
+            // [impl:untraced/fr-005#1]
+            untraced: Untraced {
+                strict: strict.unwrap_or(false),
             },
             approvals: None,
         }

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% macro paths(title, entries) %}{% if entries -%}
+<h2>{{ title }}</h2>
+<table>
+<thead><tr><th>Path</th><th>Reason</th></tr></thead>
+<tbody>
+{% for entry in entries -%}
+<tr><td><code>{{ entry.path }}</code></td><td>{{ entry.reason }}</td></tr>
+{% endfor -%}
+</tbody>
+</table>
+{% endif %}{% endmacro %}
+{# Without --strict, gaps do not fail the command, but it is not "clean" either. #}
+{% block verdict %}{% if report is not none and report.gaps and not report.strict %}: advice{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block outcome %}{% if report is not none and report.gaps and not report.strict %}<p class="outcome warning">gaps found, as advice</p>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block details -%}
+{% if report.comparison is defined -%}
+<p class="muted">Only gaps that the working tree adds to <code>{{ report.comparison.merge_base }}</code>, the merge base with <code>{{ report.comparison.base }}</code>.</p>
+{% endif -%}
+{% if report.paths -%}
+<p class="muted">Only {% for path in report.paths %}<code>{{ path or "." }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% endif -%}
+<p class="muted">The numbers count files. They say nothing about which lines have a requirement.</p>
+{% if report.gaps -%}
+<h2>Files that lead to no requirement</h2>
+<table>
+<thead><tr><th>File</th><th>Tags</th>{% if report.comparison is defined %}<th>Change</th>{% endif %}</tr></thead>
+<tbody>
+{% for gap in report.gaps -%}
+<tr>
+<td><code>{{ gap.file }}</code></td>
+<td>{% if gap.tags %}<span class="warning">fit no requirement</span><ul>
+{% for tag in gap.tags -%}
+<li><code>{{ tag.id }}</code> line {{ tag.line }}</li>
+{% endfor -%}
+</ul>{% else %}<span class="muted">none</span>{% endif %}</td>
+{% if gap.cause is defined -%}
+<td>{% if gap.cause == "new" %}new file{% else %}lost its last link{% endif %}</td>
+{% endif -%}
+</tr>
+{% endfor -%}
+</tbody>
+</table>
+{% endif -%}
+{% if report.unsupported is defined %}{{ paths("Not supported by flashtrace", report.unsupported) }}{% endif %}
+{% if report.ignored is defined %}{{ paths("Ignored", report.ignored) }}{% endif %}
+{% endblock %}
