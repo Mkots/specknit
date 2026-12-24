@@ -105,6 +105,8 @@ Write the report in the chat, not to a file:
 
    The requirement comes with its revision, the place is `file:line`, and the basis is `confirmed` or `inferred`. Include the close candidates that you rejected, with the reason.
 3. **Files**, if there are any: the state from step 2 and the outcome for each, and what was left out.
-4. **Next step**, which the user takes: `/specknit-clarify --feature <feature>` to revise or add a requirement, `/specknit-specify <description>` for a new feature, `/specknit-implement` to add a tag for a requirement that is reused, or a line for `.specknitignore` that the user may add.
+4. **Next step**, which the user takes: `/specknit-clarify --feature <feature>` to revise or add a requirement, `/specknit-specify <description>` for a new feature, `/specknit-converge --feature <feature> <file> and <id>` for code that a reused requirement describes, or a line for `.specknitignore` that the user may add.
+
+   Always name the feature. The other skills would take the active one, which can be another, and `/specknit-implement` runs open tasks instead of adding a single tag. The convergence appends the task to check the code and tag it.
 
 Do not take the next step yourself, even if it is obvious.

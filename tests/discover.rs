@@ -166,5 +166,10 @@ fn the_skill_writes_nothing_and_the_convergence_refers_to_it() {
     assert!(skill.contains("This skill is **read-only**"));
     assert!(skill.contains("no specification, tag, task or line in `.specknitignore`"));
     assert!(skill.contains("Do not take the next step yourself"));
+    // Without the feature, the next skill would work on the active one.
+    for next in ["clarify", "converge"] {
+        let command = format!("`/specknit-{next} --feature <feature>");
+        assert!(skill.contains(&command), "{command}");
+    }
     assert!(self::skill("converge").contains("`/specknit-discover --path <file>`"));
 }
