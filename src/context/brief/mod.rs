@@ -20,6 +20,7 @@ use crate::git;
 use crate::impact::{Basis, Change, Reason, impact_on};
 use crate::init::CONSTITUTION;
 use crate::matrix::{self, Approval, Gap, Row};
+use crate::memory::{self, Decision as Record, Overview, StackEntry};
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::templates;
@@ -55,6 +56,12 @@ pub struct Brief {
     pub dependencies: Vec<Dependency>,
     /// Requirements in any of these lists whose evidence is not complete.
     pub gaps: Vec<Gaps>,
+    /// Technologies with a link to the focus, and the decisions, see
+    /// [`crate::memory`]. Only accepted decisions have their text.
+    pub stack: Vec<StackEntry>,
+    pub decisions: Vec<Record>,
+    /// How many of them there are in the project.
+    pub memory: Overview,
     /// Changed files that lead to no requirement, so their effect is unknown.
     pub untraced_files: Vec<String>,
     /// Why results of test runs do not count.
@@ -364,6 +371,22 @@ pub fn brief(
         }
     }
 
+    // [impl:project-memory/fr-011#1]
+    let mut work = memory::Subject::default();
+    for item in own.iter().map(|&index| &requirements.items[index]) {
+        work.keys.insert(item.key.clone());
+        work.add_feature_of(&item.file);
+        work.files
+            .extend(item.links.iter().map(|link| link.file.clone()));
+    }
+    let compared = impact.comparison.iter();
+    let compared = compared.flat_map(|comparison| &comparison.changed_files);
+    for (file, _) in compared {
+        work.add_feature_of(file);
+        work.files.insert(file.clone());
+    }
+    let memory = memory::relevant(project, &work, true)?;
+
     let texts = found.iter().map(|&index| {
         let item = &requirements.items[index];
         let revision = item.id.split_once('#').map_or("", |(_, revision)| revision);
@@ -407,6 +430,9 @@ pub fn brief(
         affected,
         dependencies,
         gaps: rows.iter().filter_map(gaps).collect(),
+        stack: memory.stack,
+        decisions: memory.decisions,
+        memory: memory.memory,
         untraced_files: impact.untraced_files.clone(),
         unusable_results: unusable.map(str::to_string).collect(),
         tests: tests.into_values().collect(),

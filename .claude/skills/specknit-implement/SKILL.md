@@ -44,7 +44,7 @@ Then collect the context of your work, with one `--task` for each task that you 
 specknit context --task T012 --json
 ```
 
-It has the text of the tasks, the current revision and text of their requirements, the code and tests that are linked already, and the lines of the design to read. Act on `warnings`: do not run tasks at the same time that name the same file, finish an open phase first, and review a task with an outdated reference against the new text. Ask the user about `open_questions`. For what a task lists as `unknown`, look in the documents instead of guessing. Repeat the command when you start another task or the spec changed.
+It has the text of the tasks, the current revision and text of their requirements, the code and tests that are linked already, and the lines of the design to read. Act on `warnings`: do not run tasks at the same time that name the same file, finish an open phase first, and review a task with an outdated reference against the new text. `decisions` and `stack` have the records that are linked to the work: read an accepted decision before you change what it is about, and take the current versions from the evidence and not from an old plan. Ask the user about `open_questions`. For what a task lists as `unknown`, look in the documents instead of guessing. Repeat the command when you start another task or the spec changed.
 
 By starting this skill the user asked for the tasks in `tasks.md`. A task that goes beyond the spec and the plan, such as publishing, deleting data or work outside the project, still needs their explicit consent.
 
@@ -63,6 +63,7 @@ Run `specknit lint` and fix findings in the documents first: a requirement that 
 - Mark a task `[X]` in `tasks.md` as soon as it is done, and not before.
 - If a task fails, stop the tasks that depend on it and report the cause.
 - If the spec turns out to be wrong or incomplete, stop and ask. Do not change a requirement silently to match the code.
+- If a task contradicts an accepted decision, stop it and ask. Keep the decision, and suggest `/specknit-adr` to propose a replacement if the user wants another way. Never edit an accepted record, and never accept a proposal, to make the work fit.
 
 Before you change a file that exists already, look at what it is for and what relies on that:
 
@@ -113,6 +114,6 @@ Never make a check pass by deleting a requirement, weakening its `Needs:` line, 
 
 ## Report
 
-Give the tasks done and open, the test result, the exit codes of `specknit lint` and `specknit trace`, the requirements covered out of the total, the tests of other requirements that you reviewed, and anything that differs from the plan. Suggest `/specknit-converge` to check the result against the spec.
+Give the tasks done and open, the test result, the exit codes of `specknit lint` and `specknit trace`, the requirements covered out of the total, the tests of other requirements that you reviewed, and anything that differs from the plan, the accepted decisions or `stack.md`. If the work added or replaced a technology, suggest `/specknit-stack`. Suggest `/specknit-converge` to check the result against the spec.
 
 <!-- Adapted from GitHub Spec Kit 1.5.1. MIT License, Copyright GitHub, Inc. https://github.com/github/spec-kit/blob/main/LICENSE -->

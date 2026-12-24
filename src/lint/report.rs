@@ -22,6 +22,11 @@ pub enum Rule {
     WrongGroup,
     GroupCollision,
     InvalidGroup,
+    DecisionNumber,
+    DecisionStatus,
+    Replacement,
+    BrokenLink,
+    StackTable,
 }
 
 impl Rule {
@@ -38,6 +43,11 @@ impl Rule {
             Self::WrongGroup => "wrong-group",
             Self::GroupCollision => "group-collision",
             Self::InvalidGroup => "invalid-group",
+            Self::DecisionNumber => "decision-number",
+            Self::DecisionStatus => "decision-status",
+            Self::Replacement => "replacement",
+            Self::BrokenLink => "broken-link",
+            Self::StackTable => "stack-table",
         }
     }
 }

@@ -9,10 +9,12 @@
 //! itself, so both tools always look at the same things.
 //!
 //! `document` finds and parses the files, `rules` checks each of them,
-//! `groups` checks the project as a whole, and `report` holds the result.
+//! `groups` checks the project as a whole, `memory` checks `stack.md` and the
+//! decisions, and `report` holds the result.
 
 mod document;
 mod groups;
+mod memory;
 mod report;
 mod rules;
 mod syntax;
@@ -42,6 +44,7 @@ pub fn lint(project: &Project, fail_on: Severity) -> Result<LintReport> {
     for document in &documents {
         document.lint(&defined, &mut findings);
     }
+    findings.extend(memory::lint(project, &documents, &defined)?);
     findings.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
     Ok(LintReport::new(findings, fail_on))
 }

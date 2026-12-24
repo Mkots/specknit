@@ -1,8 +1,10 @@
 //! The brief as Markdown.
 
 use super::{Brief, ConstitutionState, Evidence, Item, Subject};
+use crate::memory::{Decision, StackEntry};
 use crate::output::Report;
 use crate::publish::markdown::{code, place, prose};
+use crate::templates::without_comments;
 
 // [impl:brief/fr-007#1]
 /// Text of the project as a block quote, which it cannot end.
@@ -50,6 +52,55 @@ fn evidence(entry: &Evidence) -> String {
         code(&entry.id),
         requirements.join(", ")
     )
+}
+
+/// An entry of the stack, with the current lines of its evidence.
+fn technology(found: &StackEntry) -> String {
+    let entry = &found.entry;
+    let evidence = entry.evidence.iter().map(|evidence| {
+        let mut text = place(&evidence.target, evidence.line);
+        if let Some(current) = &evidence.text {
+            text += &format!(": {}", code(current));
+        }
+        if let Some(problem) = &evidence.problem {
+            text += &format!(" (**broken**: {})", prose(problem));
+        }
+        text
+    });
+    let evidence: Vec<_> = evidence.collect();
+    let evidence = if evidence.is_empty() {
+        "no evidence".to_string()
+    } else {
+        evidence.join(", ")
+    };
+    format!(
+        "- Technology for {}: {} at {}; {evidence} ({})",
+        prose(&entry.area),
+        prose(&entry.technology),
+        place(entry.file, Some(entry.line)),
+        prose(&found.reasons.join("; "))
+    )
+}
+
+/// A decision, with its text as a quote if it is in force.
+fn decision(decision: &Decision) -> Vec<String> {
+    let mut lines = vec![format!(
+        "- Decision {} {}, **{}**{} at {} ({})",
+        code(&decision.id),
+        prose(&decision.title),
+        decision.status_text(),
+        prose(&decision.outlook()),
+        code(&decision.file),
+        prose(&decision.reasons.join("; "))
+    )];
+    if let Some(text) = &decision.text {
+        // hints of the template are not part of the decision
+        let text = without_comments(text);
+        lines.push(String::new());
+        lines.extend(quote(text.trim()));
+        lines.push(String::new());
+    }
+    lines
 }
 
 impl Brief {
@@ -154,6 +205,14 @@ impl Report for Brief {
         });
         part("What it relies on", dependencies.collect());
         part("Missing or doubtful evidence", self.missing_evidence());
+        let mut decisions: Vec<_> = self.decisions.iter().flat_map(decision).collect();
+        if decisions.last().is_some_and(String::is_empty) {
+            decisions.pop();
+        }
+        let problems = self.memory.problems.iter();
+        decisions.extend(problems.map(|problem| format!("- Not readable: {}", prose(problem))));
+        part("Decisions", decisions);
+        part("Technologies", self.stack.iter().map(technology).collect());
         part("Tests", self.tests.iter().map(evidence).collect());
         part("Code", self.code.iter().map(evidence).collect());
         let links = self.links.iter();
@@ -194,6 +253,12 @@ impl Report for Brief {
         }
         if self.limits.more_beyond_depth {
             left_out.push("- Paths that are longer than `--depth`".to_string());
+        }
+        if let Some(unrelated) = self.memory.unrelated() {
+            left_out.push(format!(
+                "- {}. See `specknit stack` and `specknit adr list`",
+                prose(&unrelated)
+            ));
         }
         part("Left out", left_out);
         lines.join("\n")

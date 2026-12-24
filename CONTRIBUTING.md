@@ -1,8 +1,9 @@
 # Contributing
 
 A change of behaviour starts in the spec: `specs/` has the requirements, and `.specify/memory/constitution.md` the
-principles. Tag the code and the test with the ID of the requirement. Edit templates and skills in `assets/`, never the
-installed copies, and run `cargo run -- init --claude-md` afterwards. `cargo run -- init --diff` shows before what changes.
+principles. `.specify/memory/stack.md` has the technologies, and `.specify/memory/adr/` the reasons for some of them. Tag the
+code and the test with the ID of the requirement. Edit templates and skills in `assets/`, never the installed copies, and run
+`cargo run -- init --claude-md` afterwards. `cargo run -- init --diff` shows before what changes.
 
 ## Run the checks of CI
 
@@ -67,7 +68,8 @@ directory is the entry point, and its submodules are private unless another modu
 | `ident.rs` | the grammar of IDs and group names |
 | `check.rs` | `specknit check`, which asks the other modules |
 | `approval/` | who may approve what (`policy`), the protected files (`scan`), one signature (`signature`), `specknit approve` (`sign`), the comparison with a trusted base, findings (`report`) |
-| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`) and for the project (`groups`), findings (`report`) |
+| `memory/` | links and what they lead to (`links`), `stack.md` (`stack`), one decision (`adr`), all of them and `specknit adr` (`register`), what belongs to a piece of work (`relevant`) |
+| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) and for its stack and decisions (`memory`), findings (`report`) |
 | `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
 | `review/` | requirements that changed since a revision, and how it is shown (`report`) |
 | `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
@@ -91,7 +93,7 @@ directory is the entry point, and its submodules are private unless another modu
 Where a change goes:
 
 - **A lint rule**: a variant of `Rule` in `lint/report.rs`, and the check in `lint/rules.rs`, or in `lint/groups.rs` if it
-  compares features. A new pattern for a line belongs in `lint/syntax.rs`.
+  compares features, or in `lint/memory.rs` for the stack and the decisions. A new pattern for a line belongs in `lint/syntax.rs`.
 - **A test runner**: an adapter in `runners/`, as described in the next section.
 - **A report destination**: a module in `publish/`, a field of `Destinations`, a call in `publish()`, and the option in
   `cli/args.rs`. The commands do not change: they describe their findings with `Publish`.

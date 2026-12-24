@@ -25,6 +25,8 @@ pub struct Document {
     /// Per line: inside a code fence or an HTML comment.
     pub hidden: Vec<bool>,
     pub items: Vec<Item>,
+    /// 0-based lines that hand the needs of one item to another.
+    pub forwards: Vec<usize>,
 }
 
 /// Every document that flashtrace would read below `root`.
@@ -62,8 +64,9 @@ impl Document {
     fn parse(path: String, text: &str) -> Self {
         // flashtrace drops a byte order mark as well
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        let mut forwards = Vec::new();
         let items =
-            flashtrace::parse_markdown::parse_markdown(&path, text, &mut vec![], &mut vec![]);
+            flashtrace::parse_markdown::parse_markdown(&path, text, &mut vec![], &mut forwards);
         let lines: Vec<String> = text.lines().map(str::to_string).collect();
         Self {
             path,
@@ -77,6 +80,7 @@ impl Document {
                     has_needs: !item.needs.is_empty(),
                 })
                 .collect(),
+            forwards: forwards.iter().map(|f| f.location.line - 1).collect(),
         }
     }
 
@@ -88,6 +92,11 @@ impl Document {
 
     pub fn is_feature_spec(&self) -> bool {
         self.feature_dir().is_some() && self.path.ends_with("/spec.md")
+    }
+
+    /// Whether it is about the project itself, such as a decision.
+    pub fn is_memory(&self) -> bool {
+        Path::new(&self.path).starts_with(crate::memory::DIR)
     }
 
     pub fn is_tool_file(&self) -> bool {

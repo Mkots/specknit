@@ -42,6 +42,11 @@ impl Document {
 
     /// Checks the items flashtrace does see.
     fn lint_items(&self, findings: &mut Vec<Finding>) {
+        // [impl:project-memory/fr-008#1]
+        for &line in self.forwards.iter().filter(|_| self.is_memory()) {
+            let message = "flashtrace hands the needs of a requirement over because of this line; mention it inside a sentence";
+            findings.push(self.finding(Rule::SampleId, line, message.to_string()));
+        }
         let group = self
             .feature_dir()
             .and_then(|dir| ident::group_for_dir(dir).ok());
@@ -49,11 +54,16 @@ impl Document {
             let key = &item.key;
             // [impl:core/fr-009#1]
             if self.hidden[item.line] || self.is_tool_file() {
-                findings.push(self.finding(
-                    Rule::SampleId,
-                    item.line,
-                    format!("flashtrace counts the sample {key} as a real item; use a placeholder such as req:<group>/fr-001#1"),
-                ));
+                let message = if self.is_memory() {
+                    format!(
+                        "flashtrace takes this line for the definition of {key}; mention it inside a sentence"
+                    )
+                } else {
+                    format!(
+                        "flashtrace counts the sample {key} as a real item; use a placeholder such as req:<group>/fr-001#1"
+                    )
+                };
+                findings.push(self.finding(Rule::SampleId, item.line, message));
                 continue;
             }
             let path = key.split_once(':').map_or("", |(_, path)| path);

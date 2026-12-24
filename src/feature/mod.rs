@@ -14,8 +14,10 @@ use crate::files;
 use crate::project::Project;
 use crate::templates::{self, Template};
 
-use active::{lock, set_active};
+pub(crate) use active::lock;
+use active::set_active;
 use documents::{render, spec_title, title_from_slug};
+pub(crate) use naming::slug;
 use naming::{derived_slug, next_number, requested_slug};
 use workflow::status_of;
 

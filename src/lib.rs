@@ -21,6 +21,7 @@ pub mod ident;
 pub mod impact;
 pub mod lint;
 pub mod matrix;
+pub mod memory;
 pub mod output;
 pub mod project;
 pub mod publish;

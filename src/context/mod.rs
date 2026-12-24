@@ -16,10 +16,12 @@ use std::collections::BTreeSet;
 use crate::error::{Error, Result};
 use crate::feature;
 use crate::files;
+use crate::memory::{Subject, relevant};
 use crate::project::Project;
 use crate::trace::{Requirements, same_id};
 
 pub use report::{ContextReport, Warning};
+pub(crate) use sections::mentions;
 pub use sections::{Question, Section, questions};
 pub use tasks::{Reference, Task};
 
@@ -74,9 +76,20 @@ pub fn context(
     let words: Vec<String> = words.into_iter().filter(|word| !word.is_empty()).collect();
     let sections = sections::relevant(project, &dir, &words)?;
     let questions = sections::questions(project, &dir)?;
+    // [impl:project-memory/fr-010#1]
+    let mut subject = Subject::default();
+    subject.features.insert(status.feature_directory.clone());
+    let links = items.iter().flat_map(|item| &item.links);
+    subject.files.extend(links.map(|link| link.file.clone()));
+    let files = selection.iter().flat_map(|task| task.files.clone());
+    subject.files.extend(files);
+    subject
+        .keys
+        .extend(items.iter().map(|item| item.key.clone()));
+    let memory = relevant(project, &subject, false)?;
     let tasks = selection.into_iter().cloned().collect();
     Ok(ContextReport::new(
-        status, tasks, items, sections, questions, warnings,
+        status, tasks, items, sections, memory, questions, warnings,
     ))
 }
 

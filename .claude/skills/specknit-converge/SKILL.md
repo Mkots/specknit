@@ -95,6 +95,8 @@ If the conversation or the user input has a report of `/specknit-review-tests`, 
 
 The conditions of one requirement that one test can check become one task. Do not append a gap that an open task already names, in whatever words: compare the requirement and the missing check. If a gap remains although its task is done, say so in the new task. If the report says that it was not independent, repeat that in yours. Without a report, you can suggest `/specknit-review-tests --feature <group>` for a second opinion.
 
+`specknit context --json` names the `decisions` and `stack` entries that are linked to the feature. Code that breaks an accepted decision is a finding of the type `contradicts`, and its task brings the code in line with the decision. If the code is right and the reasons of the decision are no longer true, that is no task but a point for the user in your report: suggest `/specknit-adr` to propose a replacement. An entry of the stack that is no longer true is a point for `/specknit-stack`. Do not change the records.
+
 Run the project's tests. A failing test is a finding. Stay within what the documents define.
 
 ### 4. Rate and show the findings

@@ -95,7 +95,7 @@ Start one worker for each task, with the `Agent` tool (`Task` in older versions)
 Carry out one task in <directory>. Another agent may be at work on other files there.
 Task: <ID and text>
 Intended behaviour: <requirements with revision and full text, and the acceptance scenarios about them>
-Design: <files and lines from the context>
+Design: <files and lines from the context, and the files of accepted decisions in it>
 You may change only: <scope, or "what the task needs, but no file in specs/ or .specify/ and no settings">
 Changes of the user that have to stay: <user_files, or "none">
 Earlier attempts failed because: <reason and evidence of each, or "none">

@@ -13,6 +13,7 @@
 # Entry points and lists of modules
 /src/main.rs
 /src/lib.rs
+/src/memory/mod.rs
 /src/scaffold/mod.rs
 
 # Shared parts of the tests

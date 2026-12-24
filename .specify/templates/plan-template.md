@@ -32,6 +32,8 @@
 
 **Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]
 
+**Stack and decisions**: [links to the headings of .specify/memory/stack.md and to the accepted records in .specify/memory/adr/ that apply, or none]
+
 **Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
 
 ## Constitution Check

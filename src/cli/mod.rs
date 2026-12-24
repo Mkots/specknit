@@ -14,7 +14,9 @@ use std::process::ExitCode;
 use clap::Parser;
 
 pub use args::Cli;
-use args::{Command, FeatureCommand, ScenariosCommand, SetupCommand, TasksCommand};
+use args::{
+    AdrCommand, Command, FeatureCommand, ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
+};
 pub(crate) use overrides::configured_inputs;
 
 use crate::codeowners::Codeowners;
@@ -26,8 +28,8 @@ use crate::project::Project;
 use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
-    approval, check, context, edges, feature, impact, init, lint, matrix, query, review, scenarios,
-    task_graph, test_plan, trace, untraced, verify,
+    approval, check, context, edges, feature, impact, init, lint, matrix, memory, query, review,
+    scenarios, task_graph, test_plan, trace, untraced, verify,
 };
 
 /// Run the command of this process.
@@ -145,6 +147,27 @@ pub fn run_with(
             let project = Project::require(cwd)?;
             let config = Config::load(&project, profile, runners)?;
             auto::run(command, project, config, runners)
+        }
+        Command::Stack(args) => {
+            let project = Project::require(cwd)?;
+            match args.command {
+                Some(StackCommand::Setup(args)) => {
+                    emit(&memory::stack::setup(&project)?, args.json)
+                }
+                None => emit(&memory::stack::show(&project)?, args.view.json),
+            }
+        }
+        Command::Adr(AdrCommand::New(args)) => {
+            let project = Project::require(cwd)?;
+            emit(&memory::new(&project, &args.title.join(" "))?, args.json)
+        }
+        Command::Adr(AdrCommand::List(args)) => {
+            let project = Project::require(cwd)?;
+            emit(&memory::list(&project, args.status)?, args.json)
+        }
+        Command::Adr(AdrCommand::Show(args)) => {
+            let project = Project::require(cwd)?;
+            emit(&memory::show(&project, &args.number)?, args.json)
         }
         Command::Lint(args) => {
             let project = Project::find_or_at(cwd);

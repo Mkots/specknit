@@ -105,7 +105,7 @@ fn split(lines: &[String], is_markdown: bool) -> Vec<(Option<String>, usize, usi
 
 /// Whether the line has `word` and not only a longer one, such as `FR-0011`
 /// for `FR-001`.
-fn mentions(line: &str, word: &str) -> bool {
+pub(crate) fn mentions(line: &str, word: &str) -> bool {
     let part = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_');
     line.match_indices(word).any(|(at, _)| {
         let after = line[at + word.len()..].chars().next();
