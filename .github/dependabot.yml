@@ -9,6 +9,8 @@ updates:
     ignore:
       # Raised by hand, together with the conformance fixtures.
       - dependency-name: flashtrace
+      # Raised by hand, all together: most releases break something.
+      - dependency-name: "oxc_*"
     groups:
       cargo:
         update-types: [minor, patch]

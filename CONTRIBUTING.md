@@ -179,6 +179,8 @@ version in a comment. These versions are raised by hand:
 
 - `flashtrace` in `Cargo.toml` and `mise.toml`, together with the conformance fixtures, see
   `tests/fixtures/conformance/README.md`
+- the crates of oxc in `Cargo.toml`, all to the same version, because most of its releases break something. What a new one reads
+  differently can make recorded reviews stale, see [ADR-0003](.specify/memory/adr/0003-read-javascript-and-typescript-with-oxc.md)
 - the evidence in `tests/fixtures/evidence/`, if nextest or `llvm-cov` changes its format, see the README there
 - the tools in `mise.toml`. Run `mise lock` afterwards, which updates the checksums in `mise.lock`
 - mise itself: `min_version` in `mise.toml`, and `version` of `mise-action` in the workflows
@@ -204,8 +206,9 @@ not. The Rust library is internal and has no stable interface.
 
 ## Release
 
-1. Raise `version` in `Cargo.toml` and in `packages/*/package.json`, run `cargo build` to update `Cargo.lock` and `cargo run -- init` to update the
-   installed copies, and merge this as a pull request.
+1. Raise `version` in `Cargo.toml` and in `packages/*/package.json`, and the version in the section "Install" of the README.
+   `mise run lint` compares them. Run `cargo build` to update `Cargo.lock` and `cargo run -- init` to update the installed copies.
+   If users have to look at something, write a guide in `docs/migrations/`. Merge this as a pull request.
 2. Optional dry run: start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by
    hand on `main`. It builds, packages and tests everything for Linux and publishes nothing. The archives are attached to the
    run. Every pull request does the same in its `package` jobs. The binaries for macOS are only built for a tag. To try
@@ -214,14 +217,18 @@ not. The Rust library is internal and has no stable interface.
 
    ```sh
    git switch main && git pull
-   git tag v0.1.0 && git push origin v0.1.0
+   git tag v0.3.0 && git push origin v0.3.0
    ```
+
+   Do not create the release on the website of GitHub: the workflow does that, and fails if there is one.
 
    The workflow checks that the tag fits `Cargo.toml` and is on `main`, repeats all checks of CI, builds for macOS,
    and publishes the archives with checksums, release notes and provenance attestations. Then it publishes the
    reporters and the same executables to npm, with `specknit` as the last package. A version such as `0.2.0-rc.1` becomes a pre-release, and
    gets the tag `next` on npm instead of `latest`.
-4. Raise the reporters in `examples/turborepo/`, and run `pnpm install` there to update its lock file.
+4. In `examples/turborepo/`, raise the reporters in the `package.json` files and specknit in `.github/workflows/verify.yml`, and run
+   `pnpm install` to update the lock file. Bring the [wiki](https://github.com/Mkots/specknit/wiki) up to date, which is a repository
+   of its own.
 5. Verify the release: follow the installation in the README, including the checksum and `gh attestation verify`. Edit the
    release notes if the generated list does not explain a breaking change.
 

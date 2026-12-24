@@ -18,6 +18,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/greeting
     devDependencies:
+      '@mkots/specknit-vitest':
+        specifier: 0.2.0
+        version: 0.2.0(vitest@5.1.2(vite@8.4.5))
       vitest:
         specifier: 5.1.2
         version: 5.1.2(vite@8.4.5)
@@ -28,12 +31,18 @@ importers:
         specifier: workspace:*
         version: link:../apps/web
     devDependencies:
+      '@mkots/specknit-playwright':
+        specifier: 0.2.0
+        version: 0.2.0(@playwright/test@1.63.0)
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
 
   packages/greeting:
     devDependencies:
+      '@mkots/specknit-vitest':
+        specifier: 0.2.0
+        version: 0.2.0(vitest@5.1.2(vite@8.4.5))
       vitest:
         specifier: 5.1.2
         version: 5.1.2(vite@8.4.5)
@@ -49,6 +58,18 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@mkots/specknit-playwright@0.2.0':
+    resolution: {integrity: sha512-xMjRaD5ohAyrfY2oSIyTpt8Y/XvP2C/hH1ZUDpmheI9ZdF8/XgdiRjY7SJ5MKnc6pzD6aP3xXXv3+78QcvUMNA==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@playwright/test': ^1.50.0
+
+  '@mkots/specknit-vitest@0.2.0':
+    resolution: {integrity: sha512-7+Yyk5+WcGkQ2u7oNVF/uB2OtBTAYUQG+jcdl0aZNUS8bCb8q5k1zzVaoI6JAxq9YkKjQq64ByG5p1fJmZZypQ==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      vitest: ^4.1.0 || ^5.0.0
 
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
@@ -481,6 +502,14 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@mkots/specknit-playwright@0.2.0(@playwright/test@1.63.0)':
+    dependencies:
+      '@playwright/test': 1.63.0
+
+  '@mkots/specknit-vitest@0.2.0(vitest@5.1.2(vite@8.4.5))':
+    dependencies:
+      vitest: 5.1.2(vite@8.4.5)
 
   '@oxc-project/types@0.163.0': {}
 
