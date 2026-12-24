@@ -6,10 +6,18 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use tree_sitter::{Language, Node, Parser, Tree};
+use oxc_allocator::Allocator;
+use oxc_ast::ast::{
+    Argument, ArrowFunctionBody, ArrowFunctionExpression, CallExpression, ChainElement, Comment,
+    Declaration, Directive, Expression, Function, FunctionBody, ImportDeclarationSpecifier,
+    MethodDefinition, ObjectMethodProperty, Program, Statement, VariableDeclaration,
+};
+use oxc_ast_visit::{Visit, walk};
+use oxc_span::{GetSpan, SourceType, Span};
+use oxc_syntax::scope::ScopeFlags;
 
 use super::Dialect;
-use super::literal::unescape;
+use super::syntax::{END, Lines, Tokens, constant, is_function, parse, range};
 use crate::runners::Place;
 
 /// A statement, reduced to the tests it declares.
@@ -51,62 +59,35 @@ pub enum What {
 }
 
 /// The declarations of a file, statement by statement.
-pub fn read(text: &str, language: &Language, dialect: &Dialect) -> Result<Vec<Entry>, String> {
-    let tree = parse(text, language)?;
-    let root = tree.root_node();
+pub fn read(text: &str, language: SourceType, dialect: &Dialect) -> Result<Vec<Entry>, String> {
+    let allocator = Allocator::default();
+    let program = parse(&allocator, text, language)?.program;
     let mut reader = Reader {
         text,
+        lines: Lines::new(text),
+        comments: &program.comments,
         dialect,
         aliases: HashMap::new(),
     };
-    reader.find_aliases(root);
-    Ok(reader.entries(root))
+    reader.find_aliases(&program);
+    Ok(reader.entries(&program.directives, &program.body))
 }
 
 /// The tokens of the statement at `bytes`, without comments. The end of a
 /// statement is a token too, because it need not be visible.
-pub fn tokens(text: &str, language: &Language, bytes: Range<usize>) -> Result<Vec<String>, String> {
-    let tree = parse(text, language)?;
-    let node = tree
-        .root_node()
-        .descendant_for_byte_range(bytes.start, bytes.end)
-        .ok_or("the statement is not in the file")?;
-    let mut found = Vec::new();
-    add_tokens(node, text, &mut found);
-    Ok(found)
-}
-
-pub fn add_tokens(node: Node, text: &str, found: &mut Vec<String>) {
-    let kind = node.kind();
-    // White space counts in a string, and it is no node of its own.
-    if node.child_count() == 0 || matches!(kind, "string" | "template_string") {
-        if kind != "comment" {
-            found.push(text[node.byte_range()].to_string());
-        }
-        return;
+pub fn tokens(
+    text: &str,
+    language: SourceType,
+    bytes: &Range<usize>,
+) -> Result<Vec<String>, String> {
+    let allocator = Allocator::default();
+    let parsed = parse(&allocator, text, language)?;
+    let mut tokens = Tokens::new(text, &parsed).within(bytes);
+    // Without a semicolon, a statement is no more than the call in it.
+    if !text[bytes.clone()].ends_with(';') {
+        tokens.pop_if(|token| *token == END);
     }
-    for child in (0..node.child_count()).filter_map(|i| node.child(i)) {
-        add_tokens(child, text, found);
-    }
-    if kind.ends_with("_statement") {
-        found.push("<end>".to_string());
-    }
-}
-
-pub fn parse(text: &str, language: &Language) -> Result<Tree, String> {
-    let mut parser = Parser::new();
-    parser
-        .set_language(language)
-        .map_err(|error| error.to_string())?;
-    let tree = parser
-        .parse(text, None)
-        .ok_or("the file cannot be parsed")?;
-    let root = tree.root_node();
-    if root.has_error() {
-        let line = first_error(root).map_or(1, first_line);
-        return Err(format!("the file cannot be parsed (line {line})"));
-    }
-    Ok(tree)
+    Ok(tokens.into_iter().map(str::to_string).collect())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,16 +98,14 @@ enum Kind {
 
 struct Reader<'a> {
     text: &'a str,
+    lines: Lines,
+    comments: &'a [Comment],
     dialect: &'a Dialect,
     /// Other names of the functions, in this file.
     aliases: HashMap<String, Kind>,
 }
 
 impl Reader<'_> {
-    fn text(&self, node: Node) -> &str {
-        &self.text[node.byte_range()]
-    }
-
     fn kind_of(&self, name: &str) -> Option<Kind> {
         if let Some(kind) = self.aliases.get(name) {
             Some(*kind)
@@ -140,243 +119,295 @@ impl Reader<'_> {
     }
 
     /// `import { test as setup }` and `const test = base.extend(...)`.
-    fn find_aliases(&mut self, root: Node) {
-        for statement in named(root) {
-            let statement = match statement.kind() {
-                "export_statement" => match statement.child_by_field_name("declaration") {
-                    Some(declaration) => declaration,
-                    None => continue,
-                },
-                _ => statement,
-            };
-            for node in descendants(statement, |node| {
-                matches!(
-                    node.kind(),
-                    "import_statement"
-                        | "import_clause"
-                        | "named_imports"
-                        | "lexical_declaration"
-                        | "variable_declaration"
-                )
-            }) {
-                let (name, kind) = match node.kind() {
-                    "import_specifier" => {
-                        let name = node.child_by_field_name("name");
-                        (
-                            node.child_by_field_name("alias"),
-                            name.and_then(|name| self.kind_of(self.text(name))),
-                        )
+    fn find_aliases(&mut self, program: &Program) {
+        for statement in &program.body {
+            match statement {
+                Statement::ImportDeclaration(import) => {
+                    for specifier in import.specifiers.iter().flatten() {
+                        if let ImportDeclarationSpecifier::ImportSpecifier(specifier) = specifier
+                            && let Some(kind) = self.kind_of(&specifier.imported.name())
+                        {
+                            self.aliases.insert(specifier.local.name.to_string(), kind);
+                        }
                     }
-                    "variable_declarator" => {
-                        let value = node.child_by_field_name("value");
-                        (
-                            node.child_by_field_name("name"),
-                            value.and_then(|value| self.extended(value)),
-                        )
-                    }
-                    _ => continue,
-                };
-                if let (Some(name), Some(kind)) = (name, kind) {
-                    let name = self.text(name).to_string();
-                    self.aliases.insert(name, kind);
                 }
+                Statement::VariableDeclaration(variables) => self.find_extended(variables),
+                Statement::ExportDeclaration(export) => {
+                    if let Declaration::VariableDeclaration(variables) = &export.declaration {
+                        self.find_extended(variables);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn find_extended(&mut self, variables: &VariableDeclaration) {
+        for variable in &variables.declarations {
+            if let Some(name) = variable.id.get_identifier_name()
+                && let Some(kind) = variable
+                    .init
+                    .as_ref()
+                    .and_then(|value| self.extended(value))
+            {
+                self.aliases.insert(name.to_string(), kind);
             }
         }
     }
 
     /// The kind of `test.extend(...)`.
-    fn extended(&self, value: Node) -> Option<Kind> {
-        let function = value.child_by_field_name("function")?;
-        let property = function.child_by_field_name("property")?;
-        if value.kind() != "call_expression" || self.text(property) != "extend" {
+    fn extended(&self, value: &Expression) -> Option<Kind> {
+        let Expression::CallExpression(call) = value else {
+            return None;
+        };
+        let Expression::StaticMemberExpression(function) = &call.callee else {
+            return None;
+        };
+        if function.property.name != "extend" {
             return None;
         }
-        let object = function.child_by_field_name("object")?;
-        match object.kind() {
-            "identifier" => self.kind_of(self.text(object)),
-            _ => self.extended(object),
+        match &function.object {
+            Expression::Identifier(name) => self.kind_of(&name.name),
+            object => self.extended(object),
         }
     }
 
-    /// The statements of a program or block.
-    fn entries(&self, block: Node) -> Vec<Entry> {
-        named(block).map(|node| self.entry(node)).collect()
-    }
-
-    fn entry(&self, statement: Node) -> Entry {
+    fn at(&self, bytes: Range<usize>, what: What) -> Entry {
         Entry {
-            first_line: first_line(statement),
-            last_line: last_line(statement),
-            bytes: statement.byte_range(),
-            what: self.what(statement),
-        }
-    }
-
-    fn what(&self, statement: Node) -> What {
-        match statement.kind() {
-            "expression_statement" => {
-                let expression = named(statement).next();
-                if let Some(what) = expression.and_then(|call| self.declaration(call)) {
-                    return what;
-                }
-            }
-            "if_statement" | "else_clause" | "statement_block" | "try_statement"
-            | "catch_clause" | "finally_clause" => {
-                return What::Block(self.entries(statement));
-            }
-            "for_statement" | "for_in_statement" | "while_statement" | "do_statement" => {
-                if let Some(body) = statement.child_by_field_name("body") {
-                    return self.repeated(body);
-                }
-            }
-            _ => {}
-        }
-        if let Some(body) = self.iteration(statement) {
-            return self.repeated(body);
-        }
-        self.undeclared(statement)
-    }
-
-    fn repeated(&self, body: Node) -> What {
-        let entries = match body.kind() {
-            "statement_block" => self.entries(body),
-            _ => vec![self.expression_or_statement(body)],
-        };
-        if entries
-            .iter()
-            .all(|entry| matches!(entry.what, What::Other))
-        {
-            return What::Other;
-        }
-        What::Loop(entries)
-    }
-
-    /// The body of `() => test(...)` is an expression.
-    fn expression_or_statement(&self, body: Node) -> Entry {
-        let what = self.declaration(body).unwrap_or_else(|| self.what(body));
-        Entry {
-            first_line: first_line(body),
-            last_line: last_line(body),
-            bytes: body.byte_range(),
+            first_line: self.lines.at(bytes.start),
+            last_line: self.lines.at(bytes.end),
+            bytes,
             what,
         }
     }
 
-    /// The body of the callback in `table.forEach((row) => { ... })`.
-    fn iteration<'t>(&self, statement: Node<'t>) -> Option<Node<'t>> {
-        let call = match statement.kind() {
-            "expression_statement" => named(statement).next()?,
-            _ => statement,
-        };
-        if call.kind() != "call_expression" {
-            return None;
-        }
-        let method = call
-            .child_by_field_name("function")?
-            .child_by_field_name("property")?;
-        if !["forEach", "map", "flatMap"].contains(&self.text(method)) {
-            return None;
-        }
-        let callback = named(call.child_by_field_name("arguments")?).next()?;
-        is_function(callback)
-            .then(|| callback.child_by_field_name("body"))
-            .flatten()
+    /// The statements of a program or block.
+    fn entries(&self, directives: &[Directive], statements: &[Statement]) -> Vec<Entry> {
+        let directives = directives
+            .iter()
+            .map(|it| self.at(range(it.span), What::Other));
+        let statements = statements.iter().map(|statement| self.entry(statement));
+        directives.chain(statements).collect()
     }
 
-    /// What is left if `node` is no declaration itself: it can contain some.
-    fn undeclared(&self, node: Node) -> What {
-        let declared = descendants(node, |_| true)
-            .into_iter()
-            .find(|node| self.declaration(*node).is_some());
-        declared.map_or(What::Other, |node| What::Unknown(first_line(node)))
+    fn entry(&self, statement: &Statement) -> Entry {
+        self.at(range(statement.span()), self.what(statement))
+    }
+
+    fn block(&self, span: Span, statements: &[Statement]) -> Entry {
+        self.at(range(span), What::Block(self.entries(&[], statements)))
+    }
+
+    fn what(&self, statement: &Statement) -> What {
+        match statement {
+            Statement::ExpressionStatement(statement) => self.expression(&statement.expression),
+            Statement::BlockStatement(block) => What::Block(self.entries(&[], &block.body)),
+            Statement::IfStatement(branch) => {
+                let start = self.find(branch.span.start, '(');
+                let end = self.find(branch.test.span().end, ')') + 1;
+                let test = self.undeclared(|finder| finder.visit_expression(&branch.test));
+                let mut entries = vec![self.at(start..end, test), self.entry(&branch.consequent)];
+                if let Some(other) = &branch.alternate {
+                    let start = branch.consequent.span().end as usize;
+                    let other = self.entry(other);
+                    entries.push(self.at(start..other.bytes.end, What::Block(vec![other])));
+                }
+                What::Block(entries)
+            }
+            Statement::TryStatement(attempt) => {
+                let mut entries = vec![self.block(attempt.block.span, &attempt.block.body)];
+                if let Some(handler) = &attempt.handler {
+                    let parameter = handler.param.iter();
+                    let mut inner: Vec<Entry> = parameter
+                        .map(|parameter| self.at(range(parameter.span), What::Other))
+                        .collect();
+                    inner.push(self.block(handler.body.span, &handler.body.body));
+                    entries.push(self.at(range(handler.span), What::Block(inner)));
+                }
+                if let Some(last) = &attempt.finalizer {
+                    let last = self.block(last.span, &last.body);
+                    let start = entries.last().map_or(0, |entry| entry.bytes.end);
+                    entries.push(self.at(start..last.bytes.end, What::Block(vec![last])));
+                }
+                What::Block(entries)
+            }
+            Statement::ForStatement(repeat) => self.repeated(&repeat.body),
+            Statement::ForInStatement(repeat) => self.repeated(&repeat.body),
+            Statement::ForOfStatement(repeat) => self.repeated(&repeat.body),
+            Statement::WhileStatement(repeat) => self.repeated(&repeat.body),
+            Statement::DoWhileStatement(repeat) => self.repeated(&repeat.body),
+            _ => self.undeclared(|finder| finder.visit_statement(statement)),
+        }
+    }
+
+    fn expression(&self, value: &Expression) -> What {
+        if let Some(what) = self.declaration(value) {
+            what
+        } else if let Some(entries) = self.iteration(value) {
+            looped(entries)
+        } else {
+            self.undeclared(|finder| finder.visit_expression(value))
+        }
+    }
+
+    fn repeated(&self, body: &Statement) -> What {
+        looped(match body {
+            Statement::BlockStatement(block) => self.entries(&[], &block.body),
+            _ => vec![self.entry(body)],
+        })
+    }
+
+    /// The statements of a callback, and where its body starts.
+    fn callback(&self, function: &Argument) -> Option<(u32, Vec<Entry>)> {
+        let of = |body: &FunctionBody| {
+            let entries = self.entries(&body.directives, &body.statements);
+            (body.span.start, entries)
+        };
+        match function {
+            Argument::FunctionExpression(function) => function.body.as_deref().map(of),
+            Argument::ArrowFunctionExpression(function) => Some(match &function.body {
+                ArrowFunctionBody::FunctionBody(body) => of(body),
+                // the body of `() => test(...)` is an expression
+                body => {
+                    let value = body.as_expression()?;
+                    let span = value.span();
+                    (
+                        span.start,
+                        vec![self.at(range(span), self.expression(value))],
+                    )
+                }
+            }),
+            _ => None,
+        }
+    }
+
+    /// The callback in `table.forEach((row) => { ... })`.
+    fn iteration(&self, value: &Expression) -> Option<Vec<Entry>> {
+        let call = match value {
+            Expression::CallExpression(call) => call,
+            Expression::ChainExpression(chain) => match &chain.expression {
+                ChainElement::CallExpression(call) => call,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let Expression::StaticMemberExpression(function) = &call.callee else {
+            return None;
+        };
+        if !["forEach", "map", "flatMap"].contains(&function.property.name.as_str()) {
+            return None;
+        }
+        Some(self.callback(call.arguments.first()?)?.1)
+    }
+
+    /// What is left if something is no declaration itself: it can contain some.
+    fn undeclared<'n>(&self, visit: impl FnOnce(&mut FindDeclaration<'_, 'n>)) -> What
+    where
+        Self: 'n,
+    {
+        let mut finder = FindDeclaration {
+            reader: self,
+            found: None,
+        };
+        visit(&mut finder);
+        finder.found.map_or(What::Other, What::Unknown)
     }
 
     /// The test or suite that a call declares.
-    fn declaration(&self, call: Node) -> Option<What> {
-        if call.kind() != "call_expression" {
-            return None;
+    fn declaration(&self, value: &Expression) -> Option<What> {
+        match value {
+            Expression::CallExpression(call) => self.declared_by(call),
+            _ => None,
         }
-        let function = call.child_by_field_name("function")?;
-        let callee = self.callee(function)?;
-        let arguments = call.child_by_field_name("arguments")?;
+    }
+
+    fn declared_by(&self, call: &CallExpression) -> Option<What> {
+        let callee = self.callee(&call.callee)?;
         // V8 names the last name of a chain, or the parenthesis after a call
-        let place = self.place(match function.kind() {
-            "member_expression" => function.child_by_field_name("property")?,
-            "call_expression" => arguments,
-            _ => function,
-        });
-        if arguments.kind() != "arguments" {
-            return None;
-        }
-        let arguments: Vec<Node> = named(arguments).collect();
-        let (first, rest) = arguments.split_first()?;
-        let untitled = callee.kind == Kind::Suite && self.dialect.untitled_suites;
-        let title = match self.constant(*first) {
-            Some(title) => Some(title),
-            None if untitled && is_function(*first) => Some(String::new()),
-            // `test.skip(condition, 'reason')` is an annotation
-            None if callee.modified && !rest.iter().any(|argument| is_function(*argument)) => {
-                return None;
+        let place = self.place(match &call.callee {
+            Expression::StaticMemberExpression(function) => function.property.span.start as usize,
+            Expression::CallExpression(_) | Expression::TaggedTemplateExpression(_) => {
+                let types = call.type_arguments.as_ref();
+                let end = types.map_or(call.callee.span().end, |types| types.span.end);
+                self.find(end, '(')
             }
+            function => function.span().start as usize,
+        });
+        let (first, rest) = call.arguments.split_first()?;
+        let untitled = callee.kind == Kind::Suite && self.dialect.untitled_suites;
+        let title = match first.as_expression().and_then(constant) {
+            Some(title) => Some(title),
+            None if untitled && is_function(first) => Some(String::new()),
+            // `test.skip(condition, 'reason')` is an annotation
+            None if callee.modified && !rest.iter().any(is_function) => return None,
             None if rest.is_empty() => return None,
             None => None,
         };
         let title = title.filter(|_| !callee.generated);
         if callee.kind == Kind::Test {
             // also as in `test('title', wrapped(() => {}))`
-            let mut inside = rest.iter().flat_map(|node| descendants(*node, |_| true));
+            let mut inside = FindFunction(false);
+            rest.iter().for_each(|node| inside.visit_argument(node));
             return Some(What::Test {
                 title,
                 place,
                 generated: callee.generated,
-                has_body: inside.any(is_function),
+                has_body: inside.0,
             });
         }
-        let Some(function) = arguments.iter().find(|argument| is_function(**argument)) else {
+        let Some(function) = call.arguments.iter().find(|it| is_function(it)) else {
             return Some(if rest.is_empty() {
                 // `describe.todo('title')`
                 What::Suite {
                     title,
                     place,
-                    opened: last_line(call),
+                    opened: self.lines.at(call.span.end as usize),
                     body: Vec::new(),
                 }
             } else {
-                What::Unknown(first_line(call))
+                What::Unknown(self.lines.at(call.span.start as usize))
             });
         };
-        let body = function.child_by_field_name("body")?;
+        let (start, body) = self.callback(function)?;
         Some(What::Suite {
             title,
             place,
-            opened: first_line(body),
-            body: match body.kind() {
-                "statement_block" => self.entries(body),
-                _ => vec![self.expression_or_statement(body)],
-            },
+            opened: self.lines.at(start as usize),
+            body,
         })
     }
 
-    fn place(&self, node: Node) -> Place {
-        let start = node.start_byte();
+    /// Where `wanted` is after `start`, besides comments.
+    fn find(&self, start: u32, wanted: char) -> usize {
+        let start = start as usize;
+        let is_comment = |at: usize| {
+            let mut comments = self.comments.iter().map(|comment| range(comment.span));
+            comments.any(|comment| comment.contains(&at))
+        };
+        let mut found = self.text[start..].match_indices(wanted);
+        let found = found.find(|(at, _)| !is_comment(start + at));
+        start + found.map_or(0, |(at, _)| at)
+    }
+
+    fn place(&self, start: usize) -> Place {
         let line = self.text[..start].rfind('\n').map_or(0, |end| end + 1);
         Place {
-            line: first_line(node),
+            line: self.lines.at(start),
             column: self.text[line..start].encode_utf16().count() + 1,
         }
     }
 
     /// Read a chain such as `test.describe.only` or `it.skipIf(x)`.
-    fn callee(&self, node: Node) -> Option<Callee> {
-        match node.kind() {
-            "identifier" => Some(Callee {
-                kind: self.kind_of(self.text(node))?,
+    fn callee(&self, function: &Expression) -> Option<Callee> {
+        match function {
+            Expression::Identifier(name) => Some(Callee {
+                kind: self.kind_of(&name.name)?,
                 modified: false,
                 generated: false,
             }),
-            "member_expression" => {
-                let callee = self.callee(node.child_by_field_name("object")?)?;
-                let property = self.text(node.child_by_field_name("property")?);
+            Expression::StaticMemberExpression(member) => {
+                let callee = self.callee(&member.object)?;
+                let property = member.property.name.as_str();
                 if self.dialect.suites.contains(&property) {
                     Some(Callee {
                         kind: Kind::Suite,
@@ -391,34 +422,38 @@ impl Reader<'_> {
                     None
                 }
             }
-            "call_expression" => {
-                let function = node.child_by_field_name("function")?;
-                let callee = self.callee(function.child_by_field_name("object")?)?;
-                let property = self.text(function.child_by_field_name("property")?);
-                if self.dialect.generators.contains(&property) {
-                    Some(Callee {
-                        generated: true,
-                        ..callee
-                    })
-                } else if self.dialect.conditions.contains(&property) || property == "extend" {
-                    Some(callee)
-                } else {
-                    None
-                }
-            }
+            Expression::CallExpression(call) => self.configured(&call.callee),
+            Expression::TaggedTemplateExpression(call) => self.configured(&call.tag),
             _ => None,
         }
     }
 
-    /// The value of a string, or of a template without substitutions.
-    fn constant(&self, node: Node) -> Option<String> {
-        let is_constant = match node.kind() {
-            "string" => true,
-            "template_string" => named(node).all(|part| part.kind() != "template_substitution"),
-            _ => false,
+    /// `test.each` in `test.each(table)('title', ...)`.
+    fn configured(&self, function: &Expression) -> Option<Callee> {
+        let Expression::StaticMemberExpression(member) = function else {
+            return None;
         };
-        let text = self.text(node);
-        is_constant.then(|| unescape(&text[1..text.len() - 1]))
+        let callee = self.callee(&member.object)?;
+        let property = member.property.name.as_str();
+        if self.dialect.generators.contains(&property) {
+            Some(Callee {
+                generated: true,
+                ..callee
+            })
+        } else if self.dialect.conditions.contains(&property) || property == "extend" {
+            Some(callee)
+        } else {
+            None
+        }
+    }
+}
+
+fn looped(entries: Vec<Entry>) -> What {
+    let is_other = |entry: &Entry| matches!(entry.what, What::Other);
+    if entries.iter().all(is_other) {
+        What::Other
+    } else {
+        What::Loop(entries)
     }
 }
 
@@ -430,55 +465,42 @@ struct Callee {
     generated: bool,
 }
 
-fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "arrow_function" | "function_expression")
+/// Looks for the line of the first declaration.
+struct FindDeclaration<'r, 'n> {
+    reader: &'r Reader<'n>,
+    found: Option<usize>,
 }
 
-/// tree-sitter returns the number of named children as `usize`, but takes an
-/// index as `u32`.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the number is a u32 inside tree-sitter"
-)]
-fn count(children: usize) -> u32 {
-    children as u32
-}
-
-/// The children that are not punctuation or comments.
-pub fn named(node: Node) -> impl DoubleEndedIterator<Item = Node> {
-    let children = (0..count(node.named_child_count())).filter_map(move |i| node.named_child(i));
-    children.filter(|child| child.kind() != "comment")
-}
-
-/// `node` and what is below it, in the order of the source, entering only
-/// what `enter` accepts.
-pub fn descendants<'t>(node: Node<'t>, enter: impl Fn(Node) -> bool) -> Vec<Node<'t>> {
-    let mut found = Vec::new();
-    let mut open = vec![node];
-    while let Some(node) = open.pop() {
-        found.push(node);
-        if enter(node) {
-            open.extend(named(node).rev());
+impl<'a> Visit<'a> for FindDeclaration<'_, '_> {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        if self.found.is_some() {
+            return;
+        }
+        if self.reader.declared_by(call).is_some() {
+            self.found = Some(self.reader.lines.at(call.span.start as usize));
+        } else {
+            walk::walk_call_expression(self, call);
         }
     }
-    found
 }
 
-fn first_error(root: Node) -> Option<Node> {
-    let mut node = root;
-    loop {
-        if node.is_error() || node.is_missing() {
-            return Some(node);
-        }
-        let mut children = (0..node.child_count()).filter_map(|i| node.child(i));
-        node = children.find(|child| child.has_error())?;
+/// Looks for a function that is a value, not a method.
+struct FindFunction(bool);
+
+impl<'a> Visit<'a> for FindFunction {
+    fn visit_arrow_function_expression(&mut self, _: &ArrowFunctionExpression<'a>) {
+        self.0 = true;
     }
-}
 
-pub fn first_line(node: Node) -> usize {
-    node.start_position().row + 1
-}
+    fn visit_function(&mut self, _: &Function<'a>, _: ScopeFlags) {
+        self.0 = true;
+    }
 
-fn last_line(node: Node) -> usize {
-    node.end_position().row + 1
+    fn visit_object_method_property(&mut self, method: &ObjectMethodProperty<'a>) {
+        walk::walk_function(self, &method.value, ScopeFlags::Function);
+    }
+
+    fn visit_method_definition(&mut self, method: &MethodDefinition<'a>) {
+        walk::walk_function(self, &method.value, ScopeFlags::Function);
+    }
 }

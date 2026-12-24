@@ -318,6 +318,30 @@ mod javascript {
             "{found:?}"
         );
     }
+
+    #[test]
+    fn decorators_belong_to_their_class() {
+        for class in [
+            "@named('a')\nexport class Card {}",
+            "@named('a')\nexport default class Card {}",
+            "export @named('a') class Card {}",
+            "@named('a')\nclass Card {}\nexport { Card }",
+        ] {
+            let project = shop();
+            project.write("packages/shop/card.ts", format!("{class}\n"));
+            let from = match class.contains("default") {
+                true => "import Card from './card';\n",
+                false => "import { Card } from './card';\n",
+            };
+            project.write(TESTS, from.to_string() + &project.read(TESTS));
+            edit(&project, TESTS, "amount = 5", "amount = new Card()");
+            approve(&project, "pay", DECLINED);
+            edit(&project, "packages/shop/card.ts", "'a'", "'b'");
+            let [review, _] = reviews(&project);
+            let expected = ["`Card` in packages/shop/card.ts changed"];
+            assert_eq!(messages(&review), expected, "{class}");
+        }
+    }
 }
 
 /// A review is stale after `changed` got another content, if the test uses
@@ -493,6 +517,10 @@ fn what_is_loaded_without_an_import_is_followed() {
         ("const text = require('./src/lib/text')", "src/lib/text.ts"),
         (
             "const text = await import('./src/lib/text')",
+            "src/lib/text.ts",
+        ),
+        (
+            "const text = await vi.importActual<typeof Text>('./src/lib/text')",
             "src/lib/text.ts",
         ),
         (

@@ -10,7 +10,7 @@ mod settings;
 use std::collections::BTreeSet;
 
 pub(super) use module::Module;
-use module::{Export, Load, Part};
+use module::{Export, Load, Part, Source};
 use resolve::Target;
 
 use super::files::{name_of, parent};
@@ -36,14 +36,14 @@ impl Files {
         let language = js_tests::language(file.as_ref());
         let around = language.ok_or_else(String::new);
         let around = around.and_then(|language| {
-            let around = js_tests::surroundings(&text, &language, Some(line))?;
-            let test = Part::of(&text, &language, std::slice::from_ref(&around.test))?;
+            let around = js_tests::surroundings(&text, language, Some(line))?;
+            let source = Source::parse(&text, language)?;
+            let test = source.part(std::slice::from_ref(&around.test));
             let mut suites = Vec::new();
             let mut path: Vec<String> = Vec::new();
             for suite in around.enclosing {
                 path.push(suite.title);
-                let head = std::slice::from_ref(&suite.head);
-                let head = Part::of(&text, &language, head)?;
+                let head = source.part(std::slice::from_ref(&suite.head));
                 let mut places = suite.others;
                 // a table of cases or the values of a loop, but not `describe(`
                 if head
@@ -53,7 +53,7 @@ impl Files {
                 {
                     places.insert(0, suite.head);
                 }
-                suites.push((path.join(" > "), Part::of(&text, &language, &places)?));
+                suites.push((path.join(" > "), source.part(&places)));
             }
             Ok((test, suites))
         });

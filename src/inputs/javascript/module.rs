@@ -3,12 +3,22 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use tree_sitter::{Language, Node, TreeCursor};
+use oxc_allocator::Allocator;
+use oxc_ast::ast::{
+    Argument, ArrayExpressionElement, BindingIdentifier, BindingPattern, BindingProperty,
+    CallExpression, Class, Declaration, ExportDefaultDeclaration, ExportDefaultDeclarationKind,
+    ExportSpecifier, Expression, IdentifierName, IdentifierReference, ImportDeclaration,
+    ImportDeclarationSpecifier, ImportExpression, ModuleExportName, Program, Statement,
+    StringLiteral, TSImportEqualsDeclaration, TSImportType, TSInterfaceDeclaration,
+    TSModuleReference, TSTypeAliasDeclaration, TSTypeAnnotation, TSTypeParameterDeclaration,
+    TSTypeParameterInstantiation, TSTypeReference, TemplateLiteral,
+};
+use oxc_ast_visit::{Visit, walk};
+use oxc_span::{GetSpan, SourceType, Span};
 
 use super::super::files::fingerprint;
-use crate::runners::js_tests::declarations::{add_tokens, descendants, first_line, named, parse};
-use crate::runners::js_tests::literal::unescape;
 use crate::runners::js_tests::surroundings;
+use crate::runners::js_tests::syntax::{Lines, Tokens, constant, constant_template, parse, range};
 
 /// Longer strings are texts, not paths.
 const LONGEST_PATH: usize = 200;
@@ -53,7 +63,7 @@ pub struct Part {
 }
 
 /// Something that is loaded without an import statement.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Load {
     Module(String),
     /// The call, whose argument is no constant.
@@ -67,19 +77,25 @@ pub enum Load {
 }
 
 impl Module {
-    pub fn parse(text: &str, language: &Language) -> Result<Self, String> {
-        let tree = parse(text, language)?;
-        let root = tree.root_node();
+    pub fn parse(text: &str, language: SourceType) -> Result<Self, String> {
+        let allocator = Allocator::default();
+        let parsed = parse(&allocator, text, language)?;
+        let program = &parsed.program;
+        let source = Source::new(text, Tokens::new(text, &parsed), program);
         let tests = surroundings(text, language, None)?.tests;
         let mut module = Self {
-            whole: Part::new(text, &[root]),
+            whole: source.part(std::slice::from_ref(&(0..text.len()))),
             ..Self::default()
         };
-        let mut statements = Vec::new();
-        for statement in named(root) {
-            module.add(text, statement, &tests, &mut statements);
+        // such as 'use client'
+        let directives = program.directives.iter().map(|it| range(it.span));
+        let mut statements: Vec<Range<usize>> = directives.collect();
+        for statement in &program.body {
+            if !tests.contains(&range(statement.span())) {
+                module.add(&source, statement, &mut statements);
+            }
         }
-        module.statements = Part::new(text, &statements);
+        module.statements = source.part(&statements);
         Ok(module)
     }
 
@@ -107,267 +123,271 @@ impl Module {
         imports.chain(exports).chain(others)
     }
 
-    fn add<'t>(
-        &mut self,
-        text: &str,
-        statement: Node<'t>,
-        tests: &[Range<usize>],
-        statements: &mut Vec<Node<'t>>,
-    ) {
-        match statement.kind() {
-            "import_statement" => self.add_import(text, statement),
-            "export_statement" => self.add_export(text, statement, statements),
+    fn add(&mut self, source: &Source, statement: &Statement, statements: &mut Vec<Range<usize>>) {
+        let place = with_decorators(statement);
+        let line = source.lines.at(place.start);
+        match statement {
             // these are gone at run time
-            "interface_declaration"
-            | "type_alias_declaration"
-            | "ambient_declaration"
-            | "empty_statement"
-            | "hash_bang_line" => {}
-            _ if tests.contains(&statement.byte_range()) => {}
-            _ => {
-                let names = declared_names(text, statement);
-                if names.is_empty() {
-                    statements.push(statement);
-                } else {
-                    let part = Part::new(text, &[statement]);
-                    self.declarations.push((names, part));
-                }
-            }
-        }
-    }
-
-    fn add_import(&mut self, text: &str, statement: Node) {
-        let line = first_line(statement);
-        if has_token(statement, &["type", "typeof"]) {
-            return;
-        }
-        let source = statement.child_by_field_name("source");
-        let source = source.and_then(|source| constant(text, source));
-        for clause in named(statement) {
-            match clause.kind() {
+            Statement::TSInterfaceDeclaration(_)
+            | Statement::TSTypeAliasDeclaration(_)
+            | Statement::EmptyStatement(_) => {}
+            Statement::ImportDeclaration(import) => self.add_import(import, line),
+            Statement::TSImportEqualsDeclaration(import) => match &import.module_reference {
+                _ if import.import_kind.is_type() => {}
                 // `import x = require('y')`
-                "import_require_clause" => {
-                    let from = clause.child_by_field_name("source");
-                    let from = from.and_then(|from| constant(text, from));
-                    let name = named(clause).find(|node| node.kind() == "identifier");
-                    if let (Some(from), Some(name)) = (from, name) {
-                        let name = text[name.byte_range()].to_string();
+                TSModuleReference::ExternalModuleReference(module) => {
+                    if let Some(from) = value(&module.expression) {
+                        let name = import.id.name.to_string();
                         self.imports.insert(name, (from, None, line));
                     }
+                }
+                _ => statements.push(place),
+            },
+            Statement::ExportDeclaration(export) => {
+                let names = declared_names(&export.declaration);
+                if names.is_empty() || export.declaration.declare() {
                     return;
                 }
-                "import_clause" => {
-                    let Some(from) = &source else { return };
-                    self.add_clause(text, clause, from, line);
-                    return;
+                for name in &names {
+                    let local = Export::Local(name.clone());
+                    self.exports.insert(name.clone(), local);
                 }
-                _ => {}
+                self.declarations.push((names, source.part(&[place])));
             }
-        }
-        if let Some(from) = source {
-            self.effects.push((from, line));
+            Statement::ExportDefaultDeclaration(export) => self.add_default(source, export, place),
+            Statement::ExportNamedDeclaration(export) if !export.export_kind.is_type() => {
+                self.add_specifiers(&export.specifiers, None);
+            }
+            Statement::ExportFromDeclaration(export) if !export.export_kind.is_type() => {
+                self.add_specifiers(&export.specifiers, value(&export.source));
+            }
+            Statement::ExportAllDeclaration(export) if !export.export_kind.is_type() => {
+                let Some(from) = value(&export.source) else {
+                    return;
+                };
+                match &export.exported {
+                    Some(name) => {
+                        let export = Export::From(from, None);
+                        self.exports.insert(plain(name), export);
+                    }
+                    None => self.stars.push((from, line)),
+                }
+            }
+            Statement::ExportNamedDeclaration(_)
+            | Statement::ExportFromDeclaration(_)
+            | Statement::ExportAllDeclaration(_) => {}
+            _ => match statement.as_declaration() {
+                Some(declaration) if declaration.declare() => {}
+                Some(declaration) => {
+                    let names = declared_names(declaration);
+                    if names.is_empty() {
+                        statements.push(place);
+                    } else {
+                        self.declarations.push((names, source.part(&[place])));
+                    }
+                }
+                None => statements.push(place),
+            },
         }
     }
 
-    fn add_clause(&mut self, text: &str, clause: Node, from: &str, line: usize) {
-        let mut add = |local: Node, name: Option<String>| {
-            let local = text[local.byte_range()].to_string();
-            self.imports.insert(local, (from.to_string(), name, line));
+    fn add_import(&mut self, import: &ImportDeclaration, line: usize) {
+        if import.import_kind.is_type() {
+            return;
+        }
+        let Some(from) = value(&import.source) else {
+            return;
         };
-        for node in named(clause) {
-            match node.kind() {
-                "identifier" => add(node, Some("default".to_string())),
-                "namespace_import" => {
-                    if let Some(name) = named(node).next() {
-                        add(name, None);
-                    }
+        let Some(specifiers) = &import.specifiers else {
+            self.effects.push((from, line));
+            return;
+        };
+        for specifier in specifiers {
+            let (local, name) = match specifier {
+                ImportDeclarationSpecifier::ImportSpecifier(it) if it.import_kind.is_type() => {
+                    continue;
                 }
-                _ => {
-                    for specifier in named(node).filter(|node| !has_token(*node, &["type"])) {
-                        let Some(name) = specifier.child_by_field_name("name") else {
-                            continue;
-                        };
-                        let local = specifier.child_by_field_name("alias").unwrap_or(name);
-                        add(local, Some(plain(text, name)));
-                    }
+                ImportDeclarationSpecifier::ImportSpecifier(it) => {
+                    (&it.local, Some(plain(&it.imported)))
                 }
-            }
+                ImportDeclarationSpecifier::ImportDefaultSpecifier(it) => {
+                    (&it.local, Some("default".to_string()))
+                }
+                ImportDeclarationSpecifier::ImportNamespaceSpecifier(it) => (&it.local, None),
+            };
+            let import = (from.clone(), name, line);
+            self.imports.insert(local.name.to_string(), import);
         }
     }
 
-    fn add_export<'t>(&mut self, text: &str, statement: Node<'t>, statements: &mut Vec<Node<'t>>) {
-        let line = first_line(statement);
-        let is_default = has_token(statement, &["default"]);
-        if let Some(declaration) = statement.child_by_field_name("declaration") {
-            let names = declared_names(text, declaration);
-            if names.is_empty() {
-                return;
-            }
-            for name in &names {
-                let exported = if is_default { "default" } else { name };
-                let local = Export::Local(name.clone());
-                self.exports.insert(exported.to_string(), local);
-            }
-            self.declarations
-                .push((names, Part::new(text, &[statement])));
-            return;
-        }
-        if let Some(value) = statement.child_by_field_name("value") {
-            let name = "default".to_string();
-            self.exports
-                .insert(name.clone(), Export::Local(name.clone()));
-            self.declarations
-                .push((vec![name], Part::new(text, &[value])));
-            return;
-        }
-        if has_token(statement, &["type"]) {
-            return;
-        }
-        let from = statement.child_by_field_name("source");
-        let from = from.and_then(|from| constant(text, from));
-        let mut has_names = false;
-        for clause in named(statement) {
-            match clause.kind() {
-                "namespace_export" => {
-                    has_names = true;
-                    if let (Some(name), Some(from)) = (named(clause).next(), &from) {
-                        let export = Export::From(from.clone(), None);
-                        self.exports.insert(plain(text, name), export);
-                    }
-                }
-                "export_clause" => {
-                    has_names = true;
-                    for specifier in named(clause).filter(|node| !has_token(*node, &["type"])) {
-                        let Some(name) = specifier.child_by_field_name("name") else {
-                            continue;
-                        };
-                        let alias = specifier.child_by_field_name("alias").unwrap_or(name);
-                        let name = plain(text, name);
-                        let export = match &from {
-                            Some(from) => Export::From(from.clone(), Some(name)),
-                            None => Export::Local(name),
-                        };
-                        self.exports.insert(plain(text, alias), export);
-                    }
-                }
-                _ => {}
-            }
-        }
-        match from {
-            Some(from) if !has_names => self.stars.push((from, line)),
-            None if !has_names => statements.push(statement),
-            _ => {}
+    fn add_default(
+        &mut self,
+        source: &Source,
+        export: &ExportDefaultDeclaration,
+        place: Range<usize>,
+    ) {
+        let name = match &export.declaration {
+            ExportDefaultDeclarationKind::TSInterfaceDeclaration(_) => return,
+            ExportDefaultDeclarationKind::FunctionDeclaration(function) => function.id.as_ref(),
+            ExportDefaultDeclarationKind::ClassDeclaration(class) => class.id.as_ref(),
+            _ => None,
+        };
+        // without a name, only the value counts
+        let (name, place) = match name {
+            Some(name) => (name.name.to_string(), place),
+            None => ("default".to_string(), range(export.declaration.span())),
+        };
+        let local = Export::Local(name.clone());
+        self.exports.insert("default".to_string(), local);
+        self.declarations.push((vec![name], source.part(&[place])));
+    }
+
+    fn add_specifiers(&mut self, specifiers: &[ExportSpecifier], from: Option<String>) {
+        for specifier in specifiers.iter().filter(|it| !it.export_kind.is_type()) {
+            let name = plain(&specifier.local);
+            let export = match &from {
+                Some(from) => Export::From(from.clone(), Some(name)),
+                None => Export::Local(name),
+            };
+            self.exports.insert(plain(&specifier.exported), export);
         }
     }
 }
 
-impl Part {
-    /// The statements at these places.
-    pub fn of(text: &str, language: &Language, places: &[Range<usize>]) -> Result<Self, String> {
-        let tree = parse(text, language)?;
-        let mut nodes = Vec::new();
-        for place in places {
-            add_inside(tree.root_node(), place, &mut nodes);
-        }
-        Ok(Self::new(text, &nodes))
+/// A file, from which parts can be taken.
+pub struct Source<'t> {
+    lines: Lines,
+    tokens: Tokens<'t>,
+    facts: Vec<(Range<usize>, Fact)>,
+}
+
+/// Something that a [`Part`] has to know about its source.
+enum Fact {
+    Name(String),
+    Snapshot,
+    Load(Load),
+}
+
+impl<'t> Source<'t> {
+    pub fn parse(text: &'t str, language: SourceType) -> Result<Self, String> {
+        let allocator = Allocator::default();
+        let parsed = parse(&allocator, text, language)?;
+        Ok(Self::new(text, Tokens::new(text, &parsed), &parsed.program))
     }
 
+    fn new(text: &'t str, tokens: Tokens<'t>, program: &Program) -> Self {
+        let mut scan = Scan {
+            text,
+            facts: Vec::new(),
+        };
+        scan.visit_program(program);
+        Self {
+            lines: Lines::new(text),
+            tokens,
+            facts: scan.facts,
+        }
+    }
+
+    /// What is at these places.
+    pub fn part(&self, places: &[Range<usize>]) -> Part {
+        let first = places.first().map_or(0, |place| place.start);
+        let mut part = Part {
+            is_empty: true,
+            first_line: self.lines.at(first),
+            ..Part::default()
+        };
+        let mut tokens = Vec::new();
+        for place in places {
+            tokens.extend(self.tokens.within(place));
+            let is_inside =
+                |inner: &Range<usize>| place.start <= inner.start && inner.end <= place.end;
+            for (at, fact) in self.facts.iter().filter(|(at, _)| is_inside(at)) {
+                match fact {
+                    Fact::Name(name) => {
+                        part.names.insert(name.clone());
+                    }
+                    Fact::Snapshot => part.has_snapshots = true,
+                    Fact::Load(load) => part.loads.push((load.clone(), self.lines.at(at.start))),
+                }
+            }
+        }
+        part.is_empty = tokens.is_empty();
+        part.source = fingerprint(tokens.into_iter());
+        part
+    }
+}
+
+impl Part {
     pub fn is_empty(&self) -> bool {
         self.is_empty
     }
+}
 
-    fn new(text: &str, nodes: &[Node]) -> Self {
-        let mut tokens = Vec::new();
-        let mut part = Self {
-            is_empty: nodes.is_empty(),
-            first_line: nodes.first().map_or(1, |node| first_line(*node)),
-            ..Self::default()
-        };
-        for node in nodes {
-            add_tokens(*node, text, &mut tokens);
-            part.scan(text, &mut node.walk());
-        }
-        part.source = fingerprint(tokens.iter().map(String::as_str));
-        part
+/// Collects the facts about everything that has a value at run time.
+struct Scan<'t> {
+    text: &'t str,
+    facts: Vec<(Range<usize>, Fact)>,
+}
+
+impl Scan<'_> {
+    fn add(&mut self, span: Span, fact: Fact) {
+        self.facts.push((range(span), fact));
     }
 
-    /// Look at everything that has a value at run time.
-    fn scan(&mut self, text: &str, cursor: &mut TreeCursor) {
-        let node = cursor.node();
-        let source = &text[node.byte_range()];
-        match node.kind() {
-            "comment"
-            | "type_annotation"
-            | "type_arguments"
-            | "type_parameters"
-            | "interface_declaration"
-            | "type_alias_declaration"
-            | "import_statement" => return,
-            "identifier" | "shorthand_property_identifier" => {
-                self.names.insert(source.to_string());
-            }
-            "property_identifier" => {
-                self.has_snapshots |= [
-                    "toMatchSnapshot",
-                    "toMatchFileSnapshot",
-                    "toMatchAriaSnapshot",
-                    "toHaveScreenshot",
-                ]
-                .contains(&source);
-            }
-            "string" | "template_string" => {
-                if let Some(path) = constant(text, node).filter(|text| is_path(text)) {
-                    self.loads.push((Load::Path(path), first_line(node)));
-                }
-            }
-            "call_expression" => self.add_call(text, node),
-            _ => {}
+    fn add_path(&mut self, span: Span, value: Option<String>) {
+        if let Some(path) = value.filter(|text| is_path(text)) {
+            self.add(span, Fact::Load(Load::Path(path)));
         }
-        if cursor.goto_first_child() {
-            loop {
-                self.scan(text, cursor);
-                if !cursor.goto_next_sibling() {
-                    break;
-                }
-            }
-            cursor.goto_parent();
-        }
+    }
+
+    fn add_module(&mut self, span: Span, specifier: Option<String>) {
+        let load = specifier.map_or_else(
+            || {
+                let source = self.text[range(span)].split_whitespace();
+                Load::Computed(source.collect::<Vec<_>>().join(" "))
+            },
+            Load::Module,
+        );
+        self.add(span, Fact::Load(load));
     }
 
     // [impl:review-inputs/fr-011#1]
-    fn add_call(&mut self, text: &str, call: Node) {
-        let (Some(function), Some(arguments)) = (
-            call.child_by_field_name("function"),
-            call.child_by_field_name("arguments"),
-        ) else {
+    fn add_call(&mut self, call: &CallExpression) {
+        let callee = self.text[range(call.callee.span())].split_whitespace();
+        let Some(first) = call.arguments.first() else {
+            if callee.collect::<String>() == "import.meta.glob" {
+                self.add(call.span, Fact::Load(Load::Glob(Vec::new())));
+            }
             return;
         };
-        let callee: String = text[function.byte_range()].split_whitespace().collect();
-        let first = named(arguments).next();
-        let value = first.and_then(|first| constant(text, first));
-        let load = match callee.as_str() {
-            "import" | "require" | "vi.importActual" | "vi.importMock" => match value {
-                Some(specifier) => Load::Module(specifier),
-                None if first.is_none() => return,
-                None => {
-                    let source = text[call.byte_range()].split_whitespace();
-                    Load::Computed(source.collect::<Vec<_>>().join(" "))
-                }
-            },
+        let first = first.as_expression();
+        let value = first.and_then(constant);
+        let load = match callee.collect::<String>().as_str() {
+            "require" | "vi.importActual" | "vi.importMock" => {
+                self.add_module(call.span, value);
+                return;
+            }
             "import.meta.glob" => {
-                let patterns = first.map_or_else(Vec::new, |first| match first.kind() {
-                    "array" => named(first).map(|node| constant(text, node)).collect(),
-                    _ => vec![value],
-                });
-                let patterns: Option<Vec<String>> = patterns.into_iter().collect();
+                let patterns = match first {
+                    Some(Expression::ArrayExpression(patterns)) => {
+                        let patterns = patterns.elements.iter();
+                        let patterns = patterns.map(ArrayExpressionElement::as_expression);
+                        patterns.map(|pattern| pattern.and_then(constant)).collect()
+                    }
+                    _ => value.map(|pattern| vec![pattern]),
+                };
                 Load::Glob(patterns.unwrap_or_default())
             }
             "vi.mock" | "vi.doMock" | "jest.mock" => {
                 // also as in `vi.mock(import('./x'))`
-                let inner = first.filter(|first| first.kind() == "call_expression");
-                let inner = inner.and_then(|call| call.child_by_field_name("arguments"));
-                let inner = inner.and_then(|arguments| named(arguments).next());
-                let inner = inner.and_then(|argument| constant(text, argument));
+                let inner = first.and_then(|first| match first {
+                    Expression::ImportExpression(import) => constant(&import.source),
+                    Expression::CallExpression(call) => {
+                        let first = call.arguments.first();
+                        first.and_then(Argument::as_expression).and_then(constant)
+                    }
+                    _ => None,
+                });
                 match value.or(inner) {
                     Some(specifier) => Load::Mock(specifier),
                     None => return,
@@ -375,20 +395,82 @@ impl Part {
             }
             _ => return,
         };
-        self.loads.push((load, first_line(call)));
+        self.add(call.span, Fact::Load(load));
     }
 }
 
-/// The largest nodes in a part of the text.
-fn add_inside<'t>(node: Node<'t>, place: &Range<usize>, found: &mut Vec<Node<'t>>) {
-    if node.start_byte() >= place.start && node.end_byte() <= place.end {
-        found.push(node);
-    } else if node.start_byte() < place.end && node.end_byte() > place.start {
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            add_inside(child, place, found);
+impl<'a> Visit<'a> for Scan<'_> {
+    // types and imports
+    fn visit_ts_type_annotation(&mut self, _: &TSTypeAnnotation<'a>) {}
+    fn visit_ts_type_reference(&mut self, _: &TSTypeReference<'a>) {}
+    fn visit_ts_import_type(&mut self, _: &TSImportType<'a>) {}
+    fn visit_ts_type_parameter_instantiation(&mut self, _: &TSTypeParameterInstantiation<'a>) {}
+    fn visit_ts_type_parameter_declaration(&mut self, _: &TSTypeParameterDeclaration<'a>) {}
+    fn visit_ts_interface_declaration(&mut self, _: &TSInterfaceDeclaration<'a>) {}
+    fn visit_ts_type_alias_declaration(&mut self, _: &TSTypeAliasDeclaration<'a>) {}
+    fn visit_import_declaration(&mut self, _: &ImportDeclaration<'a>) {}
+    fn visit_ts_import_equals_declaration(&mut self, _: &TSImportEqualsDeclaration<'a>) {}
+
+    /// A class names what it extends, but not itself or its interfaces.
+    fn visit_class(&mut self, class: &Class<'a>) {
+        self.visit_decorators(&class.decorators);
+        if let Some(heritage) = &class.heritage {
+            self.visit_class_heritage(heritage);
+        }
+        self.visit_class_body(&class.body);
+    }
+
+    fn visit_identifier_reference(&mut self, name: &IdentifierReference<'a>) {
+        self.add(name.span, Fact::Name(name.name.to_string()));
+    }
+
+    fn visit_binding_identifier(&mut self, name: &BindingIdentifier<'a>) {
+        self.add(name.span, Fact::Name(name.name.to_string()));
+    }
+
+    /// `{ a }` and `{ a = b }` say what they declare, not what they use.
+    fn visit_binding_property(&mut self, property: &BindingProperty<'a>) {
+        if !property.shorthand {
+            walk::walk_binding_property(self, property);
+        } else if let BindingPattern::AssignmentPattern(pattern) = &property.value {
+            self.visit_expression(&pattern.right);
         }
     }
+
+    fn visit_identifier_name(&mut self, name: &IdentifierName<'a>) {
+        let snapshots = [
+            "toMatchSnapshot",
+            "toMatchFileSnapshot",
+            "toMatchAriaSnapshot",
+            "toHaveScreenshot",
+        ];
+        if snapshots.contains(&name.name.as_str()) {
+            self.add(name.span, Fact::Snapshot);
+        }
+    }
+
+    fn visit_string_literal(&mut self, string: &StringLiteral<'a>) {
+        self.add_path(string.span, value(string));
+    }
+
+    fn visit_template_literal(&mut self, template: &TemplateLiteral<'a>) {
+        self.add_path(template.span, constant_template(template));
+        walk::walk_template_literal(self, template);
+    }
+
+    fn visit_import_expression(&mut self, import: &ImportExpression<'a>) {
+        self.add_module(import.span, constant(&import.source));
+        walk::walk_import_expression(self, import);
+    }
+
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        self.add_call(call);
+        walk::walk_call_expression(self, call);
+    }
+}
+
+fn value(string: &StringLiteral) -> Option<String> {
+    string.value.as_str().map(str::to_string)
 }
 
 fn is_path(text: &str) -> bool {
@@ -398,62 +480,46 @@ fn is_path(text: &str) -> bool {
         && !text.contains(['\n', '\0'])
 }
 
-/// The value of a string without substitutions.
-pub fn constant(text: &str, node: Node) -> Option<String> {
-    let is_constant = match node.kind() {
-        "string" => true,
-        "template_string" => named(node).all(|part| part.kind() != "template_substitution"),
-        _ => false,
-    };
-    let text = &text[node.byte_range()];
-    (is_constant && text.len() > 1).then(|| unescape(&text[1..text.len() - 1]))
-}
-
 /// A name, which can be written as a string.
-fn plain(text: &str, node: Node) -> String {
-    constant(text, node).unwrap_or_else(|| text[node.byte_range()].to_string())
+fn plain(name: &ModuleExportName) -> String {
+    name.name().to_string()
 }
 
-fn has_token(node: Node, tokens: &[&str]) -> bool {
-    let mut cursor = node.walk();
-    let mut children = node.children(&mut cursor);
-    children.any(|child| !child.is_named() && tokens.contains(&child.kind()))
+/// The place of a statement. The decorators of a class can be before `export`,
+/// which the parser leaves out.
+fn with_decorators(statement: &Statement) -> Range<usize> {
+    let mut place = range(statement.span());
+    let class = match statement {
+        Statement::ClassDeclaration(class) => class,
+        Statement::ExportDeclaration(export) => match &export.declaration {
+            Declaration::ClassDeclaration(class) => class,
+            _ => return place,
+        },
+        Statement::ExportDefaultDeclaration(export) => match &export.declaration {
+            ExportDefaultDeclarationKind::ClassDeclaration(class) => class,
+            _ => return place,
+        },
+        _ => return place,
+    };
+    if let Some(first) = class.decorators.first() {
+        place.start = place.start.min(first.span.start as usize);
+    }
+    place
 }
 
 /// The names that a statement declares.
-fn declared_names(text: &str, statement: Node) -> Vec<String> {
-    let of = |node: Node| text[node.byte_range()].to_string();
-    match statement.kind() {
-        "lexical_declaration" | "variable_declaration" => {
-            let declarators = named(statement).filter(|node| node.kind() == "variable_declarator");
-            let names = declarators.filter_map(|node| node.child_by_field_name("name"));
-            // a default value in a pattern adds names, which does no harm
-            let names = names.flat_map(|name| descendants(name, |_| true));
-            let names = names.filter(|node| {
-                matches!(
-                    node.kind(),
-                    "identifier" | "shorthand_property_identifier_pattern"
-                )
-            });
-            names.map(of).collect()
+fn declared_names(declaration: &Declaration) -> Vec<String> {
+    let name = match declaration {
+        Declaration::VariableDeclaration(variables) => {
+            let variables = variables.declarations.iter();
+            let names = variables.flat_map(|variable| variable.id.get_binding_identifiers());
+            return names.map(|name| name.name.to_string()).collect();
         }
-        "function_declaration"
-        | "generator_function_declaration"
-        | "function_signature"
-        | "class_declaration"
-        | "abstract_class_declaration"
-        | "enum_declaration"
-        | "internal_module" => statement
-            .child_by_field_name("name")
-            .map(of)
-            .into_iter()
-            .collect(),
-        // `namespace x {}` is an expression for the grammar
-        "expression_statement" => {
-            let inner = named(statement).next();
-            let inner = inner.filter(|node| node.kind() == "internal_module");
-            inner.map_or_else(Vec::new, |inner| declared_names(text, inner))
-        }
-        _ => Vec::new(),
-    }
+        Declaration::FunctionDeclaration(function) => function.id.as_ref(),
+        Declaration::ClassDeclaration(class) => class.id.as_ref(),
+        Declaration::TSEnumDeclaration(names) => Some(&names.id),
+        Declaration::TSNamespaceDeclaration(namespace) => Some(&namespace.id),
+        _ => None,
+    };
+    name.iter().map(|name| name.name.to_string()).collect()
 }

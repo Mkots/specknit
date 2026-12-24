@@ -26,6 +26,9 @@
 /src/memory/mod.rs
 /src/scaffold/mod.rs
 
+# The parser, for modules that have the tags
+/src/runners/js_tests/syntax.rs
+
 # Measures and proves nothing
 /benches/
 
