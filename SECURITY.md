@@ -21,6 +21,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by the commands that write into it |
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
 | `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow |
+| `.specknitignore` | Hides files from `specknit untraced` only. Review a change of it like one of `specknit.toml` |
 | Approvals in `specknit.toml`, `*.minisig` | Not trusted in a change. `--trusted-base` takes the policy from a revision that the change cannot influence, see below |
 | `CODEOWNERS` | Not trusted. It is read only if `specknit.toml` enables it. A link out of the repository is not followed, and owners are shown as text |
 | Paths on the command line, `GITHUB_STEP_SUMMARY`, `GITHUB_OUTPUT` | Trusted. They may lead anywhere |
@@ -55,7 +56,7 @@ project as it is, like `flashtrace`. The values in the run summary and in HTML r
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit review`, `tests`, `impact --base` and `context --brief --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit review`, `tests`, `impact --base`, `untraced --base` and `context --brief --base`, and `check` and `verify` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -71,7 +72,7 @@ them.
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `scenarios setup` | `plan.md`, `tasks.md` or `scenarios.md` of the feature, if it is missing |
 | `approve` | `FILE.minisig` next to each approved file |
-| `lint`, `trace`, `verify` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
+| `lint`, `trace`, `verify`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
 | `check`, `feature status`, `context`, `query`, `scenarios` | Nothing |
 | `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |

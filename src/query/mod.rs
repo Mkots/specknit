@@ -106,11 +106,8 @@ pub fn served_by(requirements: &Requirements, file: &str) -> Vec<usize> {
 
 fn file_report(requirements: &Requirements, file: &str) -> FileReport {
     let tags = requirements.tags.iter().filter(|tag| tag.file == file);
-    let is_linked = |tag: &&crate::trace::Link| {
-        let mut links = requirements.items.iter().flat_map(|item| &item.links);
-        links.any(|link| (&link.id, &link.file, link.line) == (&tag.id, &tag.file, tag.line))
-    };
-    let (linked, unlinked): (Vec<_>, Vec<_>) = tags.partition(is_linked);
+    let links = requirements.linked_tags();
+    let (linked, unlinked): (Vec<_>, Vec<_>) = tags.partition(|tag| links.contains(&tag.place()));
     FileReport {
         file: file.to_string(),
         traced: requirements.files.contains(file),

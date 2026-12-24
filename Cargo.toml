@@ -20,6 +20,8 @@ path = "src/main.rs"
 clap = { version = "4", features = ["derive"] }
 # Pinned exactly: pre-1.0, no stability promise. Only src/trace/ and src/lint/ may use it.
 flashtrace = "=0.15.1"
+# The same version requirement as flashtrace, for the same rules.
+ignore = "0.4"
 jiff = "1.1.1"
 minisign = "0.11"
 minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "macros", "multi_template", "serde"] }

@@ -162,3 +162,20 @@ fn existing_code_is_looked_up_before_a_change() {
     assert!(query < impact && impact < position("### 5. Tag code"));
     assert!(skill[impact..].contains("the tests to review"));
 }
+
+// [test:untraced/fr-007#1]
+#[test]
+fn files_without_a_requirement_are_for_the_user_to_decide() {
+    let skill = skill("converge");
+    let start = skill.find("specknit untraced --base <branch>").unwrap();
+    let part = skill[start..].split("\n### ").next().unwrap();
+    for choice in [
+        "**A link**",
+        "**A missing requirement**",
+        "**An exclusion**",
+    ] {
+        assert!(part.contains(choice), "{choice}");
+    }
+    assert!(part.contains("for the user to decide"));
+    assert!(part.contains("Never add a tag, a requirement or a line in `.specknitignore` just"));
+}

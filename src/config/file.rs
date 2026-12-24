@@ -25,6 +25,7 @@ pub struct ConfigFile {
     pub lint: LintLayer,
     pub reports: ReportsLayer,
     pub verify: VerifyLayer,
+    pub untraced: UntracedLayer,
     pub approvals: Approvals,
     pub profiles: Profiles,
 }
@@ -74,6 +75,13 @@ pub struct Layer {
     pub lint: LintLayer,
     pub reports: ReportsLayer,
     pub verify: VerifyLayer,
+    pub untraced: UntracedLayer,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UntracedLayer {
+    pub strict: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
