@@ -72,7 +72,7 @@ Read each file that this feature has touched, and propose one of these, for the 
 - **A missing requirement**: the file has behaviour that somebody has to decide about. Name the behaviour and suggest `/specknit-clarify`.
 - **An exclusion**: nothing in it needs a requirement, such as a small entry point, a test helper or generated code. Suggest a line for `.specknitignore` with the reason. It only affects this report.
 
-Never add a tag, a requirement or a line in `.specknitignore` just to get a clean list. If you cannot tell which feature a file belongs to, say so and leave it open.
+Never add a tag, a requirement or a line in `.specknitignore` just to get a clean list. If a file could belong to several features, or to none that you know, leave it open and suggest `/specknit-discover --path <file>`, which compares it with all specifications.
 
 ### 3. Check the behaviour
 
