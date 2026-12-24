@@ -4,8 +4,9 @@
 //! that the next stage can refuse it.
 
 use std::collections::HashMap;
+use std::ops::Range;
 
-use tree_sitter::{Language, Node, Parser};
+use tree_sitter::{Language, Node, Parser, Tree};
 
 use super::Dialect;
 use super::literal::unescape;
@@ -14,12 +15,18 @@ use super::literal::unescape;
 pub struct Entry {
     pub first_line: usize,
     pub last_line: usize,
+    /// Where the statement is in the text.
+    pub bytes: Range<usize>,
     pub what: What,
 }
 
 /// A title is `None` if it is not a constant.
 pub enum What {
-    Test(Option<String>),
+    Test {
+        title: Option<String>,
+        /// Whether the function with its body is part of the call.
+        has_body: bool,
+    },
     Suite {
         title: Option<String>,
         /// Line on which the callback starts.
@@ -36,6 +43,48 @@ pub enum What {
 
 /// The declarations of a file, statement by statement.
 pub fn read(text: &str, language: &Language, dialect: &Dialect) -> Result<Vec<Entry>, String> {
+    let tree = parse(text, language)?;
+    let root = tree.root_node();
+    let mut reader = Reader {
+        text,
+        dialect,
+        aliases: HashMap::new(),
+    };
+    reader.find_aliases(root);
+    Ok(reader.entries(root))
+}
+
+/// The tokens of the statement at `bytes`, without comments. The end of a
+/// statement is a token too, because it need not be visible.
+pub fn tokens(text: &str, language: &Language, bytes: Range<usize>) -> Result<Vec<String>, String> {
+    let tree = parse(text, language)?;
+    let node = tree
+        .root_node()
+        .descendant_for_byte_range(bytes.start, bytes.end)
+        .ok_or("the statement is not in the file")?;
+    let mut found = Vec::new();
+    add_tokens(node, text, &mut found);
+    Ok(found)
+}
+
+fn add_tokens(node: Node, text: &str, found: &mut Vec<String>) {
+    let kind = node.kind();
+    // White space counts in a string, and it is no node of its own.
+    if node.child_count() == 0 || matches!(kind, "string" | "template_string") {
+        if kind != "comment" {
+            found.push(text[node.byte_range()].to_string());
+        }
+        return;
+    }
+    for child in (0..count(node.child_count())).filter_map(|i| node.child(i)) {
+        add_tokens(child, text, found);
+    }
+    if kind.ends_with("_statement") {
+        found.push("<end>".to_string());
+    }
+}
+
+fn parse(text: &str, language: &Language) -> Result<Tree, String> {
     let mut parser = Parser::new();
     parser
         .set_language(language)
@@ -48,13 +97,7 @@ pub fn read(text: &str, language: &Language, dialect: &Dialect) -> Result<Vec<En
         let line = first_error(root).map_or(1, first_line);
         return Err(format!("the file cannot be parsed (line {line})"));
     }
-    let mut reader = Reader {
-        text,
-        dialect,
-        aliases: HashMap::new(),
-    };
-    reader.find_aliases(root);
-    Ok(reader.entries(root))
+    Ok(tree)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -155,6 +198,7 @@ impl Reader<'_> {
         Entry {
             first_line: first_line(statement),
             last_line: last_line(statement),
+            bytes: statement.byte_range(),
             what: self.what(statement),
         }
     }
@@ -209,7 +253,12 @@ impl Reader<'_> {
         };
         let title = title.filter(|_| !callee.generated);
         if callee.kind == Kind::Test {
-            return Some(What::Test(title));
+            // also as in `test('title', wrapped(() => {}))`
+            let mut inside = rest.iter().flat_map(|node| descendants(*node, |_| true));
+            return Some(What::Test {
+                title,
+                has_body: inside.any(is_function),
+            });
         }
         let Some(function) = arguments.iter().find(|argument| is_function(**argument)) else {
             return Some(if rest.is_empty() {
@@ -233,6 +282,7 @@ impl Reader<'_> {
                 _ => vec![Entry {
                     first_line: first_line(body),
                     last_line: last_line(body),
+                    bytes: body.byte_range(),
                     what: self
                         .declaration(body)
                         .unwrap_or_else(|| self.undeclared(body)),

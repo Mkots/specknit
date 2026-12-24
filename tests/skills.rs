@@ -119,6 +119,27 @@ fn only_a_person_confirms_a_scenario() {
     }
 }
 
+// [test:scenario-review/fr-008#1]
+#[test]
+fn agents_leave_the_reviews_of_scenarios_to_people() {
+    for name in ["plan", "converge", "implement"] {
+        let skill = skill(name);
+        for part in ["specknit scenarios approve", "`reviews.json`"] {
+            assert!(skill.contains(part), "{name}: {part}");
+        }
+        assert!(skill.contains("only a person may"), "{name}");
+    }
+    let converge = skill("converge");
+    for part in [
+        "--preview",
+        "`stale`",
+        "Never record a review",
+        "scenarios.require_current_review",
+    ] {
+        assert!(converge.contains(part), "{part}");
+    }
+}
+
 /// The only skill with this name.
 fn skill(name: &str) -> &'static str {
     let path = format!("specknit-{name}/SKILL.md");

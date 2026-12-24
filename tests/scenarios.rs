@@ -211,7 +211,7 @@ fn an_outcome_is_linked_across_the_packages() {
     assert_eq!(without, ["req:checkout/fr-003#1"]);
 }
 
-// [test:scenarios/fr-004#2]
+// [test:scenarios/fr-004#3]
 mod the_evidence {
     use super::*;
 

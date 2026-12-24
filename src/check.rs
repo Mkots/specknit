@@ -208,6 +208,9 @@ fn settings(config: &Config) -> Check {
             tests += &format!(", verify.evidence.min_hit_percent = {minimum}");
         }
     }
+    if config.scenarios.require_current_review {
+        tests += ", scenarios.require_current_review = true";
+    }
     if config.untraced.strict {
         tests += ", untraced.strict = true";
     }

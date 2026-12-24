@@ -6,9 +6,10 @@
 //! `source` loads the reports, `freshness` refuses outdated ones,
 //! `matching` finds the results behind a tag, `evaluation` decides about
 //! it, and `report` holds the verdict. `inspection` looks at the same results
-//! without a verdict. `execution` adds whether the tests ran the code that is
+//! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
 //! linked to their requirements.
 
+mod declarations;
 mod evaluation;
 pub mod execution;
 mod freshness;
@@ -27,6 +28,7 @@ use evaluation::check_tag;
 use freshness::refuse_outdated;
 use source::Source;
 
+pub use declarations::Declarations;
 pub use inspection::{InspectedReport, InspectedTag, Inspection, ReportState, TestState, inspect};
 pub use report::{Attempt, SourceReport, Summary, TagReport, TestReport, VerifyReport};
 pub use source::Input;

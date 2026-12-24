@@ -6,6 +6,8 @@ use crate::lint::hidden_lines;
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Row {
     pub line: usize,
+    /// From an optional column. Empty if there is none.
+    pub id: String,
     pub name: String,
     pub kind: String,
     pub applies: String,
@@ -30,7 +32,10 @@ pub fn parse(text: &str) -> Result<Vec<Row>, String> {
         };
         for (name, cell) in record.cells {
             match name.as_str() {
-                "scenario" => row.name = cell,
+                "scenario" => {
+                    row.name = cell.split_whitespace().collect::<Vec<_>>().join(" ");
+                }
+                "id" => row.id = plain(&cell),
                 "kind" => row.kind = cell,
                 "applies" => row.applies = plain(&cell),
                 "requirement" => row.requirement = plain(&cell),

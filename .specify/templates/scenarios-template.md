@@ -23,5 +23,7 @@ with `no`, so that a reader knows that it was considered.
   an outcome a test of its own, for example `test:<group>/fr-001-declined`.
 - **Projects**: the Playwright projects that have to pass, such as `phone`. Results in others do not count. If it is
   empty, the tests have to pass in every project where they run.
+- **ID**: an optional column for names that repeat or change, with a value such as `S001` for each line.
 - **Reviewed**: `yes` when a person has read the tests and found that they check this outcome, with a name and a date if
-  you like. Set it back to `no` when the requirement or a test changes.
+  you like. Set it back to `no` when the requirement or a test changes. `specknit scenarios approve` records the review
+  together with what was read, so that `specknit scenarios` can tell when it is out of date.

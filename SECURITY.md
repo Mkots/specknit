@@ -31,6 +31,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | `package.json` and `pnpm-workspace.yaml` | Not trusted. They are read for `specknit tests`, and their scripts are never run |
 | `edges.md` | Its column **Decided by** is a statement of whoever changed the file, like **Reviewed** in `scenarios.md` |
 | `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |
+| `reviews.json` | Its fingerprints show whether something changed since a review, not who made it. Whoever can change the file can claim a review. Protect it with `approvals` if that matters |
 | `tasks.md` | Not trusted. `specknit tasks` computes an order from it and runs nothing. The files that a task names are its own statement, and nobody enforces them |
 | Templates and skills in the project, `CLAUDE.md` | Trusted by the agent that reads them. Review changes to `.claude/`, `.specify/` and `CLAUDE.md` like code. With `init --claude-md`, the constitution is loaded into every session |
 
@@ -51,6 +52,10 @@ The signer signs what is on the disk. specknit does not show the text again befo
 
 **Not covered.** specknit does not protect against a program that changes links while it runs. It prints text from the
 project as it is, like `flashtrace`. The values in the run summary and in HTML reports are escaped.
+
+**Reviews of scenarios.** `specknit scenarios approve` asks on the terminal, not on the standard input, and shows control and
+invisible characters of the project as escapes. That keeps an agent without a terminal from recording a review by accident.
+It does not stop a program that simulates a terminal or writes `reviews.json` itself. Only a signature does.
 
 ### Programs that specknit runs
 
@@ -74,12 +79,13 @@ them.
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `edges setup`, `scenarios setup` | `plan.md`, `tasks.md`, `edges.md` or `scenarios.md` of the feature, if it is missing |
 | `approve` | `FILE.minisig` next to each approved file |
+| `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
 | `lint`, `trace`, `verify`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
 | `check`, `feature status`, `context`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios` | Nothing |
 | `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
-The first four rows are written through a temporary file in the same directory. A command that is killed can leave one
+The first five rows are written through a temporary file in the same directory. A command that is killed can leave one
 behind, with a name that starts with `.specknit-`. It can be deleted.
 
 ### Skills

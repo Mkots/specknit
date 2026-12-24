@@ -11,8 +11,9 @@ mod selection;
 
 use std::path::{Path, PathBuf};
 
-use super::{ExpectedTest, Names, Selection, Suite, TestSources, Unresolved, real};
-use selection::select;
+use super::{Declaration, ExpectedTest, Names, Selection, Suite, TestSources, Unresolved, real};
+use selection::{declaration, select};
+use tree_sitter::Language;
 
 pub const SEPARATOR: &str = " > ";
 
@@ -92,10 +93,9 @@ impl JsTests {
             manifests: manifests.collect(),
         }
     }
-}
 
-impl TestSources for JsTests {
-    fn select(&self, file: &Path, line: usize) -> Result<Vec<Selection>, Unresolved> {
+    /// The real path of a file of this workspace, its grammar and its text.
+    fn read(&self, file: &Path) -> Result<(PathBuf, Language, String), Unresolved> {
         let file = real(file);
         let extension = file.extension().unwrap_or_default().to_string_lossy();
         let is = |extensions: &[&str]| extensions.contains(&extension.as_ref());
@@ -115,8 +115,15 @@ impl TestSources for JsTests {
         }
         let text =
             std::fs::read_to_string(&file).map_err(|error| Unresolved::Here(error.to_string()))?;
+        Ok((file, language.into(), text))
+    }
+}
+
+impl TestSources for JsTests {
+    fn select(&self, file: &Path, line: usize) -> Result<Vec<Selection>, Unresolved> {
+        let (file, language, text) = self.read(file)?;
         let (names, tests) =
-            select(&text, &language.into(), self.dialect, line).map_err(Unresolved::Here)?;
+            select(&text, &language, self.dialect, line).map_err(Unresolved::Here)?;
         let tests = tests.into_iter().map(|path| ExpectedTest {
             names: Names::Only(path.clone()),
             path,
@@ -127,6 +134,11 @@ impl TestSources for JsTests {
             names,
             tests: tests.collect(),
         }])
+    }
+
+    fn declaration(&self, file: &Path, line: usize) -> Result<Declaration, Unresolved> {
+        let (_, language, text) = self.read(file)?;
+        declaration(&text, &language, self.dialect, line).map_err(Unresolved::Here)
     }
 
     fn inputs(&self) -> &[PathBuf] {

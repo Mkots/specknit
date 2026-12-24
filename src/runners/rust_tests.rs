@@ -10,11 +10,12 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 use serde::Deserialize;
 use syn::spanned::Spanned;
 use syn::{Attribute, Expr, ExprLit, Item, ItemMod, Lit, Meta};
 
-use super::{ExpectedTest, Names, Selection, Suite, TestSources, Unresolved, real};
+use super::{Declaration, ExpectedTest, Names, Selection, Suite, TestSources, Unresolved, real};
 use crate::error::{Error, Result};
 
 pub const SEPARATOR: &str = "::";
@@ -152,6 +153,17 @@ impl TestSources for RustTests {
             return Err(Unresolved::Elsewhere(reason.to_string()));
         }
         Ok(selections)
+    }
+
+    fn declaration(
+        &self,
+        file: &Path,
+        line: usize,
+    ) -> std::result::Result<Declaration, Unresolved> {
+        self.select(file, line)?;
+        let text = std::fs::read_to_string(file).map_err(|error| error.to_string());
+        text.and_then(|text| declaration(&text, line))
+            .map_err(Unresolved::Here)
     }
 
     fn inputs(&self) -> &[PathBuf] {
@@ -337,21 +349,105 @@ fn path_attribute(attribute: &Attribute) -> Option<String> {
 /// The function or module that contains `line` or is the next item after it,
 /// and whether it is a module.
 fn path_at(items: &[Item], line: usize) -> Option<(String, bool)> {
+    item_at(items, line).map(|(path, item)| (path, matches!(item, Item::Mod(_))))
+}
+
+fn item_at(items: &[Item], line: usize) -> Option<(String, &Item)> {
     // the span starts at the first attribute or doc comment
     let item = items.iter().find(|item| item.span().end().line >= line)?;
     match item {
-        Item::Fn(function) => Some((function.sig.ident.to_string(), false)),
+        Item::Fn(function) => Some((function.sig.ident.to_string(), item)),
         Item::Mod(module) => {
             let name = module.ident.to_string();
             match &module.content {
                 Some((brace, items)) if line > brace.span.open().start().line => {
-                    path_at(items, line).map(|(inner, is_module)| (join(&name, &inner), is_module))
+                    item_at(items, line).map(|(inner, item)| (join(&name, &inner), item))
                 }
-                _ => Some((name, true)),
+                _ => Some((name, item)),
             }
         }
         _ => None,
     }
+}
+
+/// The function or module at `line`, or the reason why its source is not known.
+fn declaration(text: &str, line: usize) -> std::result::Result<Declaration, String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    // Not `syn::parse_file`: it cuts a first line with `#!` off, and the
+    // positions would not fit the text.
+    let stream: TokenStream = text.parse().map_err(|error| format!("{error}"))?;
+    let parsed: syn::File = syn::parse2(stream).map_err(|error| error.to_string())?;
+    let nothing = "the tag is not at a test function or a module of tests";
+    let (path, item) = item_at(&parsed.items, line).ok_or(nothing)?;
+    if let Some(module) = elsewhere(item) {
+        return Err(format!("the module {module} is in another file"));
+    }
+    let span = item.span();
+    let source = &text[span.byte_range()];
+    let stream: TokenStream = source.parse().map_err(|error| format!("{error}"))?;
+    let mut found = Vec::new();
+    tokens(stream, &mut found);
+    Ok(Declaration {
+        path: split(&path),
+        first_line: span.start().line,
+        text: source.to_string(),
+        tokens: found,
+    })
+}
+
+/// A module at or below `item` whose content is not there.
+fn elsewhere(item: &Item) -> Option<String> {
+    let Item::Mod(module) = item else {
+        return None;
+    };
+    match &module.content {
+        Some((_, items)) => items.iter().find_map(elsewhere),
+        None => Some(module.ident.to_string()),
+    }
+}
+
+/// The tokens in order. Comments are none, and a doc comment, which is an
+/// attribute, is left out.
+fn tokens(stream: TokenStream, found: &mut Vec<String>) {
+    let mut trees = stream.into_iter().peekable();
+    while let Some(tree) = trees.next() {
+        match tree {
+            TokenTree::Punct(hash)
+                if hash.as_char() == '#' && trees.next_if(is_documentation).is_some() => {}
+            TokenTree::Punct(punct) => {
+                // `&&` is not `& &`
+                let joint = punct.spacing() == Spacing::Joint
+                    && matches!(trees.peek(), Some(TokenTree::Punct(_)));
+                found.push(format!(
+                    "{}{}",
+                    punct.as_char(),
+                    if joint { "+" } else { "" }
+                ));
+            }
+            TokenTree::Group(group) => {
+                let (open, close) = match group.delimiter() {
+                    Delimiter::Parenthesis => ("(", ")"),
+                    Delimiter::Brace => ("{", "}"),
+                    Delimiter::Bracket => ("[", "]"),
+                    Delimiter::None => ("", ""),
+                };
+                found.push(open.to_string());
+                tokens(group.stream(), found);
+                found.push(close.to_string());
+            }
+            tree => found.push(tree.to_string()),
+        }
+    }
+}
+
+/// Whether this is what follows the `#` of a doc comment.
+fn is_documentation(tree: &TokenTree) -> bool {
+    let TokenTree::Group(group) = tree else {
+        return false;
+    };
+    let first = group.stream().into_iter().next();
+    group.delimiter() == Delimiter::Bracket
+        && matches!(first, Some(TokenTree::Ident(name)) if name == "doc")
 }
 
 #[cfg(test)]
@@ -400,6 +496,37 @@ mod outside;
             let path = path.map(|(path, is_module)| (path.to_string(), is_module));
             assert_eq!(at(source, line), path, "line {line}");
         }
+    }
+
+    #[test]
+    fn the_tokens_of_a_declaration_are_its_meaning() {
+        let tokens = |source: &str| declaration(source, 1).unwrap().tokens;
+        let source = "#[test]\nfn pays() { assert!(a && b, \"a b\"); }";
+        for same in [
+            "// 1\n/// Doc.\n#[test]\nfn pays() {\n    // 5\n    assert!(a && b, \"a b\");\n}\nfn other() {}",
+            "\u{feff}#[test] /* x */ fn pays() { assert!( a&&b , \"a b\" ) ; }",
+        ] {
+            assert_eq!(tokens(same), tokens(source), "{same}");
+        }
+        for other in [
+            "#[test]\nfn pays() { assert!(a & &b, \"a b\"); }",
+            "#[test]\nfn pays() { assert!(a && b, \"a  b\"); }",
+            "#[test]\n#[ignore]\nfn pays() { assert!(a && b, \"a b\"); }",
+        ] {
+            assert_ne!(tokens(other), tokens(source), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_declaration_is_cut_out_of_its_file() {
+        let source =
+            "use é::ü;\nmod inner {\n    // 3\n    #[test]\n    fn a() { \"ö\"; }\n    mod b;\n}\n";
+        let found = declaration(source, 3).unwrap();
+        assert_eq!(found.path, ["inner", "a"]);
+        assert_eq!(found.first_line, 4);
+        assert_eq!(found.text, "#[test]\n    fn a() { \"ö\"; }");
+        let reason = declaration(source, 2).unwrap_err();
+        assert_eq!(reason, "the module b is in another file");
     }
 
     #[test]

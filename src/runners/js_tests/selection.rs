@@ -4,7 +4,7 @@ use tree_sitter::Language;
 
 use super::declarations::{self, Entry, What};
 use super::{Dialect, SEPARATOR, path};
-use crate::runners::Names;
+use crate::runners::{Declaration, Names};
 
 /// Titles from the outermost suite to the test.
 pub type Titles = Vec<String>;
@@ -18,10 +18,44 @@ pub fn select(
     line: usize,
 ) -> Result<(Names, Vec<Titles>), String> {
     let entries = declarations::read(text, language, dialect)?;
-    let (path, declaration) = locate(&entries, line, &[])?;
+    let (path, entry) = locate(&entries, line, &[])?;
+    check(&entries, path, entry)
+}
 
+/// The source of what [`select`] finds.
+pub fn declaration(
+    text: &str,
+    language: &Language,
+    dialect: &Dialect,
+    line: usize,
+) -> Result<Declaration, String> {
+    let entries = declarations::read(text, language, dialect)?;
+    let (path, entry) = locate(&entries, line, &[])?;
+    check(&entries, path.clone(), entry)?;
+    if let Some(line) = without_body(std::slice::from_ref(entry)) {
+        return Err(format!("the test does not contain its body (line {line})"));
+    }
+    Ok(Declaration {
+        path,
+        first_line: entry.first_line,
+        text: text[entry.bytes.clone()].to_string(),
+        tokens: declarations::tokens(text, language, entry.bytes.clone())?,
+    })
+}
+
+/// Line of the first test whose function is not part of its declaration.
+fn without_body(entries: &[Entry]) -> Option<usize> {
+    entries.iter().find_map(|entry| match &entry.what {
+        What::Test { has_body, .. } => (!has_body).then_some(entry.first_line),
+        What::Suite { body, .. } | What::Block(body) => without_body(body),
+        What::Unknown(_) | What::Other => None,
+    })
+}
+
+/// The names of the tests in `entry`, if they are certain.
+fn check(entries: &[Entry], path: Titles, entry: &Entry) -> Result<(Names, Vec<Titles>), String> {
     let mut all = Outline::default();
-    all.add(&entries, &[]);
+    all.add(entries, &[]);
     let unique = |paths: &[Titles], path: &Titles| {
         if paths.iter().filter(|other| *other == path).count() > 1 {
             let name = path.join(SEPARATOR);
@@ -29,7 +63,7 @@ pub fn select(
         }
         Ok(())
     };
-    match declaration {
+    match &entry.what {
         What::Suite { body, title, .. } => {
             if title.as_deref() == Some("") {
                 return Err("the suite at the tag has no title".to_string());
@@ -64,7 +98,7 @@ fn locate<'a>(
     entries: &'a [Entry],
     line: usize,
     above: &[String],
-) -> Result<(Titles, &'a What), String> {
+) -> Result<(Titles, &'a Entry), String> {
     let nothing = || "the tag is not at a test or a suite of tests".to_string();
     let entry = entries.iter().find(|entry| entry.last_line >= line);
     let entry = entry.ok_or_else(nothing)?;
@@ -73,7 +107,7 @@ fn locate<'a>(
         None => Err(only_a_run_can_name(entry.first_line)),
     };
     match &entry.what {
-        What::Test(title) => Ok((titled(title)?, &entry.what)),
+        What::Test { title, .. } => Ok((titled(title)?, entry)),
         What::Suite {
             title,
             opened,
@@ -83,7 +117,7 @@ fn locate<'a>(
             if line > *opened {
                 locate(body, line, &path)
             } else {
-                Ok((path, &entry.what))
+                Ok((path, entry))
             }
         }
         What::Block(entries) if line > entry.first_line => locate(entries, line, above),
@@ -105,7 +139,9 @@ impl Outline {
     fn add(&mut self, entries: &[Entry], above: &[String]) {
         for entry in entries {
             match &entry.what {
-                What::Test(Some(title)) => self.tests.push(path(above.to_vec(), title.clone())),
+                What::Test {
+                    title: Some(title), ..
+                } => self.tests.push(path(above.to_vec(), title.clone())),
                 What::Suite {
                     title: Some(title),
                     body,
@@ -117,7 +153,7 @@ impl Outline {
                     }
                     self.add(body, &path);
                 }
-                What::Test(None) | What::Suite { title: None, .. } => {
+                What::Test { title: None, .. } | What::Suite { title: None, .. } => {
                     self.unknown = self.unknown.or(Some(entry.first_line));
                 }
                 What::Block(entries) => self.add(entries, above),
@@ -192,6 +228,52 @@ test.describe.skip('other', () => it('third', () => {}))
             let expected = expected.map(str::to_string).map_err(str::to_string);
             assert_eq!(at(source, line), expected, "line {line}");
         }
+    }
+
+    fn source_at(source: &str, line: usize) -> Result<Declaration, String> {
+        let language = tree_sitter_typescript::LANGUAGE_TSX.into();
+        declaration(source, &language, &DIALECT, line)
+    }
+
+    #[test]
+    fn the_tokens_of_a_declaration_are_its_meaning() {
+        let tokens = |source: &str| source_at(source, 1).unwrap().tokens;
+        let source = "test('a', () => { pay(1); return 'a b' })";
+        for same in [
+            "// 1\ntest('a',() => {\n  /* 3 */ pay( 1 );\n  // 4\n  return 'a b'\n})\ntest('b', () => {})",
+            "describe('x', () => {\n  test('a', () => { pay(1); return 'a b' })\n})",
+        ] {
+            let line = if same.starts_with("describe") { 2 } else { 1 };
+            let found = source_at(same, line).unwrap().tokens;
+            assert_eq!(found, tokens(source), "{same}");
+        }
+        for other in [
+            "test('a', () => { pay(1); return 'a  b' })",
+            "test('a', () => { pay(1); return\n'a b' })",
+            "test('a', () => { pay(1); return `a b` })",
+            "test.skip('a', () => { pay(1); return 'a b' })",
+        ] {
+            assert_ne!(tokens(other), tokens(source), "{other}");
+        }
+        assert_ne!(
+            tokens("test('a', () => { x = `a ${b}` })"),
+            tokens("test('a', () => { x = `a  ${b}` })")
+        );
+    }
+
+    #[test]
+    fn a_declaration_is_cut_out_of_its_file() {
+        let source = "const ü = 1\ndescribe('x', () => {\n  // 3\n  it('ö', wrapped(async () => {}));\n  it('b', body)\n})";
+        let found = source_at(source, 3).unwrap();
+        assert_eq!(found.path, ["x", "ö"]);
+        assert_eq!(found.first_line, 4);
+        assert_eq!(found.text, "it('ö', wrapped(async () => {}));");
+        for line in [2, 5] {
+            let reason = source_at(source, line).unwrap_err();
+            assert_eq!(reason, "the test does not contain its body (line 5)");
+        }
+        let generated = "test.each([1])('a', () => {})";
+        assert!(source_at(generated, 1).unwrap_err().contains("only a run"));
     }
 
     #[test]

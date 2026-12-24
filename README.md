@@ -164,6 +164,7 @@ templates and skills. Files you edited are kept.
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](#focused-test-runs) |
 | `specknit edges [--feature X] [--requirement ID]`, `specknit edges setup` | Show which edge cases are covered, missing or undecided, see [Edge cases](#edge-cases) |
 | `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](#scenarios) |
+| `specknit scenarios approve --scenario NAME [--preview]` | Record that you reviewed the tests of an outcome, see [Reviews of scenarios](#reviews-of-scenarios) |
 
 `verify` takes `--trusted-base` like `check`. `lint`, `trace`, `verify` and `untraced` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
 
@@ -812,6 +813,79 @@ one test stands for two outcomes. The exit code is `1` until every outcome that 
 A passed test does not prove that it checks the outcome. That is what **Reviewed** is for: a person sets it, and the
 output shows both.
 
+#### Reviews of scenarios
+
+A "yes" in the column stays there when somebody weakens the assertion later. A recorded review does not: it is bound to what
+you read.
+
+```sh
+specknit scenarios approve --feature checkout --scenario "The payment is accepted"
+```
+
+This shows the outcome, the requirement with its revision and text, and the source of the linked tests, and asks on the
+terminal whether the tests check the outcome. After a `yes` it writes `reviews.json` next to `scenarios.md`. Commit the
+file. `--preview` only shows the same. There is no option that skips the question, and agents must not answer it.
+
+`specknit scenarios` then has a state for each outcome, apart from the test results:
+
+| Review | Meaning |
+|---|---|
+| `current` | Nothing changed since the review |
+| `stale` | Something changed. Each change is named with its place |
+| `missing` | Nobody recorded a review |
+| `unverifiable` | It cannot be compared, for the reason that is given |
+
+```text
+? The payment is accepted (success): unclear, review stale
+    test         test:checkout/fr-001-page  e2e/checkout.spec.ts:2  passed
+    • test:checkout/fr-001-page also stands for "The receipt is shown"; review that it checks both
+    • review: the source of test:checkout/fr-001-page changed  e2e/checkout.spec.ts:3
+```
+
+**Renew a stale review.** Look at what changed since the review was recorded, then run the same command again. Only that
+makes the review current, passing tests do not:
+
+```sh
+git log -1 --format=%h -- specs/001-checkout/reviews.json     # the commit of the last review, such as 1a2b3c4
+git diff 1a2b3c4 -- e2e/checkout.spec.ts specs/001-checkout/
+specknit scenarios approve --feature checkout --scenario "The payment is accepted"
+```
+
+If the file has several reviews, `git log -p` on it shows which commit has yours.
+
+**What counts.** The ID, revision, title and text of the requirement; the name, kind, `Applies`, contract and projects of the
+scenario; and for each linked test its ID, file, name and source. White space in a text does not count, nor do white space and
+comments in the source of a test. Other tests in the file, line numbers, the order of the table and the column Reviewed do not
+count either.
+
+**What does not count.** The source of a test is the declaration at its tag, from its first to its last line. Hooks such as
+`beforeEach`, helpers, fixtures, mocks and constants outside of it are not compared, and neither is the content of the
+contract. A change there does not make a review stale, so keep the assertions that matter in the test.
+
+**When it is not certain.** The review is `unverifiable` if the source of a test cannot be isolated, for example because
+`test.each` or a macro makes the test, the function is declared elsewhere, or no runner in `specknit.toml` knows the file.
+Such a scenario cannot be approved either.
+
+**Names and IDs.** A scenario is found by its exact name. If a name repeats, or if you want to be able to change it, add a
+column `ID` with a value such as `S001` for each line and use that for `--scenario`. When a scenario without an ID gets a new
+name, its review is listed as one without a scenario, and the next review of the feature drops it.
+
+**Rely on it.** One test for two outcomes makes both unclear until somebody reviewed them. By default, a "yes" under Reviewed is
+enough for that. To accept only a current review, set this in `specknit.toml`:
+
+```toml
+[scenarios]
+require_current_review = true
+```
+
+An existing project can record reviews first and turn this on when `specknit scenarios` shows no missing ones. A "yes" stays
+visible as a note, but it is never turned into a review: nobody knows which tests it was about. The state of a review does
+not change the exit code by itself.
+
+**Who made it.** `reviews.json` says what was reviewed, not by whom. Whoever can change the file can claim a review. If that
+matters, protect it with [approvals](#approvals), for example with `paths = ["specs/*/reviews.json"]`. A review then counts
+once the file is signed with `specknit approve`.
+
 ### Review of assertions
 
 A test can pass, run the right code and still check the wrong outcome. The skill `/specknit-review-tests` looks for that in
@@ -908,6 +982,7 @@ enabled = true
 | `reports.codeowners.format` | `"github"` or `"gitlab"`. Required to enable the lookup | none |
 | `reports.codeowners.path` | The file to use, relative to the root of the repository | the platform's locations |
 | `approvals` | Who has to approve which files, see [Approvals](#approvals). The same in both profiles | not enabled |
+| `scenarios.require_current_review` | `true` accepts only [recorded reviews](#reviews-of-scenarios) that are current, not the column Reviewed. The same in both profiles | `false` |
 | `untraced.strict` | `true` has the effect of `--strict`, see [Files without a requirement](#files-without-a-requirement) | `false` |
 | `verify.reports` | A list of tables with `runner`, `results` and `root`, see [Several reports](#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | nextest's default report |
 | `verify.evidence.path` | The directory with [execution evidence](#execution-evidence), relative to the root of the project | none |

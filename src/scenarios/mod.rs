@@ -4,25 +4,50 @@
 //! flashtrace IDs, so nothing here is syntax of its own for the trace. Whether
 //! a test passes is known from its report. Whether it checks the outcome is
 //! what a reviewer states, and both are shown apart.
+//!
+//! `table` reads the document. `snapshot` is what a review is about, `record`
+//! the file with the reviews, `review` compares them, and `approve` records
+//! one. `report` holds the result.
 
+mod approve;
+mod record;
 mod report;
+mod review;
+mod snapshot;
 pub(crate) mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::PathBuf;
 
+use crate::approval::{self, Policy};
 use crate::error::{Error, Result};
 use crate::feature::{self, FeatureReport};
 use crate::files;
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::trace::{Requirement, Requirements};
-use crate::verify::{Input, InspectedTag, Inspection, TestReport, TestState, inspect};
-
-pub use report::{
-    Evidence, Implementation, NamedRequirement, NamedTest, ProjectResult, Scenario, ScenariosReport,
+use crate::verify::{
+    Declarations, Input, InspectedTag, Inspection, TestReport, TestState, inspect,
 };
+
+pub use approve::{Preview, PreviewedTest, Recorded, confirm, preview, record};
+use record::Records;
+pub use report::{
+    Evidence, Implementation, NamedRequirement, NamedTest, ProjectResult, Reviews, Scenario,
+    ScenariosReport,
+};
+pub use review::{Review, ReviewState};
+pub use snapshot::{Change, Input as ReviewInput};
 use table::Row;
+
+/// What `specknit.toml` says about reviews.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Settings<'a> {
+    /// Only a current review counts, not the column Reviewed.
+    pub require_current_review: bool,
+    /// Set if approvals are enabled.
+    pub policy: Option<&'a Policy>,
+}
 
 /// Read the scenarios of a feature, by default the active one, and the results
 /// that `inputs` name.
@@ -31,16 +56,19 @@ pub fn scenarios(
     feature: Option<&str>,
     runners: &Registry,
     inputs: &[Input],
+    settings: Settings,
 ) -> Result<ScenariosReport> {
     let status = feature::status(project, feature)?;
     let requirements = Requirements::load(project)?;
-    let report = of_feature(project, &status, &requirements, runners, inputs)?;
-    report.ok_or_else(|| {
-        Error::usage(format!(
-            "{}/scenarios.md does not exist; create it with `specknit scenarios setup`",
-            status.feature_directory
-        ))
-    })
+    let report = of_feature(project, &status, &requirements, runners, inputs, settings)?;
+    report.ok_or_else(|| missing(&status))
+}
+
+fn missing(status: &FeatureReport) -> Error {
+    Error::usage(format!(
+        "{}/scenarios.md does not exist; create it with `specknit scenarios setup`",
+        status.feature_directory
+    ))
 }
 
 /// The same for requirements that are loaded already, or `None` if the feature
@@ -51,21 +79,13 @@ pub(crate) fn of_feature(
     requirements: &Requirements,
     runners: &Registry,
     inputs: &[Input],
+    settings: Settings,
 ) -> Result<Option<ScenariosReport>> {
-    let dir = project.root().join(&status.feature_directory);
-    let file = format!("{}/scenarios.md", status.feature_directory);
-    let Some(text) = files::read_text_optional(&project.root().join(&file))? else {
+    let context = Context::load(project, status, requirements, runners, inputs, settings)?;
+    let Some(context) = context else {
         return Ok(None);
     };
-    let rows = table::parse(&text).map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
-    let context = Context {
-        requirements,
-        inspection: inspect(project, runners, inputs)?,
-        group: &status.group,
-        dir: &dir,
-        rows: &rows,
-    };
-    let scenarios: Vec<Scenario> = rows.iter().map(|row| context.scenario(row)).collect();
+    let scenarios: Vec<Scenario> = context.rows.iter().map(|r| context.scenario(r)).collect();
     let prefix = format!("req:{}/", status.group);
     let named = |item: &Requirement| {
         let mut considered = scenarios
@@ -76,21 +96,111 @@ pub(crate) fn of_feature(
     let items = context.requirements.items.iter();
     let without = items.filter(|item| item.key.starts_with(&prefix) && !named(item));
     let without = without.map(NamedRequirement::of).collect();
+    let reviews = context.compares_reviews().then(|| {
+        let obsolete = context.obsolete().map(|review| review.scenario.clone());
+        Reviews::new(
+            context.reviews_file.clone(),
+            context.require_current_review,
+            &scenarios,
+            obsolete.collect(),
+        )
+    });
     Ok(Some(ScenariosReport::new(
         status.clone(),
-        file,
+        context.file,
         scenarios,
         without,
         context.inspection.reports,
+        reviews,
     )))
 }
 
+/// Everything that is known about the scenarios of a feature.
 struct Context<'a> {
+    status: &'a FeatureReport,
+    dir: PathBuf,
+    /// `scenarios.md`, from the root of the project like every path here.
+    file: String,
+    rows: Vec<Row>,
     requirements: &'a Requirements,
     inspection: Inspection,
-    group: &'a str,
-    dir: &'a Path,
-    rows: &'a [Row],
+    declarations: Declarations,
+    root: PathBuf,
+    reviews_file: String,
+    /// `None` if there is no such file.
+    records: Option<Records>,
+    /// Why the records do not count, if the project wants them signed.
+    not_approved: Option<String>,
+    require_current_review: bool,
+}
+
+impl<'a> Context<'a> {
+    /// `None` if there is no `scenarios.md`.
+    fn load(
+        project: &Project,
+        status: &'a FeatureReport,
+        requirements: &'a Requirements,
+        runners: &Registry,
+        inputs: &[Input],
+        settings: Settings,
+    ) -> Result<Option<Self>> {
+        let file = format!("{}/scenarios.md", status.feature_directory);
+        let Some(text) = files::read_text_optional(&project.root().join(&file))? else {
+            return Ok(None);
+        };
+        let rows =
+            table::parse(&text).map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
+        let reviews_file = format!("{}/reviews.json", status.feature_directory);
+        let records = Records::load(project, &reviews_file)?;
+        let policy = settings
+            .policy
+            .filter(|policy| policy.protects(&reviews_file));
+        let not_approved = match policy.filter(|_| records.is_some()) {
+            Some(_) => not_approved(project, settings.policy, runners, &reviews_file)?,
+            None => None,
+        };
+        Ok(Some(Self {
+            dir: project.root().join(&status.feature_directory),
+            requirements,
+            inspection: inspect(project, runners, inputs)?,
+            declarations: Declarations::load(project, runners, inputs)?,
+            root: project.root().to_path_buf(),
+            require_current_review: settings.require_current_review,
+            status,
+            file,
+            rows,
+            reviews_file,
+            records,
+            not_approved,
+        }))
+    }
+}
+
+// [impl:scenario-review/fr-007#1]
+/// Why a protected file is not approved, if it is not.
+fn not_approved(
+    project: &Project,
+    policy: Option<&Policy>,
+    runners: &Registry,
+    file: &str,
+) -> Result<Option<String>> {
+    let report = approval::check(project, project.root(), policy, None, runners)?;
+    let Some(report) = report else {
+        return Ok(None);
+    };
+    // Only this proves it. The problem need not name the file: it can be that a
+    // directory above it is a link.
+    if report.approved.iter().any(|approved| approved.path == file) {
+        return Ok(None);
+    }
+    let mut problems = report.problems.iter();
+    let problem = problems.find(|problem| {
+        problem.path.starts_with(file) || file.starts_with(&format!("{}/", problem.path))
+    });
+    Ok(Some(match problem {
+        Some(problem) => format!("{file} is not approved: {}", problem.line()),
+        None => format!("{file} is not approved"),
+    }))
 }
 
 /// What is wrong with the evidence of a scenario.
@@ -106,7 +216,7 @@ impl Context<'_> {
     // [impl:scenarios/fr-003#1]
     fn scenario(&self, row: &Row) -> Scenario {
         let mut notes = Notes::default();
-        let requirement = requirement(self.requirements, self.group, &row.requirement);
+        let requirement = requirement(self.requirements, &self.status.group, &row.requirement);
         if requirement.is_none() {
             notes.unclear.push(match row.requirement.as_str() {
                 "" => "it names no requirement".to_string(),
@@ -135,7 +245,14 @@ impl Context<'_> {
         let reviewed = answer
             .strip_prefix("yes")
             .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric));
-        if !reviewed {
+        let review = self.review(row);
+        // [impl:scenario-review/fr-006#1]
+        let counts = if self.require_current_review {
+            review.as_ref().is_some_and(Review::is_current)
+        } else {
+            reviewed
+        };
+        if !counts {
             self.shared_tests(row, &mut notes);
         }
         let evidence = match row.applies.to_ascii_lowercase().as_str() {
@@ -148,12 +265,14 @@ impl Context<'_> {
         notes.unclear.append(&mut notes.open);
         let decided = !matches!(evidence, Evidence::NotApplicable | Evidence::Undecided);
         Scenario {
+            id: Some(row.id.clone()).filter(|id| !id.is_empty()),
             name: row.name.clone(),
             kind: row.kind.clone(),
             line: row.line,
             evidence,
             reviewed,
             review_note: row.reviewed.clone(),
+            review,
             requirement: requirement.map(NamedRequirement::of),
             contract: Some(row.contract.clone()).filter(|contract| !contract.is_empty()),
             implementation: requirement.map_or_else(Vec::new, |item| {
@@ -166,7 +285,7 @@ impl Context<'_> {
         }
     }
 
-    // [impl:scenarios/fr-004#2]
+    // [impl:scenarios/fr-004#3]
     fn test(
         &self,
         id: &str,

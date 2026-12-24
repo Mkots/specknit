@@ -27,6 +27,7 @@ pub struct ConfigFile {
     pub verify: VerifyLayer,
     pub untraced: UntracedLayer,
     pub approvals: Approvals,
+    pub scenarios: Scenarios,
     pub profiles: Profiles,
 }
 
@@ -38,6 +39,13 @@ pub struct Approvals {
     pub project: Option<String>,
     pub keys: BTreeMap<String, String>,
     pub rules: Vec<ApprovalRule>,
+}
+
+/// Not part of a [`Layer`], like the approvals.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Scenarios {
+    pub require_current_review: bool,
 }
 
 #[derive(Debug, Deserialize)]

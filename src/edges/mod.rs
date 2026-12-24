@@ -17,7 +17,7 @@ use crate::project::Project;
 use crate::runners::Registry;
 use crate::scaffold::manifest;
 use crate::scenarios::table::target;
-use crate::scenarios::{self, Evidence, NamedRequirement, Scenario};
+use crate::scenarios::{self, Evidence, NamedRequirement, Scenario, Settings};
 use crate::trace::{Requirement, Requirements};
 use crate::verify::Input;
 
@@ -39,6 +39,7 @@ pub fn edges(
     selection: &Selection,
     runners: &Registry,
     inputs: &[Input],
+    settings: Settings,
 ) -> Result<EdgesReport> {
     let requirements = Requirements::load(project)?;
     // [impl:edges/fr-007#1]
@@ -63,7 +64,8 @@ pub fn edges(
     let exists = text.is_some();
     let entries = text.map_or(Ok(Vec::new()), |text| table::parse(&text));
     let entries = entries.map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
-    let scenarios = scenarios::of_feature(project, &status, &requirements, runners, inputs)?;
+    let scenarios =
+        scenarios::of_feature(project, &status, &requirements, runners, inputs, settings)?;
     let tasks = read(&status.tasks_file)?.unwrap_or_default();
     let context = Context {
         requirements: &requirements,
