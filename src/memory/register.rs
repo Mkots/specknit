@@ -78,7 +78,8 @@ impl Register {
         }
     }
 
-    /// What replaced a superseded record in the end, if that is clear.
+    /// The accepted record that replaced a superseded one in the end. `None` if
+    /// the links go in a circle or lead to one that is not in force.
     pub fn successor(&self, at: usize) -> Option<usize> {
         let mut seen = BTreeSet::from([at]);
         let mut current = at;
@@ -89,7 +90,8 @@ impl Register {
                 return None;
             }
         }
-        (current != at).then_some(current)
+        let is_accepted = self.records[current].status == Some(Status::Accepted);
+        (current != at && is_accepted).then_some(current)
     }
 
     /// The proposals to replace a record.

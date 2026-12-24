@@ -171,7 +171,7 @@ impl Adr {
         }
         let mut requirements: Vec<String> = Vec::new();
         for (line, content) in visible() {
-            for m in REQUIREMENT.find_iter(content) {
+            for m in REQUIREMENT.find_iter(&links::without_comments(content)) {
                 let key = m.as_str().trim_end_matches(['.', '-', '/', '_']);
                 if !requirements.iter().any(|known| known == key) {
                     requirements.push(key.to_string());
@@ -244,7 +244,9 @@ mod tests {
 
     #[test]
     fn requirements_are_named_once_without_a_revision() {
-        let adr = parse("# B\nSee `req:a/fr-001#2`, req:a/fr-001. And dsn:b/fr-2.\n`req:<g>/x`\n");
+        let adr = parse(
+            "# B\nSee `req:a/fr-001#2`, req:a/fr-001. And dsn:b/fr-2.\n`req:<g>/x`\n<!-- Once req:old/fr-1 -->\n",
+        );
         assert_eq!(adr.requirements, ["req:a/fr-001", "dsn:b/fr-2"]);
         assert_eq!(adr.lines.requirements, [2, 2]);
     }

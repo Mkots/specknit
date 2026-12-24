@@ -310,6 +310,18 @@ fn a_record_is_shown_with_what_became_of_it() {
     assert!(text.contains("The current decision is ADR-0003"), "{text}");
     assert!(text.contains("The compiler was too old for nom."), "{text}");
 
+    // nobody has accepted these, whatever the old record says
+    for status in ["Proposed", "Rejected"] {
+        edit(&project, NEXT, "Accepted", status);
+        assert_eq!(
+            json(&project, &["adr", "show", "1"])["current"],
+            Value::Null
+        );
+        let brief = brief(&project, "reader/fr-001");
+        assert_eq!(field(&brief["decisions"], "id"), ["ADR-0001"]);
+        edit(&project, NEXT, status, "Accepted");
+    }
+
     project.run(&["adr", "show", "9"]).assert_code(2);
     project.write(
         ".specify/memory/adr/0002-twice.md",

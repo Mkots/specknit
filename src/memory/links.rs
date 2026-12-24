@@ -47,7 +47,7 @@ pub fn links(text: &str) -> Vec<Link> {
 
 /// A line without the comments in it. One that goes on starts at the end, and
 /// quoted as code it is text.
-fn without_comments(line: &str) -> String {
+pub fn without_comments(line: &str) -> String {
     let mut line = line.to_string();
     let mut from = 0;
     while let Some(at) = line[from..].find("<!--").map(|at| from + at) {
