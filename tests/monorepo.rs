@@ -112,7 +112,7 @@ fn generated_files_are_no_evidence() {
     for file in [
         "e2e/test-results/greeting-desktop/error-context.md",
         "apps/web/.turbo/copy.ts",
-        "packages/greeting/reports/copy.md",
+        ".specknit/results/copy.md",
         "node_modules/other/copy.md",
     ] {
         project.write(file, &copied);
@@ -128,7 +128,7 @@ fn generated_files_are_no_evidence() {
     for dir in [
         "e2e/test-results (1)",
         "apps/web/.turbo (1)",
-        "packages/greeting/reports (1)",
+        ".specknit (1)",
     ] {
         assert!(detail.contains(dir), "{detail}");
     }
@@ -142,7 +142,7 @@ fn tested() -> Sandbox {
     for package in PACKAGES {
         vitest(&project, package, "passed", after_the_sources());
     }
-    playwright(&project, "expected");
+    playwright(&project, "passed");
     project
 }
 
@@ -188,25 +188,29 @@ mod results_of_several_packages {
     #[test]
     fn a_failure_in_one_browser_counts() {
         let project = tested();
-        playwright(&project, "unexpected");
+        playwright(&project, "failed");
         assert_eq!(unverified(&project, 1), ["test:greeting/fr-002-page#1"]);
     }
 
     #[test]
     fn a_missing_or_outdated_report_is_no_result() {
         for package in PACKAGES {
-            let report = Path::new(package).join("reports/vitest.json");
+            let report = format!(
+                ".specknit/results/{}.json",
+                package.rsplit('/').next().unwrap()
+            );
             let missing = tested();
             std::fs::remove_file(missing.path().join(&report)).unwrap();
             // such as one from Turborepo's cache
             let outdated = tested();
             let before = Timestamp::now() - SignedDuration::from_hours(1);
             vitest(&outdated, package, "passed", before);
-            for project in [missing, outdated] {
+            let name = format!("the source `{}`", package.rsplit('/').next().unwrap());
+            for (project, cause) in [(missing, &name), (outdated, &report)] {
                 for dir in ["", "apps/web"] {
                     let result = project.run_in(dir, &["verify"]);
                     let stderr = result.assert_code(2).stderr();
-                    assert!(stderr.contains(report.to_str().unwrap()), "{result}");
+                    assert!(stderr.contains(cause), "{result}");
                     assert_eq!(result.stdout(), "", "{result}");
                 }
             }

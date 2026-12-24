@@ -1,5 +1,13 @@
 # See "Configuration" in README.md. CI runs specknit with `--profile ci`.
 
+[[verify.reports]]
+runner = "nextest"
+
+# The tests of the npm packages, see vitest.config.ts
+[[verify.reports]]
+runner = "specknit"
+source = "reporters"
+
 [profiles.ci.lint]
 fail_on = "warning"
 

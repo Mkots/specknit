@@ -10,6 +10,7 @@ use tree_sitter::{Language, Node, Parser, Tree};
 
 use super::Dialect;
 use super::literal::unescape;
+use crate::runners::Place;
 
 /// A statement, reduced to the tests it declares.
 pub struct Entry {
@@ -20,23 +21,31 @@ pub struct Entry {
     pub what: What,
 }
 
-/// A title is `None` if it is not a constant.
+/// A title is `None` if it is not a constant. A place is the point of the
+/// call that a stack trace names.
 pub enum What {
     Test {
         title: Option<String>,
+        place: Place,
+        /// Whether a table gives it any number of cases.
+        generated: bool,
         /// Whether the function with its body is part of the call.
         has_body: bool,
     },
     Suite {
         title: Option<String>,
+        place: Place,
         /// Line on which the callback starts.
         opened: usize,
         body: Vec<Entry>,
     },
     /// Such as `if`: its statements run at most once.
     Block(Vec<Entry>),
-    /// Declarations in a loop or a function, or a suite whose callback is
-    /// somewhere else. The line is that of the first one.
+    /// Such as `for`, or the callback of `forEach`: its statements run any
+    /// number of times.
+    Loop(Vec<Entry>),
+    /// Declarations in a function that anything can call, or a suite whose
+    /// callback is somewhere else. The line is that of the first one.
     Unknown(usize),
     Other,
 }
@@ -215,9 +224,63 @@ impl Reader<'_> {
             | "catch_clause" | "finally_clause" => {
                 return What::Block(self.entries(statement));
             }
+            "for_statement" | "for_in_statement" | "while_statement" | "do_statement" => {
+                if let Some(body) = statement.child_by_field_name("body") {
+                    return self.repeated(body);
+                }
+            }
             _ => {}
         }
+        if let Some(body) = self.iteration(statement) {
+            return self.repeated(body);
+        }
         self.undeclared(statement)
+    }
+
+    fn repeated(&self, body: Node) -> What {
+        let entries = match body.kind() {
+            "statement_block" => self.entries(body),
+            _ => vec![self.expression_or_statement(body)],
+        };
+        if entries
+            .iter()
+            .all(|entry| matches!(entry.what, What::Other))
+        {
+            return What::Other;
+        }
+        What::Loop(entries)
+    }
+
+    /// The body of `() => test(...)` is an expression.
+    fn expression_or_statement(&self, body: Node) -> Entry {
+        let what = self.declaration(body).unwrap_or_else(|| self.what(body));
+        Entry {
+            first_line: first_line(body),
+            last_line: last_line(body),
+            bytes: body.byte_range(),
+            what,
+        }
+    }
+
+    /// The body of the callback in `table.forEach((row) => { ... })`.
+    fn iteration<'t>(&self, statement: Node<'t>) -> Option<Node<'t>> {
+        let call = match statement.kind() {
+            "expression_statement" => named(statement).next()?,
+            _ => statement,
+        };
+        if call.kind() != "call_expression" {
+            return None;
+        }
+        let method = call
+            .child_by_field_name("function")?
+            .child_by_field_name("property")?;
+        if !["forEach", "map", "flatMap"].contains(&self.text(method)) {
+            return None;
+        }
+        let callback = named(call.child_by_field_name("arguments")?).next()?;
+        is_function(callback)
+            .then(|| callback.child_by_field_name("body"))
+            .flatten()
     }
 
     /// What is left if `node` is no declaration itself: it can contain some.
@@ -233,8 +296,15 @@ impl Reader<'_> {
         if call.kind() != "call_expression" {
             return None;
         }
-        let callee = self.callee(call.child_by_field_name("function")?)?;
+        let function = call.child_by_field_name("function")?;
+        let callee = self.callee(function)?;
         let arguments = call.child_by_field_name("arguments")?;
+        // V8 names the last name of a chain, or the parenthesis after a call
+        let place = self.place(match function.kind() {
+            "member_expression" => function.child_by_field_name("property")?,
+            "call_expression" => arguments,
+            _ => function,
+        });
         if arguments.kind() != "arguments" {
             return None;
         }
@@ -257,6 +327,8 @@ impl Reader<'_> {
             let mut inside = rest.iter().flat_map(|node| descendants(*node, |_| true));
             return Some(What::Test {
                 title,
+                place,
+                generated: callee.generated,
                 has_body: inside.any(is_function),
             });
         }
@@ -265,6 +337,7 @@ impl Reader<'_> {
                 // `describe.todo('title')`
                 What::Suite {
                     title,
+                    place,
                     opened: last_line(call),
                     body: Vec::new(),
                 }
@@ -275,20 +348,22 @@ impl Reader<'_> {
         let body = function.child_by_field_name("body")?;
         Some(What::Suite {
             title,
+            place,
             opened: first_line(body),
             body: match body.kind() {
                 "statement_block" => self.entries(body),
-                // `() => test(...)`
-                _ => vec![Entry {
-                    first_line: first_line(body),
-                    last_line: last_line(body),
-                    bytes: body.byte_range(),
-                    what: self
-                        .declaration(body)
-                        .unwrap_or_else(|| self.undeclared(body)),
-                }],
+                _ => vec![self.expression_or_statement(body)],
             },
         })
+    }
+
+    fn place(&self, node: Node) -> Place {
+        let start = node.start_byte();
+        let line = self.text[..start].rfind('\n').map_or(0, |end| end + 1);
+        Place {
+            line: first_line(node),
+            column: self.text[line..start].encode_utf16().count() + 1,
+        }
     }
 
     /// Read a chain such as `test.describe.only` or `it.skipIf(x)`.

@@ -211,8 +211,8 @@ mod the_commands {
         assert_eq!(
             plan["commands"][0]["reports"],
             json!([
-                "e2e/reports/playwright.json",
-                "packages/greeting/reports/vitest.json"
+                ".specknit/results/e2e.json",
+                ".specknit/results/greeting.json"
             ])
         );
     }
@@ -275,7 +275,7 @@ mod the_results {
         let before = Timestamp::now() - SignedDuration::from_hours(1);
         vitest(&project, "packages/greeting", "passed", before);
         vitest(&project, "apps/web", "failed", after_the_sources());
-        playwright(&project, "skipped");
+        playwright(&project, "not-run");
         let plan = plan(&project);
         assert_eq!(
             states(&plan),
@@ -312,7 +312,7 @@ mod the_results {
         for package in ["apps/web", "packages/greeting"] {
             vitest(&project, package, "passed", after_the_sources());
         }
-        playwright(&project, "expected");
+        playwright(&project, "passed");
         let plan = plan(&project);
         assert_eq!(
             plan["summary"],
@@ -328,7 +328,7 @@ fn the_text_never_claims_more_than_a_part() {
     for package in ["apps/web", "packages/greeting"] {
         vitest(&project, package, "passed", after_the_sources());
     }
-    playwright(&project, "expected");
+    playwright(&project, "passed");
     let before = git(&project, &["status", "--porcelain"])
         .stdout()
         .to_string();
@@ -338,7 +338,7 @@ fn the_text_never_claims_more_than_a_part() {
         "Changed files: 1, compared with",
         "  @example/greeting  packages/greeting\n    • changed: packages/greeting/src/index.ts\n",
         "Packages that might be affected\n  @example/web  apps/web\n    • depends on @example/greeting\n",
-        "    writes e2e/reports/playwright.json\n",
+        "    writes .specknit/results/e2e.json\n",
         "Selected tests\n  5 passed\n",
         "This is a partial view. Run the full suite and `specknit verify` before the merge.\n",
     ] {

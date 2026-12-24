@@ -1,0 +1,143 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { below, findProject, findRunId } from '../src/environment.js';
+import { extent, message, ReportFile, type Result, type Start } from '../src/index.js';
+import { fits, readJson } from './support.js';
+
+let root: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'specknit-'));
+  mkdirSync(join(root, '.specify'));
+  mkdirSync(join(root, 'packages/cart'), { recursive: true });
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+function start(index = 1, total = 1): Start {
+  return {
+    runner: 'vitest',
+    runnerVersion: '5.0.0',
+    reporter: { name: 'x', version: '1.0.0' },
+    workspace: join(root, 'packages/cart'),
+    shard: { index, total },
+  };
+}
+
+function passed(file = join(root, 'packages/cart/a.test.ts')): Result {
+  return {
+    scope: 'full',
+    complete: true,
+    status: 'passed',
+    errors: [],
+    tests: [{ id: '1', file, line: 1, column: 1, suite: [], title: 'a', status: 'passed' }],
+  };
+}
+
+const results = () => join(root, '.specknit/results');
+const read = (name = 'cart.json') => readJson(join(results(), name)) as Record<string, unknown>;
+
+// [test:reporters/fr-017#1]
+describe('a report file', () => {
+  test('replaces the one of the previous run at the start', () => {
+    new ReportFile({ sourceId: 'cart' }, start()).finish(passed());
+    const file = new ReportFile({ sourceId: 'cart' }, start());
+    expect(read()).toMatchObject({ complete: false, status: 'interrupted', scope: 'unknown', tests: [] });
+    expect(fits(read())).toBe(true);
+    file.finish(passed());
+    expect(read()).toMatchObject({
+      complete: true,
+      root: 'packages/cart',
+      runId: findRunId(),
+      tests: [{ file: 'a.test.ts' }],
+    });
+    expect(fits(read())).toBe(true);
+    // nothing half written is left, and Git does not see it
+    expect(readdirSync(results())).toEqual(['cart.json']);
+    expect(readFileSync(join(root, '.specknit/.gitignore'), 'utf8')).toBe('*\n');
+  });
+
+  test('has a name of its own for each shard and leaves no older division', () => {
+    new ReportFile({ sourceId: 'cart' }, start());
+    new ReportFile({ sourceId: 'cart-e2e' }, start());
+    for (const index of [1, 2, 3]) new ReportFile({ sourceId: 'cart' }, start(index, 3));
+    const shards = [1, 2, 3].map((index) => `cart.${index}-of-3.json`);
+    expect(readdirSync(results()).sort()).toEqual(['cart-e2e.json', ...shards].sort());
+    new ReportFile({ sourceId: 'cart' }, start(1, 2));
+    expect(readdirSync(results()).sort()).toEqual(['cart-e2e.json', 'cart.1-of-2.json'].sort());
+  });
+
+  test('can be somewhere else', () => {
+    const output = (output: string, shard = start()) => new ReportFile({ sourceId: 'cart', output }, shard).path;
+    expect(output('out')).toBe(join(findProject(root), 'out/cart.json'));
+    expect(output('out/x.json')).toBe(join(findProject(root), 'out/x.json'));
+    expect(output('out/x.json', start(2, 3))).toBe(join(findProject(root), 'out/x.2-of-3.json'));
+    expect(existsSync(join(root, '.specknit'))).toBe(false);
+  });
+
+  test('starts at the project if a test is outside of the workspace', () => {
+    const file = new ReportFile({ sourceId: 'cart' }, start());
+    file.finish(passed(join(root, 'packages/other/b.test.ts')));
+    expect(read()).toMatchObject({ root: '.', tests: [{ file: 'packages/other/b.test.ts' }] });
+    const outside = passed(join(root, '../b.test.ts'));
+    expect(() => file.finish(outside)).toThrow('is not in the project');
+  });
+
+  test('cannot be made in vain', () => {
+    writeFileSync(join(root, 'file'), '');
+    expect(() => new ReportFile({ sourceId: 'cart', output: 'file' }, start())).toThrow();
+    for (const sourceId of ['', '../x', '.x', 'a b', undefined as unknown as string]) {
+      expect(() => new ReportFile({ sourceId }, start())).toThrow('sourceId');
+    }
+    rmSync(join(root, '.specify'), { recursive: true });
+    expect(() => new ReportFile({ sourceId: 'cart' }, start())).toThrow('.specify/');
+  });
+
+  test('names the commit only if nothing was changed', () => {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
+        cwd: root,
+        encoding: 'utf8',
+      }).trim();
+    const commit = () => {
+      new ReportFile({ sourceId: 'cart' }, start());
+      return read().commit;
+    };
+    expect(commit()).toBeUndefined();
+    git('init', '--quiet');
+    writeFileSync(join(root, 'a.txt'), '');
+    git('add', '--all');
+    git('commit', '--quiet', '--message', 'a');
+    expect(commit()).toBe(git('rev-parse', 'HEAD'));
+    writeFileSync(join(root, 'b.txt'), '');
+    expect(commit()).toBeUndefined();
+  });
+});
+
+test('the run ID joins the jobs of a workflow', () => {
+  expect(findRunId({})).toBe('local');
+  expect(findRunId({ GITHUB_RUN_ID: '7', GITHUB_RUN_ATTEMPT: '2' })).toBe('github-7');
+  expect(findRunId({ CI_PIPELINE_ID: '8' })).toBe('gitlab-8');
+  expect(findRunId({ SPECKNIT_RUN_ID: 'mine', GITHUB_RUN_ID: '7' })).toBe('mine');
+});
+
+test('a path is relative or not below', () => {
+  const real = findProject(root);
+  expect(below(real, real)).toBe('.');
+  expect(below(real, join(real, 'a/..b'))).toBe('a/..b');
+  expect(below(real, join(real, '..b'))).toBe('..b');
+  expect(below(real, join(real, '../b'))).toBeUndefined();
+});
+
+test('a filter is told before what is unknown', () => {
+  expect(extent({ filtered: [], unknown: [] })).toEqual({ scope: 'full' });
+  expect(extent({ filtered: [], unknown: ['a', 'b'] })).toEqual({ scope: 'unknown', scopeReason: 'a, b' });
+  expect(extent({ filtered: ['c'], unknown: ['a'] })).toEqual({ scope: 'filtered', scopeReason: 'c' });
+});
+
+test('a message is plain text', () => {
+  expect(message(new Error('\u001b[31mred\u001b[0m '))).toBe('red');
+  expect(message({ value: 'thrown' })).toBe('thrown');
+  expect(message({ message: 'x'.repeat(3000) })).toHaveLength(2001);
+});

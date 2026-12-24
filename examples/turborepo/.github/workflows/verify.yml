@@ -22,15 +22,15 @@ jobs:
           node-version: 24
       # Installs the version in package.json
       - run: corepack enable
-      - run: cargo install --locked --git https://github.com/Mkots/specknit
+      # The version of the reporters in package.json
+      - run: npm install --global specknit@0.2.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @example/e2e exec playwright install --with-deps chromium
 
       - run: specknit --profile ci lint
       - run: specknit --profile ci trace
-      # --force: a cached report is older than the sources of this checkout
       - id: tests
-        run: pnpm exec turbo run test --continue --force
+        run: pnpm exec turbo run test --continue
       # Not a Turborepo task, so every run has its summary. It also runs after
       # failed tests, and the job stays failed.
       - if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}

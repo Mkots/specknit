@@ -26,8 +26,8 @@ fn an_empty_registry_is_an_error() {
     ] {
         let input = Input {
             runner: runner.map(str::to_string),
-            results: None,
             root: sandbox.path().into(),
+            ..Input::default()
         };
         let error = verify(&project, sandbox.path(), &[], &[input]).unwrap_err();
         assert!(matches!(error, Error::Usage(_)), "{error:?}");

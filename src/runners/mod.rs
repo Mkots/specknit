@@ -12,9 +12,8 @@
 mod js_tests;
 mod junit;
 mod nextest;
-mod playwright;
 mod rust_tests;
-mod vitest;
+mod specknit;
 
 use std::path::{Path, PathBuf};
 
@@ -24,16 +23,30 @@ use serde::Serialize;
 use crate::error::Result;
 
 pub use nextest::Nextest;
-pub use playwright::Playwright;
-pub use vitest::Vitest;
+pub use specknit::Specknit;
 
 /// The runners that a project can name. The first one is the default.
-pub const RUNNERS: &Registry = &[&Nextest, &Vitest, &Playwright];
+pub const RUNNERS: &Registry = &[&Nextest, &Specknit];
 
 pub type Registry = [&'static dyn Runner];
 
+/// Where the migration from 0.1 is described.
+const GUIDE: &str = "https://github.com/Mkots/specknit/blob/main/docs/migrations/0.2.md";
+
+// [impl:reporters/fr-014#1]
+/// What to do with the runner's own JSON, which 0.1 could read.
+fn migration(runner: &str) -> String {
+    format!(
+        "specknit no longer reads the JSON of {runner} itself. Install the reporter \
+         @mkots/specknit-{runner}, and use the runner `specknit`: {GUIDE}"
+    )
+}
+
 /// The message for a name that is not in the registry.
 pub fn unknown(runners: &Registry, name: &str) -> String {
+    if ["vitest", "playwright"].contains(&name) {
+        return format!("the runner `{name}` was removed. {}", migration(name));
+    }
     let names = runners.iter().map(|runner| format!("`{}`", runner.name()));
     let names = names.collect::<Vec<_>>().join(", ");
     format!("unknown runner `{name}`, expected one of {names}")
@@ -47,6 +60,13 @@ pub fn find(runners: &Registry, name: &str) -> Option<&'static dyn Runner> {
 pub trait Runner: Sync {
     /// How options and `specknit.toml` call it.
     fn name(&self) -> &'static str;
+
+    /// The directory from the root of the project where reporters write, if
+    /// this runner is a format of reports that name their own workspace. They
+    /// are read as a set, and paths in them start at the project.
+    fn directory(&self) -> Option<&'static str> {
+        None
+    }
 
     /// How to produce a report. Shown when there is no usable one.
     fn hint(&self) -> &'static str;
@@ -130,6 +150,73 @@ pub struct TestRun {
     pub id: Option<String>,
     pub started: Timestamp,
     pub cases: Vec<TestCase>,
+    /// Errors that belong to no single case.
+    pub errors: Vec<RunError>,
+    /// Why the cases need not be all that there are. A test that only a run
+    /// can count is uncertain then.
+    pub partial: Option<String>,
+    /// Why the run is no evidence for the project as a whole, whatever its
+    /// cases say. Includes [`partial`](Self::partial).
+    pub problems: Vec<String>,
+    /// Set if the report says where it comes from.
+    pub origin: Option<Origin>,
+}
+
+impl TestRun {
+    /// A run of everything, without errors outside of its cases.
+    pub fn new(id: Option<String>, started: Timestamp, cases: Vec<TestCase>) -> Self {
+        Self {
+            id,
+            started,
+            cases,
+            errors: Vec::new(),
+            partial: None,
+            problems: Vec::new(),
+            origin: None,
+        }
+    }
+}
+
+/// What a report says about itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Origin {
+    /// The runner behind the report.
+    pub producer: String,
+    /// What was run as a whole. It can have several shards.
+    pub source: String,
+    /// From 1.
+    pub shard: usize,
+    pub shards: usize,
+    /// The workspace.
+    pub root: PathBuf,
+    /// The commit that was tested, if nothing else was in the working tree.
+    pub commit: Option<String>,
+}
+
+/// An error in a hook, in a file or in the whole run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunError {
+    pub message: String,
+    /// Without a file, it is about all tests of the run.
+    pub file: Option<PathBuf>,
+    pub context: Option<String>,
+    /// The suite whose hook failed, with those around it.
+    pub suites: Vec<Enclosing>,
+}
+
+/// A point in a source file. Lines and columns start at 1, and columns count
+/// UTF-16 units, as JavaScript does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Place {
+    pub line: usize,
+    pub column: usize,
+}
+
+/// A suite around a case.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Enclosing {
+    pub title: String,
+    pub place: Option<Place>,
 }
 
 /// One execution of a test. Repetitions and projects are cases of their own,
@@ -139,6 +226,10 @@ pub struct TestCase {
     pub suite: Suite,
     /// Enclosing modules or suites, and the name of the test.
     pub path: Vec<String>,
+    /// Where it is declared, if the report says so.
+    pub place: Option<Place>,
+    /// The suites with their places, if the report has them.
+    pub suites: Vec<Enclosing>,
     /// The project or browser it ran in, if the report says so.
     pub context: Option<String>,
     pub status: Status,
@@ -162,6 +253,9 @@ pub enum Status {
     /// Failed at first and passed when it was repeated.
     Flaky,
     Failed,
+    /// Failed as the test declares. That shows a known defect and no
+    /// requirement.
+    ExpectedFailure,
     Skipped,
     /// Known from the source or listed by the runner, but never started.
     NotRun,
@@ -174,6 +268,8 @@ pub struct Selection {
     pub names: Names,
     /// Tests that the source defines there. The report can have more.
     pub tests: Vec<ExpectedTest>,
+    /// Whether only a run knows how many cases there are.
+    pub open: bool,
 }
 
 /// A test that has to be in the results.
@@ -194,14 +290,37 @@ pub enum Names {
     AtOrBelow(Vec<String>),
     /// A module or suite.
     Below(Vec<String>),
+    /// The test that is declared here. If its title is constant, a case with
+    /// another one is not trusted to be from here.
+    At(Place, Option<String>),
+    /// The suite that is declared here, likewise.
+    Within(Place, Option<String>),
 }
 
 impl Names {
-    pub fn contain(&self, test: &[String]) -> bool {
+    // [impl:reporters/fr-004#1]
+    pub fn contain(&self, case: &TestCase) -> bool {
+        match self {
+            Names::At(place, title) => {
+                let title = title.as_ref().filter(|title| !title.is_empty());
+                case.place == Some(*place)
+                    && title.is_none_or(|title| case.path.last() == Some(title))
+            }
+            Names::Within(place, title) => case.suites.iter().any(|suite| {
+                suite.place == Some(*place)
+                    && title.as_ref().is_none_or(|title| suite.title == *title)
+            }),
+            _ => self.contain_path(&case.path),
+        }
+    }
+
+    /// A place is not a path, so it contains none.
+    pub fn contain_path(&self, test: &[String]) -> bool {
         match self {
             Names::Only(path) => test == path,
             Names::AtOrBelow(path) => test.starts_with(path),
             Names::Below(path) => test.len() > path.len() && test.starts_with(path),
+            Names::At(..) | Names::Within(..) => false,
         }
     }
 }

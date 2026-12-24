@@ -2,5 +2,5 @@
 # count as evidence.
 node_modules/
 .turbo/
-reports/
+.specknit/
 test-results/

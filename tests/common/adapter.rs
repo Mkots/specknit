@@ -96,5 +96,5 @@ impl Example<'_> {
 }
 
 fn selects(selection: &Selection, case: &TestCase) -> bool {
-    selection.suite == case.suite && selection.names.contain(&case.path)
+    selection.suite == case.suite && selection.names.contain(case)
 }

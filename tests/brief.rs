@@ -283,7 +283,7 @@ fn stale_and_missing_evidence_is_marked() {
 
     project.write(
         "specknit.toml",
-        "[[verify.reports]]\nrunner = \"vitest\"\nresults = \"gone.json\"\n",
+        "[[verify.reports]]\nrunner = \"specknit\"\nresults = \"gone.json\"\n",
     );
     let report = brief(&project, &["--base", "main"]);
     let reasons = report["unusable_results"].to_string();

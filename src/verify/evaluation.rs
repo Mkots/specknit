@@ -13,9 +13,9 @@ pub fn check_tag(tag: TestTag, root: &Path, cwd: &Path, sources: &[Source]) -> T
     let (tests, reason) = match matching::select(&file, tag.line, sources) {
         Ok(selected) => {
             let tests = matching::results(&selected, root);
-            let reason = tests
-                .is_empty()
-                .then(|| "there is no test at the tag".into());
+            let nothing = tests.is_empty();
+            let nothing = nothing.then(|| "there is no test at the tag".into());
+            let reason = nothing.or_else(|| matching::unproven(&selected));
             (tests, reason)
         }
         Err(reason) => (Vec::new(), Some(reason)),

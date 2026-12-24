@@ -8,6 +8,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::output::Printed;
 use crate::project::Project;
 use crate::publish::{Destinations, Publish, publish};
+use crate::runners::Registry;
 use crate::verify::{self, execution};
 
 impl PublishArgs {
@@ -36,18 +37,33 @@ impl PublishArgs {
 impl VerifyArgs {
     // [impl:runners/fr-001#1]
     /// The report that the options name, or else the configured ones.
-    pub fn inputs(&self, project: &Project, cwd: &Path, config: &Config) -> Vec<verify::Input> {
-        let configured = &config.verify.reports;
+    pub fn inputs(
+        &self,
+        project: &Project,
+        cwd: &Path,
+        config: &Config,
+        runners: &Registry,
+    ) -> Result<Vec<verify::Input>> {
         let named = self.runner.is_some() || self.results.is_some() || self.root.is_some();
-        if named || configured.is_empty() {
+        if named {
             let root = self.root.as_ref().map(|path| cwd.join(path));
-            return vec![verify::Input {
+            return Ok(vec![verify::Input {
                 runner: self.runner.clone(),
                 results: self.results.as_ref().map(|path| cwd.join(path)),
                 root: root.unwrap_or_else(|| project.root().to_path_buf()),
-            }];
+                ..verify::Input::default()
+            }]);
         }
-        configured_inputs(project, config)
+        let inputs = configured_inputs(project, config, runners)?;
+        if !inputs.is_empty() {
+            return Ok(inputs);
+        }
+        let mut message = "this is no Cargo project, which has a default report".to_string();
+        let reporters = runners.iter();
+        for (runner, directory) in reporters.filter_map(|r| Some((r, r.directory()?))) {
+            message += &format!(", and there is no {directory}/\n{}", runner.hint());
+        }
+        Err(Error::usage(message))
     }
 
     // [impl:execution/fr-001#1]
@@ -76,17 +92,17 @@ impl VerifyArgs {
     }
 }
 
-/// The reports in `specknit.toml`. Without any, the default report counts if
-/// the project is a Cargo project.
-pub fn configured_inputs(project: &Project, config: &Config) -> Vec<verify::Input> {
+/// The reports in `specknit.toml`, or else those that are where the runners
+/// write by default.
+pub fn configured_inputs(
+    project: &Project,
+    config: &Config,
+    runners: &Registry,
+) -> Result<Vec<verify::Input>> {
     let root = project.root();
     let configured = &config.verify.reports;
-    if configured.is_empty() && root.join("Cargo.toml").is_file() {
-        return vec![verify::Input {
-            runner: None,
-            results: None,
-            root: root.to_path_buf(),
-        }];
+    if configured.is_empty() {
+        return discovered(project, runners);
     }
     let inputs = configured.iter().map(|report| verify::Input {
         runner: Some(report.runner.clone()),
@@ -95,6 +111,43 @@ pub fn configured_inputs(project: &Project, config: &Config) -> Vec<verify::Inpu
             Some(path) => root.join(path),
             None => root.to_path_buf(),
         },
+        source: report.source.clone(),
+        projects: report.projects.clone(),
+        shards: report.shards,
     });
-    inputs.collect()
+    Ok(inputs.collect())
+}
+
+// [impl:reporters/fr-012#1]
+/// Empty if there is neither a report nor a Cargo project.
+fn discovered(project: &Project, runners: &Registry) -> Result<Vec<verify::Input>> {
+    let root = project.root();
+    let reported = reported(project, runners);
+    let directory = reported.expected_results(project, runners);
+    let has_reports = directory
+        .as_ref()
+        .is_some_and(|directory| root.join(directory).is_dir());
+    match (root.join("Cargo.toml").is_file(), has_reports) {
+        (true, true) => Err(Error::usage(format!(
+            "there are reports in {}, and the default report of nextest belongs to this Cargo \
+             project; name what counts in [[verify.reports]] of specknit.toml",
+            directory.unwrap_or_default()
+        ))),
+        (true, false) => Ok(vec![verify::Input {
+            root: root.to_path_buf(),
+            ..verify::Input::default()
+        }]),
+        (false, true) => Ok(vec![reported]),
+        (false, false) => Ok(Vec::new()),
+    }
+}
+
+/// The reports of the runner that has a directory for them.
+fn reported(project: &Project, runners: &Registry) -> verify::Input {
+    let runner = runners.iter().find(|runner| runner.directory().is_some());
+    verify::Input {
+        runner: runner.map(|runner| runner.name().to_string()),
+        root: project.root().to_path_buf(),
+        ..verify::Input::default()
+    }
 }

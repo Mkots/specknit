@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "agent": "claude",
   "files": {
     ".claude/skills/specknit-adr/SKILL.md": "371fa20fe708b7ccf7515c163c4373c76a26c4ecc65b08f6bf458c95a663a88c",

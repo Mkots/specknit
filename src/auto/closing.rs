@@ -238,12 +238,12 @@ impl Session<'_> {
         checks.push(Check::new("trace of the project", &new, "no new defects"));
 
         let policy = env.config.approvals.as_ref();
-        if let Some(report) = approval::check(project, project.root(), policy, None, env.runners)? {
+        if let Some(report) = approval::check(project, project.root(), policy, None)? {
             let problems: Vec<_> = report.problems.iter().map(|p| p.line()).collect();
             checks.push(Check::new("approvals", &problems, "complete"));
         }
 
-        let inputs = configured_inputs(project, &env.config);
+        let inputs = configured_inputs(project, &env.config, env.runners)?;
         if inputs.is_empty() {
             let detail = "not checked, since specknit.toml names no test report";
             checks.push(Check::new("verify", &[], detail));

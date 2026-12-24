@@ -3,13 +3,13 @@
 use std::path::Path;
 
 use jiff::{SignedDuration, Timestamp};
-use serde_json::json;
 
+use super::report::Report;
 use super::{CliResult, Sandbox};
 
 const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/turborepo");
 /// What working with the example leaves in it.
-const GENERATED: [&str; 4] = ["node_modules", ".turbo", "reports", "test-results"];
+const GENERATED: [&str; 4] = ["node_modules", ".turbo", ".specknit", "test-results"];
 
 /// A copy of the example, as it is checked in.
 pub fn example() -> Sandbox {
@@ -66,49 +66,29 @@ pub fn edit(sandbox: &Sandbox, file: &str, from: &str, to: &str) {
     sandbox.write(file, text.replace(from, to));
 }
 
-/// What Vitest writes for a package of the example, reduced to what matters.
+/// The report of Vitest about a package of the example.
+#[track_caller]
 pub fn vitest(project: &Sandbox, package: &str, by_name: &str, started: Timestamp) {
-    let test = |title: &str, status: &str| {
-        json!({
-            "ancestorTitles": [], "title": title, "fullName": title,
-            "status": status, "failureMessages": [],
-        })
-    };
-    let mut tests = vec![
-        test("greets by name", by_name),
-        test("greets without a name", "passed"),
-    ];
+    let file = "src/index.test.ts";
+    let source = package.rsplit('/').next().unwrap();
+    let mut report = Report::new("vitest", source, package)
+        .started(started)
+        .test(project, file, "greets by name", by_name)
+        .test(project, file, "greets without a name", "passed");
     if package == "apps/web" {
-        tests.push(test("shows markup in a name as text", "passed"));
+        report = report.test(project, file, "shows markup in a name as text", "passed");
     }
-    let report = json!({
-        "startTime": started.as_millisecond(),
-        "testResults": [{
-            "name": project.path().join(package).join("src/index.test.ts"),
-            "status": by_name,
-            "assertionResults": tests,
-        }],
-    });
-    let file = Path::new(package).join("reports/vitest.json");
-    project.write(file, report.to_string());
+    report.write(project);
 }
 
-/// What Playwright writes for the example, reduced to what matters.
+/// The report of Playwright about the example.
+#[track_caller]
 pub fn playwright(project: &Sandbox, on_phone: &str) {
-    let test = |name: &str, status: &str| json!({ "projectName": name, "expectedStatus": "passed", "status": status, "results": [] });
-    let report = json!({
-        "config": { "rootDir": project.path().join("e2e/tests") },
-        "suites": [{
-            "title": "greeting.spec.ts",
-            "specs": [{
-                "title": "greets the world",
-                "file": "greeting.spec.ts",
-                "tests": [test("desktop", "expected"), test("phone", on_phone)],
-            }],
-        }],
-        "stats": { "startTime": after_the_sources().to_string() },
-    });
-    project.write("e2e/reports/playwright.json", report.to_string());
+    let (file, title) = ("tests/greeting.spec.ts", "greets the world");
+    Report::new("playwright", "e2e", "e2e")
+        .test_in(project, file, title, "desktop", "passed")
+        .test_in(project, file, title, "phone", on_phone)
+        .write(project);
 }
 
 pub fn after_the_sources() -> Timestamp {

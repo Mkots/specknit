@@ -3,6 +3,7 @@
 
 pub mod adapter;
 pub mod example;
+pub mod report;
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};

@@ -3,6 +3,11 @@
 {% for source in report.sources -%}
 <p class="muted">Test results of {{ source.runner }}: <code>{{ source.results }}</code></p>
 {% endfor -%}
+{% for source in report.sources if source.problems is defined -%}
+{% for problem in source.problems -%}
+<p class="defects">{{ source.source or source.runner }}: {{ problem }}</p>
+{% endfor -%}
+{% endfor -%}
 {% if report.summary.trace_defects > 0 -%}
 <p class="defects">The trace has defects. <code>specknit trace</code> lists them.</p>
 {% endif -%}

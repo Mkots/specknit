@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Mkots/specknit/main/schemas/test-report.v1.schema.json",
+  "title": "Specknit test report, version 1",
+  "description": "What one process of a test runner collected and executed. README.md next to this file explains the fields.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "runner",
+    "runId",
+    "sourceId",
+    "root",
+    "startedAt",
+    "scope",
+    "shard",
+    "complete",
+    "status",
+    "errors",
+    "tests"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "runner": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Such as `vitest` or `playwright`."
+    },
+    "runnerVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reporter": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The same for all processes that belong together."
+    },
+    "sourceId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "Names what is run as a whole, such as the unit tests of a package. Unique in the project."
+    },
+    "root": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!(?:.*/)?\\.\\.(?:/|$))[^\\\\]+$",
+      "description": "The workspace of the tests, from the root of the project. `.` is the root itself."
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+      "description": "The commit that was checked out, if there were no other changes when the run started."
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finishedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Absent if the run did not finish."
+    },
+    "scope": {
+      "enum": [
+        "full",
+        "filtered",
+        "unknown"
+      ],
+      "description": "Whether everything that the configuration selects was meant to run."
+    },
+    "scopeReason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Why the scope is not `full`."
+    },
+    "shard": {
+      "type": "object",
+      "required": [
+        "index",
+        "total"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true,
+      "description": "The projects or browsers of the run, also those without a test."
+    },
+    "complete": {
+      "type": "boolean",
+      "description": "Whether the runner came to its regular end. Such a run can contain failures."
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "timed-out",
+        "interrupted"
+      ],
+      "description": "What the runner says about the run."
+    },
+    "errors": {
+      "type": "array",
+      "description": "Errors that belong to no single test, with the narrowest known scope.",
+      "items": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?![A-Za-z]:)(?!(?:.*/)?\\.\\.(?:/|$))[^\\\\]+$"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "column": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "project": {
+            "type": "string"
+          },
+          "suite": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Titles of the enclosing suites from the outside. The title of a suite can be empty."
+          },
+          "suiteLocations": {
+            "type": "array",
+            "description": "Where each entry of `suite` is declared, in the same order. `null` if it is unknown or in another file.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "line",
+                    "column"
+                  ],
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "column": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "dependentRequired": {
+          "suite": [
+            "file"
+          ],
+          "line": [
+            "file"
+          ]
+        }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "description": "Every collected case, whether or not it was executed.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "file",
+          "suite",
+          "title",
+          "status"
+        ],
+        "dependentRequired": {
+          "line": [
+            "column"
+          ],
+          "column": [
+            "line"
+          ]
+        },
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Unique within the report."
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?![A-Za-z]:)(?!(?:.*/)?\\.\\.(?:/|$))[^\\\\]+$",
+            "description": "The test file, from `root`."
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "column": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "In UTF-16 units, as the runner reports it. `line` and `column` are absent if they are unknown or in another file."
+          },
+          "project": {
+            "type": "string"
+          },
+          "suite": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Titles of the enclosing suites from the outside. The title of a suite can be empty."
+          },
+          "suiteLocations": {
+            "type": "array",
+            "description": "Where each entry of `suite` is declared, in the same order. `null` if it is unknown or in another file.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "line",
+                    "column"
+                  ],
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "column": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of the repetition, if the test is repeated on purpose."
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed",
+              "skipped",
+              "not-run"
+            ],
+            "description": "What happened last, whatever was expected. `not-run` was selected and never started."
+          },
+          "expectedStatus": {
+            "enum": [
+              "passed",
+              "failed",
+              "skipped"
+            ],
+            "description": "What the test declares. Absent means `passed`."
+          },
+          "attempts": {
+            "type": "array",
+            "description": "Absent if the runner does not tell. An empty list means that there was no attempt.",
+            "items": {
+              "type": "object",
+              "required": [
+                "retry",
+                "status"
+              ],
+              "properties": {
+                "retry": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "status": {
+                  "enum": [
+                    "passed",
+                    "failed",
+                    "timed-out",
+                    "interrupted",
+                    "skipped"
+                  ]
+                },
+                "durationMs": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

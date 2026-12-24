@@ -32,14 +32,12 @@ impl Runner for Nextest {
         let cases = report.results.into_iter().map(|result| TestCase {
             suite: Suite::Name(result.suite),
             path: rust_tests::split(&result.name),
+            place: None,
+            suites: Vec::new(),
             context: None,
             status: result.status,
             passing_attempt: result.passing_attempt,
         });
-        Ok(TestRun {
-            id: report.id,
-            started: report.started,
-            cases: cases.collect(),
-        })
+        Ok(TestRun::new(report.id, report.started, cases.collect()))
     }
 }

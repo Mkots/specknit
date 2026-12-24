@@ -1,9 +1,9 @@
 [[verify.reports]]
-runner = "vitest"
+runner = "specknit"
 results = "reports/unit.json"
 root = "packages/unit"
 
 [[verify.reports]]
-runner = "playwright"
+runner = "specknit"
 results = "reports/e2e.json"
 root = "packages/e2e"

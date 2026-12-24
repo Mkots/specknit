@@ -115,7 +115,7 @@ pub fn blockers(
     }
 
     let policy = env.config.approvals.as_ref();
-    if let Some(report) = approval::check(project, project.root(), policy, None, env.runners)? {
+    if let Some(report) = approval::check(project, project.root(), policy, None)? {
         for problem in &report.problems {
             blockers.push(Blocker::new(
                 format!("approval: {}", problem.line()),

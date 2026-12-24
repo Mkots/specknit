@@ -2,8 +2,8 @@
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "test": {
-      "outputs": ["reports/**"],
-      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
+      "cache": false,
+      "passThroughEnv": ["GITHUB_RUN_ID", "PLAYWRIGHT_BROWSERS_PATH", "SPECKNIT_RUN_ID"]
     }
   }
 }

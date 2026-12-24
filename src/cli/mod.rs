@@ -73,7 +73,7 @@ pub fn run_with(
             let config = Config::load(&project, profile, runners)?;
             let base = args.approvals.trusted_base.as_deref();
             let policy = config.approvals.as_ref();
-            let approvals = approval::check(&project, cwd, policy, base, runners)?;
+            let approvals = approval::check(&project, cwd, policy, base)?;
             let report = check::check(&project, config, approvals)?;
             emit(&report, args.json.json)
         }
@@ -196,7 +196,7 @@ pub fn run_with(
             let project = Project::require(cwd)?;
             if args.brief {
                 let config = Config::load(&project, profile, runners)?;
-                let inputs = configured_inputs(&project, &config);
+                let inputs = configured_inputs(&project, &config, runners)?;
                 let options = args.options;
                 let subject = match options.base {
                     Some(base) => brief::About::Since(base),
@@ -225,7 +225,7 @@ pub fn run_with(
         Command::Tests(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners)?;
-            let inputs = configured_inputs(&project, &config);
+            let inputs = configured_inputs(&project, &config, runners)?;
             let report = test_plan::plan(&project, &args.base, runners, &inputs)?;
             emit(&report, args.json)
         }
@@ -262,7 +262,7 @@ pub fn run_with(
                 ..Destinations::default()
             };
             let result = Config::load(&project, profile, runners).and_then(|config| {
-                let inputs = configured_inputs(&project, &config);
+                let inputs = configured_inputs(&project, &config, runners)?;
                 let (feature, policy) = (args.feature.as_deref(), config.approvals.as_ref());
                 matrix::matrix(&project, cwd, feature, runners, &inputs, policy)
             });
@@ -275,7 +275,7 @@ pub fn run_with(
                 return emit(&report, args.json);
             }
             let config = Config::load(&project, profile, runners)?;
-            let inputs = configured_inputs(&project, &config);
+            let inputs = configured_inputs(&project, &config, runners)?;
             let selection = match args.requirement {
                 Some(requirement) => edges::Selection::Requirement(requirement),
                 None => edges::Selection::Feature(args.view.feature),
@@ -310,7 +310,7 @@ pub fn run_with(
                 return emit(&report, args.json);
             }
             let config = Config::load(&project, profile, runners)?;
-            let inputs = configured_inputs(&project, &config);
+            let inputs = configured_inputs(&project, &config, runners)?;
             let settings = review_settings(&config);
             if let Some(ScenariosCommand::Approve(args)) = args.command {
                 let (feature, json) = (args.feature.feature.as_deref(), args.feature.json);
@@ -332,10 +332,10 @@ pub fn run_with(
             let config = Config::load(&project, profile, runners);
             args.publish.publish(cwd, config, |config| {
                 let owners = codeowners(&project, config);
-                let inputs = args.inputs(&project, cwd, config);
+                let inputs = args.inputs(&project, cwd, config, runners)?;
                 let base = args.approvals.trusted_base.as_deref();
                 let policy = config.approvals.as_ref();
-                let result = approval::check(&project, cwd, policy, base, runners);
+                let result = approval::check(&project, cwd, policy, base);
                 let result = result.and_then(|approvals| {
                     let report = verify::verify(&project, cwd, runners, &inputs)?;
                     let report = report.with_approvals(approvals);

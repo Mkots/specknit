@@ -137,6 +137,24 @@ pub fn changed_since(project: &Project, commit: &str) -> Result<BTreeMap<String,
     changed_files(project.root(), commit)
 }
 
+/// The files of the project that are as they were in `commit`, if that is what
+/// is checked out. Empty if not, or if Git cannot tell.
+pub fn unchanged_in(project: &Project, commit: &str) -> BTreeSet<String> {
+    let root = project.root();
+    if !head(project).is_ok_and(|head| head == commit) {
+        return BTreeSet::new();
+    }
+    let names = git(root, &["ls-tree", "-r", "-z", "--name-only", commit]);
+    let (Ok(names), Ok(changed)) = (names, changed_files(root, commit)) else {
+        return BTreeSet::new();
+    };
+    names
+        .split(|byte| *byte == 0)
+        .map(|name| String::from_utf8_lossy(name).into_owned())
+        .filter(|name| !name.is_empty() && !changed.contains_key(name))
+        .collect()
+}
+
 /// A file of the project in a commit, or `None` if the commit has none.
 pub fn content_in(project: &Project, commit: &str, file: &str) -> Result<Option<Vec<u8>>> {
     let root = project.root();

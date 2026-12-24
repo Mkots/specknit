@@ -5,6 +5,13 @@
 /.github/dependabot.yml
 /Cargo.toml
 /mise.toml
+/package.json
+/packages/*/package.json
+/pnpm-lock.yaml
+/pnpm-workspace.yaml
+/tsconfig.json
+/tsdown.config.ts
+/vitest.config.ts
 /osv-scanner.toml
 /scripts/ci/
 /scripts/tasks/
@@ -21,3 +28,10 @@
 
 # Shared parts of the tests
 /tests/common/
+/packages/reporter-core/test/support.ts
+
+# Parts of the reporters. The code that uses them has the tags
+/packages/playwright/src/arguments.ts
+/packages/playwright/test/arguments.test.ts
+/packages/reporter-core/src/environment.ts
+/packages/reporter-core/src/index.ts

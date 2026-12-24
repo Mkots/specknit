@@ -7,3 +7,7 @@ cd "$(dirname "$0")/../.."
 npm/build.mjs dist dist/npm "$@"
 npm/verify.mjs dist/npm dist "$@"
 npm/smoke-test.mjs dist/npm
+
+# The reporters have no executable. They are published together with the rest.
+scripts/tasks/reporters-pack.sh dist/npm
+npm/verify-reporters.mjs dist/npm

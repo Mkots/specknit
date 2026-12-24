@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Prepare npm for the first release: reserve the names with an empty version
+# Prepare npm for the first release of a package: reserve the names with an empty version
 # 0.0.0, and let the workflow release.yml publish them without a token.
 # Run it once, after `npm login`. It can be repeated if it stops halfway.
+# Usage: npm/bootstrap.sh [NAME...]   # without a name: all packages
 set -euo pipefail
 
 npm() { npx --yes npm@12.2.3 "$@"; }
@@ -16,7 +17,11 @@ if [ "$user" != mkots ]; then
   exit 1
 fi
 
-for name in @mkots/specknit-linux-x64 @mkots/specknit-darwin-x64 @mkots/specknit-darwin-arm64 specknit; do
+if [ $# -eq 0 ]; then
+  set -- @mkots/specknit-linux-x64 @mkots/specknit-darwin-x64 @mkots/specknit-darwin-arm64 \
+    @mkots/specknit-vitest @mkots/specknit-playwright specknit
+fi
+for name in "$@"; do
   if [ -z "$(npm view "$name" name 2> /dev/null || true)" ]; then
     cat > package.json << JSON
 {
