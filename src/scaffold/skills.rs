@@ -36,6 +36,7 @@ macro_rules! claude_skills {
 // [impl:dependencies/fr-006#1]
 // [impl:impact/fr-007#1]
 // [impl:test-review/fr-001#1]
+// [impl:untraced/fr-007#1]
 /// The core skills in workflow order.
 const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
     "constitution",

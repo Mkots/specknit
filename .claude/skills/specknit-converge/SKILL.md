@@ -57,6 +57,21 @@ Look at the code before you decide between missing work and a missing tag. List 
 
 If `artifacts` has `scenarios.md`, also run `specknit scenarios --json`. A scenario that is `open` is a finding of the type `missing` or `partial`, and one that is `unclear` or `undecided` is a question for the user. `passed` says that the linked tests pass, not that they check the outcome: read the assertions. If the feature promises an outcome that no line names, such as an error, an empty state or the small screen, append a task to review whether it is needed. Do not change `scenarios.md`, and never set **Reviewed** yourself.
 
+The trace starts at the requirements, so it is clean although a file has none. List these files for the change, or for the paths of the feature if there is no base to compare with:
+
+```sh
+specknit untraced --base <branch> --json
+specknit untraced --path <directory> --json
+```
+
+Read each file that this feature has touched, and propose one of these, for the user to decide:
+
+- **A link**: a requirement asks for this code already. Name it, and append a task to check the code against it and add the tag. A tag goes only where the requirement truly describes the code.
+- **A missing requirement**: the file has behaviour that somebody has to decide about. Name the behaviour and suggest `/specknit-clarify`.
+- **An exclusion**: nothing in it needs a requirement, such as a small entry point, a test helper or generated code. Suggest a line for `.specknitignore` with the reason. It only affects this report.
+
+Never add a tag, a requirement or a line in `.specknitignore` just to get a clean list. If you cannot tell which feature a file belongs to, say so and leave it open.
+
 ### 3. Check the behaviour
 
 A tag proves a link, not correctness. For each requirement, acceptance scenario, plan decision and MUST principle, read the tagged code and its test, and the files that the plan and tasks name. A checked box in `tasks.md` is not evidence. Look for:

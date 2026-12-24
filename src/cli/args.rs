@@ -64,6 +64,8 @@ pub enum Command {
     /// Show one row for each requirement, with its design, code, tests and
     /// their results
     Matrix(MatrixArgs),
+    /// List source and test files that lead to no requirement
+    Untraced(UntracedArgs),
     /// Show the outcomes in a feature's scenarios.md with their evidence
     Scenarios(ScenariosArgs),
 }
@@ -144,6 +146,32 @@ pub struct MatrixArgs {
     /// Also write the matrix as a standalone HTML file
     #[arg(long, value_name = "FILE")]
     pub html_report: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct UntracedArgs {
+    /// Look at this file or directory only; can be repeated
+    #[arg(long = "path", value_name = "PATH")]
+    pub paths: Vec<PathBuf>,
+    /// Report only new files, and files that lost their last link, in the
+    /// working tree since the merge base of HEAD and this revision
+    #[arg(long, value_name = "REVISION")]
+    pub base: Option<String>,
+    /// Exit with 1 if there is such a file [default: untraced.strict in
+    /// specknit.toml, or else false]
+    #[arg(long)]
+    pub strict: bool,
+    /// Also name the files that flashtrace cannot read
+    #[arg(long)]
+    pub include_unsupported: bool,
+    /// Also name the ignored files and directories, with the reason
+    #[arg(long)]
+    pub show_ignored: bool,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+    #[command(flatten)]
+    pub publish: PublishArgs,
 }
 
 /// At least one step.

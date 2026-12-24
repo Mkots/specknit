@@ -29,6 +29,7 @@ pub mod scaffold;
 pub mod scenarios;
 pub mod test_plan;
 pub mod trace;
+pub mod untraced;
 pub mod verify;
 pub mod workspace;
 

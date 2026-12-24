@@ -312,3 +312,20 @@ fn findings_about_tests_become_tasks_once() {
     let once = "Do not append a gap that an open task already names";
     assert_has(converge, &[once, "about the current state"]);
 }
+
+// [test:untraced/fr-007#1]
+#[test]
+fn files_without_a_requirement_are_for_the_user_to_decide() {
+    let skill = skill("converge");
+    let start = skill.find("specknit untraced --base <branch>").unwrap();
+    let part = skill[start..].split("\n### ").next().unwrap();
+    for choice in [
+        "**A link**",
+        "**A missing requirement**",
+        "**An exclusion**",
+    ] {
+        assert!(part.contains(choice), "{choice}");
+    }
+    assert!(part.contains("for the user to decide"));
+    assert!(part.contains("Never add a tag, a requirement or a line in `.specknitignore` just"));
+}
