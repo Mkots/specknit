@@ -3,7 +3,7 @@
 use flashtrace::parse_markdown::parse_markdown;
 use specknit::skills::agent;
 
-const NAMES: [&str; 10] = [
+const NAMES: [&str; 11] = [
     "constitution",
     "specify",
     "clarify",
@@ -14,12 +14,13 @@ const NAMES: [&str; 10] = [
     "review-tests",
     "converge",
     "checklist",
+    "discover",
 ];
 
 // [test:core/fr-025#1]
 // [test:test-review/fr-001#1]
 #[test]
-fn claude_gets_the_bundled_skills() {
+fn claude_gets_the_core_skills_and_those_for_special_occasions() {
     let paths: Vec<&str> = agent("claude")
         .unwrap()
         .files()
@@ -93,7 +94,8 @@ fn skills_work_on_the_feature_that_the_user_names() {
         let explains = file.content.contains("add `--feature <feature>`");
         assert!(explains || !uses_feature, "{}", file.path);
         let consumes = file.content.contains("specknit context ");
-        let expected = ["implement", "converge"].map(|name| format!("specknit-{name}/SKILL.md"));
+        let expected =
+            ["implement", "converge", "discover"].map(|name| format!("specknit-{name}/SKILL.md"));
         let expected = expected.iter().any(|name| file.path.ends_with(name));
         assert_eq!(consumes, expected, "{}", file.path);
     }
