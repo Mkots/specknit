@@ -29,6 +29,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | The Cargo project and toolchain given to `specknit verify` | Trusted, as for every `cargo` command |
 | JavaScript and TypeScript tests | Not trusted. They are parsed and never run |
 | `package.json` and `pnpm-workspace.yaml` | Not trusted. They are read for `specknit tests`, and their scripts are never run |
+| `edges.md` | Its column **Decided by** is a statement of whoever changed the file, like **Reviewed** in `scenarios.md` |
 | `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |
 | `tasks.md` | Not trusted. `specknit tasks` computes an order from it and runs nothing. The files that a task names are its own statement, and nobody enforces them |
 | Templates and skills in the project | Trusted by the agent that reads them. Review changes to `.claude/` and `.specify/` like code |
@@ -53,7 +54,7 @@ project as it is, like `flashtrace`. The values in the run summary and in HTML r
 
 ### Programs that specknit runs
 
-`specknit verify`, `tests`, `scenarios` and `matrix` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
+`specknit verify`, `tests`, `scenarios`, `edges` and `matrix` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
@@ -71,11 +72,11 @@ them.
 |---|---|
 | `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
-| `plan setup`, `tasks setup`, `scenarios setup` | `plan.md`, `tasks.md` or `scenarios.md` of the feature, if it is missing |
+| `plan setup`, `tasks setup`, `edges setup`, `scenarios setup` | `plan.md`, `tasks.md`, `edges.md` or `scenarios.md` of the feature, if it is missing |
 | `approve` | `FILE.minisig` next to each approved file |
 | `lint`, `trace`, `verify`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
-| `check`, `feature status`, `context`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `scenarios` | Nothing |
+| `check`, `feature status`, `context`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios` | Nothing |
 | `review`, `tests`, `impact` | Nothing in the project, only a temporary directory |
 
 The first four rows are written through a temporary file in the same directory. A command that is killed can leave one

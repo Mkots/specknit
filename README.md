@@ -45,8 +45,8 @@ Then, in Claude Code:
 
 1. `/specknit-constitution` sets the project's principles (optional).
 2. `/specknit-specify <what you want to build>` writes the spec. Each requirement gets an ID.
-3. `/specknit-clarify` resolves open questions, and `/specknit-checklist <area>` tests how well the requirements are
-   written (both optional).
+3. `/specknit-edges` looks for [edge cases](#edge-cases) that the requirements leave undecided, `/specknit-clarify` resolves
+   open questions, and `/specknit-checklist <area>` tests how well the requirements are written (all optional).
 4. `/specknit-plan` and `/specknit-tasks` write the plan and the task list.
 5. `/specknit-analyze` checks the documents against each other (optional).
 6. `/specknit-implement` writes code and tests and tags them with the requirement IDs.
@@ -157,6 +157,7 @@ templates and skills. Files you edited are kept.
 | `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](#matrix) |
 | `specknit untraced [--path PATH] [--base REVISION] [--strict]` | List source and test files that lead to no requirement, see [Files without a requirement](#files-without-a-requirement) |
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](#focused-test-runs) |
+| `specknit edges [--feature X] [--requirement ID]`, `specknit edges setup` | Show which edge cases are covered, missing or undecided, see [Edge cases](#edge-cases) |
 | `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](#scenarios) |
 
 `verify` takes `--trusted-base` like `check`. `lint`, `trace`, `verify` and `untraced` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
@@ -736,6 +737,45 @@ one test stands for two outcomes. The exit code is `1` until every outcome that 
 
 A passed test does not prove that it checks the outcome. That is what **Reviewed** is for: a person sets it, and the
 output shows both.
+
+### Edge cases
+
+A requirement can have passing tests and still leave something open. "At least $10" says nothing about $10.001, or about
+the same request twice. `/specknit-edges` looks for such cases, before the plan or in a feature that exists:
+
+```text
+/specknit-edges --feature withdrawals
+/specknit-edges --requirement withdrawals/fr-001
+```
+
+It proposes concrete inputs, each with the result that your documents define and where they do, or with a question if they
+allow several. It changes nothing before you answer. Then the decisions go into `edges.md`, and accepted cases into
+[`scenarios.md`](#scenarios) as well:
+
+```markdown
+| Case | Requirement | Decision | Expected | Source | Reason | Decided by | Checked against |
+|---|---|---|---|---|---|---|---|
+| Withdraw $10.001 | FR-001 | accepted | It is rejected | spec.md#clarifications | | Ada | 1-3f2a9c1b |
+| Submit the same withdrawal twice | FR-001 | open | One withdrawal or two? | | | | 1-3f2a9c1b |
+| Withdraw on a leap day | FR-001 | dismissed | | | Dates do not matter here | Ada | 1-3f2a9c1b |
+```
+
+`specknit edges` joins both documents with the trace, offline and without a guess:
+
+| State | Meaning |
+|---|---|
+| covered | A scenario has the case, and its tests are linked to the current revision of the requirement |
+| missing | The result is defined, but the scenario or a test is absent |
+| unresolved | Nobody has decided it, or the line lacks something, such as the reason of a dismissal |
+| dismissed | A person decided against it, with a reason and a name |
+| not applicable | It cannot happen here |
+
+- Covered does not mean passed. The results of the tests are shown next to the state and do not change it.
+- **Checked against** is a fingerprint of the requirement, which the output shows. When the revision or the text changes, the
+  case needs another look.
+- `/specknit-clarify` asks the open questions, `/specknit-tasks` makes a task for each missing case, and the output names
+  the tasks that quote it. Repeat the analysis as often as you like: it starts from what is there.
+- The exit code is `1` while a case is missing, unresolved or needs another look. No other command looks at `edges.md`.
 
 ## Configuration
 

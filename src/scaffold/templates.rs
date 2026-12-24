@@ -29,11 +29,12 @@ pub const SPEC: Template = template!("spec-template.md");
 pub const PLAN: Template = template!("plan-template.md");
 pub const TASKS: Template = template!("tasks-template.md");
 pub const CHECKLIST: Template = template!("checklist-template.md");
+pub const EDGES: Template = template!("edges-template.md");
 pub const SCENARIOS: Template = template!("scenarios-template.md");
 
 /// Every embedded template.
 pub fn all() -> &'static [Template] {
-    &[CONSTITUTION, SPEC, PLAN, TASKS, CHECKLIST, SCENARIOS]
+    &[CONSTITUTION, SPEC, PLAN, TASKS, CHECKLIST, EDGES, SCENARIOS]
 }
 
 // [impl:core/fr-024#1]

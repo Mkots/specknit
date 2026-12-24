@@ -77,6 +77,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`) |
 | `task_graph/` | who waits for whom (`order`), broken plans and points to review (`problems`), groups and waves (`schedule`), and how they are shown (`report`, `mermaid`). The parser is in `context/tasks` |
 | `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
+| `edges/` | the table in `edges.md` (`table`), the state of each case, and how it is shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, and how it is shown (`report`) |
 | `verify/` | test reports (`source`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), what each test executed (`execution/`) |
 | `runners/` | the adapters of test runners, see below |

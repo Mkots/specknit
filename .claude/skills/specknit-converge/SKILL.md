@@ -10,7 +10,7 @@ argument-hint: "areas to focus on (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks`, `context`, `edges` and `scenarios` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -56,6 +56,8 @@ Exit code `1` means that there are defects, and `2` that the command could not r
 Look at the code before you decide between missing work and a missing tag. List defects of other features separately, and add no tasks for them.
 
 If `artifacts` has `scenarios.md`, also run `specknit scenarios --json`. A scenario that is `open` is a finding of the type `missing` or `partial`, and one that is `unclear` or `undecided` is a question for the user. `passed` says that the linked tests pass, not that they check the outcome: read the assertions. If the feature promises an outcome that no line names, such as an error, an empty state or the small screen, append a task to review whether it is needed. Do not change `scenarios.md`, and never set **Reviewed** yourself.
+
+If `artifacts` has `edges.md` or `scenarios.md`, also run `specknit edges --json`. A case that is `missing` and names no open task is a finding of the type `missing`. Quote its name in double quotes in the new task, so that the next run finds it, and append one task even if `specknit scenarios` or the trace reports the same test. Cases that are `unresolved` or need another look are for `/specknit-edges`, with the user. Do not change `edges.md`.
 
 The trace starts at the requirements, so it is clean although a file has none. List these files for the change, or for the paths of the feature if there is no base to compare with:
 

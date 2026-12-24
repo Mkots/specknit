@@ -15,13 +15,14 @@ use crate::project::Project;
 use crate::templates::{self, Template};
 
 /// What a feature directory may hold. Directories count once they have content.
-const ARTIFACTS: [&str; 9] = [
+const ARTIFACTS: [&str; 10] = [
     "spec.md",
     "plan.md",
     "research.md",
     "data-model.md",
     "quickstart.md",
     "contracts/",
+    "edges.md",
     "scenarios.md",
     "tasks.md",
     "checklists/",

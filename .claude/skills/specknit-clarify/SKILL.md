@@ -10,7 +10,7 @@ argument-hint: "areas to focus on (optional)"
 $ARGUMENTS
 ```
 
-Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup` and `context` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
+Take the user input into account before you start (if it is not empty). If it names a feature, add `--feature <feature>` to every `specknit feature status`, `plan setup`, `tasks setup`, `context`, `edges` and `scenarios` command. Without it they use the active feature, which another session may have set. Do not edit `.specify/feature.json`.
 
 ## Trust
 
@@ -43,6 +43,8 @@ Judge each area as clear, partial or missing:
 - Terms: one name for each concept; vague adjectives without a number
 - Completion: can every requirement and acceptance scenario be tested?
 
+If `artifacts` has `edges.md`, run `specknit edges --json`. Each case with the state `unresolved` is a candidate for a question: `expected` holds it, and `notes` says what is absent. Do not ask about cases that are dismissed.
+
 Keep only the questions whose answer changes the design, the tasks or the tests. Leave technology choices to `/specknit-plan`. If nothing important is open, say so, and suggest `/specknit-plan`.
 
 ### 3. Ask, one question at a time
@@ -62,6 +64,7 @@ After every accepted answer:
 1. Add `- Q: <question> → A: <answer>` under `## Clarifications` and `### Session <YYYY-MM-DD>`. Create these headings after the overview if they are missing.
 2. Change the section that the answer affects: a requirement, a user story, an entity, a success criterion or an edge case. Replace text that is no longer true, so that the spec never contradicts itself.
 3. Save the file.
+4. If the question was a case in `edges.md`, change its line there: **Decision** `accepted`, the answer under **Expected**, `spec.md#clarifications` under **Source**, and under **Checked against** the new `fingerprint` that `specknit edges --json` shows for the requirement. If the user decides to leave the case out, write `dismissed` with their reason and their name. Keep the name of the case and all other lines. Others of the same requirement can need another look now. Leave that to `/specknit-edges`, which also adds the scenario.
 
 ### Requirement IDs and revisions
 
@@ -87,6 +90,6 @@ Run `specknit lint` and fix every finding in `spec.md`. If `checklists/requireme
 
 ## Report
 
-Give the number of questions answered, the sections changed, the IDs added, revised or removed, the checklist items that changed, and the areas still open with the reason. Suggest the next step: `/specknit-plan`, or another round of clarification if something critical remains.
+Give the number of questions answered, the sections changed, the IDs added, revised or removed, the checklist items that changed, and the areas still open with the reason. Suggest the next step: `/specknit-edges` if a case in `edges.md` was accepted or needs another look, `/specknit-plan`, or another round of clarification if something critical remains.
 
 <!-- Adapted from GitHub Spec Kit 1.5.1. MIT License, Copyright GitHub, Inc. https://github.com/github/spec-kit/blob/main/LICENSE -->
