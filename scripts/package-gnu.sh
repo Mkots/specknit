@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-image=public.ecr.aws/docker/library/almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
+image=ghcr.io/almalinux/almalinux:9@sha256:b47d8370be0b2981b257c5ecbb02ead92be6c9a248502e84de149ee51c1eaf2f
 toolchain=$(rustc --print sysroot)
 
 docker run --rm --volume "$toolchain:$toolchain:ro" --volume "$PWD:$PWD" --workdir "$PWD" \

@@ -183,6 +183,10 @@ version in a comment. These versions are raised by hand:
 - the lowest supported versions of both, in the `peerDependencies` of `packages/`, in `scripts/tasks/reporters-packed.sh` and in
   the documentation
 
+Container images come from `ghcr.io` where their publisher offers them there, because other registries limit anonymous
+downloads and CI has no login. Each image is pinned by the digest of its index. An exception states its reason in a comment
+next to the image.
+
 The minimum Rust version is `rust-version` in `Cargo.toml`. Raising it is a minor release and is also noted in the
 README. `mise.toml` has a patch release of the same version, and `mise run lint` fails if the two differ. The published
 executables are built with it.
