@@ -3,6 +3,7 @@
 //! [`super::verify`] gives a verdict on the whole project or none. This keeps
 //! going when a report is missing or outdated, and says so for each test.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -122,21 +123,31 @@ impl TestState {
 /// cannot be traced or that the age of a file is unknown.
 pub fn inspect(project: &Project, runners: &Registry, inputs: &[Input]) -> Result<Inspection> {
     let evidence = trace::evidence(project, project.root())?;
-    inspect_traced(project, runners, inputs, &evidence)
+    inspect_traced(project, runners, inputs, &evidence, None)
 }
 
-/// The same for a trace that is there already.
+/// The same for a trace that is there already, and only for the tests in some
+/// files if `only` is set.
 pub(super) fn inspect_traced(
     project: &Project,
     runners: &Registry,
     inputs: &[Input],
     evidence: &trace::Evidence,
+    only: Option<&BTreeSet<String>>,
 ) -> Result<Inspection> {
+    let wanted: Option<Vec<PathBuf>> = only.map(|files| {
+        let files = files.iter().map(|file| project.root().join(file));
+        files.map(|file| real(&file)).collect()
+    });
+    let wanted = wanted.as_deref();
     let mut loaded = Vec::new();
     let mut found = Vec::new();
     let mut unusable: Vec<&Path> = Vec::new();
     for input in inputs {
-        match Source::load(project, runners, input) {
+        if !is_about(&real(&input.root), wanted) {
+            continue;
+        }
+        match Source::load(project, runners, input, wanted) {
             Ok(sources) => loaded.extend(sources),
             Err(error) => {
                 unusable.push(&input.root);
@@ -177,13 +188,20 @@ pub(super) fn inspect_traced(
         loaded.into_iter().partition(|_| ages.next() == Some(true));
 
     let root = project.root();
-    let tags = evidence.test_tags.iter().cloned();
+    let tags = evidence.test_tags.iter();
+    let tags = tags.filter(|tag| only.is_none_or(|only| only.contains(&tag.file)));
+    let tags = tags.cloned();
     let tags = tags.map(|tag| inspect_tag(tag, root, &current, &old, &unusable));
     Ok(Inspection {
         tags: tags.collect(),
         reports: found,
         mixed: mixed.map(|error| error.to_string()),
     })
+}
+
+/// Whether a report about the directory `root` matters.
+pub(super) fn is_about(root: &Path, wanted: Option<&[PathBuf]>) -> bool {
+    wanted.is_none_or(|files| files.iter().any(|file| file.starts_with(root)))
 }
 
 fn inspect_tag(

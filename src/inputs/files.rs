@@ -118,7 +118,7 @@ impl Files {
         parsed.count()
     }
 
-    pub(super) fn exists(&self, file: &str) -> bool {
+    pub(crate) fn exists(&self, file: &str) -> bool {
         self.root.join(file).is_file()
     }
 

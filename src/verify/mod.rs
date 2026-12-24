@@ -51,7 +51,7 @@ pub fn verify(
     let evidence = trace::evidence(project, cwd)?;
     let sources = inputs
         .iter()
-        .map(|input| Source::load(project, runners, input))
+        .map(|input| Source::load(project, runners, input, None))
         .collect::<Result<Vec<_>>>()?;
     let sources: Vec<Source> = sources.into_iter().flatten().collect();
     let with_origin = sources.iter().filter(|source| source.run.origin.is_some());

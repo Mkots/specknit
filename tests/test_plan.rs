@@ -93,7 +93,7 @@ mod the_workspace {
     }
 }
 
-// [test:test-plan/fr-002#2]
+// [test:test-plan/fr-002#3]
 #[test]
 fn packages_are_selected_with_their_reasons() {
     let plan = plan(&changed());
@@ -316,7 +316,8 @@ mod the_results {
         let plan = plan(&project);
         assert_eq!(
             plan["summary"],
-            json!({"selected": {"passed": 1}, "outside": {"passed": 4}})
+            // the same requirement has a test in the shared package
+            json!({"selected": {"passed": 3}, "outside": {"passed": 2}})
         );
     }
 }

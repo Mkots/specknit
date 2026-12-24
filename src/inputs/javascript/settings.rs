@@ -1,5 +1,7 @@
 //! What a runner loads because of its configuration.
 
+use std::collections::{HashSet, VecDeque};
+
 use tree_sitter::Node as Syntax;
 
 use super::super::files::{ancestors, below, name_of, parent};
@@ -29,7 +31,7 @@ enum Runner {
 impl Files {
     /// The configuration for the tests in a file.
     pub(super) fn add_settings(&self, file: &str, module: &Module, step: &mut Step) {
-        let runner = match self.is_for_playwright(file, module, 0) {
+        let runner = match self.is_for_playwright(file, module) {
             true => Runner::Playwright,
             false => Runner::Vitest,
         };
@@ -49,18 +51,29 @@ impl Files {
         }
     }
 
-    /// Whether `test` comes from Playwright, also through fixtures.
-    fn is_for_playwright(&self, file: &str, module: &Module, depth: usize) -> bool {
-        const DEEPEST: usize = 5;
-        let mut sources = module.sources();
-        sources.any(|(specifier, _, _)| match self.resolve(file, specifier) {
-            Target::Package(name) => name == "@playwright/test",
-            Target::File(target) if depth < DEEPEST => match &*self.content(&target) {
-                Content::JavaScript(module) => self.is_for_playwright(&target, module, depth + 1),
-                _ => false,
-            },
-            _ => false,
-        })
+    /// Whether `test` comes from Playwright, also through fixtures. The nearest
+    /// runner counts.
+    fn is_for_playwright(&self, file: &str, module: &Module) -> bool {
+        let sources = |file: &str, module: &Module| -> Vec<Target> {
+            let sources = module.sources();
+            let targets = sources.map(|(specifier, _, _)| self.resolve(file, specifier));
+            targets.collect()
+        };
+        let mut seen: HashSet<String> = HashSet::from([file.to_string()]);
+        let mut open = VecDeque::from(sources(file, module));
+        while let Some(target) = open.pop_front() {
+            match target {
+                Target::Package(name) if name == "@playwright/test" => return true,
+                Target::Package(name) if name == "vitest" => return false,
+                Target::File(target) if !self.is_code(&target) && seen.insert(target.clone()) => {
+                    if let Content::JavaScript(module) = &*self.content(&target) {
+                        open.extend(sources(&target, module));
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
     }
 
     /// The nearest configuration, and one above it that lists projects.

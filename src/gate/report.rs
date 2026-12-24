@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use super::scope::{Extent, Scope};
+use crate::affected::Reason;
 use crate::config::Profile;
 use crate::error::{Error, Outcome};
 use crate::output::Report;
@@ -33,20 +35,6 @@ pub enum Verdict {
     Fail,
     /// Something could not be evaluated. There can be known defects as well.
     Error,
-}
-
-/// What was asked for, and what was evaluated.
-#[derive(Debug, Clone, Serialize)]
-pub struct Scope {
-    pub requested: Extent,
-    pub effective: Extent,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Extent {
-    Full,
-    Affected,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -109,6 +97,9 @@ pub struct Evaluated {
     pub file: String,
     pub line: usize,
     pub checks: BTreeMap<Check, Checked>,
+    /// Why it is evaluated. Empty if everything is.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub selected_by: Vec<Reason>,
 }
 
 /// One reason against the verdict `pass`. Paths start at the root of the
@@ -147,15 +138,6 @@ impl Verdict {
             Self::Pass => "PASS",
             Self::Fail => "FAIL",
             Self::Error => "ERROR",
-        }
-    }
-}
-
-impl Extent {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Full => "full",
-            Self::Affected => "affected",
         }
     }
 }
@@ -271,15 +253,11 @@ impl Finding {
 
 impl GateReport {
     /// The report about something that kept the evaluation from starting.
-    pub fn failed(profile: Profile, requested: Extent, error: &Error) -> Self {
+    pub fn failed(profile: Profile, base: Option<&str>, error: &Error) -> Self {
         let finding = Finding::error("project.unusable", Check::Trace, error);
-        let scope = Scope {
-            requested,
-            effective: requested,
-        };
         Self::new(
             profile,
-            scope,
+            Scope::unknown(base),
             0,
             Work::default(),
             Vec::new(),
@@ -350,6 +328,7 @@ impl Report for GateReport {
         let mut lines = vec![format!(
             "{verdict}  {extent}  {evaluated} of {total} requirements evaluated"
         )];
+        lines.extend(self.scope.lines());
         let mut shown = Vec::new();
         for requirement in &self.requirements {
             let id = requirement.id.as_str();
@@ -363,6 +342,14 @@ impl Report for GateReport {
             let checks: String = checks.collect();
             lines.extend([String::new(), format!("{id}{checks}")]);
             self.of(Some(id)).for_each(|found| found.lines(&mut lines));
+        }
+        if self.scope.effective == Extent::Affected && !self.requirements.is_empty() {
+            lines.extend([String::new(), "Selected".to_string()]);
+            for requirement in &self.requirements {
+                let why = requirement.selected_by.first().map(Reason::text);
+                let id = &requirement.id;
+                lines.push(format!("  {id}  {}", why.unwrap_or_default()));
+            }
         }
         // The links are checked for all requirements.
         let mut others: Vec<&str> = Vec::new();

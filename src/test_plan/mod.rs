@@ -9,9 +9,11 @@ mod report;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::affected;
 use crate::error::Result;
 use crate::git::{Change, Comparison};
 use crate::impact;
+use crate::inputs::{Declared, Files};
 use crate::project::Project;
 use crate::review::{self, Compared, is_document};
 use crate::runners::Registry;
@@ -40,10 +42,14 @@ pub fn plan(
     base: &str,
     runners: &Registry,
     inputs: &[Input],
+    declared: &[Declared],
 ) -> Result<TestPlan> {
     let comparison = Comparison::new(project, base)?;
     let requirements = Requirements::load(project)?;
-    let Compared { review, graph } = review::compare(project, comparison, &requirements)?;
+    let compared = affected::compare(project, comparison, &requirements)?;
+    let files = Files::new(project, &requirements, declared);
+    let selection = affected::select(project, &requirements, &compared, &files, declared)?;
+    let Compared { review, graph, .. } = compared;
     let effect = impact::of_review(&requirements, &review, &graph, None);
     let workspace = Workspace::load(project)?;
     let inspection = inspect(project, runners, inputs)?;
@@ -54,7 +60,7 @@ pub fn plan(
     let unlinked = review::unlinked_files(&review, &requirements);
 
     // Requirements whose text or code changed, and why tests are uncertain.
-    let mut uncertain = Vec::new();
+    let mut uncertain = selection.fallback;
     let mut tests: Vec<LinkedTest> = Vec::new();
     for index in effect.changed() {
         // A removed one is below.
@@ -100,12 +106,26 @@ pub fn plan(
         }
     }
 
+    // [impl:affected/fr-007#1]
+    // The gate evaluates every test of a selected requirement.
+    let ids = selection.requirements.into_keys().collect();
+    let needed = affected::test_files(project, &requirements, &ids)?;
     let packages = match &workspace {
-        Some(workspace) => select(workspace, &sources, &tests, &mut uncertain),
-        None => {
-            uncertain.push(
-                "the project is no pnpm workspace, so there are no packages to select".into(),
+        Some(workspace) => {
+            let mut packages = select(workspace, &sources, &tests, &mut uncertain);
+            let is_needed = |file: &str| needed.contains(file);
+            add_needed(
+                workspace,
+                &requirements,
+                &ids,
+                is_needed,
+                &mut packages,
+                &mut uncertain,
             );
+            packages
+        }
+        None => {
+            uncertain.push(affected::NO_PACKAGES.to_string());
             Vec::new()
         }
     };
@@ -118,6 +138,8 @@ pub fn plan(
             "{manifest} was deleted, so its consumers are unknown"
         ));
     }
+    let mut seen = BTreeSet::new();
+    uncertain.retain(|reason| seen.insert(reason.clone()));
     let packages = report::with_reports(packages, &inspection.reports);
     let (commands, suite) = commands::suggest(workspace.as_ref(), &packages, &mut uncertain);
     let recommended = !uncertain.is_empty() && !files.is_empty();
@@ -136,7 +158,7 @@ pub fn plan(
     ))
 }
 
-// [impl:test-plan/fr-002#2]
+// [impl:test-plan/fr-002#3]
 fn select(
     workspace: &Workspace,
     changed: &BTreeSet<&str>,
@@ -150,7 +172,7 @@ fn select(
                 .entry(&package.name)
                 .or_default()
                 .push(file.to_string()),
-            None => uncertain.push(format!("{file} changed and is in no package")),
+            None => uncertain.push(affected::in_no_package(file)),
         }
     }
     let mut links: BTreeMap<(&str, bool), Links> = BTreeMap::new();
@@ -237,6 +259,55 @@ fn select(
         }
     }
     selected
+}
+
+/// Add the packages that only have tests which the gate needs, such as those of
+/// a scenario of a selected requirement.
+fn add_needed(
+    workspace: &Workspace,
+    requirements: &Requirements,
+    ids: &BTreeSet<String>,
+    is_needed: impl Fn(&str) -> bool,
+    packages: &mut Vec<SelectedPackage>,
+    uncertain: &mut Vec<String>,
+) {
+    let mut missing: BTreeMap<&str, (BTreeSet<String>, BTreeSet<String>)> = BTreeMap::new();
+    for tag in requirements.tags.iter().filter(|tag| tag.is_test()) {
+        if !is_needed(&tag.file) {
+            continue;
+        }
+        let Some(package) = workspace.package_of(&tag.file) else {
+            uncertain.push(format!("{} in {} is in no package", tag.id, tag.file));
+            continue;
+        };
+        if packages.iter().any(|known| known.name == package.name) {
+            continue;
+        }
+        let (items, tests) = missing.entry(&package.name).or_default();
+        tests.insert(tag.id.clone());
+        let linked = requirements.items.iter().filter(|item| {
+            ids.contains(&item.id) && item.links.iter().any(|link| link.place() == tag.place())
+        });
+        items.extend(linked.map(|item| item.id.clone()));
+    }
+    for package in &workspace.packages {
+        let Some((requirements, tests)) = missing.remove(package.name.as_str()) else {
+            continue;
+        };
+        packages.push(SelectedPackage {
+            name: package.name.clone(),
+            dir: package.dir.clone(),
+            scope: Scope::Affected,
+            reasons: vec![Reason::Relies {
+                requirements: requirements.into_iter().collect(),
+                tests: tests.into_iter().collect(),
+            }],
+            scripts: test_scripts(&package.scripts),
+            reports: Vec::new(),
+        });
+    }
+    let position = |name: &str| workspace.packages.iter().position(|p| p.name == name);
+    packages.sort_by_key(|package| position(&package.name));
 }
 
 /// The script `test`, or else those with names such as `test:unit`.

@@ -227,7 +227,13 @@ pub fn run_with(
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config, runners)?;
-            let report = test_plan::plan(&project, &args.base, runners, &inputs)?;
+            let report = test_plan::plan(
+                &project,
+                &args.base,
+                runners,
+                &inputs,
+                &config.scenarios.inputs,
+            )?;
             emit(&report, args.json)
         }
         Command::Query(args) => {
@@ -343,11 +349,12 @@ pub fn run_with(
                     inputs: &inputs,
                     execution: configured_evidence(&project, config),
                     trusted_base: args.approvals.trusted_base.as_deref(),
+                    base: args.base.as_deref(),
                 }))
             });
             let report = result.unwrap_or_else(|message| {
                 let error = Error::usage(message);
-                gate::GateReport::failed(profile, gate::Extent::Full, &error)
+                gate::GateReport::failed(profile, args.base.as_deref(), &error)
             });
             let destinations = args.publish.destinations(cwd, config.as_ref().ok());
             publish(&destinations, printed(Ok(report), args.json))

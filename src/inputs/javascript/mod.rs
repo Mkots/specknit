@@ -87,6 +87,12 @@ impl Files {
         step
     }
 
+    /// What a runner has for a file with tests: snapshots and settings.
+    pub(super) fn add_for_runner(&self, file: &str, module: &Module, step: &mut Step) {
+        self.add_snapshots(file, step);
+        self.add_settings(file, module, step);
+    }
+
     pub(super) fn javascript_step(&self, node: &Node, module: &Module) -> Step {
         let mut step = Step::default();
         let file = node.file();

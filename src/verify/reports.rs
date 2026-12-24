@@ -3,10 +3,13 @@
 //! A directory can hold the reports of several sources, each in several shards.
 //! They count together only if they are from one run and none is missing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use super::inspection::is_about;
 use super::source::{Input, Source, read, unusable};
+use serde::Deserialize;
+
 use crate::error::{Error, Result};
 use crate::project::Project;
 use crate::runners::{Origin, Runner, TestRun, real};
@@ -19,18 +22,38 @@ struct Part {
     origin: Origin,
 }
 
-/// All sources that `input` asks for.
+/// The start of a report: enough to know which tests it can have.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Header {
+    root: String,
+    source_id: String,
+}
+
+/// All sources that `input` asks for, without those that have none of the files
+/// in `wanted`.
 pub fn load(
     project: &Project,
     runner: &'static dyn Runner,
     input: &Input,
     directory: &str,
+    wanted: Option<&[PathBuf]>,
 ) -> Result<Vec<Source>> {
     let named = input.results.clone();
     let place = named.unwrap_or_else(|| project.root().join(directory));
     let refused = |reason: String| unusable(runner, &place, &reason);
     let mut parts = Vec::new();
+    // The sources of those that are left out.
+    let mut others: BTreeSet<String> = BTreeSet::new();
     for file in files(&place)? {
+        // [impl:affected/fr-008#1]
+        if wanted.is_some()
+            && let Some(header) = Header::read(&file)
+            && !is_about(&real(&project.root().join(&header.root)), wanted)
+        {
+            others.insert(header.source_id);
+            continue;
+        }
         let (text, run) = read(runner, &file, project.root())?;
         let origin = run.origin.clone();
         let origin = origin.ok_or_else(|| refused("a report does not name its source".into()))?;
@@ -42,16 +65,34 @@ pub fn load(
         });
     }
     if parts.is_empty() {
-        return Err(refused("there is no report".into()));
+        // The tests that miss a result say so themselves.
+        if others.is_empty() {
+            return Err(refused("there is no report".into()));
+        }
+        if input.source.is_none() && input.root == project.root() {
+            return Ok(Vec::new());
+        }
     }
     one_run(parts.iter().map(|part| (part.file.as_path(), &part.run)))?;
 
     // [impl:reporters/fr-011#1]
-    let all = names(&parts);
+    let of_parts = parts.iter().map(|part| &part.origin.source);
+    let all = names(of_parts.chain(&others));
     if let Some(source) = &input.source {
         parts.retain(|part| part.origin.source == *source);
+        if parts.is_empty() && others.contains(source) {
+            return Ok(Vec::new());
+        }
         if parts.is_empty() {
-            let reason = format!("there is no report of the source `{source}`, only of {all}");
+            // Only a report or the settings can say where its tests are.
+            let hint = match wanted {
+                Some(_) if input.root == project.root() => {
+                    "; add its `root` to the entry in specknit.toml if it is about another package"
+                }
+                _ => "",
+            };
+            let reason =
+                format!("there is no report of the source `{source}`, only of {all}{hint}");
             return Err(refused(reason));
         }
     }
@@ -94,6 +135,14 @@ pub fn load(
         .collect()
 }
 
+impl Header {
+    /// `None` if the report cannot be read. That is an error later, because it
+    /// can be about anything.
+    fn read(file: &Path) -> Option<Self> {
+        serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()
+    }
+}
+
 /// `place` itself, or the reports below it.
 fn files(place: &Path) -> Result<Vec<PathBuf>> {
     if !place.is_dir() {
@@ -124,14 +173,9 @@ fn files(place: &Path) -> Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-fn names(parts: &[Part]) -> String {
-    let mut names: Vec<_> = parts
-        .iter()
-        .map(|part| format!("`{}`", part.origin.source))
-        .collect();
-    names.sort();
-    names.dedup();
-    names.join(", ")
+fn names<'a>(sources: impl Iterator<Item = &'a String>) -> String {
+    let names: BTreeSet<String> = sources.map(|name| format!("`{name}`")).collect();
+    names.into_iter().collect::<Vec<_>>().join(", ")
 }
 
 /// Refuse reports of different runs, which can be about different code.

@@ -315,6 +315,10 @@ pub struct BaseArgs {
 
 #[derive(Debug, Args)]
 pub struct GateArgs {
+    /// Evaluate only what changes since this revision can affect, such as
+    /// origin/main, and everything if that is not certain
+    #[arg(long, value_name = "REVISION")]
+    pub base: Option<String>,
     /// Print JSON instead of text
     #[arg(long)]
     pub json: bool,

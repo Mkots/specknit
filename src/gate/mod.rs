@@ -6,14 +6,16 @@
 //! gate only turns their answers into findings. It writes nothing and runs
 //! nothing.
 //!
-//! `findings` translates, and `report` holds the verdict.
+//! `scope` says which requirements count, `findings` translates, and `report` holds the verdict.
 
 mod findings;
 mod report;
+mod scope;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use crate::affected;
 use crate::approval;
 use crate::config::Config;
 use crate::edges;
@@ -28,9 +30,9 @@ use crate::verify::{
 };
 use findings::Results;
 pub use report::{
-    Check, Checked, Evaluated, Extent, Finding, GateReport, Kind, Scope, State, Summary, Verdict,
-    Work,
+    Check, Checked, Evaluated, Finding, GateReport, Kind, State, Summary, Verdict, Work,
 };
+pub use scope::{Base, Extent, Scope};
 
 /// What to evaluate, and with which settings.
 pub struct Request<'a> {
@@ -43,31 +45,48 @@ pub struct Request<'a> {
     /// Set if what the tests executed counts as well.
     pub execution: Option<execution::Settings>,
     pub trusted_base: Option<&'a str>,
+    /// Set to evaluate only what changed since can affect.
+    pub base: Option<&'a str>,
 }
 
 // [impl:gate/fr-001#1]
 /// Evaluate the project. What cannot be evaluated is a finding too, so there is
 /// always a report.
 pub fn gate(request: &Request) -> GateReport {
-    let requested = Extent::Full;
     evaluate(request)
-        .unwrap_or_else(|error| GateReport::failed(request.config.profile, requested, &error))
+        .unwrap_or_else(|error| GateReport::failed(request.config.profile, request.base, &error))
 }
 
 /// An error means that not even the links are known.
 fn evaluate(request: &Request) -> Result<GateReport> {
-    let shared = Shared::new(request.project, request.runners, request.inputs);
+    let mut shared = Shared::new(request.project, request.runners, request.inputs);
+    let (scope, mut selection) = match request.base {
+        Some(base) => scope::since(request, &shared, base)?,
+        None => (Scope::full(), None),
+    };
+    if let Some(selection) = &mut selection {
+        let ids = selection.keys().cloned().collect();
+        let files = affected::test_files(request.project, shared.requirements()?, &ids)?;
+        shared.limit_to(files);
+    }
     let traced = shared.traced()?;
     let requirements = &traced.requirements;
     let all = requirements.items.iter().enumerate();
     let all = all.filter(|(index, _)| !requirements.graph.is_design(*index));
     let all: Vec<&Requirement> = all.map(|(_, item)| item).collect();
+    // [impl:affected/fr-004#1]
+    let selected = all.iter().copied();
+    let selected = selected.filter(|item| {
+        let selection = selection.as_ref();
+        selection.is_none_or(|selection| selection.contains_key(&item.id))
+    });
+    let selected: Vec<&Requirement> = selected.collect();
 
     let mut gate = Gate {
         request,
         shared: &shared,
-        selected: all.clone(),
-        ids: all.iter().map(|item| item.id.clone()).collect(),
+        ids: selected.iter().map(|item| item.id.clone()).collect(),
+        selected,
         results: Results::default(),
     };
     for item in &gate.selected {
@@ -93,12 +112,13 @@ fn evaluate(request: &Request) -> Result<GateReport> {
             title: item.title.clone(),
             file: item.file.clone(),
             line: item.line,
+            selected_by: selection
+                .as_mut()
+                .and_then(|selection| selection.remove(&item.id))
+                .unwrap_or_default(),
         })
     });
-    let scope = Scope {
-        requested: Extent::Full,
-        effective: Extent::Full,
-    };
+    let evaluated: Vec<Evaluated> = evaluated.collect();
     Ok(GateReport::new(
         request.config.profile,
         scope,
@@ -107,7 +127,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
             reports,
             files: shared.parsed(),
         },
-        evaluated.collect(),
+        evaluated,
         findings,
     ))
 }
@@ -205,11 +225,13 @@ impl Gate<'_> {
             .filter(|report| report.state == ReportState::Unusable)
             .collect();
         let configured = !self.request.config.verify.reports.is_empty();
+        // One broken file can be in the way of several configured reports.
+        let mut known = BTreeSet::new();
         for report in &unusable {
-            if !is_about(report) && !configured {
+            let reason = report.reason.clone().unwrap_or_default();
+            if (!is_about(report) && !configured) || !known.insert(reason.clone()) {
                 continue;
             }
-            let reason = report.reason.clone().unwrap_or_default();
             let error = crate::error::Error::usage(reason);
             let mut finding = Finding::error("reports.unusable", Check::Tests, &error);
             finding.file.clone_from(&report.results);

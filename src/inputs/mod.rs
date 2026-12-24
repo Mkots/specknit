@@ -13,7 +13,7 @@ mod files;
 mod javascript;
 mod rust;
 
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
 
@@ -279,6 +279,31 @@ impl Files {
                 ..Step::default()
             },
         }
+    }
+}
+
+impl Files {
+    /// The files that a file relies on directly, code under test included, and
+    /// whether there can be others. For a test, also what its runner loads.
+    pub(crate) fn neighbours(&self, file: &str, is_linked: bool) -> (BTreeSet<String>, bool) {
+        let content = self.content(file);
+        let node = Node::Whole(file.to_string());
+        let mut step = match &*content {
+            Content::JavaScript(module) => {
+                let mut step = self.javascript_step(&node, module);
+                if is_linked {
+                    self.add_for_runner(file, module, &mut step);
+                }
+                step
+            }
+            Content::Rust(source) => self.rust_step(&node, source, ""),
+            Content::Data(_) => Step::default(),
+            Content::Unknown { .. } => return (BTreeSet::new(), !self.is_declared_for(file)),
+        };
+        self.add_declared(file, &mut step);
+        let is_doubtful = !step.doubts.is_empty() && !self.is_declared_for(file);
+        let next = step.next.iter().map(|node| node.file().to_string());
+        (next.filter(|next| next != file).collect(), is_doubtful)
     }
 }
 

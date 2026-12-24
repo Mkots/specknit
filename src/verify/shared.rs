@@ -2,6 +2,7 @@
 //! for it and only once.
 
 use std::cell::OnceCell;
+use std::collections::BTreeSet;
 
 use super::declarations::Declarations;
 use super::inspection::{Inspection, inspect_traced};
@@ -17,6 +18,8 @@ pub struct Shared<'a> {
     pub project: &'a Project,
     pub runners: &'a Registry,
     pub inputs: &'a [Input],
+    /// The only files whose tests matter.
+    only: Option<BTreeSet<String>>,
     traced: OnceCell<Traced>,
     inspection: OnceCell<Inspection>,
     declarations: OnceCell<Declarations>,
@@ -29,11 +32,19 @@ impl<'a> Shared<'a> {
             project,
             runners,
             inputs,
+            only: None,
             traced: OnceCell::new(),
             inspection: OnceCell::new(),
             declarations: OnceCell::new(),
             files: OnceCell::new(),
         }
+    }
+
+    /// Look only at the tests in these files. Reports about others are left
+    /// out, also if they cannot be used.
+    pub fn limit_to(&mut self, files: BTreeSet<String>) {
+        self.only = Some(files);
+        self.inspection = OnceCell::new();
     }
 
     pub fn traced(&self) -> Result<&Traced> {
@@ -47,7 +58,8 @@ impl<'a> Shared<'a> {
     pub fn inspection(&self) -> Result<&Inspection> {
         once(&self.inspection, || {
             let evidence = &self.traced()?.evidence;
-            inspect_traced(self.project, self.runners, self.inputs, evidence)
+            let only = self.only.as_ref();
+            inspect_traced(self.project, self.runners, self.inputs, evidence, only)
         })
     }
 

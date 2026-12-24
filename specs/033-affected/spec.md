@@ -128,6 +128,15 @@ evaluated, and of the reports and source files it read.
 
 Needs: impl, test
 
+#### FR-009: Both sides
+
+`req:affected/fr-009#1`
+
+Imports MUST be followed from the code and the tests of all requirements, in the working tree and in the base, so that a file that was
+deleted, renamed or replaced still leads to what relied on it. Each file is read at most once on each side.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Selection**: the requirements to evaluate, each with its reasons.
