@@ -21,16 +21,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: The tag names the version in Cargo.toml and is on main
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has version $version"
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::The tagged commit is not on main"
-            exit 1
-          fi
+        run: scripts/ci/check-tag.sh "$GITHUB_REF_NAME"
 
   ci:
     name: CI
@@ -39,7 +30,7 @@ jobs:
       macos: ${{ github.event_name == 'push' }}
 
   # The only job that can write to the repository. It checks out no code and
-  # builds nothing.
+  # builds nothing, so its script is here and not in a file.
   publish:
     name: publish
     needs: [tag, ci]

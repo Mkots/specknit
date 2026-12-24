@@ -71,21 +71,9 @@ jobs:
       # for the next steps
       - run: cargo install --path . --locked --debug
       - name: A test has a hit in code that only its child process runs
-        run: |
-          specknit verify --evidence target/specknit/evidence --json | jq --exit-status '
-            .execution.pairs[]
-            | select(.requirement == "req:verify/fr-006#1" and .name == "results_older_than_the_code_are_refused")
-            | .result == "hit" and .targets[0].function == "refuse_outdated"'
+        run: scripts/ci/evidence-hit.sh
       - name: A test without a hit is found although the suite covers everything
-        run: |
-          collect=$PWD/scripts/evidence/collect.sh
-          cp -R tests/fixtures/evidence/gap "$RUNNER_TEMP/gap"
-          cd "$RUNNER_TEMP/gap"
-          "$collect"
-          specknit verify --evidence target/specknit/evidence --min-hit-percent 50
-          code=0
-          specknit verify --evidence target/specknit/evidence --min-hit-percent 51 || code=$?
-          [ "$code" = 1 ]
+        run: scripts/ci/evidence-gap.sh
 
   # The steps of examples/turborepo/.github/workflows/verify.yml, with the
   # specknit of this commit.
@@ -132,10 +120,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the version that Cargo.toml promises
-        run: |
-          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
-          rustup toolchain install "$version" --profile minimal
-          rustup default "$version"
+        run: scripts/ci/install-minimum-rust.sh
       - run: cargo test --locked
 
   package:

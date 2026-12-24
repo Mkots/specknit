@@ -6,6 +6,7 @@
 /Cargo.toml
 /mise.toml
 /osv-scanner.toml
+/scripts/ci/
 /scripts/tasks/
 /specknit.toml
 
