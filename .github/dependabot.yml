@@ -22,3 +22,14 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # The tools of packages/. The runners in tests/fixtures/runners/ are raised by hand.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        update-types: [minor, patch]

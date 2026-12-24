@@ -2,7 +2,8 @@
 
 mod common;
 
-use common::example::{after_the_sources, edit};
+use common::example::edit;
+use common::report::Report;
 use common::{Sandbox, field, tag};
 use serde_json::{Value, json};
 use specknit::project::Project;
@@ -15,21 +16,14 @@ const SPEC: &str = "specs/001-wallet/spec.md";
 const SCENARIOS: &str = "specs/001-wallet/scenarios.md";
 const REVIEWS: &str = "specs/001-wallet/reviews.json";
 const TESTS: &str = "web/wallet.test.ts";
-const RESULTS: &str = "web/reports/vitest.json";
 const PASSWORD: &str = "correct horse";
 const BALANCE: &str = "The balance is shown";
 
 /// A wallet whose balance has a test of its own, next to an unrelated one.
 fn wallet() -> Sandbox {
     let project = Sandbox::initialized();
-    project.write(
-        CONFIG,
-        format!(
-            "[scenarios]\nrequire_current_review = true\n\n\
-             [[verify.reports]]\nrunner = \"vitest\"\nroot = \"web\"\nresults = \"{RESULTS}\"\n"
-        ),
-    );
-    project.write(".gitignore", "reports/\n");
+    project.write(CONFIG, "[scenarios]\nrequire_current_review = true\n");
+    project.write(".gitignore", ".specknit/\n");
     project.write(
         SPEC,
         "# Feature Specification: Wallet\n\n\
@@ -71,15 +65,10 @@ fn table(project: &Sandbox, rows: &[&str]) {
 
 /// Both tests ran after the last change.
 fn passed(project: &Sandbox) {
-    let test = |title: &str| json!({"ancestorTitles": [], "title": title, "status": "passed", "failureMessages": []});
-    let report = json!({
-        "startTime": after_the_sources().as_millisecond(),
-        "testResults": [{
-            "name": project.path().join(TESTS),
-            "assertionResults": [test("balance"), test("history")],
-        }],
-    });
-    project.write(RESULTS, report.to_string());
+    Report::new("vitest", "web", "web")
+        .test(project, "wallet.test.ts", "balance", "passed")
+        .test(project, "wallet.test.ts", "history", "passed")
+        .write(project);
 }
 
 /// What the command does after the person said yes.
@@ -92,9 +81,9 @@ fn approve(project: &Sandbox, scenario: &str) {
 
 fn try_approve(project: &Sandbox, scenario: &str) -> Result<(), String> {
     let inputs = [Input {
-        runner: Some("vitest".into()),
-        results: Some(project.path().join(RESULTS)),
-        root: project.path().join("web"),
+        runner: Some("specknit".into()),
+        root: project.path().to_path_buf(),
+        ..Input::default()
     }];
     let project = Project::at(project.path());
     let settings = Settings::default();
@@ -216,7 +205,7 @@ mod the_state {
         );
         edit(&project, SPEC, "show the balance", "show\nthe  balance");
         edit(&project, SCENARIOS, "| | no |", "| | yes, Ada |");
-        std::fs::remove_file(project.path().join(RESULTS)).unwrap();
+        std::fs::remove_dir_all(project.path().join(".specknit")).unwrap();
         let report = report(&project);
         assert_eq!(report["scenarios"][0]["review"]["state"], "missing");
         let balance = &report["scenarios"][1];
@@ -416,9 +405,8 @@ fn rust_tests_can_be_reviewed() {
     table(&project, &[&row(BALANCE, "FR-001", "fr-001")]);
     let approve = || {
         let inputs = [Input {
-            runner: None,
-            results: None,
             root: project.path().to_path_buf(),
+            ..Input::default()
         }];
         let project = Project::at(project.path());
         let settings = Settings::default();

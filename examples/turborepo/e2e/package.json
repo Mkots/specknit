@@ -9,6 +9,7 @@
     "@example/web": "workspace:*"
   },
   "devDependencies": {
+    "@mkots/specknit-playwright": "0.2.0",
     "@playwright/test": "1.63.0"
   }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rust and flashtrace in mise.toml have the versions of Cargo.toml.
+# Rust and flashtrace in mise.toml and the npm packages have the versions of Cargo.toml.
 # Usage: mise run versions
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -20,3 +20,12 @@ if [ -z "$pin" ] || [ "$pin" != "$flashtrace" ]; then
   echo "mise.toml has flashtrace ${flashtrace:-?}, but Cargo.toml has ${pin:-?}" >&2
   exit 1
 fi
+
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+for manifest in packages/*/package.json; do
+  found=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$manifest")
+  if [ "$found" != "$version" ]; then
+    echo "$manifest has version ${found:-?}, but Cargo.toml has $version" >&2
+    exit 1
+  fi
+done

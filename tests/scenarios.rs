@@ -4,26 +4,18 @@ mod common;
 
 use common::Sandbox;
 use common::example::{after_the_sources, edit};
+use common::report::Report;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
 const SPEC: &str = "specs/001-checkout/spec.md";
 const SCENARIOS: &str = "specs/001-checkout/scenarios.md";
-const API: &str = "packages/api/reports/vitest.json";
-const E2E: &str = "e2e/reports/playwright.json";
 
 /// The API declines a card, the shared UI says so, and a browser test covers
 /// the accepted payment only.
 fn checkout() -> Sandbox {
     let project = Sandbox::initialized();
-    project.write(
-        "specknit.toml",
-        format!(
-            "[[verify.reports]]\nrunner = \"vitest\"\nroot = \"packages/api\"\nresults = \"{API}\"\n\n\
-             [[verify.reports]]\nrunner = \"playwright\"\nroot = \"e2e\"\nresults = \"{E2E}\"\n"
-        ),
-    );
-    project.write(".gitignore", "reports/\n");
+    project.write(".gitignore", ".specknit/\n");
     project.write(
         SPEC,
         "# Feature Specification: Checkout\n\n\
@@ -72,50 +64,25 @@ fn checkout() -> Sandbox {
             + "test(\"pays\", async () => {});\n",
     );
     vitest(&project, after_the_sources());
-    playwright(&project, &[("desktop", "expected")]);
+    playwright(&project, &[("desktop", "passed")]);
     project
 }
 
 fn vitest(project: &Sandbox, started: Timestamp) {
-    let test = |title: &str| {
-        json!({
-            "ancestorTitles": [], "title": title, "fullName": title,
-            "status": "passed", "failureMessages": [],
-        })
-    };
-    let report = json!({
-        "startTime": started.as_millisecond(),
-        "testResults": [{
-            "name": project.path().join("packages/api/src/pay.test.ts"),
-            "status": "passed",
-            "assertionResults": [test("accepts"), test("declines")],
-        }],
-    });
-    project.write(API, report.to_string());
+    Report::new("vitest", "api", "packages/api")
+        .started(started)
+        .test(project, "src/pay.test.ts", "accepts", "passed")
+        .test(project, "src/pay.test.ts", "declines", "passed")
+        .write(project);
 }
 
 /// The payment in each browser project, with its status.
 fn playwright(project: &Sandbox, runs: &[(&str, &str)]) {
-    let runs = runs.iter().map(|(name, status)| {
-        let expected = if *status == "skipped" {
-            "skipped"
-        } else {
-            "passed"
-        };
-        json!({"projectName": name, "expectedStatus": expected, "status": status, "results": []})
-    });
-    let report = json!({
-        "config": { "rootDir": project.path().join("e2e/tests") },
-        "suites": [{
-            "title": "checkout.spec.ts",
-            "specs": [{
-                "title": "pays", "file": "checkout.spec.ts",
-                "tests": runs.collect::<Vec<_>>(),
-            }],
-        }],
-        "stats": { "startTime": after_the_sources().to_string() },
-    });
-    project.write(E2E, report.to_string());
+    let report = Report::new("playwright", "e2e", "e2e");
+    let add = |report: Report, (name, status): &(&str, &str)| {
+        report.test_in(project, "tests/checkout.spec.ts", "pays", name, status)
+    };
+    runs.iter().fold(report, add).write(project);
 }
 
 #[track_caller]
@@ -303,15 +270,15 @@ mod the_projects {
     #[test]
     fn that_the_scenario_names_are_the_only_ones_that_count() {
         let project = checkout();
-        for on_phone in ["skipped", "unexpected"] {
-            playwright(&project, &[("desktop", "expected"), ("phone", on_phone)]);
+        for on_phone in ["skipped", "failed"] {
+            playwright(&project, &[("desktop", "passed"), ("phone", on_phone)]);
             let accepted = accepted(&project);
             assert_eq!(accepted["evidence"], "passed", "{accepted:#}");
             assert_eq!(accepted["tests"][1]["state"], "passed");
             assert_eq!(accepted["notes"], json!([]));
         }
         // a result elsewhere is none
-        playwright(&project, &[("phone", "expected")]);
+        playwright(&project, &[("phone", "passed")]);
         let accepted = accepted(&project);
         assert_eq!(accepted["evidence"], "open");
         assert_eq!(accepted["tests"][1]["state"], "no-result");
@@ -327,10 +294,10 @@ mod the_projects {
         let project = checkout();
         edit(&project, SCENARIOS, "| desktop |", "| |");
         let runs = [
-            ("desktop", "expected"),
+            ("desktop", "passed"),
             ("phone", "skipped"),
             ("tablet", "skipped"),
-            ("tv", "unexpected"),
+            ("tv", "failed"),
         ];
         playwright(&project, &runs);
         let accepted = accepted(&project);
@@ -343,13 +310,10 @@ mod the_projects {
     #[test]
     fn do_not_matter_for_a_runner_without_them() {
         let project = checkout();
-        let report = project.read(API).replacen(
-            "passed\",\"title\":\"accepts",
-            "failed\",\"title\":\"accepts",
-            1,
-        );
-        assert!(report.contains("failed"), "{report}");
-        project.write(API, report);
+        Report::new("vitest", "api", "packages/api")
+            .test(&project, "src/pay.test.ts", "accepts", "failed")
+            .test(&project, "src/pay.test.ts", "declines", "passed")
+            .write(&project);
         let accepted = accepted(&project);
         assert_eq!(accepted["evidence"], "open");
         assert_eq!(accepted["notes"], json!(["test:checkout/fr-001: failed"]));
@@ -372,7 +336,7 @@ mod the_projects {
                 {"name": "phone", "has_result": false, "passed": false},
             ])
         );
-        playwright(&project, &[("desktop", "expected"), ("phone", "expected")]);
+        playwright(&project, &[("desktop", "passed"), ("phone", "passed")]);
         let accepted = &scenarios(&project, 1)["scenarios"][0];
         assert_eq!(accepted["evidence"], "passed");
     }

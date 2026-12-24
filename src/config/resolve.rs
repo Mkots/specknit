@@ -38,6 +38,13 @@ impl Config {
             runner: report.runner.get_ref().clone(),
             results: report.results.as_ref().map(|path| path.0.clone()),
             root: report.root.as_ref().map(|path| path.0.clone()),
+            source: report.source.as_ref().map(|name| name.get_ref().clone()),
+            projects: report
+                .projects
+                .as_ref()
+                .map(|names| names.get_ref().clone())
+                .unwrap_or_default(),
+            shards: report.shards.as_ref().map(|shards| shards.get_ref().get()),
         });
         let (own, shared) = (&selected.verify.evidence, &file.verify.evidence);
         let evidence = Evidence {

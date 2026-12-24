@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use common::example::{commit, edit, git};
+use common::report::Report;
 use common::{CliResult, Sandbox};
 use minisign::{KeyAlgorithm, KeyPair};
 use serde_json::Value;
@@ -160,14 +161,11 @@ mod without_protection {
     fn with_results() -> Sandbox {
         let project = Sandbox::initialized();
         project.write(SPEC, TEXT);
-        project.write(
-            "vitest.json",
-            r#"{"startTime": 99999999999999, "testResults": []}"#,
-        );
+        Report::new("vitest", "unit", ".").write(&project);
         project
     }
 
-    const VERIFY: [&str; 5] = ["verify", "--runner", "vitest", "--results", "vitest.json"];
+    const VERIFY: [&str; 1] = ["verify"];
 
     #[test]
     fn nothing_mentions_approvals() {
@@ -483,11 +481,8 @@ mod refused {
     #[test]
     fn verify_fails_as_well() {
         let project = protected();
-        project.write(
-            "vitest.json",
-            r#"{"startTime": 99999999999999, "testResults": []}"#,
-        );
-        let args = ["verify", "--runner", "vitest", "--results", "vitest.json"];
+        Report::new("vitest", "unit", ".").write(&project);
+        let args = ["verify"];
         project.run(&args).assert_code(0);
         project.write(SPEC, "# Weaker\n");
         let result = project.run(&args);
@@ -761,10 +756,7 @@ fn a_deleted_document_is_named() {
 fn the_reports_show_approvals() {
     let project = protected();
     project.write(OTHER, "# <b>Pay</b>\n");
-    project.write(
-        "vitest.json",
-        r#"{"startTime": 99999999999999, "testResults": []}"#,
-    );
+    Report::new("vitest", "unit", ".").write(&project);
     let expect = |report: &Value| {
         let approvals = &report["approvals"];
         assert_eq!(report["ok"], false);
@@ -773,7 +765,7 @@ fn the_reports_show_approvals() {
         assert_eq!(approvals["problems"][0]["path"], OTHER, "{report:#}");
     };
     expect(&project.run(&["check", "--json"]).json());
-    let verify = ["verify", "--runner", "vitest", "--results", "vitest.json"];
+    let verify = ["verify"];
     expect(&project.run(&[&verify[..], &["--json"]].concat()).json());
 
     let args = [

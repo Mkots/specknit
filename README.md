@@ -733,7 +733,7 @@ gap.
 starts no tests itself.
 
 - A requirement counts only if the test at its tag passed. A failed, skipped or missing test is a defect. A test that
-  passed after a retry counts, but is named.
+  passed after a retry counts, but is named. A test that is declared to fail, such as `test.fails`, verifies nothing.
 - A tag belongs to the test that follows it. If several tests check one requirement, put them into a module or suite and
   place the tag in front of it: then all of them have to pass.
 - Results that are older than a source file are refused. Files that `.gitignore` or `.ignore` hides, such as fixtures,
@@ -742,9 +742,11 @@ starts no tests itself.
 
 | Runner | Tests | Report |
 |---|---|---|
-| `nextest` (default) | Rust | JUnit, by default `target/nextest/default/junit.xml` |
-| `vitest` | JavaScript and TypeScript | [JSON reporter](https://vitest.dev/guide/reporters.html#json-reporter) |
-| `playwright` | JavaScript and TypeScript | [JSON reporter](https://playwright.dev/docs/test-reporters#json-reporter) |
+| `nextest` (default in a Cargo project) | Rust | JUnit, by default `target/nextest/default/junit.xml` |
+| `specknit` | JavaScript and TypeScript, with Vitest or Playwright | [Its own format](schemas/README.md), by default in `.specknit/results/`, from the [reporters](#vitest-and-playwright) |
+
+Without options and [settings](#configuration), `specknit verify` takes the default reports that exist. If there are both, name
+them in the settings.
 
 ### Rust
 
@@ -826,65 +828,136 @@ recipe can write them too.
 
 ### Vitest and Playwright
 
-Write a JSON report, keep it out of Git, and name it:
+Add the reporter to the configuration of the runner. It works next to other reporters:
 
 ```sh
-vitest run --reporter=default --reporter=json --outputFile.json=vitest-results.json
-specknit verify --runner vitest --results vitest-results.json
-
-PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-results.json playwright test --reporter=list,json
-specknit verify --runner playwright --results playwright-results.json
+npm install --save-dev @mkots/specknit-vitest      # for Vitest 4.1 or newer
+npm install --save-dev @mkots/specknit-playwright  # for Playwright 1.50 or newer
 ```
 
-specknit reads the test files without running them. It understands:
+```ts
+// vitest.config.ts
+import { SpecknitReporter } from '@mkots/specknit-vitest';
+import { defineConfig } from 'vitest/config';
 
-- `test` and `it`, and `describe` and `suite` for Vitest, or `test` and `test.describe` for Playwright, nested as you like
-- modifiers such as `test.only`, `test.skip` and `test.describe.serial`, and Vitest's `test.skipIf(...)` and
-  `test.runIf(...)`
-- other names from `import { test as setup }` and `const loginTest = test.extend(...)`
+export default defineConfig({
+  test: {
+    includeTaskLocation: true, // the positions link the results to the tags
+    reporters: ['default', new SpecknitReporter({ sourceId: 'cart-unit' })],
+  },
+});
+```
 
-Titles have to be constants: a string, or a template without `${...}`. A tag is reported as unresolved if its test comes
-from `test.each`, a loop or a function, or has a computed title, if two tests in the file have the same titles, or if the
-tag is at a suite that contains such a test. Move the tag to a test with a title of its own, or to a smaller suite.
+```ts
+// playwright.config.ts
+import { defineConfig } from '@playwright/test';
 
-If a test runs in several Playwright projects, all of them have to pass, and the report names the project. A test that is
-skipped in one project is not verified. Vitest's report has no project names, so its projects look alike there. It also
-does not say which test a failed `afterAll` belongs to, so let the exit code of Vitest fail the job as well.
+export default defineConfig({
+  reporter: [['list'], ['@mkots/specknit-playwright', { sourceId: 'web-e2e' }]],
+});
+```
+
+Then run your usual scripts, and verify in any directory of the project:
+
+```sh
+npm test
+specknit verify
+```
+
+`sourceId` names what the configuration runs, and has to be unique in the project. Use the same version of the reporters and of
+specknit. The options and the setup are in the READMEs of [Vitest](packages/vitest/README.md) and
+[Playwright](packages/playwright/README.md). Coming from 0.1? See the [migration guide](docs/migrations/0.2.md).
+
+**What a tag stands for.** specknit reads the test files without running them, and links a tag to the results through the exact
+position of the test, never through titles:
+
+- It understands `test`, `it`, `describe`, `suite` and `test.describe`, modifiers such as `test.only`, and other names from
+  `import { test as setup }` and `const loginTest = test.extend(...)`.
+- Every row of `test.each` and every test of a loop has to pass, in every project or browser that has it. A tag in front of a
+  loop stands for the test in it.
+- A tag at a suite stands for all tests in it.
+- Titles can be computed, and need not be unique.
+
+A tag is unresolved, which is a defect, if its test is declared in a function that several places can call, if a table has no
+rows, or if the runner reports another position. Vitest does so behind a `test.each` table in a template string: use an array
+there.
+
+**What a run proves.** `verify` is not clean, whatever the tests say, if a run was filtered (`-t`, `--grep`, `--project`, a file
+on the command line, `test.only`), was interrupted, or failed outside of the tests. An error in a hook counts as a failure of the
+tests in its suite, file or project. If the extent of a run cannot be known, it counts as filtered. For a look at a part, use
+[`specknit tests`](#focused-test-runs). Vitest in watch mode writes no report.
 
 ### Several reports
 
-A repository with several packages or runners lists its reports in [`specknit.toml`](#configuration). `specknit verify`
-without options then checks all of them:
+specknit reads all reports in `.specknit/results/`, so several packages and runners need no settings. The runners write there from
+any directory, and the reporters keep the directory out of Git.
+
+What nobody expects is not missed, though: a job that did not run leaves no report. List the sources in
+[`specknit.toml`](#configuration), and there is no verdict without them:
 
 ```toml
 [[verify.reports]]
-runner = "vitest"
-results = "packages/cart/vitest-results.json"
-root = "packages/cart"
+runner = "specknit"
+source = "cart-unit"
 
 [[verify.reports]]
-runner = "playwright"
-results = "packages/e2e/playwright-results.json"
-root = "packages/e2e"
+runner = "specknit"
+source = "web-e2e"
+projects = ["desktop", "phone"]  # each needs a test
+shards = 3
+
+[[verify.reports]]
+runner = "nextest"
 ```
 
-`root` is the workspace that the report is about, by default the root of the project. A tag is checked against the
-reports that have its file, so equal names in different packages do not mix. Every report has to exist and to be newer
-than the sources. The reports contain absolute paths, so create them in the directory in which you verify.
+`results` names another file or directory, and `root` the workspace that a report is about, by default the root of the project. A
+tag is checked against the reports that have its file, so equal names in different packages do not mix.
 
-In CI, verify after all runners, in the same job. A failed test should not keep the report from being made:
+**In CI**, a failed test should not keep the report from being verified:
 
 ```yaml
-- run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-results.json
-  working-directory: packages/cart
-- run: npx playwright test --reporter=list,json
-  if: ${{ !cancelled() }}
-  working-directory: packages/e2e
-  env:
-    PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results.json
+- run: npm test
 - run: specknit --profile ci verify
   if: ${{ !cancelled() }}
 ```
+
+**Jobs and shards.** Each shard writes a file of its own. Bring them together in a last job, which has to check out the same commit:
+
+```yaml
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # checkout and installation
+      - run: npx playwright test --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: specknit-${{ matrix.shard }}
+          path: .specknit/results/
+          include-hidden-files: true
+  verify:
+    needs: e2e
+    if: ${{ !cancelled() }}
+    steps:
+      # checkout and installation of specknit
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: specknit-*
+          merge-multiple: true
+          path: .specknit/results/
+      - run: specknit --profile ci verify
+```
+
+- A missing shard, two different reports for the same part, and reports of different runs are errors. The ID of the run comes from
+  GitHub Actions or GitLab CI. Elsewhere, set `SPECKNIT_RUN_ID` to the same value in all jobs.
+- Reports in another job count although the checkout made every file new, if the commit is the same and the tests ran without local
+  changes. Install with a frozen lock file, and ignore what the build generates.
+- Keep the raw reports of all shards. A report that Playwright merged does not say what ran.
+- Do not cache reports, such as those of a Turborepo task: a restored report is as old as its run.
 
 ### Focused test runs
 
@@ -935,7 +1008,7 @@ applies, and name the tests by their IDs without a revision:
 ```
 
 `specknit scenarios` puts the code and the test results next to each outcome. It is open if a test or its result is
-missing, did not pass or is outdated, or if one of the `Projects` of Playwright has no result. Results in other projects
+missing, did not pass or is outdated, or if one of the `Projects` of Vitest or Playwright has no result. Results in other projects
 do not count, unless `Projects` is empty. It is unclear if the requirement does not list the test under `Needs:`, or if
 one test stands for two outcomes. The exit code is `1` until every outcome that applies has passed.
 
@@ -1113,7 +1186,7 @@ enabled = true
 | `approvals` | Who has to approve which files, see [Approvals](#approvals). The same in both profiles | not enabled |
 | `scenarios.require_current_review` | `true` accepts only [recorded reviews](#reviews-of-scenarios) that are current, not the column Reviewed. The same in both profiles | `false` |
 | `untraced.strict` | `true` has the effect of `--strict`, see [Files without a requirement](#files-without-a-requirement) | `false` |
-| `verify.reports` | A list of tables with `runner`, `results` and `root`, see [Several reports](#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | nextest's default report |
+| `verify.reports` | A list of tables with `runner`, `results` and `root`, and for the runner `specknit` also `source`, `projects` and `shards`, see [Several reports](#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | The default reports that exist |
 | `verify.evidence.path` | The directory with [execution evidence](#execution-evidence), relative to the root of the project | none |
 | `verify.evidence.min_hit_percent` | The smallest share of hits, from 0 to 100 with up to two decimals. Needs a `path` | none, gaps are only shown |
 

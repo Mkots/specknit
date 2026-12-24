@@ -1,0 +1,3 @@
+# The npm packages with the reporters. The other packages are built by npm/.
+packages:
+  - packages/*

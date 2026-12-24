@@ -8,12 +8,13 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use common::adapter::Example;
+use common::report::Report;
 use common::{CliResult, Sandbox};
 use serde_json::Value;
 use specknit::error::{Error, Outcome, Result};
 use specknit::runners::{
-    ExpectedTest, Names, Nextest, Playwright, Registry, Runner, Selection, Status, Suite, TestCase,
-    TestRun, TestSources, Unresolved, Vitest, real,
+    ExpectedTest, Names, Nextest, Registry, Runner, Selection, Specknit, Status, Suite, TestCase,
+    TestRun, TestSources, Unresolved, real,
 };
 
 const CART: &str = "packages/cart/test/total.test.ts";
@@ -35,12 +36,8 @@ fn change(project: &Sandbox, file: &str, time: SystemTime) {
 
 /// A copy of a project whose reports were written in it.
 fn fixture(name: &str) -> Sandbox {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/runners")
-        .join(name);
-    let project = Sandbox::new();
-    let root = real(project.path()).display().to_string();
-    let mut directories = vec![source.clone()];
+    let project = Sandbox::copy_of(Path::new("tests/fixtures/runners").join(name));
+    let mut directories = vec![project.path().to_path_buf()];
     while let Some(directory) = directories.pop() {
         for entry in std::fs::read_dir(directory).unwrap() {
             let path = entry.unwrap().path();
@@ -48,10 +45,8 @@ fn fixture(name: &str) -> Sandbox {
                 directories.push(path);
                 continue;
             }
-            let text = std::fs::read_to_string(&path).unwrap();
-            let file = path.strip_prefix(&source).unwrap().to_str().unwrap();
-            project.write(file, text.replace("/fixture", &root));
-            change(&project, file, before_the_runs());
+            let file = path.strip_prefix(project.path()).unwrap();
+            change(&project, file.to_str().unwrap(), before_the_runs());
         }
     }
     project
@@ -68,6 +63,15 @@ fn edit(project: &Sandbox, file: &str, from: &str, to: &str) {
 
 fn verify(project: &Sandbox) -> CliResult {
     project.run(&["verify", "--json"])
+}
+
+/// Change the first test of a report to a failed one.
+fn fail_first_test(project: &Sandbox, file: &str) {
+    let mut report: Value = serde_json::from_str(&project.read(file)).unwrap();
+    report["status"] = "failed".into();
+    report["tests"][0]["status"] = "failed".into();
+    report["tests"][0]["attempts"][0]["status"] = "failed".into();
+    project.write(file, report.to_string());
 }
 
 /// The report about the tag with this ID, without its revision.
@@ -118,7 +122,7 @@ mod options {
     #[test]
     fn name_one_report() {
         let project = fixture("monorepo");
-        let args = ["verify", "--json", "--runner", "vitest", "--results"];
+        let args = ["verify", "--json", "--runner", "specknit", "--results"];
         let args = [&args[..], &["../../reports/cart.json", "--root", "."]].concat();
         let report = project.run_in("packages/cart", &args).assert_code(1).json();
         assert_eq!(report["sources"].as_array().unwrap().len(), 1);
@@ -126,7 +130,8 @@ mod options {
         let started = report["sources"][0]["started"].as_str().unwrap();
         let started: jiff::Timestamp = started.parse().unwrap();
         let recorded: Value = serde_json::from_str(&project.read("reports/cart.json")).unwrap();
-        assert_eq!(started.as_millisecond(), recorded["startTime"]);
+        let recorded = recorded["startedAt"].as_str().unwrap();
+        assert_eq!(started, recorded.parse().unwrap());
         let results = report["results"].as_str().unwrap();
         assert!(results.ends_with("reports/cart.json"), "{results}");
         // the configured reports do not count
@@ -141,16 +146,12 @@ mod options {
         let project = fixture("monorepo");
         assert_refused(
             &project.run(&["verify", "--runner", "jest"]),
-            &["`jest`", "`nextest`, `vitest`, `playwright`"],
+            &["`jest`", "`nextest`, `specknit`"],
         );
-        for (runner, hint) in [("vitest", "--reporter"), ("playwright", "PLAYWRIGHT_JSON")] {
-            assert_refused(
-                &project.run(&["verify", "--runner", runner]),
-                &["no default report", hint],
-            );
-            let args = ["verify", "--runner", runner, "--results", "missing.json"];
-            assert_refused(&project.run(&args), &["missing.json", hint]);
-        }
+        let named = ["verify", "--runner", "specknit"];
+        assert_refused(&project.run(&named), &[".specknit/results", "reporter"]);
+        let missing = [&named[..], &["--results", "missing.json"]].concat();
+        assert_refused(&project.run(&missing), &["missing.json", "reporter"]);
         // nextest stays the default and needs a Cargo project
         assert_refused(
             &project.run(&["verify", "--results", "reports/cart.json"]),
@@ -167,7 +168,7 @@ mod the_configuration {
     fn has_a_list_that_a_profile_replaces() {
         let project = fixture("monorepo");
         let config = project.read("specknit.toml");
-        let only_cart = "[[profiles.ci.verify.reports]]\nrunner = \"vitest\"\n\
+        let only_cart = "[[profiles.ci.verify.reports]]\nrunner = \"specknit\"\n\
                          results = \"reports/cart.json\"\nroot = \"packages/cart\"\n";
         project.write("specknit.toml", format!("{config}\n{only_cart}"));
         change(&project, "specknit.toml", before_the_runs());
@@ -179,10 +180,10 @@ mod the_configuration {
 
         let report = project.run(&["check", "--json"]).json();
         let reports = report["config"]["verify"]["reports"].as_array().unwrap();
-        assert_eq!(reports[2]["runner"], "playwright");
+        assert_eq!(reports[2]["runner"], "specknit");
         assert_eq!(reports[2]["root"], "packages/e2e");
         let text = project.run(&["check"]);
-        let shown = "verify.reports from vitest, vitest, playwright";
+        let shown = "verify.reports from specknit, specknit, specknit";
         assert!(text.stdout().contains(shown), "{text}");
     }
 
@@ -193,11 +194,11 @@ mod the_configuration {
             ("runner = \"jest\"", ":2:10: ", "unknown runner `jest`"),
             ("results = \"a.json\"", ":1:1: ", "`runner`"),
             (
-                "runner = \"vitest\"\nresults = \"../a.json\"",
+                "runner = \"specknit\"\nresults = \"../a.json\"",
                 ":3:11: ",
                 "inside the project",
             ),
-            ("runner = \"vitest\"\npath = \"a\"", ":3:1: ", "`path`"),
+            ("runner = \"specknit\"\npath = \"a\"", ":3:1: ", "`path`"),
         ] {
             for table in ["verify", "profiles.ci.verify"] {
                 project.write(
@@ -213,73 +214,7 @@ mod the_configuration {
     }
 }
 
-// [test:runners/fr-003#1]
-#[test]
-fn vitest_outcomes_stay_distinct() {
-    let project = fixture("outcomes");
-    let report = verify(&project).assert_code(1).json();
-    for (id, name, status) in [
-        ("passed", "passed", "passed"),
-        ("failed", "failed", "failed"),
-        ("skipped", "skipped", "skipped"),
-        ("todo", "todo", "skipped"),
-        ("flaky", "flaky", "flaky"),
-        ("retried", "failed every time", "failed"),
-        ("expected", "expected to fail", "passed"),
-        ("absent", "absent", "not-run"),
-    ] {
-        let id = format!("test:unit/{id}");
-        assert_eq!(tests(&report, &id), [(name, "", status)], "{id}");
-        let verified = ["passed", "flaky"].contains(&status);
-        assert_eq!(tag(&report, &id)["verified"], verified, "{id}");
-    }
-}
-
-// [test:runners/fr-004#1]
-#[test]
-fn playwright_outcomes_stay_distinct_for_each_project() {
-    let project = fixture("outcomes");
-    let report = verify(&project).assert_code(1).json();
-    for (id, name, desktop, mobile) in [
-        ("passed", "passed", "passed", "passed"),
-        ("failed", "failed", "failed", "failed"),
-        ("mobile", "fails on mobile", "passed", "failed"),
-        ("skipped", "skipped", "skipped", "skipped"),
-        ("partly", "skipped on mobile", "passed", "skipped"),
-        ("flaky", "flaky", "flaky", "flaky"),
-        ("expected", "expected to fail", "passed", "passed"),
-        (
-            "nested",
-            "suite > in a suite without a title",
-            "passed",
-            "passed",
-        ),
-        ("stopped", "serial > second", "not-run", "not-run"),
-    ] {
-        let id = format!("test:e2e/{id}");
-        let expected = [(name, "desktop", desktop), (name, "mobile", mobile)];
-        assert_eq!(tests(&report, &id), expected, "{id}");
-        let ok = |status| ["passed", "flaky"].contains(&status);
-        let verified = ok(desktop) && ok(mobile);
-        assert_eq!(tag(&report, &id)["verified"], verified, "{id}");
-    }
-
-    let args = ["verify", "--html-report", "report.html", "--github-actions"];
-    let env = [("GITHUB_STEP_SUMMARY", "summary.txt")];
-    let result = project.run_with_env(&args, &env);
-    let title = "packages/e2e/tests/outcomes.spec.ts fails on mobile [mobile]";
-    let text = result.assert_code(1).stdout();
-    assert!(text.contains(&format!("{title}: failed\n")), "{result}");
-    let html = project.read("report.html");
-    assert!(html.contains("outcomes.spec.ts fails on mobile [mobile]"));
-    assert!(
-        project
-            .read("summary.txt")
-            .contains("spec.ts failed [mobile]")
-    );
-}
-
-// [test:runners/fr-005#1]
+// [test:runners/fr-005#2]
 #[test]
 fn a_tag_belongs_to_its_test_or_suite() {
     let project = fixture("outcomes");
@@ -302,40 +237,42 @@ fn a_tag_belongs_to_its_test_or_suite() {
     assert!(tests(&report, "test:unit/suite").contains(&missing));
 }
 
-// [test:runners/fr-006#1]
 #[test]
-fn a_test_that_only_a_run_can_name_is_unresolved() {
+fn a_tag_in_front_of_a_loop_stands_for_the_test_in_it() {
+    let project = fixture("outcomes");
+    let found = verify(&project).json();
+    let cases = [("in a loop a", "", "passed"), ("in a loop b", "", "passed")];
+    assert_eq!(tests(&found, "test:unit/loop"), cases);
+    let computed = [("computed title", "", "passed")];
+    assert_eq!(tests(&found, "test:unit/computed"), computed);
+}
+
+// [test:runners/fr-006#2]
+#[test]
+fn a_test_with_unknown_callers_is_unresolved() {
     let project = fixture("outcomes");
     let reason = |id: &str| {
         let report = verify(&project).assert_code(1).json();
         assert_eq!(tests(&report, id), []);
         tag(&report, id)["reason"].as_str().unwrap().to_string()
     };
-    let generated = reason("test:unit/generated");
-    assert!(generated.contains("only a run can name"), "{generated}");
+    let function = reason("test:unit/function");
+    assert!(
+        function.contains("only a run knows who calls"),
+        "{function}"
+    );
 
     let file = "packages/unit/outcomes.test.ts";
-    for (test, cause) in [
-        ("it.each([1])('row %i', () => {})", "tests that only a run"),
-        ("it(`row ${attempts}`, () => {})", "tests that only a run"),
-        (
-            "for (const _ of [1]) { it('row', () => {}) }",
-            "tests that only a run",
-        ),
-        ("it('fails', () => {})", "\"suite > fails\" is not unique"),
-    ] {
-        let original = project.read(file);
-        edit(
-            &project,
-            file,
-            "it('fails'",
-            &format!("{test}\n  it('fails'"),
-        );
-        let found = reason("test:unit/suite");
-        assert!(found.contains(cause), "{test}: {found}");
-        project.write(file, original);
-        change(&project, file, before_the_runs());
-    }
+    let shared = "function shared() { it('row', () => {}) }\n  it('fails'";
+    edit(&project, file, "it('fails'", shared);
+    let suite = reason("test:unit/suite");
+    assert!(suite.contains("a function declares tests"), "{suite}");
+
+    let file = "packages/unit/cases.test.ts";
+    let two = "test('b', () => {})\n  test(`in a loop";
+    edit(&project, file, "test(`in a loop", two);
+    let two = reason("test:unit/loop");
+    assert!(two.contains("declares several tests"), "{two}");
 }
 
 // [test:runners/fr-007#1]
@@ -370,8 +307,7 @@ mod several_reports {
             ),
         ] {
             let project = fixture("monorepo");
-            let status = |status| format!("\"status\":\"{status}\",\"title\":\"adds the prices\"");
-            edit(&project, failing, &status("passed"), &status("failed"));
+            fail_first_test(&project, failing);
             let report = verify(&project).assert_code(1).json();
             assert_eq!(tag(&report, id)["verified"], false);
             assert_eq!(tag(&report, other)["verified"], true);
@@ -380,16 +316,12 @@ mod several_reports {
 
     #[test]
     fn count_only_for_the_files_they_are_about() {
-        // both runners work in the same directory
+        // each report is offered every file of the project
         let project = fixture("monorepo");
         let mut config = String::new();
-        for (runner, name) in [
-            ("vitest", "cart"),
-            ("vitest", "orders"),
-            ("playwright", "e2e"),
-        ] {
+        for name in ["cart", "orders", "e2e"] {
             config += &format!(
-                "[[verify.reports]]\nrunner = \"{runner}\"\nresults = \"reports/{name}.json\"\n"
+                "[[verify.reports]]\nrunner = \"specknit\"\nresults = \"reports/{name}.json\"\n"
             );
         }
         project.write("specknit.toml", config);
@@ -397,7 +329,9 @@ mod several_reports {
         verify(&project).assert_code(0);
 
         // a file that nobody ran is reported once
-        edit(&project, "reports/orders.json", "total.test.ts", "else.ts");
+        let orders = project.read("reports/orders.json");
+        let renamed = orders.replace("test/total.test.ts", "package.json");
+        project.write("reports/orders.json", renamed);
         let report = verify(&project).assert_code(1).json();
         let missing = ["total > adds the prices", "total > is zero without items"];
         let missing = missing.map(|name| (name, "", "not-run"));
@@ -407,16 +341,13 @@ mod several_reports {
     #[test]
     fn can_hold_the_same_test_twice() {
         let project = fixture("monorepo");
-        let config = project
-            .read("specknit.toml")
-            .replace("\"packages/cart\"", "\".\"");
-        let again = "[[verify.reports]]\nrunner = \"vitest\"\nresults = \"reports/again.json\"\n";
+        let config = project.read("specknit.toml");
+        let again = "[[verify.reports]]\nrunner = \"specknit\"\nresults = \"reports/again.json\"\n";
         project.write("specknit.toml", format!("{config}\n{again}"));
         change(&project, "specknit.toml", before_the_runs());
-        let failed = project
-            .read("reports/cart.json")
-            .replacen("passed", "failed", 1);
-        project.write("reports/again.json", failed);
+        let same = project.read("reports/cart.json");
+        project.write("reports/again.json", same.replace("\"cart\"", "\"again\""));
+        fail_first_test(&project, "reports/again.json");
         let report = verify(&project).assert_code(1).json();
         let statuses: Vec<_> = tests(&report, "test:shop/fr-001")
             .into_iter()
@@ -456,27 +387,13 @@ mod the_age {
 
     #[test]
     fn has_to_be_known() {
-        for (report, field) in [("cart", "\"startTime\""), ("e2e", "\"startTime\"")] {
+        for (report, field) in [("cart", "\"startedAt\""), ("e2e", "\"startedAt\"")] {
             let project = fixture("monorepo");
             let file = format!("reports/{report}.json");
             let text = project.read(&file).replace(field, "\"start\"");
             project.write(&file, text);
-            let cause = "does not say when the run started";
-            assert_refused(&verify(&project), &[&file, cause, "Run `"]);
+            assert_refused(&verify(&project), &[&file, "startedAt", "Add the reporter"]);
         }
-    }
-}
-
-// [test:runners/fr-009#1]
-#[test]
-fn a_report_about_another_place_is_refused() {
-    for report in ["cart", "e2e"] {
-        let project = fixture("monorepo");
-        let root = real(project.path()).display().to_string();
-        let file = format!("reports/{report}.json");
-        project.write(&file, project.read(&file).replace(&root, "/elsewhere"));
-        let inside = format!("{root}/packages/{report}");
-        assert_refused(&verify(&project), &[&file, "/elsewhere/packages", &inside]);
     }
 }
 
@@ -519,70 +436,31 @@ mod an_adapter {
     }
 
     #[test]
-    fn for_vitest_keeps_the_contract() {
+    fn for_the_reporters_keeps_the_contract() {
         let project = Sandbox::new();
         project.write("a.test.ts", "test('works', () => {})\nconst a = 1\n");
-        let report = |status, failures| {
-            format!(
-                "{{\"startTime\": 1797986641118, \"testResults\": [{{\"name\": \"a.test.ts\", \
-                 \"assertionResults\": [{{\"ancestorTitles\": [], \"title\": \"works\", \
-                 \"status\": \"{status}\", \"failureMessages\": [{failures}]}}]}}]}}"
-            )
-        };
+        let empty = || Report::new("vitest", "unit", ".");
+        let report = |status| empty().test(&project, "a.test.ts", "works", status).text();
+        let mut without_start = empty();
+        let fields = without_start.value.as_object_mut().unwrap();
+        fields.remove("startedAt");
         Example {
-            runner: &Vitest,
+            runner: &Specknit,
             project: &project,
             file: "a.test.ts",
             line: 1,
             line_of_nothing: 2,
             reports: vec![
-                (Status::Passed, report("passed", "")),
-                (Status::Flaky, report("passed", "\"no\"")),
-                (Status::Failed, report("failed", "\"no\"")),
-                (Status::Skipped, report("skipped", "")),
-                (Status::NotRun, report("pending", "")),
+                (Status::Passed, report("passed")),
+                (Status::Flaky, report("flaky")),
+                (Status::Failed, report("failed")),
+                (Status::ExpectedFailure, report("expected-failure")),
+                (Status::Skipped, report("skipped")),
+                (Status::NotRun, report("not-run")),
             ],
-            empty: "{\"startTime\": 1797986641118, \"testResults\": []}".into(),
-            without_start: "{\"testResults\": []}".into(),
-            with_bad_start: "{\"startTime\": -1, \"testResults\": []}".into(),
-        }
-        .check();
-    }
-
-    #[test]
-    fn for_playwright_keeps_the_contract() {
-        let project = Sandbox::new();
-        project.write("a.spec.ts", "test('works', () => {})\nconst a = 1\n");
-        let report = |suites: &str, stats: &str| {
-            format!(
-                "{{\"config\": {{\"rootDir\": \".\"}}, \"suites\": [{suites}], \"stats\": {{{stats}}}}}"
-            )
-        };
-        let start = "\"startTime\": \"2026-12-23T00:00:00.000Z\"";
-        let result = |status, expected| {
-            let suite = format!(
-                "{{\"title\": \"a.spec.ts\", \"specs\": [{{\"title\": \"works\", \
-                 \"file\": \"a.spec.ts\", \"tests\": [{{\"projectName\": \"\", \
-                 \"status\": \"{status}\", \"expectedStatus\": \"{expected}\"}}]}}]}}"
-            );
-            report(&suite, start)
-        };
-        Example {
-            runner: &Playwright,
-            project: &project,
-            file: "a.spec.ts",
-            line: 1,
-            line_of_nothing: 2,
-            reports: vec![
-                (Status::Passed, result("expected", "passed")),
-                (Status::Flaky, result("flaky", "passed")),
-                (Status::Failed, result("unexpected", "passed")),
-                (Status::Skipped, result("skipped", "skipped")),
-                (Status::NotRun, result("skipped", "passed")),
-            ],
-            empty: report("", start),
-            without_start: report("", ""),
-            with_bad_start: report("", "\"startTime\": \"today\""),
+            empty: empty().text(),
+            without_start: without_start.text(),
+            with_bad_start: empty().with("startedAt", "today").text(),
         }
         .check();
     }
@@ -625,6 +503,8 @@ mod an_adapter {
                     suite: Suite::File(real(&root.join(file))),
                     path: vec!["demo".into(), name.into()],
                     context: Some(context.into()),
+                    place: None,
+                    suites: Vec::new(),
                     status: match status {
                         "ok" => Status::Passed,
                         _ => Status::Failed,
@@ -632,11 +512,8 @@ mod an_adapter {
                     passing_attempt: None,
                 })
             });
-            Ok(TestRun {
-                id: None,
-                started,
-                cases: cases.collect::<std::result::Result<_, _>>()?,
-            })
+            let cases = cases.collect::<std::result::Result<_, _>>()?;
+            Ok(TestRun::new(None, started, cases))
         }
     }
 
@@ -663,6 +540,7 @@ mod an_adapter {
                     names,
                     cases: 1,
                 }],
+                open: false,
             }])
         }
 

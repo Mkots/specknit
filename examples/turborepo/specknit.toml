@@ -1,19 +1,21 @@
-# One entry for each package with tests. Paths start at this directory.
+# `specknit verify` finds the reports without these entries. They make sure that
+# none is missing: each source is a `sourceId` in the configuration of a runner.
 
 [[verify.reports]]
-runner = "vitest"
+runner = "specknit"
+source = "web"
 root = "apps/web"
-results = "apps/web/reports/vitest.json"
 
 [[verify.reports]]
-runner = "vitest"
+runner = "specknit"
+source = "greeting"
 root = "packages/greeting"
-results = "packages/greeting/reports/vitest.json"
 
 [[verify.reports]]
-runner = "playwright"
+runner = "specknit"
+source = "e2e"
 root = "e2e"
-results = "e2e/reports/playwright.json"
+projects = ["desktop", "phone"]
 
 [profiles.ci.lint]
 fail_on = "warning"

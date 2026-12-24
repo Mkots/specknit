@@ -17,15 +17,15 @@ these tests passed, as it does for Rust.
 
 **Why this priority**: It is the reason for the feature.
 
-**Independent Test**: Verify a project against the JSON report of a real Vitest run, and one against a Playwright run.
+**Independent Test**: Verify a project against the report of a real Vitest run, and one against a Playwright run.
 
 **Acceptance Scenarios**:
 
-1. **Given** a tagged Vitest test that passed, **When** the developer verifies with the runner `vitest`, **Then** the
-   requirement is verified.
+1. **Given** a tagged Vitest test that passed, **When** the developer verifies, **Then** the requirement is
+   verified.
 2. **Given** a Playwright test that passed in one project and failed in another, **When** the developer verifies,
    **Then** the requirement is not verified, and the report names the test and the project in which it failed.
-3. **Given** a tag at a test whose title is computed, **When** the developer verifies, **Then** the tag is reported with
+3. **Given** a tag at a function that declares tests, **When** the developer verifies, **Then** the tag is reported with
    the reason, whatever the results say.
 
 ---
@@ -62,9 +62,7 @@ A contributor wants to support a further test runner without touching the verdic
 
 - A test title contains escapes, quotes or repeated spaces.
 - A tagged suite contains a test with a generated title.
-- Two tests in one file have the same titles.
 - A Playwright suite has no title.
-- A report was written on another computer, so that its absolute paths do not exist here.
 - A file was imported by neither runner, so that no report mentions it.
 
 ## Requirements *(mandatory)*
@@ -91,39 +89,22 @@ configuration.
 
 Needs: impl, test
 
-#### FR-003: Vitest
-
-`req:runners/fr-003#1`
-
-The runner `vitest` MUST read the output of Vitest's JSON reporter. Passed, flaky, failed, skipped and missing tests stay
-distinct. A test that passed although the report has failures of earlier attempts is flaky.
-
-Needs: impl, test
-
-#### FR-004: Playwright
-
-`req:runners/fr-004#1`
-
-The runner `playwright` MUST read the output of the JSON reporter of Playwright Test, and keep the results of each
-project apart. A test that Playwright lists but did not start did not run.
-
-Needs: impl, test
-
 #### FR-005: The right JavaScript test
 
-`req:runners/fr-005#1`
+`req:runners/fr-005#2`
 
-A tag in JavaScript or TypeScript MUST be linked to the test or suite that contains it or follows it, by file, titles of
-the enclosing suites and title. A tag at a suite stands for all tests in it.
+A tag in JavaScript or TypeScript MUST be linked to the declaration of the test or suite that contains it or follows it, also in
+a loop or with a computed title. A tag in front of a loop stands for the only declaration in it. A tag at a suite stands for all
+tests in it.
 
 Needs: impl, test
 
-#### FR-006: Titles that cannot be mapped
+#### FR-006: Declarations that cannot be mapped
 
-`req:runners/fr-006#1`
+`req:runners/fr-006#2`
 
-If a title is not a constant, a test is declared in a loop or function, or titles repeat in a file, the tag MUST be
-reported as unresolved with the reason. That includes a suite that contains such a test.
+If a test is declared in a function that can be called from several places, or a loop at the tag declares several tests, the tag
+MUST be reported as unresolved with the reason. That includes a suite that contains such a function.
 
 Needs: impl, test
 
@@ -143,15 +124,6 @@ Needs: impl, test
 
 Every report MUST be newer than the sources, by the start of the run that it records. A report without a usable start is
 refused.
-
-Needs: impl, test
-
-#### FR-009: Reports of another place
-
-`req:runners/fr-009#1`
-
-A report whose test files are all outside its workspace root MUST be refused with both paths named, instead of
-reporting that no test ran.
 
 Needs: impl, test
 
@@ -181,7 +153,5 @@ Needs: impl, test
 - specknit still starts no test runner and does not evaluate configuration files of the runners.
 - Existing uses of `verify` with nextest keep their options, exit codes and JSON fields.
 - The existing policy applies: skipped is not passed, also if a test is skipped in only one Playwright project.
-- A test that is expected to fail and does (`test.fails`, `test.fail`) passed, as both runners report it.
-- Vitest's JSON has no project names. Executions in several projects are all checked, but look alike.
-- A failed `afterAll` of Vitest is recorded for the file and not for a test, so it does not affect a tag. The exit code of
-  the runner covers it.
+- How results of Vitest and Playwright are read is described in `specs/030-reporters/`, which replaced FR-003, FR-004 and FR-009
+  on 2026-12-24. Their numbers are not used again.

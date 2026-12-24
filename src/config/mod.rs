@@ -117,6 +117,13 @@ pub struct TestReport {
     pub runner: String,
     pub results: Option<String>,
     pub root: Option<String>,
+    /// What the reports have to contain, for reports that name their source.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub projects: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shards: Option<usize>,
 }
 
 impl Config {
@@ -165,6 +172,6 @@ impl Config {
 
 /// Only the approvals, of a `specknit.toml` that is not that of the working
 /// tree. `path` is its name in messages.
-pub fn approvals(path: &Path, text: &str, runners: &Registry) -> Result<Option<Policy>> {
-    file::parse(path, text, runners)?.approvals.policy(path)
+pub fn approvals(path: &Path, text: &str) -> Result<Option<Policy>> {
+    file::read(path, text)?.approvals.policy(path)
 }

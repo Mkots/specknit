@@ -24,6 +24,7 @@ zizmor = "1.33.1"
 description = "The checks of CI, without building the packages"
 run = [
   { task = "lint" },
+  { task = "reporters" },
   { task = "test" },
   { task = "dogfood" },
   { task = "evidence" },
@@ -41,7 +42,7 @@ run = [
 ]
 
 [tasks.versions]
-description = "Rust and flashtrace have the versions of Cargo.toml"
+description = "Rust, flashtrace and the npm packages have the versions of Cargo.toml"
 run = "scripts/tasks/versions.sh"
 
 [tasks.test]
@@ -50,12 +51,20 @@ description = "All tests. Arguments go to nextest: mise run test -- npm"
 env.FLASHTRACE_BIN = "flashtrace"
 run = "cargo nextest run --locked --no-fail-fast"
 
+[tasks.reporters]
+description = "Build and test the reporters for Vitest and Playwright"
+run = "scripts/tasks/reporters.sh"
+
+[tasks.reporters-packed]
+description = "Try the packed reporters with the lowest supported and the current runners"
+run = "scripts/tasks/reporters-packed.sh"
+
 [tasks.dogfood]
-description = "Check specknit with specknit. Needs the results of `test`"
+description = "Check specknit with specknit. Needs the results of `reporters` and `test`"
 run = "scripts/tasks/dogfood.sh"
 
 [tasks.evidence]
-description = "Which test ran which code, see \"Execution evidence\" in README.md"
+description = "Which test ran which code, see \"Execution evidence\" in README.md. Needs the results of `reporters`"
 run = [
   "scripts/evidence/collect.sh --locked --no-fail-fast",
   # Gaps are shown and do not fail the task.

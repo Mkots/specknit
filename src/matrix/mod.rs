@@ -48,7 +48,7 @@ pub fn rows(
     policy: Option<&Policy>,
 ) -> Result<(Vec<Row>, Vec<InspectedReport>)> {
     let inspection = inspect(project, runners, inputs)?;
-    let approvals = approval::check(project, cwd, policy, None, runners)?;
+    let approvals = approval::check(project, cwd, policy, None)?;
     let rows = found
         .into_iter()
         // It is in the row of the requirement that it belongs to.

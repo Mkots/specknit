@@ -1,13 +1,13 @@
 //! The plan, and how it is shown.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::Serialize;
 
 use crate::git::Comparison;
 use crate::output::Report;
-use crate::project::Project;
-use crate::verify::{Input, InspectedReport, InspectedTag, Inspection, ReportState, TestState};
+use crate::verify::{InspectedReport, InspectedTag, Inspection, ReportState, TestState};
 use crate::workspace::Workspace;
 
 /// Never a verdict on the repository, whatever the results say.
@@ -104,14 +104,15 @@ pub struct Summary {
 /// Add the reports that belong to each package.
 pub fn with_reports(
     mut packages: Vec<SelectedPackage>,
-    inputs: &[Input],
-    project: &Project,
+    reports: &[InspectedReport],
 ) -> Vec<SelectedPackage> {
     for package in &mut packages {
-        let dir = project.root().join(&package.dir);
-        let inputs = inputs.iter().filter(|input| input.root.starts_with(&dir));
-        let results = inputs.filter_map(|input| input.results.as_ref());
-        package.reports = results.map(|path| project.relative(path)).collect();
+        let of_package =
+            |report: &&InspectedReport| Path::new(&report.root).starts_with(&package.dir);
+        let reports = reports.iter().filter(of_package);
+        package.reports = reports
+            .filter_map(|report| report.results.clone())
+            .collect();
     }
     packages
 }

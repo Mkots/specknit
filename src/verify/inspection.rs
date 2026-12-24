@@ -71,7 +71,7 @@ impl TestState {
         let any = |status: Status| tests.iter().any(|test| test.status == status);
         if tests.is_empty() {
             Self::Unresolved
-        } else if any(Status::Failed) {
+        } else if any(Status::Failed) || any(Status::ExpectedFailure) {
             Self::Failed
         } else if any(Status::Skipped) {
             Self::Skipped
@@ -101,43 +101,41 @@ pub fn inspect(project: &Project, runners: &Registry, inputs: &[Input]) -> Resul
     let evidence = trace::evidence(project, project.root())?;
     let mut loaded = Vec::new();
     let mut reports = Vec::new();
+    let mut unusable: Vec<&Path> = Vec::new();
     for input in inputs {
-        let (state, reason) = match Source::load(project, runners, input) {
-            Ok(source) => {
-                loaded.push(source);
-                (ReportState::Current, None)
+        match Source::load(project, runners, input) {
+            Ok(sources) => loaded.extend(sources),
+            Err(error) => {
+                unusable.push(&input.root);
+                reports.push(InspectedReport {
+                    runner: input.runner.clone(),
+                    results: input.expected_results(project, runners),
+                    root: project.relative(&input.root),
+                    state: ReportState::Unusable,
+                    reason: Some(error.to_string()),
+                });
             }
-            Err(error) => (ReportState::Unusable, Some(error.to_string())),
-        };
-        let results = input.results.as_ref();
-        reports.push(InspectedReport {
-            runner: input.runner.clone(),
-            results: results.map(|path| project.relative(path)),
-            root: project.relative(&input.root),
-            state,
-            reason,
-        });
+        }
     }
     let mut ages = Vec::new();
-    let usable = reports.iter_mut();
-    let usable = usable.filter(|report| report.state == ReportState::Current);
-    for (report, source) in usable.zip(&loaded) {
-        report.reason = outdated(project, source, &loaded, &evidence.files)?;
-        ages.push(report.reason.is_some());
-        if report.reason.is_some() {
-            report.state = ReportState::Outdated;
-        }
+    for source in &loaded {
+        let outdated = outdated(project, source, &loaded, &evidence.files)?;
+        ages.push(outdated.is_some());
+        reports.push(InspectedReport {
+            runner: Some(source.producer().to_string()),
+            results: Some(project.relative(&source.results)),
+            root: project.relative(&source.root),
+            state: match outdated {
+                Some(_) => ReportState::Outdated,
+                None => ReportState::Current,
+            },
+            reason: outdated,
+        });
     }
     let mut ages = ages.into_iter();
     let (old, current): (Vec<_>, Vec<_>) =
         loaded.into_iter().partition(|_| ages.next() == Some(true));
 
-    let unusable: Vec<&Path> = inputs
-        .iter()
-        .zip(&reports)
-        .filter(|(_, report)| report.state == ReportState::Unusable)
-        .map(|(input, _)| input.root.as_path())
-        .collect();
     let root = project.root();
     let tags = evidence.test_tags.into_iter();
     let tags = tags.map(|tag| inspect_tag(tag, root, &current, &old, &unusable));

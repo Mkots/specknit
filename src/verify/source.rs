@@ -2,22 +2,41 @@
 
 use std::path::{Path, PathBuf};
 
+use super::reports;
 use crate::error::{Error, Result};
 use crate::project::Project;
 use crate::runners::{self, Names, Registry, Runner, Suite, TestCase, TestRun, TestSources};
 
 /// A report to check against, before it is read.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Input {
     /// Name in the registry. Without it, the first runner is meant.
     pub runner: Option<String>,
-    /// Without it, the runner's default.
+    /// Without it, the runner's default. Can be a directory if the runner has
+    /// one by default.
     pub results: Option<PathBuf>,
-    /// The workspace that the report is about.
+    /// The workspace that the report is about. The root of the project stands
+    /// for any if reports name their own.
     pub root: PathBuf,
+    /// What the reports have to contain, if they tell.
+    pub source: Option<String>,
+    pub projects: Vec<String>,
+    pub shards: Option<usize>,
 }
 
 impl Input {
+    /// Where the results will be, if that is known without them.
+    pub fn expected_results(&self, project: &Project, runners: &Registry) -> Option<String> {
+        if let Some(path) = &self.results {
+            return Some(project.relative(path));
+        }
+        let directory = self.runner(runners).ok()?.directory()?;
+        let source = self.source.as_ref();
+        Some(source.map_or(directory.to_string(), |name| {
+            format!("{directory}/{name}.json")
+        }))
+    }
+
     pub fn runner(&self, runners: &Registry) -> Result<&'static dyn Runner> {
         match &self.runner {
             Some(name) => runners::find(runners, name)
@@ -30,18 +49,24 @@ impl Input {
     }
 }
 
-/// A report and the declarations of the tests it is about.
+/// The results of a run and the declarations of the tests they are about.
 pub struct Source {
     pub runner: &'static dyn Runner,
+    /// The report, or the directory with its parts.
     pub results: PathBuf,
+    pub files: Vec<PathBuf>,
     pub root: PathBuf,
     pub tests: Box<dyn TestSources>,
     pub run: TestRun,
 }
 
 impl Source {
-    pub fn load(project: &Project, runners: &Registry, input: &Input) -> Result<Self> {
+    /// Everything that `input` stands for.
+    pub fn load(project: &Project, runners: &Registry, input: &Input) -> Result<Vec<Self>> {
         let runner = input.runner(runners)?;
+        if let Some(directory) = runner.directory() {
+            return reports::load(project, runner, input, directory);
+        }
         let tests = runner.sources(project.root(), &input.root)?;
         let results = input.results.clone().or_else(|| tests.default_report());
         let results = results.ok_or_else(|| {
@@ -51,14 +76,21 @@ impl Source {
                 runner.hint()
             ))
         })?;
-        let run = read(runner, &results, &input.root)?;
-        Ok(Self {
+        let (_, run) = read(runner, &results, &input.root)?;
+        Ok(vec![Self {
             runner,
+            files: vec![results.clone()],
             results,
             root: input.root.clone(),
             tests,
             run,
-        })
+        }])
+    }
+
+    /// The runner behind the results.
+    pub fn producer(&self) -> &str {
+        let origin = self.run.origin.as_ref();
+        origin.map_or(self.runner.name(), |origin| &origin.producer)
     }
 
     /// The cases that match, by suite and name.
@@ -68,19 +100,22 @@ impl Source {
         names: &'a Names,
     ) -> impl Iterator<Item = &'a TestCase> {
         let cases = self.run.cases.iter();
-        cases.filter(move |case| case.suite == *suite && names.contain(&case.path))
+        cases.filter(move |case| case.suite == *suite && names.contain(case))
     }
 }
 
-// [impl:verify/fr-008#1]
-fn read(runner: &dyn Runner, results: &Path, root: &Path) -> Result<TestRun> {
+/// The text of a report and what it says.
+pub fn read(runner: &dyn Runner, results: &Path, root: &Path) -> Result<(String, TestRun)> {
     let text = std::fs::read_to_string(results).map_err(|error| error.to_string());
-    text.and_then(|text| runner.read(&text, root))
-        .map_err(|reason| {
-            Error::usage(format!(
-                "no usable test results in {}: {reason}\n{}",
-                results.display(),
-                runner.hint()
-            ))
-        })
+    text.and_then(|text| runner.read(&text, root).map(|run| (text, run)))
+        .map_err(|reason| unusable(runner, results, &reason))
+}
+
+// [impl:verify/fr-008#1]
+pub fn unusable(runner: &dyn Runner, results: &Path, reason: &str) -> Error {
+    Error::usage(format!(
+        "no usable test results in {}: {reason}\n{}",
+        results.display(),
+        runner.hint()
+    ))
 }

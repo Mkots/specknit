@@ -22,6 +22,13 @@ impl Declarations {
             sources: Vec::new(),
             unusable: Vec::new(),
         };
+        if inputs.is_empty() {
+            // the reports that are looked for without settings, before a run
+            for runner in runners.iter().filter(|runner| runner.directory().is_some()) {
+                let sources = runner.sources(project.root(), project.root())?;
+                declarations.sources.push(sources);
+            }
+        }
         for input in inputs {
             let runner = input.runner(runners)?;
             // Several reports can be about the same tests.

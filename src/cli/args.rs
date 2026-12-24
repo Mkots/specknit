@@ -717,12 +717,13 @@ pub struct TraceArgs {
 
 #[derive(Debug, Args)]
 pub struct VerifyArgs {
-    /// Test runner that wrote the report: nextest, vitest or playwright
-    /// [default: nextest]
+    /// Format of the report: nextest, or specknit for its reporters for Vitest
+    /// and Playwright [default with one of these options: nextest]
     #[arg(long, value_name = "NAME")]
     pub runner: Option<String>,
-    /// Report of the test run, instead of those in specknit.toml
-    /// [default for nextest: target/nextest/default/junit.xml]
+    /// Report of the test run, or a directory of specknit's reporters, instead
+    /// of those in specknit.toml [default for nextest:
+    /// target/nextest/default/junit.xml, for specknit: .specknit/results]
     #[arg(long, value_name = "FILE")]
     pub results: Option<PathBuf>,
     /// Workspace that the report is about [default: the root of the project]

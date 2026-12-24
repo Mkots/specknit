@@ -24,14 +24,16 @@ that publish have theirs in `release.yml`, because they check out no code.
 | Task | What it checks |
 |---|---|
 | `mise run lint` | formatting, Clippy, documentation, and that `mise.toml` and `Cargo.toml` have the same versions |
-| `mise run test` | all tests. Arguments go to nextest: `mise run test -- npm` |
+| `mise run reporters` | the npm packages in `packages/`: types, build, and tests with real runners |
+| `mise run test` | all tests in Rust. Arguments go to nextest: `mise run test -- npm` |
 | `mise run dogfood` | specknit with its own specs, no new files without a requirement, and the installed copies. Run `git fetch origin main` before |
 | `mise run evidence` | which test ran which code |
 | `mise run security` | `secrets`, `dependencies` and `workflows`, which are also tasks |
 | `mise run package x86_64-unknown-linux-musl` | the release archive on Linux. Needs `musl-tools`, or Docker for `x86_64-unknown-linux-gnu` |
+| `mise run reporters-packed` | the packed reporters with the lowest supported and the current runners |
 | `mise run npm` | the npm packages from the archives in `dist/`, on Linux. Needs `mise run package x86_64-unknown-linux-gnu` before |
 
-`mise run dogfood` needs results that are newer than the sources, so run the tests again after each change.
+`mise run dogfood` needs results that are newer than the sources, so run `reporters` and `test` again after each change.
 
 mise is only for the development. `cargo build` and `cargo test --locked` work without it, with the minimum Rust version or a
 newer one. The job `minimum Rust version` checks that.
@@ -85,7 +87,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
 | `edges/` | the table in `edges.md` (`table`), the state of each case, and how it is shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
-| `verify/` | test reports (`source`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
+| `verify/` | test reports (`source`), which of them make a whole (`reports`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
 | `runners/` | the adapters of test runners, see below |
 | `codeowners/` | lookup of owners, with one module for each dialect |
 | `output.rs` | text and JSON on stdout |
@@ -106,21 +108,36 @@ Where a change goes:
 - **The skill `specknit-review-tests`**: try it on the project in `tests/fixtures/test-review/`, as its README says. CI checks
   the expected findings, but calls no model.
 
+## The reporters for Vitest and Playwright
+
+| Directory | Holds |
+|---|---|
+| `schemas/` | the format of a report: schema, specification and examples |
+| `packages/reporter-core/` | what both reporters share. It is bundled in them and not published |
+| `packages/vitest/`, `packages/playwright/` | the reporters |
+| `src/runners/specknit.rs`, `src/runners/js_tests/` | the reader, and the way from a tag to the position of its test |
+
+- Rust and TypeScript are tested with the same files in `schemas/examples/`. A new rule of the reader gets an example.
+- The format changes as `schemas/README.md` says. Its version is not the version of a package.
+- The packages have the version of `Cargo.toml`, which `mise run lint` compares.
+- `pnpm test` runs what `pnpm run build` made. Its results are evidence for `specknit verify`, too.
+
 ## Add a test runner
 
 `specknit verify` knows test runners through adapters in `src/runners/`. The verdict, the age check, the command line and
 the reports are shared and need no change. A new runner takes:
 
 1. **An adapter** that implements `Runner` and `TestSources` from `src/runners/mod.rs`:
-   - `TestSources::select` goes from the file and line of a tag to the suite and names of its tests. If a name is only
-     known during a run, it returns `Unresolved::Here` with the reason. It never guesses. For a file of another language
-     or workspace it returns `Unresolved::Elsewhere`.
+   - `TestSources::select` goes from the file and line of a tag to its tests, by name or by position. If only a run knows how
+     many cases there are, the selection is `open`. If a tag cannot be linked, it returns `Unresolved::Here` with the reason. It
+     never guesses. For a file of another language or workspace it returns `Unresolved::Elsewhere`.
    - `TestSources::declaration` returns the source of the same tests for the reviews of scenarios. Without it, they are
      unverifiable.
    - `Runner::read` turns a report into a `TestRun`: when the run started, and one case for each execution of a test. It
      refuses a report without a start, and one with a status it does not know. It never decides whether a requirement is
      verified.
-   - Reuse `js_tests/` for JavaScript and TypeScript, and `junit.rs` for JUnit XML.
+   - Reuse `junit.rs` for JUnit XML. Another runner for JavaScript and TypeScript needs no adapter, only a reporter that writes
+     the format in `schemas/`.
 2. **An entry** in `RUNNERS` in the same file. `--runner` and `specknit.toml` accept its name from then on. Add it to the
    help text in `src/cli/args.rs` and to the table in the README.
 3. **Tests**: describe the runner with an `Example` from `tests/common/adapter.rs` and call `check`, as in
@@ -145,7 +162,7 @@ why in the pull request, and repair the check next. Nobody can push to `main` di
 
 ## Dependencies
 
-Dependabot proposes updates of crates and GitHub Actions every week. Actions stay pinned to a full commit SHA with the
+Dependabot proposes updates of crates, GitHub Actions and the tools of `packages/` every week. Actions stay pinned to a full commit SHA with the
 version in a comment. These versions are raised by hand:
 
 - `flashtrace` in `Cargo.toml` and `mise.toml`, together with the conformance fixtures, see
@@ -155,7 +172,9 @@ version in a comment. These versions are raised by hand:
 - mise itself: `min_version` in `mise.toml`, and `version` of `mise-action` in the workflows
 - the image in `scripts/package-gnu.sh`
 - npm in `npm/bootstrap.sh`
-- Vitest and Playwright in `tests/fixtures/runners/package.json`, together with the reports next to it
+- Vitest and Playwright in `tests/fixtures/runners/package.json`, together with the reports next to it, see the README there
+- the lowest supported versions of both, in the `peerDependencies` of `packages/`, in `scripts/tasks/reporters-packed.sh` and in
+  the documentation
 
 The minimum Rust version is `rust-version` in `Cargo.toml`. Raising it is a minor release and is also noted in the
 README. `mise.toml` has a patch release of the same version, and `mise run lint` fails if the two differ. The published
@@ -169,7 +188,7 @@ not. The Rust library is internal and has no stable interface.
 
 ## Release
 
-1. Raise `version` in `Cargo.toml`, run `cargo build` to update `Cargo.lock` and `cargo run -- init` to update the
+1. Raise `version` in `Cargo.toml` and in `packages/*/package.json`, run `cargo build` to update `Cargo.lock` and `cargo run -- init` to update the
    installed copies, and merge this as a pull request.
 2. Optional dry run: start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by
    hand on `main`. It builds, packages and tests everything for Linux and publishes nothing. The archives are attached to the
@@ -183,10 +202,11 @@ not. The Rust library is internal and has no stable interface.
    ```
 
    The workflow checks that the tag fits `Cargo.toml` and is on `main`, repeats all checks of CI, builds for macOS,
-   and publishes the archives with checksums, release notes and provenance attestations. Then it publishes the same
-   executables to npm, with `specknit` as the last package. A version such as `0.2.0-rc.1` becomes a pre-release, and
+   and publishes the archives with checksums, release notes and provenance attestations. Then it publishes the
+   reporters and the same executables to npm, with `specknit` as the last package. A version such as `0.2.0-rc.1` becomes a pre-release, and
    gets the tag `next` on npm instead of `latest`.
-4. Verify the release: follow the installation in the README, including the checksum and `gh attestation verify`. Edit the
+4. Raise the reporters in `examples/turborepo/`, and run `pnpm install` there to update its lock file.
+5. Verify the release: follow the installation in the README, including the checksum and `gh attestation verify`. Edit the
    release notes if the generated list does not explain a breaking change.
 
 If the workflow fails before it publishes, fix the cause on `main`, delete the tag and set it again. Never move the tag of
@@ -211,7 +231,8 @@ days. There is no npm token in GitHub: npm trusts the workflow `release.yml` in 
    gh api repos/Mkots/specknit/environments/npm/deployment-branch-policies --method POST -f name='v*' -f type=tag
    ```
 
-3. Reserve the four names with an empty version `0.0.0`, and register the workflow for them:
+3. Reserve the names with an empty version `0.0.0`, and register the workflow for them. For a new package
+   later, name it: `npm/bootstrap.sh @mkots/specknit-vitest @mkots/specknit-playwright`.
 
    ```sh
    npm login

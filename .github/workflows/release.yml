@@ -79,7 +79,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
-      - name: Publish the platform packages, and specknit when npm has all of them
+      - name: Publish the reporters and the platform packages, and specknit when npm has all of them
         run: |
           version=${GITHUB_REF_NAME#v}
           tag=latest # [impl:npm/fr-008#1]
@@ -108,6 +108,8 @@ jobs:
             echo "::error::npm does not show $1@$version"
             exit 1
           }
+          publish @mkots/specknit-vitest mkots-specknit-vitest
+          publish @mkots/specknit-playwright mkots-specknit-playwright
           # [impl:npm/fr-006#1]
           publish @mkots/specknit-linux-x64 mkots-specknit-linux-x64
           publish @mkots/specknit-darwin-x64 mkots-specknit-darwin-x64

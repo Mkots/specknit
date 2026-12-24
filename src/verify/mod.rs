@@ -3,7 +3,7 @@
 //! flashtrace proves that a test exists for a requirement. This command adds
 //! that the test passed. It reads the report of a run and starts none itself.
 //!
-//! `source` loads the reports, `freshness` refuses outdated ones,
+//! `source` loads the reports, `reports` joins those that belong together, `freshness` refuses outdated ones,
 //! `matching` finds the results behind a tag, `evaluation` decides about
 //! it, and `report` holds the verdict. `inspection` looks at the same results
 //! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
@@ -16,6 +16,7 @@ mod freshness;
 mod inspection;
 mod matching;
 mod report;
+mod reports;
 mod source;
 
 use std::path::Path;
@@ -50,6 +51,9 @@ pub fn verify(
         .iter()
         .map(|input| Source::load(project, runners, input))
         .collect::<Result<Vec<_>>>()?;
+    let sources: Vec<Source> = sources.into_iter().flatten().collect();
+    let with_origin = sources.iter().filter(|source| source.run.origin.is_some());
+    reports::one_run(with_origin.map(|source| (source.results.as_path(), &source.run)))?;
     refuse_outdated(project, &sources, &evidence.files)?;
 
     let root = real(project.root());

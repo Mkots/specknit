@@ -52,7 +52,7 @@ You need Node.js 22.18 or newer, pnpm and `specknit`.
 ```sh
 pnpm install
 pnpm --filter @example/e2e exec playwright install chromium
-pnpm exec turbo run test --continue --force
+pnpm exec turbo run test --continue
 specknit verify
 ```
 
@@ -79,12 +79,13 @@ A requirement needs several tests here. FR-001 names the test in the app explici
 
 ## Rules for the setup
 
-- **Each package writes its own report**, here `reports/vitest.json` or `reports/playwright.json`. The root
-  `specknit.toml` lists them all.
+- **Each configuration of a runner has a reporter with its own `sourceId`**, here `web`, `greeting` and `e2e`. The reporters
+  write to `.specknit/results/` in the root. The root `specknit.toml` lists the sources, so that a missing one is noticed.
 - **Ignore what is generated**, see `.gitignore`. specknit and flashtrace skip ignored files. Playwright copies test code
   into `test-results/`, so its tags would count twice. `specknit check` names such directories.
-- **Run the tests with `--force`** before `specknit verify`. A report from Turborepo's cache has the time of the original
+- **Do not cache the tests**: `turbo.json` has `"cache": false`. A report from Turborepo's cache has the time of the original
   run, and specknit refuses results that are older than the sources.
+- **Let the ID of the run through.** Turborepo hides environment variables from the tasks unless `passThroughEnv` names them.
 - **Do not make `specknit` a Turborepo task.** On a cache hit, the outputs and the summary for GitHub Actions would be
   missing.
 - **Run the tests of all packages.** With `--filter` or `--affected`, reports can be missing or outdated, and

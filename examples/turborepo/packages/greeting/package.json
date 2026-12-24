@@ -4,9 +4,10 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "test": "vitest run --reporter=default --reporter=json --outputFile.json=reports/vitest.json"
+    "test": "vitest run"
   },
   "devDependencies": {
+    "@mkots/specknit-vitest": "0.2.0",
     "vitest": "5.1.2"
   }
 }

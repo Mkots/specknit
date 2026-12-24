@@ -37,10 +37,17 @@ pub struct VerifyReport {
 /// A report that the tags were checked against.
 #[derive(Debug, Serialize)]
 pub struct SourceReport {
-    pub runner: &'static str,
+    /// The one that ran the tests.
+    pub runner: String,
     pub results: PathBuf,
     pub root: PathBuf,
     pub started: String,
+    /// What was run, if the report says so.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// Why the run proves less than its tests say.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -92,10 +99,16 @@ pub struct Attempt {
 impl SourceReport {
     fn new(source: &Source) -> Self {
         Self {
-            runner: source.runner.name(),
+            runner: source.producer().to_string(),
             results: source.results.clone(),
             root: source.root.clone(),
             started: source.run.started.to_string(),
+            source: source
+                .run
+                .origin
+                .as_ref()
+                .map(|origin| origin.source.clone()),
+            problems: source.run.problems.clone(),
         }
     }
 }
@@ -110,7 +123,9 @@ impl VerifyReport {
         };
         Self {
             // [impl:verify/fr-002#1]
-            ok: summary.verified == summary.tags && summary.trace_defects == 0,
+            ok: summary.verified == summary.tags
+                && summary.trace_defects == 0
+                && sources.iter().all(|source| source.run.problems.is_empty()),
             results: match sources {
                 [source] => Some(source.results.clone()),
                 _ => None,
@@ -122,6 +137,16 @@ impl VerifyReport {
             approvals: None,
             execution: None,
         }
+    }
+
+    /// What is wrong with the runs, each with its report.
+    fn run_problems(&self) -> impl Iterator<Item = String> {
+        self.sources.iter().flat_map(|source| {
+            let name = source.source.as_deref().unwrap_or(&source.runner);
+            let place = source.results.display();
+            let problems = source.problems.iter();
+            problems.map(move |problem| format!("{name}: {problem} ({place})"))
+        })
     }
 
     /// Missing approvals count as defects.
@@ -164,6 +189,7 @@ impl TestReport {
             Status::Passed => "passed",
             Status::Flaky => "flaky, passed when repeated",
             Status::Failed => "failed",
+            Status::ExpectedFailure => "failed as expected, which verifies nothing",
             Status::Skipped => "skipped",
             Status::NotRun => "did not run",
         }
@@ -204,6 +230,11 @@ impl Report for VerifyReport {
                 lines.push(format!("    • {reason}"));
             }
             lines.extend(shown);
+            lines.push(String::new());
+        }
+        let problems: Vec<String> = self.run_problems().collect();
+        if !problems.is_empty() {
+            lines.extend(problems.iter().map(|problem| format!("✘ run  {problem}")));
             lines.push(String::new());
         }
         if let Some(approvals) = &self.approvals {
@@ -292,6 +323,7 @@ impl Publish for VerifyReport {
         });
         approvals
             .map(approval::Problem::entry)
+            .chain(self.run_problems().map(|problem| publish::prose(&problem)))
             .chain(trace)
             .chain(execution)
             .chain(unverified.map(TagReport::entry))

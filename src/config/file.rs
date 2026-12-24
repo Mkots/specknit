@@ -3,6 +3,7 @@
 //! How the tables combine is up to [`super::resolve`].
 
 use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::path::{Component, Path};
 
@@ -139,6 +140,9 @@ pub struct TestReportLayer {
     pub runner: Spanned<String>,
     pub results: Option<ProjectPath>,
     pub root: Option<ProjectPath>,
+    pub source: Option<Spanned<String>>,
+    pub projects: Option<Spanned<Vec<String>>>,
+    pub shards: Option<Spanned<NonZeroUsize>>,
 }
 
 /// A path that stays inside the project.
@@ -179,26 +183,56 @@ pub fn inside(place: &str, path: String) -> std::result::Result<String, String> 
 
 // [impl:config/fr-006#1]
 pub fn parse(path: &Path, text: &str, runners: &Registry) -> Result<ConfigFile> {
-    let refused = |span: Option<Range<usize>>, message: &str| {
-        let place = span.map_or(String::new(), |span| {
-            let before = &text[..span.start];
-            let line = before.matches('\n').count() + 1;
-            let column = before.chars().rev().take_while(|c| *c != '\n').count() + 1;
-            format!(":{line}:{column}")
-        });
-        Error::usage(format!("{}{place}: {message}", path.display()))
-    };
-    let file: ConfigFile = toml::from_str(text)
-        .map_err(|error| refused(error.span(), &error.message().replace('\n', ", ")))?;
+    let file = read(path, text)?;
+    let refused = |span: Range<usize>, message: &str| refused(path, text, Some(span), message);
     let profiles = &file.profiles;
     for layer in [&file.verify, &profiles.local.verify, &profiles.ci.verify] {
         for report in layer.reports.iter().flatten() {
             let name = report.runner.get_ref();
-            if runners::find(runners, name).is_none() {
-                let message = runners::unknown(runners, name);
-                return Err(refused(Some(report.runner.span()), &message));
+            let Some(runner) = runners::find(runners, name) else {
+                return Err(refused(
+                    report.runner.span(),
+                    &runners::unknown(runners, name),
+                ));
+            };
+            let spans = [
+                report.source.as_ref().map(Spanned::span),
+                report.projects.as_ref().map(Spanned::span),
+                report.shards.as_ref().map(Spanned::span),
+            ];
+            if let Some(span) = spans.into_iter().flatten().next()
+                && runner.directory().is_none()
+            {
+                let message = format!(
+                    "reports of `{name}` do not name a source, so `source`, `projects` and \
+                     `shards` cannot be checked"
+                );
+                return Err(refused(span, &message));
             }
         }
     }
     Ok(file)
+}
+
+/// The tables, without a look at the names of the runners. A trusted base can
+/// name one that was removed since.
+pub fn read(path: &Path, text: &str) -> Result<ConfigFile> {
+    toml::from_str(text).map_err(|error| {
+        refused(
+            path,
+            text,
+            error.span(),
+            &error.message().replace('\n', ", "),
+        )
+    })
+}
+
+fn refused(path: &Path, text: &str, span: Option<Range<usize>>, message: &str) -> Error {
+    let place = span.map_or(String::new(), |span| {
+        let before = &text[..span.start];
+        let line = before.matches('\n').count() + 1;
+        let column = before.chars().rev().take_while(|c| *c != '\n').count() + 1;
+        format!(":{line}:{column}")
+    });
+    Error::usage(format!("{}{place}: {message}", path.display()))
 }

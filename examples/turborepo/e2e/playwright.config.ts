@@ -4,7 +4,7 @@ const port = 3210;
 
 export default defineConfig({
   testDir: "tests",
-  reporter: [["list"], ["json", { outputFile: "reports/playwright.json" }]],
+  reporter: [["list"], ["@mkots/specknit-playwright", { sourceId: "e2e" }]],
   use: { baseURL: `http://127.0.0.1:${port}` },
   // Each test runs in both. A requirement is verified if it passes in both.
   projects: [

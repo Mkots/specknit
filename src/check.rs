@@ -14,9 +14,9 @@ use crate::output::Report;
 use crate::project::Project;
 use crate::{feature, init, templates, trace};
 
-/// Directories that Turborepo and Playwright write to. Playwright copies
+/// Directories that specknit's reporters, Turborepo and Playwright write to. Playwright copies
 /// source code, and with it tags, into the Markdown files there.
-const GENERATED: [&str; 3] = [".turbo", "playwright-report", "test-results"];
+const GENERATED: [&str; 4] = [".specknit", ".turbo", "playwright-report", "test-results"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Check {

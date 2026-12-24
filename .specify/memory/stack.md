@@ -21,6 +21,8 @@ What specknit uses today, and where to verify it. The manifests have the version
 | Area | Technology | Evidence | Decision |
 |---|---|---|---|
 | JavaScript and TypeScript test discovery | tree-sitter | [`tree-sitter`](../../Cargo.toml), [`tree-sitter-typescript`](../../Cargo.toml), [use](../../src/runners/js_tests) | [ADR-0001](adr/0001-discover-javascript-tests-with-tree-sitter.md) |
+| Report format of the reporters | JSON with a schema of our own | [schema](../../schemas/test-report.v1.schema.json), [reader](../../src/runners/specknit.rs) | [ADR-0002](adr/0002-own-the-format-of-test-reports-and-write-it-with-official.md) |
+| Reporters for Vitest and Playwright | TypeScript on Node.js | [`engines`](../../packages/vitest/package.json), [`@mkots/specknit-vitest`](../../packages/vitest/package.json), [`@mkots/specknit-playwright`](../../packages/playwright/package.json) | [ADR-0002](adr/0002-own-the-format-of-test-reports-and-write-it-with-official.md) |
 | Rust test discovery | syn | [`syn`](../../Cargo.toml), [use](../../src/runners/rust_tests.rs) | — |
 
 ## Reports
@@ -36,4 +38,6 @@ What specknit uses today, and where to verify it. The manifests have the version
 | Tools and tasks | mise | [`min_version`](../../mise.toml), [checksums](../../mise.lock) | — |
 | Tests | cargo-nextest | [`cargo-nextest`](../../mise.toml) | — |
 | CI and releases | GitHub Actions | [workflows](../../.github/workflows) | — |
+| Workspace of the npm packages | pnpm | [`packages`](../../pnpm-workspace.yaml), [`packageManager`](../../package.json) | — |
+| Build and tests of the npm packages | tsdown, Vitest | [`tsdown`](../../package.json), [`vitest`](../../package.json), [settings](../../vitest.config.ts) | — |
 | Distribution | npm packages with the executables | [targets](../../npm/targets.mjs) | — |

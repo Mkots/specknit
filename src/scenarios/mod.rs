@@ -156,7 +156,7 @@ impl<'a> Context<'a> {
             .policy
             .filter(|policy| policy.protects(&reviews_file));
         let not_approved = match policy.filter(|_| records.is_some()) {
-            Some(_) => not_approved(project, settings.policy, runners, &reviews_file)?,
+            Some(_) => not_approved(project, settings.policy, &reviews_file)?,
             None => None,
         };
         Ok(Some(Self {
@@ -178,13 +178,8 @@ impl<'a> Context<'a> {
 
 // [impl:scenario-review/fr-007#1]
 /// Why a protected file is not approved, if it is not.
-fn not_approved(
-    project: &Project,
-    policy: Option<&Policy>,
-    runners: &Registry,
-    file: &str,
-) -> Result<Option<String>> {
-    let report = approval::check(project, project.root(), policy, None, runners)?;
+fn not_approved(project: &Project, policy: Option<&Policy>, file: &str) -> Result<Option<String>> {
+    let report = approval::check(project, project.root(), policy, None)?;
     let Some(report) = report else {
         return Ok(None);
     };

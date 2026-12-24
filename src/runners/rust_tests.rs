@@ -145,6 +145,7 @@ impl TestSources for RustTests {
                     suite: Suite::Name(target.binary.clone()),
                     tests: target.tests_in(&names),
                     names,
+                    open: false,
                 });
             }
         }
@@ -285,7 +286,10 @@ impl Target {
 
     // [impl:verify/fr-004#1]
     fn tests_in(&self, names: &Names) -> Vec<ExpectedTest> {
-        let tests = self.tests.iter().filter(|test| names.contain(&test.path));
+        let tests = self
+            .tests
+            .iter()
+            .filter(|test| names.contain_path(&test.path));
         tests.cloned().collect()
     }
 }

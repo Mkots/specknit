@@ -19,7 +19,6 @@ use crate::error::Result;
 use crate::files;
 use crate::git::{Snapshot, TrustedBase};
 use crate::project::{CONFIG_FILE, Project};
-use crate::runners::Registry;
 
 pub use policy::{Pattern, Policy, Rule};
 pub use report::{Approvals, Approved, ApprovedFile, Problem, Report};
@@ -91,13 +90,12 @@ pub fn check(
     cwd: &Path,
     policy: Option<&Policy>,
     trusted_base: Option<&str>,
-    runners: &Registry,
 ) -> Result<Option<Report>> {
     if policy.is_none() && trusted_base.is_none() {
         return Ok(None);
     }
     let base = trusted_base
-        .map(|revision| Base::load(project, cwd, revision, runners))
+        .map(|revision| Base::load(project, cwd, revision))
         .transpose()?;
     let checkout = Checkout::new(project);
     let mut approved = BTreeMap::new();
@@ -154,14 +152,14 @@ struct Base {
 }
 
 impl Base {
-    fn load(project: &Project, cwd: &Path, revision: &str, runners: &Registry) -> Result<Self> {
+    fn load(project: &Project, cwd: &Path, revision: &str) -> Result<Self> {
         let git = TrustedBase::load(project, cwd, revision)?;
         let policy_of = |snapshot: &Snapshot| -> Result<Option<Policy>> {
             let Some(text) = snapshot.read_text(CONFIG_FILE)? else {
                 return Ok(None);
             };
             let name = format!("{}:{CONFIG_FILE}", snapshot.commit);
-            config::approvals(Path::new(&name), &text, runners)
+            config::approvals(Path::new(&name), &text)
         };
         let policy = policy_of(&git.tip)?;
         // The rest only matters if there is something to protect.

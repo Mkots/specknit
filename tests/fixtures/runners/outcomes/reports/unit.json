@@ -1,1 +1,563 @@
-{"numTotalTestSuites":4,"numPassedTestSuites":1,"numFailedTestSuites":3,"numPendingTestSuites":0,"numTotalTests":11,"numPassedTests":6,"numFailedTests":3,"numPendingTests":1,"numTodoTests":1,"snapshot":{"added":0,"failure":false,"filesAdded":0,"filesRemoved":0,"filesRemovedList":[],"filesUnmatched":0,"filesUpdated":0,"matched":0,"total":0,"unchecked":0,"uncheckedKeysByFile":[],"unmatched":0,"updated":0,"didUpdate":false},"startTime":1797987267340,"success":false,"testResults":[{"assertionResults":[],"startTime":1797987267340,"endTime":1797987267340,"status":"failed","message":"this file cannot be loaded","name":"/fixture/packages/unit/broken.test.ts"},{"assertionResults":[{"ancestorTitles":[],"fullName":"passed","status":"passed","title":"passed","duration":1.0452439999999967,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":[],"fullName":"failed","status":"failed","title":"failed","duration":4.6846530000000115,"failureMessages":["AssertionError: expected 1 to be 2 // Object.is equality\n    at /fixture/packages/unit/outcomes.test.ts:8:13\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3989:64"],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":[],"fullName":"skipped","status":"skipped","title":"skipped","failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":[],"fullName":"todo","status":"todo","title":"todo","failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":[],"fullName":"flaky","status":"passed","title":"flaky","duration":0.9522599999999954,"failureMessages":["AssertionError: expected 1 to be 2 // Object.is equality\n    at /fixture/packages/unit/outcomes.test.ts:21:20\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3989:64"],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":[],"fullName":"failed every time","status":"failed","title":"failed every time","duration":0.7570100000000082,"failureMessages":["AssertionError: expected 1 to be 2 // Object.is equality\n    at /fixture/packages/unit/outcomes.test.ts:26:13\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3989:64","AssertionError: expected 1 to be 2 // Object.is equality\n    at /fixture/packages/unit/outcomes.test.ts:26:13\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3989:64"],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":[],"fullName":"expected to fail","status":"passed","title":"expected to fail","duration":0.6536849999999959,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":["suite","with \"quotes\""],"fullName":"suite with \"quotes\" and  'more' 🦀","status":"passed","title":"and  'more' 🦀","duration":0.1441300000000183,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":["suite"],"fullName":"suite fails","status":"failed","title":"fails","duration":0.5832519999999874,"failureMessages":["AssertionError: expected 1 to be 2 // Object.is equality\n    at /fixture/packages/unit/outcomes.test.ts:42:15\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)\n    at file:///fixture/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3989:64"],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":[],"fullName":"case 1","status":"passed","title":"case 1","duration":0.24971700000000396,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]},{"ancestorTitles":[],"fullName":"case 2","status":"passed","title":"case 2","duration":0.09895900000000779,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]}],"startTime":1797987267474,"endTime":1797987267484.2498,"status":"failed","message":"","name":"/fixture/packages/unit/outcomes.test.ts"}]}
+{
+ "schemaVersion": 1,
+ "runner": "vitest",
+ "runnerVersion": "5.1.2",
+ "reporter": {
+  "name": "@mkots/specknit-vitest",
+  "version": "0.2.0"
+ },
+ "runId": "local",
+ "sourceId": "unit",
+ "startedAt": "2026-12-24T10:23:12.570Z",
+ "shard": {
+  "index": 1,
+  "total": 1
+ },
+ "root": "packages/unit",
+ "finishedAt": "2026-12-24T10:23:12.793Z",
+ "scope": "full",
+ "projects": [],
+ "complete": true,
+ "status": "failed",
+ "errors": [
+  {
+   "message": "this file cannot be loaded",
+   "file": "broken.test.ts"
+  },
+  {
+   "message": "the hook failed",
+   "file": "cases.test.ts",
+   "suite": [
+    "with a hook"
+   ],
+   "suiteLocations": [
+    {
+     "line": 52,
+     "column": 1
+    }
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "id": "899384400_0",
+   "file": "cases.test.ts",
+   "line": 4,
+   "column": 21,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "row 1",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 1.2379109999999969
+    }
+   ]
+  },
+  {
+   "id": "899384400_1",
+   "file": "cases.test.ts",
+   "line": 4,
+   "column": 21,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "row 2",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.16458399999999074
+    }
+   ]
+  },
+  {
+   "id": "899384400_2",
+   "file": "cases.test.ts",
+   "line": 4,
+   "column": 21,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "row 3",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.07191300000002343
+    }
+   ]
+  },
+  {
+   "id": "899384400_3",
+   "file": "cases.test.ts",
+   "line": 10,
+   "column": 3,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "row one",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.5474959999999953
+    }
+   ]
+  },
+  {
+   "id": "899384400_4",
+   "file": "cases.test.ts",
+   "line": 10,
+   "column": 3,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "row two",
+   "status": "failed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "failed",
+     "durationMs": 3.1125490000000013
+    }
+   ]
+  },
+  {
+   "id": "899384400_5",
+   "file": "cases.test.ts",
+   "line": 19,
+   "column": 3,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "in a loop a",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.12528100000000109
+    }
+   ]
+  },
+  {
+   "id": "899384400_6",
+   "file": "cases.test.ts",
+   "line": 19,
+   "column": 3,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "in a loop b",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.09399399999998082
+    }
+   ]
+  },
+  {
+   "id": "899384400_7",
+   "file": "cases.test.ts",
+   "line": 23,
+   "column": 11,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "computed title",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.0705910000000074
+    }
+   ]
+  },
+  {
+   "id": "899384400_8_0",
+   "file": "cases.test.ts",
+   "line": 28,
+   "column": 3,
+   "suite": [
+    "left"
+   ],
+   "suiteLocations": [
+    {
+     "line": 26,
+     "column": 33
+    }
+   ],
+   "title": "is not right",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.510200999999995
+    }
+   ]
+  },
+  {
+   "id": "899384400_9_0",
+   "file": "cases.test.ts",
+   "line": 28,
+   "column": 3,
+   "suite": [
+    "right"
+   ],
+   "suiteLocations": [
+    {
+     "line": 26,
+     "column": 33
+    }
+   ],
+   "title": "is not right",
+   "status": "failed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "failed",
+     "durationMs": 1.3109939999999938
+    }
+   ]
+  },
+  {
+   "id": "899384400_10",
+   "file": "cases.test.ts",
+   "line": 34,
+   "column": 2,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "table 1",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.19718500000001882
+    }
+   ]
+  },
+  {
+   "id": "899384400_11_0",
+   "file": "cases.test.ts",
+   "line": 42,
+   "column": 3,
+   "suite": [
+    "with a helper"
+   ],
+   "suiteLocations": [
+    {
+     "line": 45,
+     "column": 1
+    }
+   ],
+   "title": "shared one",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.06279899999998406
+    }
+   ]
+  },
+  {
+   "id": "899384400_11_1",
+   "file": "cases.test.ts",
+   "line": 47,
+   "column": 3,
+   "suite": [
+    "with a helper"
+   ],
+   "suiteLocations": [
+    {
+     "line": 45,
+     "column": 1
+    }
+   ],
+   "title": "own",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.03509299999998916
+    }
+   ]
+  },
+  {
+   "id": "899384400_12",
+   "file": "cases.test.ts",
+   "line": 42,
+   "column": 3,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "shared two",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.027278999999992948
+    }
+   ]
+  },
+  {
+   "id": "899384400_13_0",
+   "file": "cases.test.ts",
+   "line": 53,
+   "column": 3,
+   "suite": [
+    "with a hook"
+   ],
+   "suiteLocations": [
+    {
+     "line": 52,
+     "column": 1
+    }
+   ],
+   "title": "passes",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.02707000000000903
+    }
+   ]
+  },
+  {
+   "id": "899384400_14",
+   "file": "cases.test.ts",
+   "line": 61,
+   "column": 1,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "the same title",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.06159499999998275
+    }
+   ]
+  },
+  {
+   "id": "899384400_15",
+   "file": "cases.test.ts",
+   "line": 62,
+   "column": 1,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "the same title",
+   "status": "failed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "failed",
+     "durationMs": 0.4257430000000113
+    }
+   ]
+  },
+  {
+   "id": "1693314418_0",
+   "file": "outcomes.test.ts",
+   "line": 4,
+   "column": 1,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "passed",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 1.8658159999999953
+    }
+   ]
+  },
+  {
+   "id": "1693314418_1",
+   "file": "outcomes.test.ts",
+   "line": 7,
+   "column": 1,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "failed",
+   "status": "failed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "failed",
+     "durationMs": 4.487821999999994
+    }
+   ]
+  },
+  {
+   "id": "1693314418_2",
+   "file": "outcomes.test.ts",
+   "line": 12,
+   "column": 6,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "skipped",
+   "status": "skipped",
+   "attempts": []
+  },
+  {
+   "id": "1693314418_3",
+   "file": "outcomes.test.ts",
+   "line": 15,
+   "column": 6,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "todo",
+   "status": "skipped",
+   "attempts": []
+  },
+  {
+   "id": "1693314418_4",
+   "file": "outcomes.test.ts",
+   "line": 19,
+   "column": 1,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "flaky",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "failed"
+    },
+    {
+     "retry": 1,
+     "status": "passed",
+     "durationMs": 0.9299060000000168
+    }
+   ]
+  },
+  {
+   "id": "1693314418_5",
+   "file": "outcomes.test.ts",
+   "line": 25,
+   "column": 1,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "failed every time",
+   "status": "failed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "failed"
+    },
+    {
+     "retry": 1,
+     "status": "failed",
+     "durationMs": 0.993456000000009
+    }
+   ]
+  },
+  {
+   "id": "1693314418_6",
+   "file": "outcomes.test.ts",
+   "line": 30,
+   "column": 6,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "expected to fail",
+   "status": "failed",
+   "expectedStatus": "failed"
+  },
+  {
+   "id": "1693314418_7_0_0",
+   "file": "outcomes.test.ts",
+   "line": 38,
+   "column": 5,
+   "suite": [
+    "suite",
+    "with \"quotes\""
+   ],
+   "suiteLocations": [
+    {
+     "line": 35,
+     "column": 1
+    },
+    {
+     "line": 36,
+     "column": 3
+    }
+   ],
+   "title": "and  'more' 🦀",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.16431699999998273
+    }
+   ]
+  },
+  {
+   "id": "1693314418_7_1",
+   "file": "outcomes.test.ts",
+   "line": 41,
+   "column": 3,
+   "suite": [
+    "suite"
+   ],
+   "suiteLocations": [
+    {
+     "line": 35,
+     "column": 1
+    }
+   ],
+   "title": "fails",
+   "status": "failed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "failed",
+     "durationMs": 0.714067
+    }
+   ]
+  },
+  {
+   "id": "1693314418_8",
+   "file": "outcomes.test.ts",
+   "line": 47,
+   "column": 18,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "case 1",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.19314099999999712
+    }
+   ]
+  },
+  {
+   "id": "1693314418_9",
+   "file": "outcomes.test.ts",
+   "line": 47,
+   "column": 18,
+   "suite": [],
+   "suiteLocations": [],
+   "title": "case 2",
+   "status": "passed",
+   "attempts": [
+    {
+     "retry": 0,
+     "status": "passed",
+     "durationMs": 0.0986859999999865
+    }
+   ]
+  }
+ ]
+}

@@ -118,7 +118,7 @@ pub fn plan(
             "{manifest} was deleted, so its consumers are unknown"
         ));
     }
-    let packages = report::with_reports(packages, inputs, project);
+    let packages = report::with_reports(packages, &inspection.reports);
     let (commands, suite) = commands::suggest(workspace.as_ref(), &packages, &mut uncertain);
     let recommended = !uncertain.is_empty() && !files.is_empty();
     Ok(TestPlan::new(

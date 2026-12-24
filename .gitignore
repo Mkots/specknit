@@ -28,3 +28,14 @@ rustc-ice-*.txt
 
 /target
 /dist
+
+# npm packages
+node_modules/
+/packages/*/dist/
+/packages/*/*.tgz
+
+# Projects that the tests of the reporters make
+/packages/*/test/.projects/
+
+# Reports of tests
+/.specknit/

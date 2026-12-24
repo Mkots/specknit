@@ -2,7 +2,8 @@
 
 mod common;
 
-use common::example::{after_the_sources, edit};
+use common::example::edit;
+use common::report::Report;
 use common::{Sandbox, field, items, tag};
 use serde_json::{Value, json};
 
@@ -10,7 +11,6 @@ const SPEC: &str = "specs/001-withdrawals/spec.md";
 const EDGES: &str = "specs/001-withdrawals/edges.md";
 const SCENARIOS: &str = "specs/001-withdrawals/scenarios.md";
 const TASKS: &str = "specs/001-withdrawals/tasks.md";
-const RESULTS: &str = "reports/vitest.json";
 const HEADER: &str = "| Case | Requirement | Decision | Expected | Source | Reason | Decided by | Checked against |\n\
                       |---|---|---|---|---|---|---|---|\n";
 const CENTS: &str = "Withdraw $10.001";
@@ -19,11 +19,7 @@ const TWICE: &str = "Submit the same withdrawal twice";
 /// $10 has a scenario and a test that passes.
 fn withdrawals() -> Sandbox {
     let project = Sandbox::initialized();
-    project.write(
-        "specknit.toml",
-        format!("[[verify.reports]]\nrunner = \"vitest\"\nresults = \"{RESULTS}\"\n"),
-    );
-    project.write(".gitignore", "reports/\n");
+    project.write(".gitignore", ".specknit/\n");
     project.write(
         SPEC,
         "# Feature Specification: Withdrawals\n\n\
@@ -59,18 +55,9 @@ fn withdrawals() -> Sandbox {
 }
 
 fn results(project: &Sandbox, status: &str) {
-    let report = json!({
-        "startTime": after_the_sources().as_millisecond(),
-        "testResults": [{
-            "name": project.path().join("src/withdraw.test.ts"),
-            "status": status,
-            "assertionResults": [{
-                "ancestorTitles": [], "title": "ten", "fullName": "ten",
-                "status": status, "failureMessages": [],
-            }],
-        }],
-    });
-    project.write(RESULTS, report.to_string());
+    Report::new("vitest", "unit", ".")
+        .test(project, "src/withdraw.test.ts", "ten", status)
+        .write(project);
 }
 
 #[track_caller]

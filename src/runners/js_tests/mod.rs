@@ -2,8 +2,8 @@
 //!
 //! Vitest and Playwright declare tests with nested calls such as
 //! `describe('login', () => { test('works', ...) })`. The code is only read,
-//! never run, so a title has to be a constant, and the call has to be reached
-//! exactly once. Everything else is reported and not guessed.
+//! never run, so it gives the place of a declaration, and a run says how many
+//! cases it has and what they are called.
 
 mod declarations;
 mod literal;
@@ -11,7 +11,7 @@ mod selection;
 
 use std::path::{Path, PathBuf};
 
-use super::{Declaration, ExpectedTest, Names, Selection, Suite, TestSources, Unresolved, real};
+use super::{Declaration, Selection, Suite, TestSources, Unresolved, real};
 use selection::{declaration, select};
 use tree_sitter::Language;
 
@@ -30,7 +30,7 @@ const MANIFESTS: [&str; 6] = [
     "bun.lockb",
 ];
 
-/// How one runner declares tests.
+/// How runners declare tests.
 pub struct Dialect {
     /// Functions that declare a test.
     pub tests: &'static [&'static str],
@@ -46,49 +46,46 @@ pub struct Dialect {
     pub untitled_suites: bool,
 }
 
-/// The path of a test. A suite without a title does not show up in it.
-pub fn path(suites: Vec<String>, title: String) -> Vec<String> {
-    let titles = suites.into_iter().chain([title]);
-    titles.filter(|title| !title.is_empty()).collect()
-}
+/// Vitest and Playwright together. What only one of them has means nothing to
+/// the other, so the source need not tell which one runs it.
+const DIALECT: Dialect = Dialect {
+    tests: &["test", "it"],
+    suites: &["describe", "suite"],
+    modifiers: &[
+        "only",
+        "skip",
+        "todo",
+        "fails",
+        "concurrent",
+        "sequential",
+        "shuffle",
+        "fixme",
+        "fail",
+        "serial",
+        "parallel",
+    ],
+    conditions: &["skipIf", "runIf"],
+    generators: &["each", "for"],
+    untitled_suites: true,
+};
 
-// [impl:runners/fr-009#1]
-/// A report that was written elsewhere has absolute paths that fit nothing.
-pub fn expect_files_in<'a>(
-    root: &Path,
-    files: impl IntoIterator<Item = &'a PathBuf>,
-) -> Result<(), String> {
-    let root = real(root);
-    let mut first = None;
-    for file in files {
-        if file.starts_with(&root) {
-            return Ok(());
-        }
-        first = first.or(Some(file));
-    }
-    match first {
-        Some(file) => Err(format!(
-            "it is about files such as {}, none of which is in the workspace {}",
-            file.display(),
-            root.display()
-        )),
-        None => Ok(()),
-    }
+/// The path of a test. A suite without a title does not show up in it.
+pub fn path<'a>(suites: impl Iterator<Item = &'a String>, title: &'a String) -> Vec<String> {
+    let titles = suites.chain([title]).filter(|title| !title.is_empty());
+    titles.cloned().collect()
 }
 
 pub struct JsTests {
-    dialect: &'static Dialect,
     root: PathBuf,
     manifests: Vec<PathBuf>,
 }
 
 impl JsTests {
-    pub fn new(dialect: &'static Dialect, project: &Path, root: &Path) -> Self {
+    pub fn new(project: &Path, root: &Path) -> Self {
         // the lock file of a monorepo is above its packages
         let directories = root.ancestors().take_while(|dir| dir.starts_with(project));
         let manifests = directories.flat_map(|dir| MANIFESTS.map(|name| dir.join(name)));
         Self {
-            dialect,
             root: real(root),
             manifests: manifests.collect(),
         }
@@ -120,25 +117,21 @@ impl JsTests {
 }
 
 impl TestSources for JsTests {
+    // [impl:runners/fr-005#2]
     fn select(&self, file: &Path, line: usize) -> Result<Vec<Selection>, Unresolved> {
         let (file, language, text) = self.read(file)?;
-        let (names, tests) =
-            select(&text, &language, self.dialect, line).map_err(Unresolved::Here)?;
-        let tests = tests.into_iter().map(|path| ExpectedTest {
-            names: Names::Only(path.clone()),
-            path,
-            cases: 1,
-        });
+        let selected = select(&text, &language, &DIALECT, line).map_err(Unresolved::Here)?;
         Ok(vec![Selection {
             suite: Suite::File(file),
-            names,
-            tests: tests.collect(),
+            names: selected.names,
+            tests: selected.tests,
+            open: selected.open,
         }])
     }
 
     fn declaration(&self, file: &Path, line: usize) -> Result<Declaration, Unresolved> {
         let (_, language, text) = self.read(file)?;
-        declaration(&text, &language, self.dialect, line).map_err(Unresolved::Here)
+        declaration(&text, &language, &DIALECT, line).map_err(Unresolved::Here)
     }
 
     fn inputs(&self) -> &[PathBuf] {

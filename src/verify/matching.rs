@@ -5,7 +5,7 @@ use std::path::Path;
 
 use super::report::{Attempt, TestReport};
 use super::source::Source;
-use crate::runners::{Selection, Status, Suite, Unresolved, real};
+use crate::runners::{RunError, Selection, Status, Suite, TestCase, Unresolved, real};
 
 type Selected<'a> = (&'a Source, Vec<Selection>);
 
@@ -45,6 +45,97 @@ pub fn select<'a>(
         .collect()
 }
 
+// [impl:reporters/fr-006#1]
+/// Why the cases of the selected tests do not prove anything, if they do not.
+pub fn unproven(selected: &[Selected]) -> Option<String> {
+    let mut is_open = false;
+    let mut is_found = false;
+    for (source, selections) in selected {
+        for selection in selections {
+            if selection.open
+                && let Some(partial) = &source.run.partial
+            {
+                return Some(format!(
+                    "only a complete run knows how many cases the test has, and {partial} ({})",
+                    source.results.display()
+                ));
+            }
+            is_open |= selection.open;
+            is_found |= source
+                .cases(&selection.suite, &selection.names)
+                .next()
+                .is_some();
+            let in_file = source.run.cases.iter();
+            let mut in_file = in_file
+                .filter(|case| case.suite == selection.suite)
+                .peekable();
+            // Rust tests are found by name
+            let has_places = source.run.origin.is_none() || in_file.peek().is_none();
+            if !has_places && in_file.all(|case| case.place.is_none()) {
+                return Some(format!(
+                    "the report of {} has no positions of the tests in this file",
+                    source.producer()
+                ));
+            }
+        }
+    }
+    (is_open && !is_found).then(|| {
+        "no case in the results has the position of the test at the tag: it did not run, has no \
+         rows, or the runner reports another position"
+            .to_string()
+    })
+}
+
+// [impl:reporters/fr-008#1]
+/// Errors outside of tests that concern the selected ones, as failures.
+fn failures(selected: &[Selected], root: &Path) -> Vec<TestReport> {
+    let mut found: Vec<TestReport> = Vec::new();
+    for (source, selections) in selected {
+        for error in &source.run.errors {
+            let concerns = |selection: &Selection| match &error.file {
+                None => true,
+                Some(file) if selection.suite != Suite::File(file.clone()) => false,
+                Some(_) if error.suites.is_empty() => true,
+                Some(_) => {
+                    let mut cases = source.cases(&selection.suite, &selection.names);
+                    cases.any(|case| is_below(case, error))
+                }
+            };
+            if !selections.iter().any(concerns) {
+                continue;
+            }
+            let suite = match &error.file {
+                Some(file) => shown(file, root),
+                None => source.producer().to_string(),
+            };
+            let titles = error.suites.iter().map(|suite| suite.title.as_str());
+            let message = error.message.lines().next().unwrap_or_default();
+            let message = format!("error outside of a test: {message}");
+            let path = titles.filter(|title| !title.is_empty());
+            let path = path.chain([message.as_str()]);
+            found.push(TestReport {
+                suite,
+                name: path.collect::<Vec<_>>().join(source.runner.separator()),
+                context: error.context.clone(),
+                status: Status::Failed,
+                attempt: None,
+            });
+        }
+    }
+    found
+}
+
+/// Whether the suite of an error is around a case.
+fn is_below(case: &TestCase, error: &RunError) -> bool {
+    case.suites.starts_with(&error.suites)
+        && (error.context.is_none() || error.context == case.context)
+}
+
+fn shown(file: &Path, root: &Path) -> String {
+    let file = file.strip_prefix(root).unwrap_or(file);
+    file.display().to_string()
+}
+
 /// Every execution of the selected tests, and the tests without one. Files are
 /// shown relative to `root`, which is a path from [`real`].
 pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
@@ -55,10 +146,7 @@ pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
         for selection in selections {
             let suite = match &selection.suite {
                 Suite::Name(name) => name.clone(),
-                Suite::File(file) => {
-                    let file = file.strip_prefix(root).unwrap_or(file);
-                    file.display().to_string()
-                }
+                Suite::File(file) => shown(file, root),
             };
             let cases = source.cases(&selection.suite, &selection.names);
             tests.extend(cases.map(|case| TestReport {
@@ -98,5 +186,6 @@ pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
             }
         }
     }
+    tests.extend(failures(selected, root));
     tests
 }

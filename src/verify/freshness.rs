@@ -1,5 +1,6 @@
 //! Whether results still say something about the code.
 
+use std::collections::BTreeSet;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -9,6 +10,7 @@ use jiff::Timestamp;
 use super::source::Source;
 use crate::artifacts::is_html_report;
 use crate::error::{Error, Result};
+use crate::git;
 use crate::project::Project;
 
 // [impl:verify/fr-006#1]
@@ -37,9 +39,13 @@ pub fn outdated(
     let is_output = |file: &Path| {
         sources.iter().any(|source| {
             let directory = source.tests.output_directory();
-            file == source.results || directory.is_some_and(|dir| file.starts_with(dir))
+            source.files.iter().any(|report| report == file)
+                || directory.is_some_and(|dir| file.starts_with(dir))
         })
     };
+    // [impl:reporters/fr-013#1]
+    // A checkout gives every file a new time, but Git knows what was tested.
+    let mut tested: Option<BTreeSet<String>> = None;
     let traced = traced.iter().filter(|file| !is_output(file));
     let required = traced.chain(source.tests.inputs());
     let required = required.map(|file| (file, true));
@@ -51,6 +57,17 @@ pub fn outdated(
         let modified = std::fs::metadata(file).and_then(|data| data.modified());
         let modified = change_time(file, modified, required)?;
         if modified.is_some_and(|modified| modified > source.run.started) && !is_html_report(file) {
+            let commit = source
+                .run
+                .origin
+                .as_ref()
+                .and_then(|origin| origin.commit.as_ref());
+            let tested = tested.get_or_insert_with(|| {
+                commit.map_or_else(BTreeSet::new, |commit| git::unchanged_in(project, commit))
+            });
+            if tested.contains(&project.relative(file)) {
+                continue;
+            }
             return Ok(Some(format!(
                 "the test results in {} are older than {}; run the tests again",
                 source.results.display(),
