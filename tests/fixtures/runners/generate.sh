@@ -6,6 +6,8 @@
 # */reports/ are written again, see README.md. With it, these versions of the
 # runners have to report the same.
 set -eu
+# the reports are the same in CI
+export SPECKNIT_RUN_ID=local
 packages=$(cd "$1" && pwd)
 mode=${2:-}
 cd "$(dirname "$0")"
