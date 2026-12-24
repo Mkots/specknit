@@ -4,7 +4,10 @@
 /.config/
 /.github/dependabot.yml
 /Cargo.toml
+/mise.toml
 /osv-scanner.toml
+/scripts/ci/
+/scripts/tasks/
 /specknit.toml
 
 # Presentation: the code that fills these templates has the tags

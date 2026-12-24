@@ -12,23 +12,28 @@ on:
 permissions:
   contents: read
 
+env:
+  # Each job installs only the tool that it names. Their versions are in mise.toml.
+  MISE_TASK_RUN_AUTO_INSTALL: false
+
 # The names of the jobs are required by the ruleset of main. SECURITY.md says
 # what to do about a finding.
 jobs:
   secrets:
     name: secrets
     runs-on: ubuntu-latest
-    env:
-      BETTERLEAKS: github.com/betterleaks/betterleaks/v2@v2.0.3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      # Go checks the source against its public checksum database.
-      - run: go install "$BETTERLEAKS"
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.16
+          install_args: betterleaks
+          cache: false
       # The whole history that leads to this commit, so also every commit of a pull request.
-      - run: '"$(go env GOPATH)/bin/betterleaks" git . --revision HEAD --include merges --redact --no-banner'
+      - run: mise run secrets
 
   dependencies:
     name: dependencies
@@ -37,11 +42,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          tool: osv-scanner@2.8.1
-          fallback: none
-      - run: osv-scanner scan source --config osv-scanner.toml --lockfile Cargo.lock
+          version: 2026.12.16
+          install_args: osv-scanner
+          cache: false
+      - run: mise run dependencies
 
   workflows:
     name: workflows
@@ -50,11 +56,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          tool: zizmor@1.33.1
-          fallback: none
+          version: 2026.12.16
+          install_args: zizmor
+          cache: false
       # The read-only token lets it compare the pinned actions with their repositories.
-      - run: zizmor .github
+      - run: mise run workflows
         env:
           GH_TOKEN: ${{ github.token }}

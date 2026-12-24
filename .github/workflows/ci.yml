@@ -17,6 +17,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Each job installs only the tools that it names. Their versions are in mise.toml.
+  MISE_TASK_RUN_AUTO_INSTALL: false
 
 # The names of the jobs are required by the ruleset of main, see CONTRIBUTING.md.
 jobs:
@@ -27,12 +29,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
-      - run: cargo fmt --all --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo doc --no-deps --locked
-        env:
-          RUSTDOCFLAGS: -D warnings
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.16
+          install_args: rust
+          cache: false
+      - run: mise run lint
 
   test:
     name: test
@@ -43,32 +45,14 @@ jobs:
           # `specknit untraced` compares with the merge base.
           fetch-depth: 0
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      # Hold the golden reports against the official binary as well.
-      # Keep the version equal to the pin in Cargo.toml.
-      - run: cargo install flashtrace --version 0.15.1 --locked
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          tool: nextest@0.9.154
-          fallback: none
-      - run: cargo nextest run --locked --no-fail-fast
-        env:
-          FLASHTRACE_BIN: flashtrace
+          version: 2026.12.16
+          install_args: rust cargo-nextest cargo:flashtrace
+          cache: false
+      - run: mise run test
       # specknit is specified with specknit: specs/
-      - run: cargo install --path . --locked --debug
-      - run: specknit --profile ci lint
-      - run: specknit --profile ci trace
-      - run: specknit --profile ci verify
-      - run: flashtrace
-      # No new files without a requirement. The old ones are listed by `specknit untraced`.
-      - if: github.event_name == 'pull_request'
-        run: specknit --profile ci untraced --base "origin/$GITHUB_BASE_REF"
-      - name: Installed templates and skills match assets/
-        run: |
-          specknit init --force --claude-md
-          specknit check
-          git add --all --intent-to-add
-          git diff --exit-code
+      - run: mise run dogfood
 
   # Which test ran which code, see "Execution evidence" in README.md.
   evidence:
@@ -78,31 +62,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --component llvm-tools && rustup default stable
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          tool: nextest@0.9.154
-          fallback: none
-      - run: scripts/evidence/collect.sh --locked --no-fail-fast
+          version: 2026.12.16
+          install_args: rust cargo-nextest
+          cache: false
+      - run: mise run evidence
+      # for the next steps
       - run: cargo install --path . --locked --debug
-      # Gaps are shown and do not fail the job.
-      - run: specknit --profile ci verify --evidence target/specknit/evidence
       - name: A test has a hit in code that only its child process runs
-        run: |
-          specknit verify --evidence target/specknit/evidence --json | jq --exit-status '
-            .execution.pairs[]
-            | select(.requirement == "req:verify/fr-006#1" and .name == "results_older_than_the_code_are_refused")
-            | .result == "hit" and .targets[0].function == "refuse_outdated"'
+        run: scripts/ci/evidence-hit.sh
       - name: A test without a hit is found although the suite covers everything
-        run: |
-          collect=$PWD/scripts/evidence/collect.sh
-          cp -R tests/fixtures/evidence/gap "$RUNNER_TEMP/gap"
-          cd "$RUNNER_TEMP/gap"
-          "$collect"
-          specknit verify --evidence target/specknit/evidence --min-hit-percent 50
-          code=0
-          specknit verify --evidence target/specknit/evidence --min-hit-percent 51 || code=$?
-          [ "$code" = 1 ]
+        run: scripts/ci/evidence-gap.sh
 
   # The steps of examples/turborepo/.github/workflows/verify.yml, with the
   # specknit of this commit.
@@ -122,7 +93,11 @@ jobs:
         with:
           node-version: 24
       - run: corepack enable
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.16
+          install_args: rust
+          cache: false
       - run: cargo install --path ../.. --locked --debug
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @example/e2e exec playwright install --with-deps chromium
@@ -136,6 +111,7 @@ jobs:
         run: specknit --profile ci verify --no-github-actions
         working-directory: examples/turborepo/apps/web
 
+  # Without mise, as `cargo test` has to work for everyone who builds specknit.
   msrv:
     name: minimum Rust version
     runs-on: ubuntu-latest
@@ -144,10 +120,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the version that Cargo.toml promises
-        run: |
-          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
-          rustup toolchain install "$version" --profile minimal
-          rustup default "$version"
+        run: scripts/ci/install-minimum-rust.sh
       - run: cargo test --locked
 
   package:
@@ -170,15 +143,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.16
+          install_args: rust
+          cache: false
       # flashtrace brings an allocator written in C
       - if: endsWith(matrix.target, '-musl')
         run: sudo apt-get update && sudo apt-get install --yes musl-tools
-      - if: endsWith(matrix.target, '-musl')
-        run: scripts/package.sh "$TARGET"
-      - if: endsWith(matrix.target, '-gnu')
-        run: scripts/package-gnu.sh
-      - run: scripts/smoke-test.sh dist/*.tar.gz
+      - run: mise run package "$TARGET"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.target }}
@@ -206,8 +179,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
-      - run: scripts/package.sh "$TARGET"
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.16
+          install_args: rust
+          cache: false
+      - run: mise run package "$TARGET"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.target }}
@@ -222,20 +199,16 @@ jobs:
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-24.04
     env:
-      # The smoke test changes the other directories for caches.
-      COREPACK_HOME: ${{ github.workspace }}/target/corepack
       ALL: ${{ inputs.macos && '--all' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          node-version: 24
-          package-manager-cache: false
-      # The first start downloads the executable of pnpm, which the registry of the
-      # smoke test does not have.
-      - run: corepack enable && corepack install --global pnpm@12.30.1 && pnpm --version
+          version: 2026.12.16
+          install_args: node pnpm
+          cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: package-*
@@ -243,9 +216,7 @@ jobs:
           path: dist
       - run: sha256sum --check ./*.sha256
         working-directory: dist
-      - run: npm/build.mjs dist dist/npm $ALL
-      - run: npm/verify.mjs dist/npm dist $ALL
-      - run: npm/smoke-test.mjs dist/npm
+      - run: mise run npm $ALL
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-packages

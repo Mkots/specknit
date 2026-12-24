@@ -7,33 +7,36 @@ code and the test with the ID of the requirement. Edit templates and skills in `
 
 ## Run the checks of CI
 
-You need Rust, Node.js for the tests of the npm packages, and these tools in the versions that the workflows name:
+[mise](https://mise.jdx.dev/getting-started.html) installs the tools and runs the checks. Its version, the versions of the
+tools and the commands are in `mise.toml`, and CI uses the same file:
 
 ```sh
-cargo install cargo-nextest --version 0.9.154 --locked
-cargo install flashtrace --version 0.15.1 --locked
-cargo install zizmor --version 1.33.1 --locked
-go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1
-go install github.com/betterleaks/betterleaks/v2@v2.0.3
+mise trust     # once: allow the mise.toml of this repository
+mise install   # Rust, nextest, flashtrace, Node.js, pnpm and the scanners
+mise run ci    # all checks, except for the packages
 ```
 
-| Check | Command |
+Scripts are files: those of the tasks are in `scripts/tasks/`, and those of the workflows in `scripts/ci/`. Only the jobs
+that publish have theirs in `release.yml`, because they check out no code.
+
+`mise tasks` lists the tasks. Each one also runs alone:
+
+| Task | What it checks |
 |---|---|
-| lint | `cargo fmt --all --check`, `cargo clippy --all-targets --locked -- -D warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked` |
-| test | `FLASHTRACE_BIN=flashtrace cargo nextest run --locked --no-fail-fast`, then `cargo run -- --profile ci lint`, and the same with `trace` and `verify`, and `flashtrace` |
-| no new files without a requirement | `cargo run -- --profile ci untraced --base origin/main` |
-| execution evidence | `rustup component add llvm-tools`, `scripts/evidence/collect.sh --locked --no-fail-fast`, then `cargo run -- verify --evidence target/specknit/evidence` |
-| installed copies | `cargo run -- init --force --claude-md`, which must leave no difference in Git |
-| minimum Rust version | `cargo +1.100 test --locked` |
-| package (Linux) | `scripts/package.sh x86_64-unknown-linux-musl` and `scripts/smoke-test.sh dist/*.tar.gz`. Needs the Rust target and `musl-tools` |
-| npm packages | `scripts/package-gnu.sh`, `npm/build.mjs dist dist/npm`, `npm/verify.mjs dist/npm dist` and `npm/smoke-test.mjs dist/npm`. Needs Docker, Node.js and pnpm |
-| secrets | `betterleaks git . --revision HEAD --include merges --redact` |
-| dependencies | `osv-scanner scan source --config osv-scanner.toml --lockfile Cargo.lock` |
-| workflows | `zizmor .github` |
+| `mise run lint` | formatting, Clippy, documentation, and that `mise.toml` and `Cargo.toml` have the same versions |
+| `mise run test` | all tests. Arguments go to nextest: `mise run test -- npm` |
+| `mise run dogfood` | specknit with its own specs, no new files without a requirement, and the installed copies. Run `git fetch origin main` before |
+| `mise run evidence` | which test ran which code |
+| `mise run security` | `secrets`, `dependencies` and `workflows`, which are also tasks |
+| `mise run package x86_64-unknown-linux-musl` | the release archive on Linux. Needs `musl-tools`, or Docker for `x86_64-unknown-linux-gnu` |
+| `mise run npm` | the npm packages from the archives in `dist/`, on Linux. Needs `mise run package x86_64-unknown-linux-gnu` before |
 
-`cargo run -- verify` needs results that are newer than the sources, so run the tests again after each change.
+`mise run dogfood` needs results that are newer than the sources, so run the tests again after each change.
 
-All of these are required. `[lints.clippy]` in `Cargo.toml` adds single checks to Clippy's default groups. Add another one
+mise is only for the development. `cargo build` and `cargo test --locked` work without it, with the minimum Rust version or a
+newer one. The job `minimum Rust version` checks that.
+
+All checks of CI are required. `[lints.clippy]` in `Cargo.toml` adds single checks to Clippy's default groups. Add another one
 when it finds real problems here and few false ones, not a whole group such as `pedantic`. An exception is an
 `#[expect(..., reason = "...")]` at the code it is about.
 
@@ -145,16 +148,18 @@ why in the pull request, and repair the check next. Nobody can push to `main` di
 Dependabot proposes updates of crates and GitHub Actions every week. Actions stay pinned to a full commit SHA with the
 version in a comment. These versions are raised by hand:
 
-- `flashtrace` in `Cargo.toml`, `ci.yml` and this file, together with the conformance fixtures, see
+- `flashtrace` in `Cargo.toml` and `mise.toml`, together with the conformance fixtures, see
   `tests/fixtures/conformance/README.md`
 - the evidence in `tests/fixtures/evidence/`, if nextest or `llvm-cov` changes its format, see the README there
-- nextest, OSV-Scanner, zizmor and Betterleaks in the workflows and in this file
+- the tools in `mise.toml`. Run `mise lock` afterwards, which updates the checksums in `mise.lock`
+- mise itself: `min_version` in `mise.toml`, and `version` of `mise-action` in the workflows
 - the image in `scripts/package-gnu.sh`
-- pnpm in the job `npm packages` of `ci.yml`, and npm in `npm/bootstrap.sh`
+- npm in `npm/bootstrap.sh`
 - Vitest and Playwright in `tests/fixtures/runners/package.json`, together with the reports next to it
 
 The minimum Rust version is `rust-version` in `Cargo.toml`. Raising it is a minor release and is also noted in the
-README.
+README. `mise.toml` has a patch release of the same version, and `mise run lint` fails if the two differ. The published
+executables are built with it.
 
 ## Versions
 
