@@ -91,6 +91,9 @@ Where a change goes:
 - **A report destination**: a module in `publish/`, a field of `Destinations`, a call in `publish()`, and the option in
   `cli/args.rs`. The commands do not change: they describe their findings with `Publish`.
 
+- **The skill `specknit-review-tests`**: try it on the project in `tests/fixtures/test-review/`, as its README says. CI checks
+  the expected findings, but calls no model.
+
 ## Add a test runner
 
 `specknit verify` knows test runners through adapters in `src/runners/`. The verdict, the age check, the command line and

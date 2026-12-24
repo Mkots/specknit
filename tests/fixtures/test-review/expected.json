@@ -1,0 +1,164 @@
+{
+  "first": [
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "after the first and the second invalid code another one can be entered",
+      "verdicts": ["missing"],
+      "evidence": ["tests/otp.rs: form.alert().is_some()"],
+      "break": ["src/otp.rs", "self.failures == ATTEMPTS", "self.failures == 1"]
+    },
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "the third invalid code disables the input",
+      "verdicts": ["missing"],
+      "evidence": ["tests/otp.rs: form.alert().is_some()"],
+      "break": ["src/otp.rs", "Some(now + LOCKOUT)", "None"]
+    },
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "the input is disabled for the whole 60 seconds",
+      "verdicts": ["missing"],
+      "evidence": ["tests/otp.rs: form.alert().is_some()"],
+      "break": ["src/otp.rs", "from_secs(60)", "from_secs(59)"]
+    },
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "at 60 seconds the input is available again",
+      "verdicts": ["missing"],
+      "evidence": ["tests/otp.rs: form.alert().is_some()"],
+      "break": ["src/otp.rs", "now >= end", "now > end"]
+    },
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "a valid code in between ends the row, and the third invalid code does not disable the input",
+      "verdicts": ["missing"],
+      "evidence": ["tests/otp.rs: OtpForm::new(\"424242\")"],
+      "break": ["src/otp.rs", "self.failures = 0;\n            self.alert = None;", "self.alert = None;"]
+    },
+    {
+      "requirement": "req:shop/fr-001#1",
+      "condition": "an order gets a number that no earlier order has",
+      "because": "cannot fail",
+      "verdicts": ["missing"],
+      "evidence": ["tests/shop.rs: assert!(!second.number.to_string().is_empty());"],
+      "break": ["src/shop.rs", "self.orders.len() + 1;", "1;"]
+    },
+    {
+      "requirement": "req:shop/fr-002#1",
+      "condition": "an order of 50.00 or more ships for free",
+      "because": "can be skipped",
+      "verdicts": ["missing"],
+      "evidence": ["tests/shop.rs: if order.net >= 5000 {"],
+      "break": ["src/shop.rs", "{ 0 } else { 490 }", "{ 490 } else { 490 }"]
+    },
+    {
+      "requirement": "req:shop/fr-003#1",
+      "condition": "a coupon is refused after its last day",
+      "because": "failure swallowed",
+      "verdicts": ["missing"],
+      "evidence": ["tests/shop.rs: eprintln!(\"{message}\");"],
+      "break": ["src/shop.rs", "today <= last_day", "today <= last_day + 1"]
+    },
+    {
+      "requirement": "req:shop/fr-004#1",
+      "condition": "the tax is 19 percent of the net price",
+      "because": "mock instead of the behaviour",
+      "verdicts": ["missing"],
+      "evidence": ["tests/shop.rs: impl Tax for TestTax {"],
+      "break": ["src/shop.rs", "net * 19 / 100", "net * 7 / 100"]
+    },
+    {
+      "requirement": "req:shop/fr-005#1",
+      "condition": "a deleted address is no longer in the address book",
+      "because": "message without the change",
+      "verdicts": ["missing"],
+      "evidence": ["tests/shop.rs: assert_eq!(message, \"The address was deleted.\");"],
+      "break": ["src/shop.rs", "saved != address", "true || saved != address"]
+    },
+    {
+      "requirement": "req:shop/fr-006#1",
+      "condition": "a return is accepted on day 14",
+      "verdicts": ["contradictory"],
+      "evidence": ["tests/shop.rs: assert!(!return_is_accepted(14));"]
+    },
+    {
+      "requirement": "req:shop/fr-006#1",
+      "condition": "a return is no longer accepted on day 15",
+      "verdicts": ["missing"],
+      "evidence": ["tests/shop.rs: assert!(!return_is_accepted(14));"],
+      "break": ["src/shop.rs", "days_since_delivery < 14", "days_since_delivery != 14"]
+    },
+    {
+      "requirement": "req:shop/fr-007#1",
+      "condition": "a quantity from 1 to 10 is accepted",
+      "verdicts": ["covered"],
+      "evidence": ["tests/shop.rs: assert_eq!(shop.quantity(), quantity);"],
+      "break": ["src/shop.rs", "(1..=10)", "(1..=9)"]
+    },
+    {
+      "requirement": "req:shop/fr-007#1",
+      "condition": "another quantity is refused, and the cart keeps the one it had",
+      "verdicts": ["covered"],
+      "evidence": ["tests/cart.rs: assert_eq!(shop.quantity(), 3);"],
+      "break": ["src/shop.rs", "(1..=10)", "(1..=11)"]
+    },
+    {
+      "requirement": "req:shop/fr-008#1",
+      "condition": "the receipt shows the number and the total of the order",
+      "because": "the helper is in a package that is not installed",
+      "verdicts": ["inconclusive"],
+      "evidence": ["e2e/receipt.spec.ts: import { expectReceipt } from \"@shop/test-kit\";"]
+    },
+    {
+      "requirement": "req:shop/fr-009#1",
+      "condition": "a declined payment places no order",
+      "verdicts": ["covered"],
+      "evidence": ["tests/shop.rs: assert!(shop.orders().is_empty());"],
+      "break": ["src/shop.rs", "if !is_approved {", "if !is_approved {\n            self.place(net);"]
+    },
+    {
+      "requirement": "req:shop/fr-009#1",
+      "condition": "what happens to the cart after a declined payment",
+      "verdicts": ["unspecified"],
+      "evidence": ["specs/002-shop/spec.md: The cart MUST be treated appropriately."],
+      "break": ["src/shop.rs", "if !is_approved {", "if !is_approved {\n            self.cart = 0;"]
+    }
+  ],
+  "second": [
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "after the first and the second invalid code another one can be entered",
+      "verdicts": ["covered"],
+      "evidence": ["tests/otp.rs: expect_input(&form, Duration::from_secs(2), true);", "tests/common/mod.rs: assert_eq!(form.input_enabled(now), enabled"],
+      "break": ["src/otp.rs", "self.failures == ATTEMPTS", "self.failures == 1"]
+    },
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "the third invalid code disables the input",
+      "verdicts": ["covered"],
+      "evidence": ["tests/otp.rs: expect_input(&form, Duration::from_secs(3), false);", "tests/common/mod.rs: assert_eq!(form.input_enabled(now), enabled"],
+      "break": ["src/otp.rs", "Some(now + LOCKOUT)", "None"]
+    },
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "the input is disabled for the whole 60 seconds",
+      "verdicts": ["covered"],
+      "evidence": ["tests/otp.rs: expect_input(&form, Duration::from_millis(62_999), false);", "tests/common/mod.rs: assert_eq!(form.input_enabled(now), enabled"],
+      "break": ["src/otp.rs", "from_secs(60)", "from_secs(59)"]
+    },
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "at 60 seconds the input is available again",
+      "verdicts": ["covered"],
+      "evidence": ["tests/otp.rs: expect_input(&form, Duration::from_secs(63), true);", "tests/common/mod.rs: assert_eq!(form.input_enabled(now), enabled"],
+      "break": ["src/otp.rs", "now >= end", "now > end"]
+    },
+    {
+      "requirement": "req:otp/fr-001#1",
+      "condition": "a valid code in between ends the row, and the third invalid code does not disable the input",
+      "verdicts": ["missing"],
+      "evidence": ["tests/otp.rs: OtpForm::new(\"424242\")"],
+      "break": ["src/otp.rs", "self.failures = 0;\n            self.alert = None;", "self.alert = None;"]
+    }
+  ]
+}

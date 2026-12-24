@@ -66,6 +66,18 @@ A tag proves a link, not correctness. For each requirement, acceptance scenario,
 - `contradicts`: the code conflicts with the spec, the plan or a principle
 - `unrequested`: code that nothing asks for. Propose to justify or remove it; do not remove it yourself
 
+If the conversation or the user input has a report of `/specknit-review-tests`, use its findings about assertions instead of judging the same ones again. First check that it is about the current state: its commit and uncommitted files, and no later change of the requirements, tests and helpers that it names. Otherwise say that it is outdated, and read the assertions yourself.
+
+| Verdict in the report | Gap type |
+|-----------------------|----------|
+| `missing` | `missing` |
+| `partial` | `partial` |
+| `contradictory` | `contradicts` |
+| `covered` | no finding |
+| `inconclusive`, or a question about the spec | no task, but a question for the user in your report |
+
+The conditions of one requirement that one test can check become one task. Do not append a gap that an open task already names, in whatever words: compare the requirement and the missing check. If a gap remains although its task is done, say so in the new task. If the report says that it was not independent, repeat that in yours. Without a report, you can suggest `/specknit-review-tests --feature <group>` for a second opinion.
+
 Run the project's tests. A failing test is a finding. Stay within what the documents define.
 
 ### 4. Rate and show the findings

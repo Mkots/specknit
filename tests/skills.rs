@@ -3,7 +3,7 @@
 use flashtrace::parse_markdown::parse_markdown;
 use specknit::skills::agent;
 
-const NAMES: [&str; 9] = [
+const NAMES: [&str; 10] = [
     "constitution",
     "specify",
     "clarify",
@@ -11,13 +11,15 @@ const NAMES: [&str; 9] = [
     "tasks",
     "analyze",
     "implement",
+    "review-tests",
     "converge",
     "checklist",
 ];
 
 // [test:core/fr-025#1]
+// [test:test-review/fr-001#1]
 #[test]
-fn claude_gets_the_nine_core_skills() {
+fn claude_gets_the_bundled_skills() {
     let paths: Vec<&str> = agent("claude")
         .unwrap()
         .files()
@@ -161,4 +163,152 @@ fn existing_code_is_looked_up_before_a_change() {
     let impact = position("specknit impact --file <path>");
     assert!(query < impact && impact < position("### 5. Tag code"));
     assert!(skill[impact..].contains("the tests to review"));
+}
+
+/// The part of a skill from one text to the next.
+#[track_caller]
+fn between<'a>(text: &'a str, start: &str, end: &str) -> &'a str {
+    let (_, rest) = text.split_once(start).unwrap_or_else(|| panic!("{start}"));
+    let (part, _) = rest.split_once(end).unwrap_or_else(|| panic!("{end}"));
+    part
+}
+
+#[track_caller]
+fn assert_has(text: &str, parts: &[&str]) {
+    for part in parts {
+        assert!(text.contains(part), "{part}");
+    }
+}
+
+// [test:test-review/fr-003#1]
+#[test]
+fn the_reviewer_of_tests_is_independent() {
+    let skill = skill("review-tests");
+    let start = between(skill, "### 2.", "### 3.");
+    assert_has(
+        start,
+        &["fresh context", "Never use a fork", "nothing else"],
+    );
+    // The message has the scope and no room for an explanation.
+    let message = between(start, "```text\n", "```");
+    let fields = message.lines().filter_map(|line| line.split_once(": <"));
+    let fields: Vec<&str> = fields.map(|(name, _)| name).collect();
+    assert_eq!(
+        fields,
+        ["Project", "Requirements", "Changed since <revision>"]
+    );
+    assert_has(start, &["not independent", "unavailable"]);
+
+    let position = |part: &str| skill.find(part).unwrap_or_else(|| panic!("{part}"));
+    let conditions = position("### A. Derive the conditions from the specification");
+    let tests = position("### B. Read the tests");
+    let code = position("### C. Consult production code");
+    assert!(position("## For the reviewer") < conditions && conditions < tests && tests < code);
+    assert_has(
+        &skill[conditions..tests],
+        &["Before you open any test, diff or"],
+    );
+}
+
+// [test:test-review/fr-004#1]
+#[test]
+fn conditions_are_looked_up_in_all_linked_tests() {
+    let skill = skill("review-tests");
+    let conditions = between(skill, "### A.", "### B.");
+    assert_has(conditions, &["a situation, an action and an outcome"]);
+    let tests = between(skill, "### B.", "### C.");
+    let parts = ["helper, fixture, mock", "**all** linked tests", "add up"];
+    assert_has(tests, &parts);
+}
+
+/// What the skill can say about a condition.
+const VERDICTS: [&str; 5] = [
+    "covered",
+    "partial",
+    "missing",
+    "contradictory",
+    "inconclusive",
+];
+
+// [test:test-review/fr-005#1]
+#[test]
+fn a_condition_has_one_of_five_verdicts() {
+    let skill = skill("review-tests");
+    let list = between(skill, "### D.", "Read the last results");
+    let verdicts = list.lines().filter_map(|line| line.strip_prefix("- `"));
+    let verdicts: Vec<&str> = verdicts
+        .filter_map(|line| Some(line.split_once('`')?.0))
+        .collect();
+    assert_eq!(verdicts, VERDICTS);
+    let header = "| # | Condition | Verdict | Evidence | Gap | Smallest useful check |";
+    assert_has(
+        skill,
+        &[header, "**unspecified**", "Its name is no evidence"],
+    );
+}
+
+// [test:test-review/fr-006#1]
+#[test]
+fn the_review_names_the_ways_to_prove_nothing() {
+    let tests = between(skill("review-tests"), "### B.", "### C.");
+    for trap in [
+        "cannot fail",
+        "can be skipped",
+        "failure swallowed",
+        "mock instead of the behaviour",
+        "message without the change",
+    ] {
+        assert_has(tests, &[&format!("- **{trap}**: ")]);
+    }
+}
+
+// [test:test-review/fr-007#1]
+#[test]
+fn the_review_of_tests_changes_nothing() {
+    let skill = skill("review-tests");
+    let goal = between(skill, "## Goal", "## Steps");
+    let parts = ["**read-only**", "do not run the tests", "**Reviewed**"];
+    assert_has(goal, &parts);
+    assert_has(skill, &["**Last test results**", "**Human review**"]);
+    // Every command in it only reads.
+    let commands = skill.split('`').filter(|part| {
+        let program = part.split(' ').next();
+        program == Some("specknit") || program == Some("git")
+    });
+    let mut count = 0;
+    for command in commands.filter(|command| command.contains(' ')) {
+        count += 1;
+        let reads = [
+            "specknit query ",
+            "specknit impact ",
+            "specknit matrix ",
+            "specknit scenarios --",
+            "specknit feature status",
+            "specknit trace",
+            "specknit verify",
+            "git rev-parse ",
+            "git --no-optional-locks status ",
+        ];
+        assert!(
+            reads.iter().any(|read| command.starts_with(read)),
+            "{command}"
+        );
+        assert!(!command.contains("--html-report"), "{command}");
+    }
+    assert!(count > 5, "{count}");
+}
+
+// [test:test-review/fr-008#1]
+#[test]
+fn findings_about_tests_become_tasks_once() {
+    let converge = skill("converge");
+    let table = between(converge, "| Verdict in the report | Gap type |", "\n\n");
+    for verdict in VERDICTS {
+        assert_has(table, &[&format!("`{verdict}`")]);
+    }
+    let undecided = table.lines().find(|line| line.contains("`inconclusive`"));
+    let undecided = undecided.unwrap();
+    assert_has(undecided, &["question about the spec", "no task"]);
+    let once = "Do not append a gap that an open task already names";
+    assert_has(converge, &[once, "about the current state"]);
 }
