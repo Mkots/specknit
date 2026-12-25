@@ -23,6 +23,7 @@
 
 # Presentation: the code that fills these templates has the tags
 /assets/reports/
+/site/public/
 
 # Entry points and lists of modules
 /src/main.rs
