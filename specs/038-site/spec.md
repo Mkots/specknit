@@ -97,7 +97,7 @@ The terminal on the page MUST show how `specknit trace` finds a stale requiremen
 its revision was raised from 1 to 2. Each line of output MUST be one that specknit prints. Lines may be left out, and the page
 MUST say that the output is abridged.
 
-Needs: impl, test
+Needs: impl, test, test:site/fr-003-page
 
 #### FR-004: Calm animation
 
@@ -208,5 +208,5 @@ Needs: test
 - It has a dark appearance only, as the design that it follows by default.
 - The accent color is our own, and not the orange of pnpm.
 - There are no logos of users, testimonials or sponsors, as there are none to show.
-- Links to other websites are checked by hand, because a test that depends on them would fail for reasons of its own.
+- Links to other websites, the wiki included, are checked by hand, because a test that depends on them would fail for reasons of its own.
 - The edge cases above were decided by the author of this specification and not one by one with the owner, so there is no `edges.md`.

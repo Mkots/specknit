@@ -74,7 +74,7 @@ which need all results.
 
 ### A workflow of its own for the publication
 
-`site.yml` runs on `main` when the page changes. It builds, runs the same task `mise run site` as CI, and publishes that build. Only its last job
+`site.yml` runs on `main` when the page changes. It builds, runs the same task `mise run site` as CI and `tests/site.rs`, and publishes that build. Only its last job
 may write to GitHub Pages, and it checks out no code.
 
 ## Project Structure

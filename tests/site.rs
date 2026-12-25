@@ -46,23 +46,16 @@ fn samples_on_the_page_are_no_items() {
         .unwrap();
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let items = report["items"].as_array().unwrap();
-    let on_the_page: Vec<_> = items
+    let ids: Vec<_> = items
         .iter()
-        .filter(|item| {
-            item["location"]["file"]
-                .as_str()
-                .unwrap()
-                .starts_with("site/")
-        })
         .map(|item| item["id"].as_str().unwrap())
         .collect();
     // The site is not hidden from the trace, or this would prove nothing.
-    assert!(
-        on_the_page.contains(&"impl:site/fr-003#1"),
-        "{on_the_page:?}"
-    );
-    for id in on_the_page {
-        let name = id.split_once(':').unwrap().1;
-        assert!(name.starts_with("site/"), "{id} is a sample");
+    assert!(ids.contains(&"impl:site/fr-003#1"), "{ids:?}");
+    // The page has the sample, and the trace does not.
+    let page = std::fs::read_to_string(Path::new(ROOT).join("site/src/components/Thread.astro"));
+    assert!(page.unwrap().contains("impl:greeting/fr-001#1"));
+    for id in ids {
+        assert!(!id.contains(":greeting/"), "{id} is a sample");
     }
 }

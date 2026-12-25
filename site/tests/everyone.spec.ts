@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 
 // [test:site/fr-009#1]
 test('nothing is cut off or scrolls sideways', async ({ page }) => {
-  for (const width of [320, 360, 768, 1024, 1440]) {
+  // The widths at which the layout changes, a phone, and larger screens.
+  for (const width of [320, 360, 704, 768, 896, 992, 1024, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('./');
     for (const revision of ['1', '2']) {
@@ -11,9 +12,14 @@ test('nothing is cut off or scrolls sideways', async ({ page }) => {
       const wide = await page.evaluate(() => {
         const limit = document.documentElement.clientWidth;
         const found = [...document.querySelectorAll<HTMLElement>('body *')].filter((element) => {
-          if (element.closest('.unseen, thead, svg') || !element.getClientRects().length) return false;
+          if (element.closest('.unseen, svg') || !element.getClientRects().length) return false;
           const box = element.getBoundingClientRect();
-          const clipped = getComputedStyle(element).overflowX !== 'visible' && element.scrollWidth > element.clientWidth;
+          const { overflowX, overflowY, clipPath } = getComputedStyle(element);
+          // The heads of the table are for screen readers only where the table has no columns.
+          if (clipPath !== 'none' || element.closest('thead')?.clientWidth === 1) return false;
+          const clipped =
+            (overflowX !== 'visible' && element.scrollWidth > element.clientWidth) ||
+            (overflowY !== 'visible' && element.scrollHeight > element.clientHeight);
           return box.right > limit + 0.5 || box.left < -0.5 || clipped;
         });
         return {
@@ -56,14 +62,27 @@ test.describe('accessibility', () => {
         // The label stands for a radio button that is not shown itself.
         const shown = element instanceof HTMLInputElement ? (element.nextElementSibling as HTMLElement) : element;
         const index = [...document.querySelectorAll('*')].indexOf(element);
-        const { outlineStyle, outlineWidth } = getComputedStyle(shown);
-        return { index: String(index), text: shown.innerText, outlineStyle, width: Number.parseFloat(outlineWidth) };
+        const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(shown);
+        const box = shown.getBoundingClientRect();
+        const onScreen = box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
+        return { index: String(index), text: shown.innerText, outlineStyle, outlineColor, onScreen, width: Number.parseFloat(outlineWidth) };
       });
       expect(focus.outlineStyle, focus.text).toBe('solid');
+      expect(focus.outlineColor, focus.text).toBe('rgb(255, 134, 179)');
+      expect(focus.onScreen, focus.text).toBe(true);
       expect(focus.width, focus.text).toBeGreaterThanOrEqual(2);
       seen.add(focus.index);
     }
     expect(seen.size).toBe(stops);
+  });
+
+  test('copies with the keyboard', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('./');
+    const install = page.locator('[data-install]').first();
+    await install.getByRole('button').focus();
+    await page.keyboard.press('Enter');
+    await expect(install.getByRole('status')).toHaveText('Copied');
   });
 });
 

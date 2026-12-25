@@ -22,6 +22,7 @@ test('presents features, and compares with Spec Kit without hiding limits', asyn
   await expect(extensions.getByRole('cell').nth(0)).toContainText('None');
   await expect(extensions.getByRole('cell').nth(1)).toContainText('Yes');
   await expect(section.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
+  await expect(section).toContainText(/Checked on \d{1,2} \w+ \d{4}/);
   await expect(section).toContainText('Claude Code is the only supported agent');
   await expect(section).toContainText('before version 1.0');
 });

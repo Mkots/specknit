@@ -39,6 +39,11 @@
 - [X] T017 Link the site at the top of README.md
 - [X] T018 Run all tests, `specknit lint`, `specknit trace` and `specknit gate`, and expect them to pass
 
+## Phase 6: Convergence
+
+- [X] T019 Close the gaps that the review of the tests found: the terminal on the page, the shift of the layout, texts without a script, more widths and the focus, in site/tests/first-minute.spec.ts, site/tests/decide.spec.ts, site/tests/everyone.spec.ts and tests/site.rs (`req:site/fr-003#1`, `req:site/fr-004#1`, `req:site/fr-006#1`, `req:site/fr-009#1`, `req:site/fr-010#1`, `req:site/fr-013#1`)
+- [X] T020 Run tests/site.rs before the publication in .github/workflows/site.yml (`req:site/fr-012#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order. User story 1 alone is a page that can be published. The outcomes on GitHub Pages are checked after the merge.

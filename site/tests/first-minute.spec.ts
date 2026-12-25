@@ -1,20 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const command = 'npm install -g specknit';
 const install = (page: Page) => page.locator('[data-install]').first();
 
-/** Move of the layout since the page opened, as browsers measure it. */
+/** How much the layout has moved since the page opened, as browsers measure it. */
 const shift = (page: Page) =>
   page.evaluate(
     () =>
       new Promise<number>((resolve) => {
         let sum = 0;
-        const observer = new PerformanceObserver(() => {});
-        observer.observe({ type: 'layout-shift', buffered: true });
-        setTimeout(() => {
-          for (const entry of observer.takeRecords()) sum += (entry as unknown as { value: number }).value;
-          resolve(sum);
-        }, 100);
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) sum += (entry as unknown as { value: number }).value;
+        }).observe({ type: 'layout-shift', buffered: true });
+        setTimeout(() => resolve(sum), 200);
       }),
   );
 
@@ -53,6 +53,18 @@ test.describe('copying the command', () => {
   });
 });
 
+// The output itself is compared with specknit in tests/site.rs.
+// [test:site/fr-003-page#1]
+test('the terminal shows the recorded output, and says that it is abridged', async ({ page }) => {
+  const recorded = readFileSync(join(import.meta.dirname, '../src/content/trace.txt'), 'utf8');
+  await page.goto('./');
+  const terminal = page.locator('.terminal');
+  await expect(terminal.locator('[data-typed]')).toHaveText('specknit trace');
+  const shown = await terminal.locator('[data-step]').allTextContents();
+  expect(shown).toEqual(recorded.trimEnd().split('\n').map((line) => line.trim()));
+  await expect(terminal.locator('figcaption')).toContainText('abridged');
+});
+
 // [test:site/fr-004#1]
 test.describe('the terminal', () => {
   test('plays once, stands still and moves nothing', async ({ page }) => {
@@ -68,6 +80,9 @@ test.describe('the terminal', () => {
     await expect(last).toHaveCSS('opacity', '1', { timeout: 10_000 });
     expect(await page.evaluate(() => document.getAnimations().some((a) => a.playState === 'running'))).toBe(false);
     expect(await shift(page)).toBeLessThan(0.01);
+    // The measurement notices a move, or the line above would prove nothing.
+    await page.locator('.terminal').evaluate((terminal) => (terminal.style.marginTop = '300px'));
+    expect(await shift(page)).toBeGreaterThan(0.01);
   });
 
   test('shows everything at once with reduced motion', async ({ page }) => {
@@ -85,6 +100,14 @@ async function switchRevision(page: Page): Promise<void> {
   const stale = sample.getByText('Stale: written for #1').filter({ visible: true });
   const id = sample.locator('.spec mark');
 
+  for (const [name, tag] of [
+    ['Code', '// [' + 'impl:greeting/fr-001#1]'],
+    ['Test', '// [' + 'test:greeting/fr-001#1]'],
+  ] as const) {
+    const card = sample.locator('article', { has: page.getByRole('heading', { name, exact: true }) });
+    await expect(card.locator('mark')).toHaveText(tag);
+    await expect(card.locator('.state')).toBeVisible();
+  }
   await expect(linked).toHaveCount(2);
   await expect(stale).toHaveCount(0);
   expect(await id.innerText()).toBe('`req:greeting/fr-001#1`');
@@ -109,14 +132,24 @@ test('raising the revision shows the code and the test as stale', async ({ page 
 
 // [test:site/fr-006#1]
 test.describe('without JavaScript', () => {
-  test.use({ javaScriptEnabled: false, contextOptions: { reducedMotion: 'reduce' } });
+  test.use({ javaScriptEnabled: false });
 
-  test('everything is there except for the copy button', async ({ page }) => {
+  test('everything is there except for the copy button', async ({ page, browser, baseURL }) => {
+    const scripted = await browser.newPage({ javaScriptEnabled: true });
+    await scripted.goto(baseURL ?? '');
+    await expect(scripted.locator('[data-copy]').first()).toBeVisible();
+    // Without the only thing that is allowed to be missing.
+    await scripted.locator('[data-copy]').evaluateAll((all) => all.forEach((button) => button.remove()));
+    const words = async (of: Page) => (await of.locator('body').innerText()).split(/\s+/);
+    const expected = await words(scripted);
+    await scripted.close();
+
     await page.goto('./');
+    expect(await words(page)).toEqual(expected);
     await expect(page.getByRole('button')).toHaveCount(0);
     for (const text of await page.locator('h1, h2, h3, main p:not([role=status]):not(.space), td, li').all()) {
       await expect(text).toBeVisible();
-      await expect(text).toHaveCSS('opacity', '1');
+      await expect(text).toHaveCSS('opacity', '1', { timeout: 10_000 });
     }
     await switchRevision(page);
   });
