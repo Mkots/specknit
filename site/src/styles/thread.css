@@ -1,0 +1,36 @@
+/* The sample at revision 1 or 2. Two radio buttons hold the state, so it works
+   without a script. What applies is text, and the color only supports it. */
+/* [impl:site/fr-005#1] */
+.thread:has(#revision-2:checked) [data-at='1'],
+.thread:not(:has(#revision-2:checked)) [data-at='2'] {
+  display: none;
+}
+
+.thread {
+  --state: var(--fine);
+}
+
+.thread:has(#revision-2:checked) {
+  --state: var(--stale);
+}
+
+.thread .cord path {
+  stroke: var(--yarn);
+}
+
+.thread .state {
+  color: var(--state);
+}
+
+.thread .linked {
+  border-color: color-mix(in srgb, var(--state) 45%, var(--line));
+}
+
+.thread .switch label {
+  cursor: pointer;
+}
+
+.thread .switch input:checked + label {
+  background: var(--yarn);
+  color: var(--ground);
+}

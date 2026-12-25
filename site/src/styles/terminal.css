@@ -1,0 +1,29 @@
+/* The lines are in the page and take up their space from the start. Only their
+   appearance is delayed, once, and not for those who prefer reduced motion. */
+/* [impl:site/fr-004#1] */
+@media (prefers-reduced-motion: no-preference) {
+  .terminal [data-step] {
+    animation: appear 0.15s linear both;
+    animation-delay: calc(1.3s + var(--step) * 0.28s);
+  }
+
+  .terminal [data-typed] {
+    animation: type 0.8s steps(14, end) 0.4s both;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}

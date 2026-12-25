@@ -1,0 +1,131 @@
+---
+import { comparison } from '../content/fit';
+import { links } from '../content/links';
+---
+
+<section class="section band" aria-labelledby="comparison">
+  <div class="wide">
+    <h2 id="comparison">specknit and Spec Kit</h2>
+    <p class="intro">
+      specknit keeps the workflow of <a href={links.specKit}>GitHub Spec Kit</a> and adds the trace. Spec Kit works with more agents and
+      can be extended, so it is the better choice if you need either.
+    </p>
+    <table>
+      <thead>
+        <tr><th scope="col">Topic</th><th scope="col">specknit</th><th scope="col">Spec Kit</th></tr>
+      </thead>
+      <tbody>
+        {
+          comparison.rows.map((row) => (
+            <tr>
+              <th scope="row">{row.topic}</th>
+              <td><span class="who" aria-hidden="true">specknit</span>{row.specknit}</td>
+              <td><span class="who" aria-hidden="true">Spec Kit</span>{row.specKit}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <p class="note">
+      Checked on <time datetime={comparison.checked.date}>{comparison.checked.text}</time> against the documentation of both. specknit is <a href={links.versions}>before version 1.0</a>, and Claude Code is the only supported agent.
+    </p>
+  </div>
+</section>
+
+<style>
+  .band {
+    background: var(--raised);
+  }
+
+  table {
+    width: 100%;
+    margin-top: 2.5rem;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  tr {
+    display: grid;
+    gap: 0.5rem;
+    padding-block: 1.1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  th,
+  td {
+    padding: 0;
+    vertical-align: top;
+  }
+
+  tbody th {
+    font-weight: 700;
+  }
+
+  td:last-child {
+    color: var(--quiet);
+  }
+
+  .who {
+    display: block;
+    color: var(--yarn);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  td:last-child .who {
+    color: var(--quiet);
+  }
+
+  .note {
+    margin-top: 1.5rem;
+    color: var(--quiet);
+    font-size: 0.95rem;
+  }
+
+  @media (min-width: 48rem) {
+    thead {
+      position: static;
+      display: table-header-group;
+      clip-path: none;
+    }
+
+    tr {
+      display: table-row;
+    }
+
+    th,
+    td {
+      padding: 1rem 1.5rem 1rem 0;
+      border-top: 1px solid var(--line);
+    }
+
+    thead th {
+      border: 0;
+      font: 700 1.3rem var(--display);
+    }
+
+    thead th:nth-child(2) {
+      color: var(--yarn);
+    }
+
+    tbody th {
+      width: 24%;
+    }
+
+    td {
+      width: 38%;
+    }
+
+    .who {
+      display: none;
+    }
+  }
+</style>

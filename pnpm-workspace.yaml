@@ -1,3 +1,11 @@
-# The npm packages with the reporters. The other packages are built by npm/.
+# The npm packages with the reporters, and the website. The other packages are built by npm/.
 packages:
   - packages/*
+  - site
+
+# svgo, a part of Astro, still asks for versions with known vulnerabilities.
+# Remove these when it has moved on.
+overrides:
+  svgo>css-select: ^7.0.0
+  svgo>css-what: ^8.1.0
+  domutils: ^4.1.0

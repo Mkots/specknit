@@ -1,0 +1,154 @@
+---
+import type { Feature } from '../content/fit';
+
+const { name } = Astro.props as { name: Feature['picture'] };
+---
+
+<svg viewBox="0 0 300 130" aria-hidden="true">
+  {
+    name === 'gate' && (
+      <>
+        {[20, 47, 74, 101].map((y, i) => (
+          <>
+            <rect class="soft" x="20" y={y} width={[90, 110, 74, 98][i]} height="9" rx="4.5" />
+            <path class="yarn thin" d={`M150 ${y + 4.5} C 185 ${y + 4.5}, 185 65, 215 65`} />
+            <circle class={i === 2 ? 'stale' : 'fine'} cx="145" cy={y + 4.5} r="6" />
+          </>
+        ))}
+        <circle class="stale" cx="245" cy="65" r="27" />
+        <path class="ink" d="M236 56l18 18M254 56l-18 18" />
+      </>
+    )
+  }
+  {
+    name === 'evidence' && (
+      <>
+        <rect class="box" x="24" y="24" width="104" height="82" rx="10" />
+        <rect class="yarnfill" x="38" y="42" width="58" height="9" rx="4.5" />
+        <rect class="soft" x="38" y="62" width="76" height="7" rx="3.5" />
+        <rect class="soft" x="38" y="80" width="50" height="7" rx="3.5" />
+        <path class="yarn" d="M128 65H190" />
+        <circle class="fine" cx="224" cy="65" r="32" />
+        <path class="ink" d="M210 66l10 10 19-22" />
+      </>
+    )
+  }
+  {
+    name === 'impact' && (
+      <>
+        <path class="yarn thin" d="M62 65C110 65 100 28 142 28M62 65C110 65 100 102 142 102M158 28C200 28 205 28 232 28" />
+        <path class="faint thin" d="M158 102C200 102 205 74 232 74M158 102C200 102 205 112 232 112" />
+        <circle class="yarnfill" cx="50" cy="65" r="17" />
+        <circle class="stale" cx="150" cy="28" r="12" />
+        <circle class="stale" cx="150" cy="102" r="12" />
+        <circle class="stale" cx="243" cy="28" r="9" />
+        <circle class="soft" cx="243" cy="74" r="9" />
+        <circle class="soft" cx="243" cy="112" r="9" />
+      </>
+    )
+  }
+  {
+    name === 'loop' && (
+      <>
+        <path class="yarn" d="M112 38C132 10 190 12 202 44M188 94C166 122 110 118 98 86" />
+        <path class="yarn" d="M192 36l11 10 7-14M108 94l-11-10-7 14" />
+        <rect class="box" x="50" y="42" width="72" height="42" rx="10" />
+        <rect class="soft" x="64" y="59" width="44" height="8" rx="4" />
+        <rect class="box" x="178" y="48" width="72" height="42" rx="10" />
+        <path class="fineline" d="M203 69l8 8 15-17" />
+      </>
+    )
+  }
+  {
+    name === 'workspace' && (
+      <>
+        <rect class="box" x="24" y="14" width="252" height="102" rx="12" />
+        {[40, 118, 196].map((x, i) => (
+          <>
+            <rect class={i === 1 ? 'yarnfill' : 'soft'} x={x} y="32" width="64" height="40" rx="8" />
+            <path class={i === 1 ? 'yarn thin' : 'faint thin'} d={`M${x + 32} 72V96`} />
+          </>
+        ))}
+        <path class="faint thin" d="M72 96H228" />
+      </>
+    )
+  }
+  {
+    name === 'rewrite' && (
+      <>
+        <rect class="faint box dashed" x="24" y="28" width="70" height="74" rx="10" />
+        <rect class="soft" x="38" y="46" width="42" height="8" rx="4" />
+        <rect class="soft" x="38" y="64" width="30" height="8" rx="4" />
+        <path class="yarn" d="M94 65H124M176 65H206" />
+        <rect class="yarnfill" x="124" y="36" width="52" height="58" rx="8" />
+        <path class="ink" d="M136 53h28M136 65h28M136 77h18" />
+        <rect class="box" x="206" y="28" width="70" height="74" rx="10" />
+        <rect class="fine" x="220" y="46" width="42" height="8" rx="4" />
+        <rect class="fine" x="220" y="64" width="30" height="8" rx="4" />
+      </>
+    )
+  }
+</svg>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    border-radius: 0.75rem;
+    background: var(--sunken);
+  }
+
+  path {
+    fill: none;
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .thin {
+    stroke-width: 4;
+  }
+
+  .yarn {
+    stroke: var(--yarn);
+  }
+
+  .faint {
+    stroke: #584e62;
+  }
+
+  .ink {
+    stroke: var(--ground);
+    stroke-width: 5;
+  }
+
+  .fineline {
+    stroke: var(--fine);
+  }
+
+  .box {
+    fill: var(--raised);
+    stroke: #584e62;
+    stroke-width: 2;
+  }
+
+  .dashed {
+    stroke-dasharray: 5 5;
+  }
+
+  .soft {
+    fill: #584e62;
+  }
+
+  .yarnfill {
+    fill: var(--yarn);
+  }
+
+  .fine {
+    fill: var(--fine);
+  }
+
+  .stale {
+    fill: var(--stale);
+  }
+</style>

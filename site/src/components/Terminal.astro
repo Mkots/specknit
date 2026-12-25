@@ -1,0 +1,75 @@
+---
+import { terminal } from '../content/terminal';
+---
+
+<figure class="terminal">
+  <div class="window">
+    <p class="command"><span class="prompt" aria-hidden="true">$ </span><code data-typed>{terminal.command}</code></p>
+    <div class="output" data-output>
+      {
+        terminal.lines.map((line, index) => (
+          <p class={line.kind} data-step style={`--step: ${index}`}>{line.text}</p>
+        ))
+      }
+    </div>
+  </div>
+  <figcaption>{terminal.note}</figcaption>
+</figure>
+
+<style>
+  .terminal {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .window {
+    padding: 1.4rem clamp(1rem, 3vw, 1.6rem) 1.6rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--sunken);
+    box-shadow: 0 2rem 5rem -2rem #000;
+    font: 400 0.84rem/1.65 var(--code);
+    overflow-wrap: anywhere;
+  }
+
+  .command {
+    margin-bottom: 1rem;
+    font-size: 0.95rem;
+  }
+
+  .command code {
+    display: inline-block;
+  }
+
+  .prompt {
+    color: var(--yarn);
+  }
+
+  .output p {
+    white-space: pre-wrap;
+  }
+
+  .item {
+    color: var(--stale);
+    font-weight: 600;
+  }
+
+  .detail {
+    padding-left: 1.6rem;
+    color: var(--quiet);
+  }
+
+  .space {
+    height: 0.9rem;
+  }
+
+  .verdict {
+    font-weight: 700;
+  }
+
+  figcaption {
+    margin-top: 0.9rem;
+    color: var(--quiet);
+    font-size: 0.9rem;
+  }
+</style>

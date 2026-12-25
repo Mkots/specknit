@@ -1,0 +1,68 @@
+name: Site
+
+# Publishes site/ at https://mkots.github.io/specknit/. In pull requests, the job
+# `test` of ci.yml runs the same task, and nothing is published.
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - packages/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.json
+      - tsdown.config.ts
+      - mise.toml
+      - scripts/tasks/site.sh
+      - tests/site.rs
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A running publication is not interrupted, and the newest one wins.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+env:
+  MISE_TASK_RUN_AUTO_INSTALL: false
+
+jobs:
+  build:
+    name: build and test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.15
+          install_args: rust node pnpm
+          cache: false
+      - run: mise run site
+      # the terminal on the page against specknit
+      - run: cargo test --locked --test site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/dist
+
+  # Gets the page that passed. It checks out no code.
+  # [impl:site/fr-012#1]
+  publish:
+    name: publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

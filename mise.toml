@@ -25,6 +25,7 @@ description = "The checks of CI, without building the packages"
 run = [
   { task = "lint" },
   { task = "reporters" },
+  { task = "site" },
   { task = "test" },
   { task = "dogfood" },
   { task = "evidence" },
@@ -59,16 +60,20 @@ run = "cargo bench --locked --bench gate"
 description = "Build and test the reporters for Vitest and Playwright"
 run = "scripts/tasks/reporters.sh"
 
+[tasks.site]
+description = "Build and test the website in site/"
+run = "scripts/tasks/site.sh"
+
 [tasks.reporters-packed]
 description = "Try the packed reporters with the lowest supported and the current runners"
 run = "scripts/tasks/reporters-packed.sh"
 
 [tasks.dogfood]
-description = "Check specknit with specknit. Needs the results of `reporters` and `test`"
+description = "Check specknit with specknit. Needs the results of `reporters`, `site` and `test`"
 run = "scripts/tasks/dogfood.sh"
 
 [tasks.evidence]
-description = "Which test ran which code, see \"Execution evidence\" in README.md. Needs the results of `reporters`"
+description = "Which test ran which code, see \"Execution evidence\" in README.md. Needs the results of `reporters` and `site`"
 run = [
   "scripts/evidence/collect.sh --locked --no-fail-fast",
   # Gaps are shown and do not fail the task.
@@ -84,8 +89,8 @@ description = "Secrets in the whole history of this commit"
 run = "betterleaks git . --revision HEAD --include merges --redact --no-banner"
 
 [tasks.dependencies]
-description = "Known vulnerabilities in Cargo.lock"
-run = "osv-scanner scan source --config osv-scanner.toml --lockfile Cargo.lock"
+description = "Known vulnerabilities in Cargo.lock and pnpm-lock.yaml"
+run = "osv-scanner scan source --config osv-scanner.toml --lockfile Cargo.lock --lockfile pnpm-lock.yaml"
 
 [tasks.workflows]
 description = "Security of the workflows. With GH_TOKEN, it also checks the pinned actions"

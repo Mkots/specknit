@@ -7,6 +7,10 @@
 /mise.toml
 /package.json
 /packages/*/package.json
+/site/package.json
+/site/tsconfig.json
+/site/astro.config.ts
+/site/playwright.config.ts
 /pnpm-lock.yaml
 /pnpm-workspace.yaml
 /tsconfig.json
@@ -19,6 +23,7 @@
 
 # Presentation: the code that fills these templates has the tags
 /assets/reports/
+/site/public/
 
 # Entry points and lists of modules
 /src/main.rs

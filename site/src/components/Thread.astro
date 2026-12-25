@@ -1,0 +1,191 @@
+---
+// The IDs in this file are samples. flashtrace reads no .astro files, so they are no items of specknit.
+import { links } from '../content/links';
+
+const whole = ['M0 200 C 70 200, 50 85, 120 85', 'M0 200 C 70 200, 50 315, 120 315'];
+const cut = [
+  'M0 200 C 30 200, 40 184, 46 164',
+  'M74 112 C 82 95, 95 85, 120 85',
+  'M0 200 C 30 200, 40 216, 46 236',
+  'M74 288 C 82 305, 95 315, 120 315',
+];
+---
+
+<section class="section band" aria-labelledby="how">
+  <div class="wide thread">
+    <h2 id="how">Change the requirement, and the thread snaps</h2>
+    <p class="intro">
+      Each requirement has an ID with a revision, and the code and the test carry the same one. Raise the revision when the meaning
+      changes, and everything that was made for the old one is named.
+    </p>
+
+    <fieldset class="switch">
+      <legend>Revision of the requirement</legend>
+      <input type="radio" name="revision" id="revision-1" class="unseen" checked /><label for="revision-1">#1</label>
+      <input type="radio" name="revision" id="revision-2" class="unseen" /><label for="revision-2">#2</label>
+    </fieldset>
+
+    <div class="weave">
+      <article class="card spec">
+        <h3>Requirement</h3>
+        <pre><code>#### FR-001: Greet by name
+
+<mark>`req:greeting/fr-001<span data-at="1">#1</span><span data-at="2">#2</span>`</mark>
+
+The page MUST greet the visitor by name<span data-at="2"> and by the time of day</span>.
+
+Needs: impl, test</code></pre>
+      </article>
+
+      <svg class="cord" viewBox="0 0 120 400" preserveAspectRatio="none" aria-hidden="true">
+        <g data-at="1">{whole.map((d) => <><path d={d} /><path class="twist" d={d} /></>)}</g>
+        <g data-at="2">{cut.map((d) => <><path d={d} /><path class="twist" d={d} /></>)}</g>
+      </svg>
+
+      <svg class="cord short" viewBox="0 0 40 56" aria-hidden="true">
+        <g data-at="1"><path d="M20 0V56" /><path class="twist" d="M20 0V56" /></g>
+        <g data-at="2">
+          {['M20 0C20 10 24 13 28 18', 'M20 56C20 46 16 43 12 38'].map((d) => <><path d={d} /><path class="twist" d={d} /></>)}
+        </g>
+      </svg>
+
+      <div class="made">
+        <article class="card linked">
+          <h3>Code</h3>
+          <pre><code><mark>// [impl:greeting/fr-001#1]</mark>
+export function greeting(name) &#123;
+  return `Hello, $&#123;name&#125;!`;
+&#125;</code></pre>
+          <p class="state">
+            <span data-at="1"><b aria-hidden="true">✔</b> Linked at #1</span>
+            <span data-at="2"><b aria-hidden="true">✘</b> Stale: written for #1</span>
+          </p>
+        </article>
+        <article class="card linked">
+          <h3>Test</h3>
+          <pre><code><mark>// [test:greeting/fr-001#1]</mark>
+test("greets by name", () => &#123;
+  expect(greeting("Ada")).toBe("Hello, Ada!");
+&#125;);</code></pre>
+          <p class="state">
+            <span data-at="1"><b aria-hidden="true">✔</b> Linked at #1</span>
+            <span data-at="2"><b aria-hidden="true">✘</b> Stale: written for #1</span>
+          </p>
+        </article>
+      </div>
+    </div>
+
+    <p class="intro">
+      The IDs are those of <a href={links.flashtrace}>flashtrace</a>, and an unmodified flashtrace can check them. Your project stays
+      usable without specknit.
+    </p>
+  </div>
+</section>
+
+<style>
+  .band {
+    background: var(--raised);
+  }
+
+  .switch {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    margin: 2.25rem 0 1.5rem;
+    padding: 0.3rem;
+    border: 1px solid var(--line);
+    border-radius: 0.8rem;
+    background: var(--sunken);
+  }
+
+  .switch legend {
+    float: left;
+    padding: 0 0.9rem;
+    font-size: 0.95rem;
+  }
+
+  .switch label {
+    padding: 0.45rem 1.2rem;
+    border-radius: 0.55rem;
+    font: 700 1rem var(--code);
+  }
+
+  .weave {
+    display: grid;
+  }
+
+  .card {
+    min-width: 0;
+    padding: 1.25rem 1.4rem 1.4rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--ground);
+  }
+
+  .card pre {
+    margin-top: 0.9rem;
+    font-size: clamp(0.72rem, 3.2vw, 0.86rem);
+    line-height: 1.7;
+  }
+
+  mark {
+    background: none;
+    color: var(--yarn);
+    font-weight: 700;
+  }
+
+  .made {
+    display: grid;
+    gap: 1.25rem;
+    min-width: 0;
+  }
+
+  .state {
+    margin-top: 1rem;
+    font-weight: 600;
+  }
+
+  .cord {
+    display: none;
+    overflow: visible;
+  }
+
+  .short {
+    display: block;
+    width: 2.5rem;
+    margin-inline: auto;
+  }
+
+  .cord path {
+    fill: none;
+    stroke-width: 9;
+    stroke-linecap: round;
+  }
+
+  .cord .twist {
+    stroke: #a63e6b !important;
+    stroke-width: 7;
+    stroke-linecap: butt;
+    stroke-dasharray: 2.5 6;
+  }
+
+  @media (min-width: 56rem) {
+    .weave {
+      grid-template-columns: minmax(0, 1fr) 7.5rem minmax(0, 1.1fr);
+    }
+
+    .spec {
+      align-self: center;
+    }
+
+    .cord {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .short {
+      display: none;
+    }
+  }
+</style>

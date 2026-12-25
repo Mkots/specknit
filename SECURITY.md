@@ -165,7 +165,7 @@ and handles them before the next merge or release.
   it at the provider first and create a new one, then check the provider's log for its use. Remove it from the code
   afterwards. Rewriting the history does not make a leaked value safe. If the finding is not a secret, mark the line with
   a `betterleaks:allow` comment and give the reason next to it. The log of the job shows no matched values.
-- **dependencies** (OSV-Scanner, `Cargo.lock`): update the dependency. If that is not possible, find out whether specknit
-  uses the affected code. If it does not, add an exception to `osv-scanner.toml` with the reason and an end date of at
-  most 90 days. After that date the check fails again.
+- **dependencies** (OSV-Scanner, `Cargo.lock` and `pnpm-lock.yaml`): update the dependency. If that is not possible, find
+  out whether specknit uses the affected code. If it does not, add an exception to `osv-scanner.toml` with the reason and an end
+  date of at most 90 days. After that date the check fails again.
 - **workflows** (zizmor): fix the workflow. An exception is a `# zizmor: ignore[rule]` comment with the reason.

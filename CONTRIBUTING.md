@@ -25,6 +25,7 @@ that publish have theirs in `release.yml`, because they check out no code.
 |---|---|
 | `mise run lint` | formatting, Clippy, documentation, and that `mise.toml` and `Cargo.toml` have the same versions |
 | `mise run reporters` | the npm packages in `packages/`: types, build, and tests with real runners |
+| `mise run site` | the website in `site/`: build, and tests in a browser. It installs the Chromium of Playwright, unless `CHROMIUM_PATH` names another one |
 | `mise run test` | all tests in Rust. Arguments go to nextest: `mise run test -- npm` |
 | `mise run dogfood` | specknit with its own specs, no new files without a requirement, and the installed copies. Run `git fetch origin main` before |
 | `mise run evidence` | which test ran which code |
@@ -34,7 +35,7 @@ that publish have theirs in `release.yml`, because they check out no code.
 | `mise run reporters-packed` | the packed reporters with the lowest supported and the current runners |
 | `mise run npm` | the npm packages from the archives in `dist/`, on Linux. Needs `mise run package x86_64-unknown-linux-gnu` before |
 
-`mise run dogfood` needs results that are newer than the sources, so run `reporters` and `test` again after each change.
+`mise run dogfood` needs results that are newer than the sources, so run `reporters`, `site` and `test` again after each change.
 
 mise is only for the development. `cargo build` and `cargo test --locked` work without it, with the minimum Rust version or a
 newer one. The job `minimum Rust version` checks that.
@@ -134,6 +135,17 @@ Where a change goes:
 - The packages have the version of `Cargo.toml`, which `mise run lint` compares.
 - `pnpm test` runs what `pnpm run build` made. Its results are evidence for `specknit verify`, too.
 
+## The website
+
+`site/` is a page built with Astro and specified in `specs/038-site/`. `pnpm --filter @mkots/specknit-site dev` shows it while you
+edit. After a merge to `main`, the workflow `site.yml` tests and publishes it at <https://mkots.github.io/specknit/>. In the
+settings of the repository, the source of GitHub Pages has to be "GitHub Actions".
+
+- flashtrace reads no `.astro` files. Put what a requirement is about, and its tag, into the `.ts` and `.css` files. Samples of IDs
+  belong into `.astro` or `.txt` files, so that they are no items.
+- `src/content/trace.txt` is output of specknit. `tests/site.rs` fails when specknit prints something else.
+- Check the comparison with Spec Kit now and then, and update its date in `src/content/fit.ts`.
+
 ## Add a test runner
 
 `specknit verify` knows test runners through adapters in `src/runners/`. The verdict, the age check, the command line and
@@ -174,7 +186,7 @@ why in the pull request, and repair the check next. Nobody can push to `main` di
 
 ## Dependencies
 
-Dependabot proposes updates of crates, GitHub Actions and the tools of `packages/` every week. Actions stay pinned to a full commit SHA with the
+Dependabot proposes updates of crates, GitHub Actions and the tools of `packages/` and `site/` every week. Actions stay pinned to a full commit SHA with the
 version in a comment. These versions are raised by hand:
 
 - `flashtrace` in `Cargo.toml` and `mise.toml`, together with the conformance fixtures, see

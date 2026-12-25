@@ -1,0 +1,103 @@
+# Implementation Plan: Website
+
+**Branch**: `038-site` | **Date**: 2026-12-25 | **Spec**: [spec.md](./spec.md)
+
+## Summary
+
+A static page, built with Astro in `site/`. Playwright tests the built page, and its results count in `specknit verify`. A workflow
+publishes the build that passed.
+
+## Technical Context
+
+**Language/Version**: TypeScript and CSS, built with the Node.js of `mise.toml`
+
+**Primary Dependencies**: Astro. Fonts from Fontsource, which are part of the build
+
+**Testing**: Playwright with Chromium and axe in `site/tests/`, reported through `@mkots/specknit-playwright`. `tests/site.rs` holds the
+page against specknit itself
+
+**Target Platform**: GitHub Pages at `/specknit/`, current browsers
+
+**Project Type**: static website
+
+**Performance Goals**: below 300 KB in total
+
+**Constraints**: no request to another host, usable without JavaScript
+
+**Stack and decisions**: [ADR-0004](../../.specify/memory/adr/0004-build-the-website-with-astro.md),
+[ADR-0002](../../.specify/memory/adr/0002-own-the-format-of-test-reports-and-write-it-with-official.md) for the reporter,
+[website](../../.specify/memory/stack.md#website) and [delivery](../../.specify/memory/stack.md#development-and-delivery)
+
+## Constitution Check
+
+| Principle | Result |
+|-----------|--------|
+| I. Stock flashtrace is the authority | Pass. Tags are only in files that flashtrace reads |
+| II. Traced requirements | Pass. `req:site/fr-012` has no test and `req:site/fr-013` no code, each with the reason |
+| III. No silent failures | Pass. A missing report of the page makes `specknit verify` fail in CI |
+| IV. The user's text is safe | Pass. No document of a user is written |
+| V. One binary, no scripts | Pass. The site is no part of the binary, and no project needs it |
+| VI. Small and personal | Pass. Asked for in issue 86, one page without a documentation framework |
+| VII. Scope of responsibility | Pass. The settings of GitHub Pages belong to GitHub and are no requirement |
+
+## Decisions
+
+### Texts and behaviour outside of the `.astro` files
+
+flashtrace does not read `.astro`. What a requirement is about is in `src/content/*.ts`, `src/scripts/*.ts` and `src/styles/*.css`, and has
+the tag there. The components only arrange it.
+
+### Samples in files that flashtrace does not read
+
+The output in the terminal is `src/content/trace.txt`, and the sample code is in the component. So the IDs in them are no items of this
+repository, without a rule that hides `site/` from the trace.
+
+### The terminal is held against specknit
+
+`tests/site.rs` copies `examples/turborepo`, raises the revision and runs `specknit trace`. Each line of `trace.txt` has to be in the output, in
+the same order. The test needs no browser and no Node.js, so it also runs with `cargo test`.
+
+### The revision is switched without JavaScript
+
+Two radio buttons and the CSS selector `:has()`. The keyboard works as in any form. The stale state is text that is shown, not only
+a color.
+
+### The text of the terminal is in the page from the start
+
+An animation in CSS makes the lines appear one after another. It needs no JavaScript, and with reduced motion there is none. The lines
+take up their space from the start, so nothing moves.
+
+### The site is a package of the workspace
+
+It has one lock file with the reporters and uses the reporter of this commit. The tests run in the jobs `test` and `execution evidence`,
+which need all results.
+
+### A workflow of its own for the publication
+
+`site.yml` runs on `main` when the page changes. It builds, runs the same task `mise run site` as CI and `tests/site.rs`, and publishes that build. Only its last job
+may write to GitHub Pages, and it checks out no code.
+
+## Project Structure
+
+### Source Code (repository root)
+
+```text
+site/
+  astro.config.ts           # address and base path
+  playwright.config.ts
+  src/content/              # texts, links and the output of the terminal
+  src/components/           # the sections
+  src/scripts/              # copy button
+  src/styles/
+  src/pages/index.astro
+  tests/                    # Playwright
+tests/site.rs               # the page against specknit
+scripts/tasks/site.sh       # mise run site
+.github/workflows/site.yml  # publication
+```
+
+**Structure Decision**: next to `packages/`, because it is not published to npm.
+
+## Complexity Tracking
+
+No violations.

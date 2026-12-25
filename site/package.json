@@ -1,0 +1,23 @@
+{
+  "name": "@mkots/specknit-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build:site": "astro build",
+    "check": "tsc --noEmit",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@fontsource-variable/bricolage-grotesque": "5.3.2",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource-variable/onest": "5.3.2",
+    "@mkots/specknit-playwright": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "astro": "7.5.3"
+  }
+}

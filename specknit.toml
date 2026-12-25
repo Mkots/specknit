@@ -8,6 +8,11 @@ runner = "nextest"
 runner = "specknit"
 source = "reporters"
 
+# The tests of the website, see site/playwright.config.ts
+[[verify.reports]]
+runner = "specknit"
+source = "site"
+
 [profiles.ci.lint]
 fail_on = "warning"
 
