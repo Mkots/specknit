@@ -160,3 +160,12 @@ test('the page describes the data, also without JavaScript', async ({ browser, b
   await expect(footer.getByRole('link', { name: 'How Google uses the data' })).toHaveAttribute('href', /^https:\/\/policies\.google\.com\//);
   await page.close();
 });
+
+// [test:site/fr-017#1]
+test('the page has the code of Google Search Console', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('head > meta[name="google-site-verification"]')).toHaveAttribute(
+    'content',
+    'rFyhQGIGogR5QGnkv9UXyr6Ma3TNOXLlW9d16ybyey8',
+  );
+});

@@ -222,6 +222,14 @@ is stored if the visitor declines. It MUST lead to the explanation by Google.
 
 Needs: impl, test
 
+#### FR-017: Verification
+
+`req:site/fr-017#1`
+
+The page MUST carry the code with which Google Search Console confirms who owns the site. The code stays, because Google checks it again.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Sample requirement**: the greeting of the example project in `examples/turborepo`, with its code and its test.
