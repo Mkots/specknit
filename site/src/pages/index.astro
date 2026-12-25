@@ -16,6 +16,7 @@ import Start from '../components/Start.astro';
 import Thread from '../components/Thread.astro';
 import { hero } from '../content/hero';
 import { links } from '../content/links';
+import { siteVerification } from '../content/privacy';
 
 const title = 'specknit: requirements tied to code and tests';
 const address = new URL(import.meta.env.BASE_URL, Astro.site);
@@ -29,6 +30,7 @@ const address = new URL(import.meta.env.BASE_URL, Astro.site);
     <title>{title}</title>
     <meta name="description" content={hero.sentence} />
     <meta name="theme-color" content="#17141a" />
+    <meta name="google-site-verification" content={siteVerification} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={hero.sentence} />
