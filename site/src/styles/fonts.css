@@ -1,5 +1,6 @@
-/* The fonts are part of the build, so that a visit concerns no other host. */
-/* [impl:site/fr-011#1] */
+/* The fonts are part of the build, so that a visit concerns no other host.
+   Only scripts/analytics.ts loads something else, after consent. */
+/* [impl:site/fr-011#2] */
 @font-face {
   font-family: 'Bricolage Grotesque';
   src: url('@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2');

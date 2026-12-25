@@ -28,7 +28,14 @@ test('the first screen says what it is and how to install it', async ({ page }) 
     await page.goto('./');
     const sentence = page.getByText('specknit is spec-driven development for Claude Code in a single binary');
     await expect(sentence).toBeInViewport({ ratio: 1 });
-    await expect(install(page).getByText(command, { exact: true })).toBeInViewport({ ratio: 1 });
+    const line = install(page).getByText(command, { exact: true });
+    await expect(line).toBeInViewport({ ratio: 1 });
+    // The banner that asks for consent leaves both free.
+    const banner = await page.locator('[data-consent]').boundingBox();
+    for (const text of [sentence, line]) {
+      const box = await text.boundingBox();
+      expect((box?.y ?? Infinity) + (box?.height ?? 0)).toBeLessThan(banner?.y ?? 0);
+    }
   }
 });
 
@@ -138,8 +145,8 @@ test.describe('without JavaScript', () => {
     const scripted = await browser.newPage({ javaScriptEnabled: true });
     await scripted.goto(baseURL ?? '');
     await expect(scripted.locator('[data-copy]').first()).toBeVisible();
-    // Without the only thing that is allowed to be missing.
-    await scripted.locator('[data-copy]').evaluateAll((all) => all.forEach((button) => button.remove()));
+    // Without what only a script can do.
+    await scripted.locator('[data-copy], [data-consent], [data-consent-change]').evaluateAll((all) => all.forEach((button) => button.remove()));
     const words = async (of: Page) => (await of.locator('body').innerText()).split(/\s+/);
     const expected = await words(scripted);
     await scripted.close();
@@ -147,7 +154,7 @@ test.describe('without JavaScript', () => {
     await page.goto('./');
     expect(await words(page)).toEqual(expected);
     await expect(page.getByRole('button')).toHaveCount(0);
-    for (const text of await page.locator('h1, h2, h3, main p:not([role=status]):not(.space), td, li').all()) {
+    for (const text of await page.locator('main :is(h1, h2, h3), main p:not([role=status]):not(.space), td, li').all()) {
       await expect(text).toBeVisible();
       await expect(text).toHaveCSS('opacity', '1', { timeout: 10_000 });
     }

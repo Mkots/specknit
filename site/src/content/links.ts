@@ -21,5 +21,7 @@ export const links = {
   specification: file('specs/038-site/spec.md'),
   specKit: 'https://github.com/github/spec-kit',
   flashtrace: 'https://flashtrace.github.io/',
-  icon: `${import.meta.env.BASE_URL}favicon.svg`,
+  googleData: 'https://policies.google.com/technologies/partner-sites',
+  icon: `${import.meta.env.BASE_URL}favicon.png`,
+  touchIcon: `${import.meta.env.BASE_URL}apple-touch-icon.png`,
 };

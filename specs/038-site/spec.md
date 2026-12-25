@@ -65,6 +65,8 @@ The maintainer changes the page in a pull request. After the merge it is online 
 - The visitor prefers reduced motion: the terminal shows its result at once (`req:site/fr-004`).
 - A screen of 320 CSS pixels, which is also a desktop at 400% zoom (`req:site/fr-009`).
 - The output of specknit changes in a later version: a test names the lines that are no longer true (`req:site/fr-003`).
+- The browser refuses access to its storage: the answer to the banner counts for this visit, and the page asks again on the next one
+  (`req:site/fr-014`).
 - A section is renamed in the README that the page links to: a test names the link (`req:site/fr-008`).
 
 ## Requirements *(mandatory)*
@@ -163,11 +165,12 @@ Everything that a pointer can do MUST be possible with the keyboard, with a visi
 
 Needs: impl, test
 
-#### FR-011: No third parties
+#### FR-011: No third parties without consent
 
-`req:site/fr-011#1`
+`req:site/fr-011#2`
 
-Opening the page MUST load nothing from another host, and MUST set no cookies.
+Until the visitor has allowed the analytics, and after they declined, the page MUST load nothing from another host and MUST set no
+cookies.
 
 Needs: impl, test
 
@@ -189,6 +192,36 @@ only a test.
 
 Needs: test
 
+#### FR-014: Consent
+
+`req:site/fr-014#1`
+
+On the first visit, a banner MUST ask whether the visit may be counted. Declining and allowing MUST take the same effort and look
+alike. The banner MUST say that the analytics of Google set cookies, and lead to a description of the data. It MUST NOT cover what
+`req:site/fr-001` promises, nor the element that has the keyboard focus. The page MUST remember the answer, and the visitor MUST be able
+to change it at any time. Without JavaScript nothing is counted, so there is no banner.
+
+Needs: impl, test
+
+#### FR-015: Analytics
+
+`req:site/fr-015#1`
+
+After the visitor allowed it, the page MUST count this visit and later ones with Google Analytics, with advertising features turned
+off. Its cookies MUST be limited to this page and to six months. If the visitor withdraws the consent, counting MUST stop at once, and the
+cookies MUST be removed.
+
+Needs: impl, test
+
+#### FR-016: Privacy
+
+`req:site/fr-016#1`
+
+The page MUST say, also without JavaScript, what Google receives if the visitor allows the analytics, how long the cookies stay, and what
+is stored if the visitor declines. It MUST lead to the explanation by Google.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Sample requirement**: the greeting of the example project in `examples/turborepo`, with its code and its test.
@@ -206,7 +239,8 @@ Needs: test
 - The page is in English, like the README.
 - It is one page. The documentation stays in the README and the wiki.
 - It has a dark appearance only, as the design that it follows by default.
-- The accent color is our own, and not the orange of pnpm.
+- The accent color `#FA2F31` and the icon, a ball of yarn, were chosen by the owner.
+- The owner chose Google Analytics. How long Google keeps the data is a setting there, and no requirement of the page.
 - There are no logos of users, testimonials or sponsors, as there are none to show.
 - Links to other websites, the wiki included, are checked by hand, because a test that depends on them would fail for reasons of its own.
 - The edge cases above were decided by the author of this specification and not one by one with the owner, so there is no `edges.md`.
