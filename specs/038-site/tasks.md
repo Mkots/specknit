@@ -24,10 +24,10 @@
 ## Phase 3: User Story 2 - Decide whether it fits (P2)
 
 - [X] T010 [US2] Test the features, the comparison and the links in site/tests/decide.spec.ts (`req:site/fr-007#1` (tag), `req:site/fr-008#1` (tag))
-- [X] T011 [US2] Test small screens, accessibility and foreign requests in site/tests/everyone.spec.ts (`req:site/fr-009#1` (tag), `req:site/fr-010#1` (tag), `req:site/fr-011#1` (tag))
+- [X] T011 [US2] Test small screens, accessibility and foreign requests in site/tests/everyone.spec.ts (`req:site/fr-009#1` (tag), `req:site/fr-010#1` (tag), `req:site/fr-011#2` (tag))
 - [X] T012 [US2] Write the features and the comparison in site/src/content/fit.ts (`req:site/fr-007#1` (tag))
 - [X] T013 [US2] Collect the links in site/src/content/links.ts (`req:site/fr-008#1` (tag))
-- [X] T014 [US2] Adapt the layout to small screens and the keyboard in site/src/styles/layout.css and site/src/styles/base.css, with fonts of our own in site/src/styles/fonts.css (`req:site/fr-009#1` (tag), `req:site/fr-010#1` (tag), `req:site/fr-011#1` (tag))
+- [X] T014 [US2] Adapt the layout to small screens and the keyboard in site/src/styles/layout.css and site/src/styles/base.css, with fonts of our own in site/src/styles/fonts.css (`req:site/fr-009#1` (tag), `req:site/fr-010#1` (tag), `req:site/fr-011#2` (tag))
 
 ## Phase 4: User Story 3 - Keep the page current (P3)
 
@@ -43,6 +43,14 @@
 
 - [X] T019 Close the gaps that the review of the tests found: the terminal on the page, the shift of the layout, texts without a script, more widths and the focus, in site/tests/first-minute.spec.ts, site/tests/decide.spec.ts, site/tests/everyone.spec.ts and tests/site.rs (`req:site/fr-003#1`, `req:site/fr-004#1`, `req:site/fr-006#1`, `req:site/fr-009#1`, `req:site/fr-010#1`, `req:site/fr-013#1`)
 - [X] T020 Run tests/site.rs before the publication in .github/workflows/site.yml (`req:site/fr-012#1`)
+
+## Phase 7: Analytics, icon and accent color
+
+- [X] T021 Test the banner and the analytics in site/tests/consent.spec.ts, and the page without consent in site/tests/everyone.spec.ts (`req:site/fr-011#2` (tag), `req:site/fr-014#1` (tag), `req:site/fr-015#1` (tag))
+- [X] T022 Ask for consent in site/src/scripts/consent.ts and site/src/components/Consent.astro (`req:site/fr-014#1` (tag))
+- [X] T023 Count visits in site/src/scripts/analytics.ts (`req:site/fr-015#1` (tag), `req:site/fr-011#2`)
+- [X] T024 Use the color and the icon of the owner in site/src/styles/base.css and site/public/ (`req:site/fr-010#1`)
+- [X] T025 Describe the data in site/src/content/privacy.ts and test it in site/tests/consent.spec.ts (`req:site/fr-016#1` (tag))
 
 ## Dependencies & Execution Order
 

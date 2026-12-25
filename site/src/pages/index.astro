@@ -1,10 +1,14 @@
 ---
+import display from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2?url';
+import code from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
+import body from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
 import '../styles/fonts.css';
 import '../styles/base.css';
 import '../styles/layout.css';
 import '../styles/terminal.css';
 import '../styles/thread.css';
 import Comparison from '../components/Comparison.astro';
+import Consent from '../components/Consent.astro';
 import Features from '../components/Features.astro';
 import Footer from '../components/Footer.astro';
 import Hero from '../components/Hero.astro';
@@ -29,11 +33,14 @@ const address = new URL(import.meta.env.BASE_URL, Astro.site);
     <meta property="og:title" content={title} />
     <meta property="og:description" content={hero.sentence} />
     <meta property="og:url" content={address} />
+    {[display, body, code].map((font) => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
     <link rel="canonical" href={address} />
-    <link rel="icon" type="image/svg+xml" href={links.icon} />
+    <link rel="icon" type="image/png" sizes="96x96" href={links.icon} />
+    <link rel="apple-touch-icon" href={links.touchIcon} />
   </head>
   <body>
     <a class="skip" href="#content">Skip to the content</a>
+    <Consent />
     <header class="wide">
       <a class="name" href={import.meta.env.BASE_URL}><img src={links.icon} alt="" width="32" height="32" />specknit</a>
       <nav aria-label="On this page">
@@ -54,6 +61,7 @@ const address = new URL(import.meta.env.BASE_URL, Astro.site);
     <Footer />
     <script>
       import '../scripts/copy';
+      import '../scripts/consent';
     </script>
   </body>
 </html>

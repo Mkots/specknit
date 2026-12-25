@@ -65,10 +65,13 @@ test.describe('accessibility', () => {
         const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(shown);
         const box = shown.getBoundingClientRect();
         const onScreen = box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
-        return { index: String(index), text: shown.innerText, outlineStyle, outlineColor, onScreen, width: Number.parseFloat(outlineWidth) };
+        // Not behind the banner that asks for consent, either.
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        const free = shown.contains(top) || Boolean(top?.contains(shown));
+        return { index: String(index), text: shown.innerText, outlineStyle, outlineColor, onScreen: onScreen && free, width: Number.parseFloat(outlineWidth) };
       });
       expect(focus.outlineStyle, focus.text).toBe('solid');
-      expect(focus.outlineColor, focus.text).toBe('rgb(255, 134, 179)');
+      expect(focus.outlineColor, focus.text).toBe('rgb(250, 47, 49)');
       expect(focus.onScreen, focus.text).toBe(true);
       expect(focus.width, focus.text).toBeGreaterThanOrEqual(2);
       seen.add(focus.index);
@@ -86,23 +89,30 @@ test.describe('accessibility', () => {
   });
 });
 
-// [test:site/fr-011#1]
-test('loads nothing from other hosts, sets no cookies and stays light', async ({ page, context, baseURL }) => {
+// [test:site/fr-011#2]
+test('without consent, loads nothing from other hosts, sets no cookies and stays light', async ({ page, context, baseURL }) => {
   const hosts = new Set<string>();
   let weight = 0;
   const bodies: Promise<void>[] = [];
   page.on('request', (request) => hosts.add(new URL(request.url()).host));
   page.on('response', (response) => {
+    // What the browser has already has no body.
+    if (response.status() === 304) return;
     bodies.push(response.body().then((body) => void (weight += body.length)));
   });
   await page.goto('./', { waitUntil: 'networkidle' });
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForLoadState('networkidle');
   await Promise.all(bodies);
+  expect(weight).toBeLessThan(300_000);
+
+  // The same after declining, now and on the next visit.
+  await page.getByRole('button', { name: 'Decline' }).click();
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('[data-consent]')).toBeHidden();
   hosts.delete('');
   expect([...hosts]).toEqual([new URL(baseURL ?? '').host]);
   expect(await context.cookies()).toEqual([]);
-  expect(weight).toBeLessThan(300_000);
   // The fonts are the ones of the page.
   expect(await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').length)).toBe(3);
 });

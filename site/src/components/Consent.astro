@@ -1,0 +1,72 @@
+---
+import { consent } from '../content/privacy';
+---
+
+<section class="consent" data-consent aria-labelledby="consent" hidden>
+  <div>
+    <h2 id="consent">{consent.question}</h2>
+    <p>{consent.text} <a href="#privacy">Privacy</a></p>
+  </div>
+  <p class="choices">
+    <button type="button" data-choice="declined">{consent.decline}</button>
+    <button type="button" data-choice="allowed">{consent.allow}</button>
+  </p>
+</section>
+
+<style>
+  .consent {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    display: grid;
+    gap: 0.75rem 2rem;
+    width: min(100% - 1.5rem, 58rem);
+    margin: 0 auto 0.75rem;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--sunken);
+    box-shadow: 0 0 3rem #000;
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+
+  h2 {
+    font-size: 1.15rem;
+    letter-spacing: -0.01em;
+  }
+
+  div p {
+    margin-top: 0.3rem;
+    color: var(--quiet);
+  }
+
+  .choices {
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  /* Both answers look the same, so that neither is suggested. */
+  button {
+    flex: 1;
+    padding: 0.6rem 1.4rem;
+    border: 1px solid var(--quiet);
+    border-radius: 0.6rem;
+    background: none;
+    color: var(--text);
+    font: 600 0.95rem var(--body);
+    cursor: pointer;
+  }
+
+  button:hover {
+    border-color: var(--text);
+    background: var(--line);
+  }
+
+  @media (min-width: 48rem) {
+    .consent {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+  }
+</style>
