@@ -1,0 +1,44 @@
+# Tasks: Website
+
+**Input**: Design documents from `/specs/038-site/`
+
+**Prerequisites**: plan.md, spec.md
+
+**Tests**: Every requirement whose `Needs:` line lists `test` has a test task.
+
+## Phase 1: Setup
+
+- [X] T001 Record the decision for Astro in .specify/memory/adr/0004-build-the-website-with-astro.md and the stack in .specify/memory/stack.md
+- [X] T002 Add the package in site/package.json and pnpm-workspace.yaml, with site/astro.config.ts and site/playwright.config.ts
+- [X] T003 Build and test it with scripts/tasks/site.sh and mise.toml, and expect its report in specknit.toml
+
+## Phase 2: User Story 1 - Understand specknit within a minute (P1)
+
+- [X] T004 [US1] Test the first screen, copying, the animation, the switch and the page without JavaScript in site/tests/first-minute.spec.ts (`req:site/fr-001#1` (tag), `req:site/fr-002#1` (tag), `req:site/fr-004#1` (tag), `req:site/fr-005#1` (tag), `req:site/fr-006#1` (tag))
+- [X] T005 [US1] Test the terminal and the samples against specknit in tests/site.rs (`req:site/fr-003#1` (tag), `req:site/fr-013#1` (tag))
+- [X] T006 [US1] Write the first screen in site/src/content/hero.ts and site/src/components/Hero.astro (`req:site/fr-001#1` (tag))
+- [X] T007 [US1] Copy the command in site/src/scripts/copy.ts (`req:site/fr-002#1` (tag), `req:site/fr-006#1` (tag))
+- [X] T008 [US1] Show the output of site/src/content/trace.txt with site/src/content/terminal.ts and site/src/styles/terminal.css (`req:site/fr-003#1` (tag), `req:site/fr-004#1` (tag))
+- [X] T009 [US1] Switch the revision in site/src/styles/thread.css and site/src/components/Thread.astro (`req:site/fr-005#1` (tag), `req:site/fr-006#1`)
+
+## Phase 3: User Story 2 - Decide whether it fits (P2)
+
+- [X] T010 [US2] Test the features, the comparison and the links in site/tests/decide.spec.ts (`req:site/fr-007#1` (tag), `req:site/fr-008#1` (tag))
+- [X] T011 [US2] Test small screens, accessibility and foreign requests in site/tests/everyone.spec.ts (`req:site/fr-009#1` (tag), `req:site/fr-010#1` (tag), `req:site/fr-011#1` (tag))
+- [X] T012 [US2] Write the features and the comparison in site/src/content/fit.ts (`req:site/fr-007#1` (tag))
+- [X] T013 [US2] Collect the links in site/src/content/links.ts (`req:site/fr-008#1` (tag))
+- [X] T014 [US2] Adapt the layout to small screens and the keyboard in site/src/styles/layout.css and site/src/styles/base.css, with fonts of our own in site/src/styles/fonts.css (`req:site/fr-009#1` (tag), `req:site/fr-010#1` (tag), `req:site/fr-011#1` (tag))
+
+## Phase 4: User Story 3 - Keep the page current (P3)
+
+- [X] T015 [US3] Publish the tested build in .github/workflows/site.yml, and run the tests in .github/workflows/ci.yml (`req:site/fr-012#1` (tag))
+
+## Phase 5: Polish
+
+- [X] T016 Cover the lock file in mise.toml, and describe the task and the site in CONTRIBUTING.md
+- [X] T017 Link the site at the top of README.md
+- [X] T018 Run all tests, `specknit lint`, `specknit trace` and `specknit gate`, and expect them to pass
+
+## Dependencies & Execution Order
+
+Phases run in order. User story 1 alone is a page that can be published. The outcomes on GitHub Pages are checked after the merge.

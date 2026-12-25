@@ -1,3 +1,4 @@
-# The npm packages with the reporters. The other packages are built by npm/.
+# The npm packages with the reporters, and the website. The other packages are built by npm/.
 packages:
   - packages/*
+  - site

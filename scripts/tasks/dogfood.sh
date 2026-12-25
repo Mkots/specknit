@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Check specknit with specknit. Needs the results of `mise run reporters` and
-# `mise run test`.
+# Check specknit with specknit. Needs the results of `mise run reporters`,
+# `mise run site` and `mise run test`.
 # Usage: mise run dogfood
 set -euo pipefail
 cd "$(dirname "$0")/../.."

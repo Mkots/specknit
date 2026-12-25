@@ -1,0 +1,7 @@
+✘ impl:greeting/fr-001#1  apps/web/src/index.ts:5
+    • unwanted: no item needs impl:greeting/fr-001#1
+
+✘ req:greeting/fr-001#2 "FR-001: Greet by name"  specs/001-greeting/spec.md:7
+    • uncovered: needs impl:greeting/fr-001#2, which does not exist (revision mismatch: existing revision(s) of impl:greeting/fr-001: 1)
+
+not ok

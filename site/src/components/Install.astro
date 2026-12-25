@@ -1,0 +1,61 @@
+---
+import { hero } from '../content/hero';
+---
+
+<div class="install" data-install>
+  <div class="row">
+    <span class="prompt" aria-hidden="true">$</span>
+    <code>{hero.install}</code>
+    <button type="button" data-copy hidden>Copy<span class="unseen"> the install command</span></button>
+  </div>
+  <p class="status" role="status"></p>
+</div>
+
+<style>
+  .install {
+    max-width: 29rem;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 3.5rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--sunken);
+  }
+
+  .prompt {
+    color: var(--yarn);
+    font-family: var(--code);
+  }
+
+  code {
+    flex: 1;
+    font-size: clamp(0.8rem, 3.4vw, 0.95rem);
+  }
+
+  button {
+    padding: 0.5rem 0.9rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--line);
+    color: var(--text);
+    font: 600 0.9rem var(--body);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--yarn);
+    color: var(--ground);
+  }
+
+  .status {
+    min-height: 1.5rem;
+    margin-top: 0.35rem;
+    color: var(--quiet);
+    font-size: 0.9rem;
+  }
+</style>

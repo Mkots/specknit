@@ -31,6 +31,14 @@ What specknit uses today, and where to verify it. The manifests have the version
 |---|---|---|---|
 | HTML | MiniJinja | [`minijinja`](../../Cargo.toml), [templates](../../assets/reports) | — |
 
+## Website
+
+| Area | Technology | Evidence | Decision |
+|---|---|---|---|
+| Static site | Astro | [`astro`](../../site/package.json), [settings](../../site/astro.config.ts) | [ADR-0004](adr/0004-build-the-website-with-astro.md) |
+| Tests of the page | Playwright, axe | [`@axe-core/playwright`](../../site/package.json), [settings](../../site/playwright.config.ts) | — |
+| Hosting | GitHub Pages | [workflow](../../.github/workflows/site.yml) | [ADR-0004](adr/0004-build-the-website-with-astro.md) |
+
 ## Development and delivery
 
 | Area | Technology | Evidence | Decision |

@@ -1,0 +1,61 @@
+---
+import { features } from '../content/fit';
+import Picture from './Picture.astro';
+---
+
+<section class="section" aria-labelledby="features">
+  <div class="wide">
+    <h2 id="features">From the first sentence to the last test</h2>
+    <p class="intro">Skills in Claude Code write the specification, the plan and the code. The executable checks them, and calls no model.</p>
+    <ul class="columns">
+      {
+        features.map((feature) => (
+          <li data-feature>
+            <Picture name={feature.picture} />
+            <h3>{feature.title}</h3>
+            <p>{feature.text}</p>
+            <a href={feature.href}>
+              <code>{feature.command}</code>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  ul {
+    margin-top: 3rem;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.9rem 0.9rem 1.4rem;
+    border: 1px solid var(--line);
+    border-radius: 1.1rem;
+    background: var(--raised);
+  }
+
+  li > :not(svg) {
+    margin-inline: 0.5rem;
+  }
+
+  h3 {
+    margin-top: 0.6rem;
+  }
+
+  li p {
+    color: var(--quiet);
+  }
+
+  a {
+    margin-top: auto;
+    padding-top: 0.4rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+</style>

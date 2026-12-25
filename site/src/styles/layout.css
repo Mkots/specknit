@@ -1,0 +1,48 @@
+/* The page is made for 320 pixels and gets columns when there is room for them. */
+/* [impl:site/fr-009#1] */
+.wide {
+  width: min(100% - 2.5rem, 72rem);
+  margin-inline: auto;
+}
+
+.section {
+  padding-block: clamp(4rem, 10vw, 7.5rem);
+}
+
+.intro {
+  max-width: 40rem;
+  margin-top: 1.1rem;
+  color: var(--quiet);
+  font-size: 1.125rem;
+}
+
+/* A long path or ID breaks instead of widening the page. */
+code,
+pre,
+td,
+dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+pre {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.columns {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 44rem) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

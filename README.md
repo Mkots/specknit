@@ -9,6 +9,8 @@
 **A single-binary take on [GitHub Spec Kit](https://github.com/github/spec-kit), written in Rust, where every requirement
 is traceable to code and tests.**
 
+**[Website](https://mkots.github.io/specknit/) · [Wiki](https://github.com/Mkots/specknit/wiki)**
+
 It keeps the Spec Kit workflow (constitution, specify, clarify, plan, tasks, analyze, implement, converge), and:
 
 - is one executable, with no Python and no uv

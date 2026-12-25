@@ -1,0 +1,89 @@
+---
+import { hero } from '../content/hero';
+import { links } from '../content/links';
+import Install from './Install.astro';
+import Terminal from './Terminal.astro';
+---
+
+<section class="hero">
+  <div class="wide split">
+    <div>
+      <h1>{hero.title[0]} <span>{hero.title[1]}</span></h1>
+      <p class="intro">{hero.sentence}</p>
+      <Install />
+      <p class="next">
+        <a class="button" href={links.start}>Get started</a>
+        <a href={links.repository}>View on GitHub</a>
+      </p>
+    </div>
+    <Terminal />
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    padding-block: clamp(2rem, 7vw, 6rem) clamp(3rem, 8vw, 6rem);
+  }
+
+  /* knitted fabric: rows of V-shaped stitches */
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: -6rem 0 0;
+    z-index: -1;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='22'%3E%3Cpath d='M4 1c0 8 4 13 10 18 6-5 10-10 10-18' fill='none' stroke='%23ff86b3' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    opacity: 0.13;
+    mask-image: radial-gradient(ellipse 60% 90% at 85% 30%, #000, transparent);
+  }
+
+  .split {
+    display: grid;
+    gap: clamp(2.5rem, 5vw, 4rem);
+    align-items: center;
+  }
+
+  h1 {
+    font-size: clamp(2.4rem, 5vw, 3.9rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  h1 span {
+    display: block;
+    color: var(--yarn);
+  }
+
+  .intro {
+    margin-block: 1.25rem 1.5rem;
+  }
+
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+    margin-top: 0.75rem;
+    font-weight: 600;
+  }
+
+  .button {
+    padding: 0.8rem 1.4rem;
+    border-radius: 0.75rem;
+    background: var(--text);
+    color: var(--ground);
+    text-decoration: none;
+  }
+
+  .button:hover {
+    background: var(--yarn);
+    color: var(--ground);
+  }
+
+  @media (min-width: 62rem) {
+    .split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    }
+  }
+</style>

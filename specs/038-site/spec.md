@@ -1,0 +1,212 @@
+# Feature Specification: Website
+
+**Feature Branch**: `038-site`
+
+**Created**: 2026-12-25
+
+**Status**: Implemented
+
+**Input**: User description: "Build the marketing site on GitHub Pages, specified with specknit itself" (issue 86)
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Understand specknit within a minute (Priority: P1)
+
+A developer who uses Claude Code follows a link to the page. They see what specknit does, watch it catch a stale requirement, and
+copy the command that installs it.
+
+**Why this priority**: It is the reason for the page.
+
+**Independent Test**: Open the page on a phone and on a desktop, read the first screen, and copy the command.
+
+**Acceptance Scenarios**:
+
+1. **Given** a visitor on a phone, **When** the page opens, **Then** they see what specknit is and the command to install it without
+   scrolling.
+2. **Given** the first screen, **When** the visitor presses the button next to the command, **Then** the command is in the clipboard
+   and the page says so.
+3. **Given** the explanation of how it works, **When** the visitor raises the revision of the sample requirement, **Then** the linked
+   code and test are shown as stale.
+
+---
+
+### User Story 2 - Decide whether it fits (Priority: P2)
+
+The developer knows GitHub Spec Kit and wants to know what is different, what specknit cannot do, and where to read more.
+
+**Why this priority**: Without it, a visitor who is interested has to search the README.
+
+**Independent Test**: Read the features and the comparison, and follow each link.
+
+**Acceptance Scenarios**:
+
+1. **Given** the comparison, **When** the developer reads it, **Then** it also names what only Spec Kit offers.
+2. **Given** any link on the page, **When** the developer follows it, **Then** its target exists.
+
+---
+
+### User Story 3 - Keep the page current (Priority: P3)
+
+The maintainer changes the page in a pull request. After the merge it is online without further steps, unless a test fails.
+
+**Why this priority**: A page that takes manual work falls behind the tool.
+
+**Independent Test**: Change a text, merge it, and open the page.
+
+**Acceptance Scenarios**:
+
+1. **Given** a change on `main`, **When** the tests of the page pass, **Then** the page is published.
+2. **Given** a change on `main`, **When** a test of the page fails, **Then** the published page stays as it is.
+
+### Edge Cases
+
+- JavaScript is turned off or blocked: everything can be read, and nothing is offered that does not work (`req:site/fr-006`).
+- The browser refuses access to the clipboard: the page says so and selects the command (`req:site/fr-002`).
+- The visitor prefers reduced motion: the terminal shows its result at once (`req:site/fr-004`).
+- A screen of 320 CSS pixels, which is also a desktop at 400% zoom (`req:site/fr-009`).
+- The output of specknit changes in a later version: a test names the lines that are no longer true (`req:site/fr-003`).
+- A section is renamed in the README that the page links to: a test names the link (`req:site/fr-008`).
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+#### FR-001: First screen
+
+`req:site/fr-001#1`
+
+The first screen MUST say in one sentence what specknit is, and show the command `npm install -g specknit`. Both MUST be visible
+without scrolling on a screen of 360 by 740 and of 1280 by 720 CSS pixels.
+
+Needs: impl, test
+
+#### FR-002: Copy the command
+
+`req:site/fr-002#1`
+
+A button MUST copy the command to the clipboard, and the page MUST confirm it in a way that a screen reader announces. If the
+browser refuses, the page MUST say so and select the command, so that the visitor can copy it by hand.
+
+Needs: impl, test
+
+#### FR-003: Real output
+
+`req:site/fr-003#1`
+
+The terminal on the page MUST show how `specknit trace` finds a stale requirement in the example project of this repository, after
+its revision was raised from 1 to 2. Each line of output MUST be one that specknit prints. Lines may be left out, and the page
+MUST say that the output is abridged.
+
+Needs: impl, test
+
+#### FR-004: Calm animation
+
+`req:site/fr-004#1`
+
+The terminal MUST play its lines once and then stand still, without moving the content around it. For visitors who prefer reduced
+motion, it MUST show all lines at once.
+
+Needs: impl, test
+
+#### FR-005: How a stale requirement is caught
+
+`req:site/fr-005#1`
+
+The page MUST show a requirement with its code and its test. The visitor MUST be able to switch the requirement between revision 1
+and 2. At revision 1 all three are shown as linked. At revision 2 the code and the test are shown as stale, in words and not only
+by color.
+
+Needs: impl, test
+
+#### FR-006: Without JavaScript
+
+`req:site/fr-006#1`
+
+Without JavaScript, all texts MUST be readable, the switch of the revision MUST work, and the button that copies the command MUST
+NOT be shown.
+
+Needs: impl, test
+
+#### FR-007: Features and comparison
+
+`req:site/fr-007#1`
+
+The page MUST present between four and six features, each with a link to its documentation. It MUST compare specknit with GitHub
+Spec Kit, name at least one thing that only Spec Kit offers, and say when the comparison was checked. It MUST say that Claude Code is
+the only supported agent, and that specknit is before version 1.0.
+
+Needs: impl, test
+
+#### FR-008: Links that work
+
+`req:site/fr-008#1`
+
+The page MUST link to the wiki, the package on npm, the releases and the repository. Links inside the site MUST work below the path
+`/specknit/`. A link to a file or a section in this repository MUST lead to one that exists.
+
+Needs: impl, test
+
+#### FR-009: Small screens
+
+`req:site/fr-009#1`
+
+From a width of 320 CSS pixels, the page MUST NOT scroll sideways as a whole, and no text MUST be cut off.
+
+Needs: impl, test
+
+#### FR-010: Accessible
+
+`req:site/fr-010#1`
+
+The page MUST have no violation of WCAG 2.2 level A and AA that an automated check finds, at both revisions of the sample.
+Everything that a pointer can do MUST be possible with the keyboard, with a visible focus.
+
+Needs: impl, test
+
+#### FR-011: No third parties
+
+`req:site/fr-011#1`
+
+Opening the page MUST load nothing from another host, and MUST set no cookies.
+
+Needs: impl, test
+
+#### FR-012: Publication
+
+`req:site/fr-012#1`
+
+A change of the page on `main` MUST be published without manual steps, and only if the tests of the page passed for the same
+build. Pull requests MUST run the same tests and MUST NOT publish. Only the workflow itself shows this, so there is no automated test.
+
+Needs: impl
+
+#### FR-013: Samples are no requirements
+
+`req:site/fr-013#1`
+
+The sample requirement IDs on the page MUST NOT appear in the trace of this repository. There is nothing to implement, so there is
+only a test.
+
+Needs: test
+
+### Key Entities
+
+- **Sample requirement**: the greeting of the example project in `examples/turborepo`, with its code and its test.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **First impression**: a visitor finds the purpose and the installation without scrolling.
+- **Weight**: the page and everything it loads is below 300 KB.
+- **Freshness**: a merged change is online within 10 minutes.
+
+## Assumptions
+
+- The page is in English, like the README.
+- It is one page. The documentation stays in the README and the wiki.
+- It has a dark appearance only, as the design that it follows by default.
+- The accent color is our own, and not the orange of pnpm.
+- There are no logos of users, testimonials or sponsors, as there are none to show.
+- Links to other websites are checked by hand, because a test that depends on them would fail for reasons of its own.
+- The edge cases above were decided by the author of this specification and not one by one with the owner, so there is no `edges.md`.

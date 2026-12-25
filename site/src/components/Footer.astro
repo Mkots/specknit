@@ -1,0 +1,38 @@
+---
+import { links } from '../content/links';
+---
+
+<footer>
+  <div class="wide">
+    <nav aria-label="More about specknit">
+      <a href={links.wiki}>Wiki</a>
+      <a href={links.repository}>GitHub</a>
+      <a href={links.npm}>npm</a>
+      <a href={links.releases}>Releases</a>
+      <a href={links.example}>Example project</a>
+      <a href={links.security}>Security</a>
+    </nav>
+    <p>
+      This page is made with specknit, too: read <a href={links.specification}>its specification</a>. MIT <a href={links.license}>license</a>.
+      specknit is not affiliated with GitHub or Anthropic.
+    </p>
+  </div>
+</footer>
+
+<style>
+  footer {
+    padding-block: 2.5rem 3.5rem;
+    border-top: 1px solid var(--line);
+    color: var(--quiet);
+    font-size: 0.95rem;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.75rem;
+    margin-bottom: 1.5rem;
+    color: var(--text);
+    font-weight: 600;
+  }
+</style>

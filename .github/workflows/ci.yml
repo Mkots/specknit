@@ -51,6 +51,7 @@ jobs:
           install_args: rust cargo-nextest cargo:flashtrace node pnpm
           cache: false
       - run: mise run reporters
+      - run: mise run site
       - run: mise run test
       # specknit is specified with specknit: specs/
       - run: mise run dogfood
@@ -69,6 +70,7 @@ jobs:
           install_args: rust cargo-nextest node pnpm
           cache: false
       - run: mise run reporters
+      - run: mise run site
       - run: mise run evidence
       # for the next steps
       - run: cargo install --path . --locked --debug

@@ -25,7 +25,7 @@ updates:
       actions:
         patterns: ["*"]
 
-  # The tools of packages/. The runners in tests/fixtures/runners/ are raised by hand.
+  # The tools of packages/ and the website in site/. The runners in tests/fixtures/runners/ are raised by hand.
   - package-ecosystem: npm
     directory: /
     schedule:

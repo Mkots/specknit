@@ -39,3 +39,9 @@ node_modules/
 
 # Reports of tests
 /.specknit/
+
+# The website
+/site/dist/
+/site/.astro/
+/site/test-results/
+/site/playwright-report/
