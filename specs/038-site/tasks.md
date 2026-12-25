@@ -51,6 +51,7 @@
 - [X] T023 Count visits in site/src/scripts/analytics.ts (`req:site/fr-015#1` (tag), `req:site/fr-011#2`)
 - [X] T024 Use the color and the icon of the owner in site/src/styles/base.css and site/public/ (`req:site/fr-010#1`)
 - [X] T025 Describe the data in site/src/content/privacy.ts and test it in site/tests/consent.spec.ts (`req:site/fr-016#1` (tag))
+- [X] T026 Add the code of Google Search Console in site/src/content/privacy.ts and test it in site/tests/consent.spec.ts (`req:site/fr-017#1` (tag))
 
 ## Dependencies & Execution Order
 
