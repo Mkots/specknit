@@ -92,6 +92,25 @@ test.describe('the terminal', () => {
     expect(await shift(page)).toBeGreaterThan(0.01);
   });
 
+  test('is not moved by fonts that come late', async ({ page }) => {
+    // Each system has other fonts of its own. A wide one shows the difference best.
+    await page.route(/\/specknit\/($|.*\.css$)/, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/(ui-monospace|system-ui),\s*[\w-]+/g, 'monospace');
+      await route.fulfill({ response, body });
+    });
+    let late = 0;
+    await page.route(/\.woff2$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      late += 1;
+      await route.continue();
+    });
+    await page.goto('./');
+    await expect.poll(() => late).toBe(3);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await shift(page)).toBeLessThan(0.01);
+  });
+
   test('shows everything at once with reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('./');

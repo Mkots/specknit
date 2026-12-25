@@ -1,23 +1,24 @@
 /* The fonts are part of the build, so that a visit concerns no other host.
    Only scripts/analytics.ts loads something else, after consent. */
+/* A font that comes too late is not used, because a change of the font moves the text. */
 /* [impl:site/fr-011#2] */
 @font-face {
   font-family: 'Bricolage Grotesque';
   src: url('@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2');
   font-weight: 200 800;
-  font-display: swap;
+  font-display: optional;
 }
 
 @font-face {
   font-family: 'Onest';
   src: url('@fontsource-variable/onest/files/onest-latin-wght-normal.woff2') format('woff2');
   font-weight: 100 900;
-  font-display: swap;
+  font-display: optional;
 }
 
 @font-face {
   font-family: 'JetBrains Mono';
   src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
   font-weight: 100 800;
-  font-display: swap;
+  font-display: optional;
 }
