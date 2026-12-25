@@ -131,6 +131,21 @@ test.describe('the analytics', () => {
     await expect(change(page)).toBeVisible();
     expect(requests).toHaveLength(1);
   });
+
+  test('stop in the other tabs, too', async ({ page, context }) => {
+    const requests = await google(context);
+    await page.goto('./');
+    await banner(page).getByRole('button', { name: 'Allow' }).click();
+    const other = await context.newPage();
+    await other.goto(page.url());
+    await expect.poll(() => requests.length).toBe(2);
+    const off = () => other.evaluate((name) => (window as unknown as Record<string, unknown>)[name], `ga-disable-${id}`);
+    expect(await off()).toBe(false);
+
+    await change(page).click();
+    await banner(page).getByRole('button', { name: 'Decline' }).click();
+    await expect.poll(off).toBe(true);
+  });
 });
 
 // [test:site/fr-016#1]

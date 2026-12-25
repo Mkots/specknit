@@ -48,7 +48,16 @@ if (banner && change) {
   });
   change.hidden = false;
 
-  const choice = remembered();
-  if (choice === 'allowed') count();
-  banner.hidden = choice !== undefined;
+  const start = remembered();
+  if (start === 'allowed') count();
+  banner.hidden = start !== undefined;
+
+  // The answer in one tab holds for the others, too. The key is null if the storage was cleared.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== key && event.key !== null) return;
+    const choice = remembered();
+    if (choice === 'allowed') count();
+    else forget();
+    banner.hidden = choice !== undefined;
+  });
 }

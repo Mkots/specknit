@@ -208,8 +208,8 @@ Needs: impl, test
 `req:site/fr-015#1`
 
 After the visitor allowed it, the page MUST count this visit and later ones with Google Analytics, with advertising features turned
-off. Its cookies MUST be limited to this page and to six months. If the visitor withdraws the consent, counting MUST stop at once, and the
-cookies MUST be removed.
+off. Its cookies MUST be limited to this page and to six months. If the visitor withdraws the consent, counting MUST stop at once in
+all open tabs, and the cookies MUST be removed.
 
 Needs: impl, test
 
