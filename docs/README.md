@@ -8,6 +8,7 @@ quick start, and [`examples/turborepo`](../examples/turborepo) is a finished pro
 | install or update it | [Installation](getting-started/installation.md), [Upgrading](getting-started/upgrading.md) |
 | start small, and take more later | [Modes](getting-started/modes.md) |
 | go from an idea to code in Claude Code | [Workflow](getting-started/workflow.md) |
+| check requirements without the skills | [Without the skills](guides/without-the-skills.md) |
 | understand IDs, revisions and tags | [Requirements and tags](concepts/requirements.md) |
 | tag tests in a project with Page Objects and fixtures | [Tagging Vitest and Playwright](guides/tagging-vitest-and-playwright.md) |
 | know what a change affects | [Before and after a change](guides/changes.md) |

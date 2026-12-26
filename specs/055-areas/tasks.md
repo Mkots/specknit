@@ -22,6 +22,11 @@
 - [x] T006 Divide the commands in docs/reference/commands.md, and describe the areas and the freeze in CONTRIBUTING.md
 - [x] T007 Amend principle VI in .specify/memory/constitution.md
 
+## Phase 4: Core on its own (issue 121)
+
+- [X] T008 [US1] Test a project without the skills in tests/documentation.rs (`req:areas/fr-004#1` (tag))
+- [X] T009 [US1] Describe it in docs/guides/without-the-skills.md (`req:areas/fr-004#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order.

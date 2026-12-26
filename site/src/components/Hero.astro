@@ -8,6 +8,7 @@ import Terminal from './Terminal.astro';
 <section class="hero">
   <div class="wide split">
     <div>
+      <p class="category">{hero.category}</p>
       <h1>{hero.title[0]} <span>{hero.title[1]}</span></h1>
       <p class="intro">{hero.sentence}</p>
       <Install />
@@ -15,6 +16,7 @@ import Terminal from './Terminal.astro';
         <a class="button" href={links.example}>See the example</a>
         <a href={links.releases}>Download an executable</a>
       </p>
+      <p class="skills">{hero.skills}</p>
     </div>
     <Terminal />
   </div>
@@ -43,6 +45,13 @@ import Terminal from './Terminal.astro';
     align-items: start;
   }
 
+  .category {
+    margin-bottom: 0.75rem;
+    color: var(--quiet);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
   h1 {
     font-size: clamp(2.4rem, 5vw, 3.9rem);
     font-weight: 800;
@@ -66,6 +75,12 @@ import Terminal from './Terminal.astro';
     gap: 1rem 1.5rem;
     margin-top: 0.75rem;
     font-weight: 600;
+  }
+
+  .skills {
+    margin-top: 1.25rem;
+    color: var(--quiet);
+    font-size: 0.95rem;
   }
 
   .button {

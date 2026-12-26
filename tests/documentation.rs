@@ -315,6 +315,41 @@ mod the_readme {
     }
 }
 
+// [test:areas/fr-004#1]
+#[test]
+fn the_checks_need_no_skills() {
+    let project = Sandbox::new();
+    let guide = read("docs/guides/without-the-skills.md");
+    for block in split(&guide).1 {
+        let file = match block.language.as_str() {
+            "markdown" => "specs/greeting.md",
+            "ts" => {
+                let first = block.text.lines().next().unwrap();
+                first.strip_prefix("// ").unwrap()
+            }
+            _ => continue,
+        };
+        project.write(file, &block.text);
+    }
+    let test = "src/greeting.test.ts";
+    Report::new("vitest", "unit", ".")
+        .test(&project, test, "greets by name", "passed")
+        .write(&project);
+    for name in [".specify", ".claude"] {
+        assert!(!project.path().join(name).exists());
+    }
+    for command in ["lint", "trace", "verify", "gate"] {
+        assert!(guide.contains(&format!("specknit {command}")), "{command}");
+        project.run(&[command]).assert_code(0);
+    }
+
+    // They do not pass because they looked at nothing.
+    edit(&project, "specs/greeting.md", "by-name#1", "by-name#2");
+    for command in ["trace", "gate"] {
+        project.run(&[command]).assert_code(1);
+    }
+}
+
 /// The words of a command in the documentation, without its placeholders for
 /// something optional.
 fn words(command: &str) -> Vec<String> {

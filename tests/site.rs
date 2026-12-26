@@ -5,8 +5,8 @@ mod common;
 
 use std::path::Path;
 
-use common::CliResult;
 use common::example::example;
+use common::{CliResult, Sandbox};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 const SPEC: &str = "specs/001-greeting/spec.md";
@@ -45,6 +45,35 @@ fn assert_printed(file: &str, result: &CliResult) -> String {
     }
     assert!(compared > 3, "{shown}");
     shown
+}
+
+// [test:site/fr-021#1]
+#[test]
+fn the_promise_is_the_same_everywhere() {
+    let read = |file: &str| std::fs::read_to_string(Path::new(ROOT).join(file)).unwrap();
+    let page = read("site/src/content/hero.ts");
+    // The value of a line such as `sentence: '...',`
+    let text = |name: &str| {
+        let line = page.lines().find(|line| line.contains(name)).unwrap();
+        let parts: Vec<_> = line.split('\'').skip(1).step_by(2).collect();
+        parts.join(" ")
+    };
+    let (category, title, sentence) = (text("category = "), text("title: "), text("sentence: "));
+    for text in [&category, &title, &sentence] {
+        assert!(text.len() > 30, "{text}");
+    }
+    for file in ["README.md", "npm/launcher/README.md"] {
+        let readme = read(file);
+        let start = format!("**{title}**\n\n{sentence}\n");
+        assert!(readme.contains(&start), "{file} has no\n{start}");
+        assert!(readme.contains(&category), "{file} has no {category}");
+    }
+    assert!(page.contains("description: `${category}"));
+    assert_eq!(env!("CARGO_PKG_DESCRIPTION"), category);
+    let help = Sandbox::new().run(&["--help"]);
+    assert_eq!(help.stdout().lines().next(), Some(category.as_str()));
+    let package = read("npm/build.mjs");
+    assert!(package.contains(&format!("description: '{category}'")));
 }
 
 // [test:site/fr-013#1]

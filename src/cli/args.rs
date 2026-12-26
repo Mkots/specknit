@@ -15,7 +15,7 @@ use crate::verify::execution::Percent;
 #[command(
     name = "specknit",
     version,
-    about = "Spec-driven development with requirements traceable by flashtrace",
+    about,
     after_help = "Exit codes: 0 clean, 1 defects found, 2 usage error"
 )]
 pub struct Cli {

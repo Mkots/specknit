@@ -74,6 +74,16 @@ The list of commands in the documentation, `docs/reference/commands.md`, MUST ha
 
 Needs: test, req:areas/fr-002#*
 
+#### FR-004: Core without the skills
+
+`req:areas/fr-004#1`
+
+`lint`, `trace`, `verify` and `gate` MUST work in a project that has neither `.specify/` nor `.claude/`, with documents written by hand.
+The documentation MUST have a guide for that, and the files that it shows MUST pass these commands. There is nothing to implement, because
+no command asks for the skills, so there is only a test.
+
+Needs: test
+
 ## Success Criteria *(mandatory)*
 
 ### Outcomes Checked by Hand
