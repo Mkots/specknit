@@ -111,8 +111,7 @@ specknit keeps the workflow of Spec Kit: constitution, specify, clarify, plan, t
 | Finding stale code | A command compares revisions, also in CI | The agent compares the code with the documents |
 | Extensions and presets | None | Yes |
 
-Checked on 25 December 2026. specknit is made for personal use and is before 1.0, see
-[Versions](CONTRIBUTING.md#versions).
+Checked on 25 December 2026. specknit is before 1.0, see [Versions](CONTRIBUTING.md#versions).
 
 ## The whole workflow
 
@@ -220,13 +219,39 @@ A tag proves that a test exists, not that it passes. For that, see [Test results
 
 ## Commands
 
+specknit has three areas. Core is all you need to check a project.
+
+### Core
+
+Check requirements, code and tests. This part works without the skills, and with specs that you write by hand.
+
 | Command | Purpose |
 |---|---|
 | `specknit init [DIR] [--agent claude] [--force]` | Create `.specify/` and the agent skills, or update them. Files you edited are kept unless `--force` is given |
 | `specknit init --claude-md` | Also tell each Claude Code session about the constitution and the brief, see [A fresh session](#a-fresh-session) |
 | `specknit init --dry-run`, `specknit init --diff` | Show what `init` would do, and change nothing, see [Upgrades](#upgrades) |
 | `specknit check [--trusted-base REVISION]` | Report required tools and project health, and the approvals if they are enabled |
+| `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords, and broken decision records |
+| `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
+| `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
+| `specknit gate [--base origin/main]` | One verdict from links, test results, scenarios, edge cases and reviews, for everything or for what a change affects, see [One gate](#one-gate) |
+| `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](#review-a-change) |
+| `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](#before-and-after-a-change) |
+| `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](#focused-test-runs) |
+| `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](#dependencies-between-features) |
+| `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](#matrix) |
+| `specknit untraced [--path PATH] [--base REVISION] [--strict]` | List source and test files that lead to no requirement, see [Files without a requirement](#files-without-a-requirement) |
+| `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](#scenarios) |
+| `specknit scenarios approve --scenario NAME [--preview]` | Record that you reviewed the tests of an outcome, see [Reviews of scenarios](#reviews-of-scenarios) |
+| `specknit edges [--feature X] [--requirement ID]`, `specknit edges setup` | Show which edge cases are covered, missing or undecided, see [Edge cases](#edge-cases) |
 | `specknit approve FILE... [--secret-key FILE]` | Sign protected files after a review, see [Approvals](#approvals) |
+
+### Delivery
+
+Specify, plan and build with an agent. The [skills](#the-whole-workflow) call these commands.
+
+| Command | Purpose |
+|---|---|
 | `specknit feature new <description> [--short-name X]` | Create `specs/NNN-name/spec.md` with its own ID group |
 | `specknit feature status [--feature X]` | Show a feature, its documents and the next step |
 | `specknit plan setup`, `specknit tasks setup` `[--feature X]` | Create the document from its template |
@@ -236,23 +261,19 @@ A tag proves that a test exists, not that it passes. For that, see [Test results
 | `specknit context --brief` with `--feature X`, `--requirement ID` or `--base REVISION` | Export what a change is about, what it can affect and what is not verified, see [A fresh session](#a-fresh-session) |
 | `specknit stack`, `specknit stack setup` | Show the technologies of the project with the current state of their evidence, see [Stack and decisions](#stack-and-decisions) |
 | `specknit adr new <title>`, `specknit adr list [--status accepted]`, `specknit adr show 0001` | Create and look up decision records, see [Stack and decisions](#stack-and-decisions) |
-| `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords, and broken decision records |
-| `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
-| `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
-| `specknit gate [--base origin/main]` | One verdict from links, test results, scenarios, edge cases and reviews, for everything or for what a change affects, see [One gate](#one-gate) |
-| `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](#review-a-change) |
-| `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](#dependencies-between-features) |
-| `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](#before-and-after-a-change) |
-| `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](#matrix) |
-| `specknit untraced [--path PATH] [--base REVISION] [--strict]` | List source and test files that lead to no requirement, see [Files without a requirement](#files-without-a-requirement) |
-| `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](#focused-test-runs) |
-| `specknit edges [--feature X] [--requirement ID]`, `specknit edges setup` | Show which edge cases are covered, missing or undecided, see [Edge cases](#edge-cases) |
-| `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](#scenarios) |
-| `specknit scenarios approve --scenario NAME [--preview]` | Record that you reviewed the tests of an outcome, see [Reviews of scenarios](#reviews-of-scenarios) |
+
+### Migration
+
+From an existing application to a new one, see [the guide](#from-an-existing-application-to-a-new-one).
+
+| Command | Purpose |
+|---|---|
 | `specknit extract`, `specknit extract setup` | Show where the requirements of a studied application come from and which are approved, see [From an existing application to a new one](#from-an-existing-application-to-a-new-one) |
 | `specknit baseline create NAME`, `specknit baseline diff NAME` | Freeze reviewed requirements, and show what became of each one, see [Baseline](#baseline) |
 | `specknit export --spec-only` with `--out DIR` or `--preview`, `specknit export check [DIR]` | Hand over a specification without its history, or check one, see [Export](#export) |
 | `specknit parity NAME` | Compare two running systems by their test results, see [Parity](#parity) |
+
+### Options and exit codes
 
 `verify` and `gate` take `--trusted-base` like `check`. `lint`, `trace`, `verify`, `gate` and `untraced` also take `--github-actions` and `--html-report FILE`, see [Reports](#reports).
 

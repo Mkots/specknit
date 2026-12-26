@@ -75,6 +75,32 @@ cargo squint --no-typed --format plans
 Before you follow a suggestion, check that it works with the minimum Rust version and with the type at hand. Version
 0.2.0 is known to be wrong about `file.metadata()?.len() > 0` in `src/publish/github.rs`: `Metadata` has no `is_empty`.
 
+## Areas
+
+specknit is one binary with three areas. `src/cli/areas.rs` says which command belongs where, and a test fails if a new one has
+no area.
+
+| Area | Modules in `src/` | Priority |
+|---|---|---|
+| **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `approval`, `config`, `check`, `scaffold` | Highest |
+| **Delivery**: specify, plan and build with an agent | `feature`, `context`, `task_graph`, `auto`, `memory`, and the skills in `assets/` | High |
+| **Migration**: from an existing application to a new one | `extract`, `baseline`, `export`, `parity` | Maintained, without extensions |
+
+The other modules serve all areas. Core MUST work without the other two: it needs no agent, no skill and no plan.
+
+**What is stable.** Before 1.0 a minor version may break something, see [Versions](#versions). How much care it takes depends on
+the area:
+
+| Area | What scripts and projects can rely on | A break needs |
+|---|---|---|
+| Core | Commands, options, exit codes, the fields and codes in JSON, `specknit.toml`, the [report format](schemas/README.md), and the documents that are checked | A minor version, a note in `docs/migrations/`, and an error that names the way out where the old form is still met |
+| Delivery | Commands, exit codes and the documents in `specs/` and `.specify/memory/` | A minor version and a note in `docs/migrations/` |
+| Migration | Exit codes, and files that specknit wrote itself stay readable | A note in the release |
+
+**Freeze.** Until 0.4 is released, no large new feature starts except for those in the
+[roadmap](https://github.com/Mkots/specknit/issues/97). In particular there are no further agents, orchestrators, built-in
+servers, cloud services or graphical interfaces. The release of 0.4 ends the freeze: remove this paragraph with it.
+
 ## Find your way around the code
 
 A command goes through the same steps: `cli` parses the arguments, finds the `project` and loads the `config`. The
@@ -83,7 +109,7 @@ directory is the entry point, and its submodules are private unless another modu
 
 | Module in `src/` | Responsibility |
 |---|---|
-| `cli/` | arguments (`args`), options that override settings (`overrides`), dispatch and exit codes |
+| `cli/` | arguments (`args`), the areas of the commands (`areas`), options that override settings (`overrides`), dispatch and exit codes |
 | `project/` | root of the project and the repository, fixed paths, the features in `specs/` |
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
 | `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
