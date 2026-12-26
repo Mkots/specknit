@@ -61,12 +61,6 @@ impl InspectedReport {
         Ok(changed.map(|changed| changed.message(&results, &file)))
     }
 
-    /// The warning, with the name of the report.
-    pub fn about_its_age(&self) -> Option<String> {
-        let results = self.results.as_deref().unwrap_or("the report");
-        Some(format!("{results}: {}", self.warning.as_ref()?))
-    }
-
     /// Prepare for [`is_older_than`](Self::is_older_than) with many files.
     pub fn read(&self, project: &Project, files: &BTreeSet<String>) -> Result<()> {
         let Some(ran) = &self.ran else {

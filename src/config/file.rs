@@ -10,6 +10,8 @@ use std::path::{Component, Path};
 use serde::Deserialize;
 use toml::Spanned;
 
+use super::Profile;
+use super::policy::PolicyLayer;
 use crate::approval::{Pattern, Policy};
 use crate::codeowners::Format;
 use crate::error::{Error, Result};
@@ -30,6 +32,7 @@ pub struct ConfigFile {
     pub verify: VerifyLayer,
     pub untraced: UntracedLayer,
     pub gate: GateLayer,
+    pub policy: PolicyLayer,
     pub approvals: Approvals,
     pub scenarios: Scenarios,
     pub impact: Impact,
@@ -52,7 +55,7 @@ pub struct Approvals {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Scenarios {
-    pub require_current_review: bool,
+    pub require_current_review: Option<bool>,
     pub inputs: Vec<InputRule>,
 }
 
@@ -156,6 +159,15 @@ pub struct Profiles {
     pub ci: Layer,
 }
 
+impl Profiles {
+    pub fn of(&self, profile: Profile) -> &Layer {
+        match profile {
+            Profile::Local => &self.local,
+            Profile::Ci => &self.ci,
+        }
+    }
+}
+
 /// Settings as written. What is left out comes from the next layer.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -165,6 +177,7 @@ pub struct Layer {
     pub verify: VerifyLayer,
     pub untraced: UntracedLayer,
     pub gate: GateLayer,
+    pub policy: PolicyLayer,
 }
 
 #[derive(Debug, Default, Deserialize)]

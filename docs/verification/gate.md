@@ -6,6 +6,7 @@ thing. It runs no tests, records nothing and changes no file.
 
 ```text
 FAIL  full  2 of 2 requirements evaluated
+Policy basic
 
 req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  review=stale
   ✘ tests.failed  test:checkout/fr-002#1 failed  test/pay.test.ts:4
@@ -26,7 +27,9 @@ req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  
 - **What counts.** Broken links and missing approvals in the whole project. For each requirement its tests, the outcomes that
   apply in `scenarios.md`, the cases in `edges.md`, and reviews that are no longer current. A missing review is a defect only with
   [`scenarios.require_current_review`](scenarios.md#reviews-of-scenarios).
-- **What is optional.** A feature without `scenarios.md` or `edges.md` passes, and the check is shown as `not_configured`. To demand
+- **How much is demanded.** `policy = "standard"` or `"strict"` asks for tests, scenarios and more for each requirement, see
+  [Policies](policies.md).
+- **What is optional.** With the default policy, a feature without `scenarios.md` or `edges.md` passes, and the check is shown as `not_configured`. To demand
   the documents, set `gate.require_scenarios` or `gate.require_edges`, for both profiles or for one.
 - **Covered is not passed.** An edge case can be covered while its test fails. Both are shown.
 - **Results have to be newer** than everything that the test [relies on](scenarios.md#what-a-test-relies-on), test data included.
