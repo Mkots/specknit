@@ -1,0 +1,16 @@
+.reviews[].applies string
+.reviews[].contract string
+.reviews[].inputs[].file string
+.reviews[].inputs[].kind string
+.reviews[].inputs[].name string
+.reviews[].inputs[].source string
+.reviews[].inputs[].via[] string
+.reviews[].kind string
+.reviews[].requirement.id string
+.reviews[].requirement.text string
+.reviews[].scenario string
+.reviews[].tests[].file string
+.reviews[].tests[].id string
+.reviews[].tests[].name[] string
+.reviews[].tests[].source string
+.version number

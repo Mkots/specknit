@@ -213,6 +213,28 @@ fn ci_fails_when_a_job_did_not_do_its_work() {
 }
 
 #[test]
+fn two_runners_have_to_come_to_the_same_result() {
+    let passed = r#"{"verdict": "pass", "requirements": [{"id": "req:a/b#1"}]}"#;
+    let compare = |other: &str| {
+        let sandbox = Sandbox::new();
+        sandbox.write("one.json", passed);
+        sandbox.write("two.json", other);
+        sandbox.run_program(&script("same-evaluation.sh"), &["one.json", "two.json"])
+    };
+    compare(passed).assert_code(0);
+    for other in [
+        r#"{"verdict": "pass", "requirements": [{"id": "req:a/b#2"}]}"#,
+        r#"{"verdict": "fail", "requirements": [{"id": "req:a/b#1"}]}"#,
+        r#"{"verdict": "pass", "requirements": []}"#,
+        "{}",
+        "{",
+        "",
+    ] {
+        compare(other).assert_code(1);
+    }
+}
+
+#[test]
 fn the_required_job_waits_for_all_others() {
     let workflow = include_str!("../.github/workflows/ci.yml");
     let (_, jobs) = workflow.split_once("\njobs:\n").unwrap();
