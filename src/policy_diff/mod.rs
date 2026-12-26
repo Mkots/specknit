@@ -1,19 +1,22 @@
 //! `specknit policy diff`: what a change does to the checks themselves.
 //!
 //! `settings` compares the effective settings, `documents` what else decides
-//! about the checks. Both only say what is different. Whether that is allowed
+//! about the checks, and `adoption` what the record of the gaps excuses. They
+//! only say what is different. Whether that is allowed
 //! is up to the gate, with the policy of a trusted revision.
 
+mod adoption;
 mod documents;
 mod report;
 mod settings;
 
 use std::path::Path;
 
+use crate::adoption::RECORD;
 use crate::config::{Config, Profile};
 use crate::error::Result;
 use crate::files;
-use crate::git::{Snapshot, TrustedBase};
+use crate::git::{self, Snapshot, TrustedBase};
 use crate::project::{CONFIG_FILE, Project};
 
 pub use report::{Change, Direction, PolicyDiff};
@@ -41,7 +44,7 @@ impl<'a> Base<'a> {
         config_in(&self.git.tip, profile)
     }
 
-    // [impl:policy-diff/fr-001#3]
+    // [impl:policy-diff/fr-001#4]
     pub fn diff(&self) -> Result<PolicyDiff> {
         let path = self.project.config_file();
         let text = files::read_text_optional(&path)?;
@@ -64,6 +67,16 @@ impl<'a> Base<'a> {
                 }
             }
             found.extend(documents::compare(self.project, &commit.commit)?);
+            // The mode is the same in every profile.
+            let modes = [
+                config_in(commit, Profile::Local)?.adoption,
+                Config::of_text(&path, text.as_deref(), Profile::Local)?.adoption,
+            ];
+            let records = [
+                git::content_in(self.project, &commit.commit, RECORD)?,
+                files::read_optional(&self.project.root().join(RECORD))?,
+            ];
+            found.extend(adoption::compare(modes, &records));
             // A history can have several merge bases, and none may hide something.
             for change in found {
                 if !changes.contains(&change) {

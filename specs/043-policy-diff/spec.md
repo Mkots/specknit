@@ -49,6 +49,7 @@ A team wants a trusted person to agree before a check becomes weaker. The change
 - A document cannot be read on one of the sides.
 - `main` has moved on since the branch began.
 - A new version of specknit has a setting that nobody ordered.
+- The project starts to use `[adoption]`, with a record of many files.
 
 ## Requirements *(mandatory)*
 
@@ -56,7 +57,7 @@ A team wants a trusted person to agree before a check becomes weaker. The change
 
 #### FR-001: Settings
 
-`req:policy-diff/fr-001#3`
+`req:policy-diff/fr-001#4`
 
 The comparison MUST take the effective settings of both profiles in the merge base and in the working tree, and tell apart what became weaker, what
 became stricter, and what only changed. A setting without a known order MUST be listed as changed. Weaker is:
@@ -70,6 +71,7 @@ became stricter, and what only changed. A setting without a known order MUST be 
 | `verify.matrix` | A project less for a feature, also compared with what `coverage` demands without an entry |
 | `verify.evidence` | It is gone, or the minimum is lower |
 | `verify.retries` | From `fail` to `threshold` to `allow`, or a higher `max_flaky_percent` |
+| `adoption.mode` | From `new-and-changed` to `new`, or no `[adoption]` |
 | `approvals` | Not enabled, a protected path less, one more signer for a path, another key for a signer |
 
 Needs: impl, impl:policy-diff/fr-001-approvals, test, req:config/fr-003#*
@@ -120,6 +122,17 @@ A weakening MUST NOT be a finding if the approvals of the trusted base protect i
 whom they allow.
 
 Needs: impl, test, req:approval/fr-005#*
+
+#### FR-007: Record of the gaps
+
+`req:policy-diff/fr-007#1`
+
+The comparison MUST list as weaker what `.specify/adoption.json` excuses in the working tree and did not excuse in the merge base: a file, a recorded
+file with another text if the mode is `new-and-changed` on both sides, and a check of a requirement. What is no longer excused is stricter. Without
+`[adoption]` the record excuses nothing. The files of a project that starts with it are no weakening, because no file was demanded before. A record that cannot be
+read MUST be listed as changed.
+
+Needs: impl, test, req:adoption/fr-002#*, req:adoption/fr-003#*
 
 ### Key Entities
 

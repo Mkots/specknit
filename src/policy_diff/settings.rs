@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use super::report::{Change, Direction};
+use crate::adoption::Mode;
 use crate::approval::{Pattern, Policy as Approvals};
 use crate::config::{Config, Evidence, TestReport};
 use crate::error::{Error, Result};
@@ -20,7 +21,7 @@ use Direction::{Changed, Strengthened, Weakened};
 
 /// The settings in the JSON of a [`Config`] that have a comparison of their
 /// own, or that are none.
-const COMPARED: [&str; 20] = [
+const COMPARED: [&str; 21] = [
     "path",
     "profile",
     "lint.fail_on",
@@ -39,6 +40,7 @@ const COMPARED: [&str; 20] = [
     "verify.matrix",
     "verify.require_fingerprint",
     "verify.retries",
+    "adoption",
     "approvals",
     "export.aliases",
 ];
@@ -181,6 +183,16 @@ impl Found<'_> {
                 Some(max) => format!("{}, at most {max}%", retries.policy.as_str()),
                 None => retries.policy.as_str().to_string(),
             },
+        );
+        self.level(
+            ("adoption.mode", "adoption.mode"),
+            [before.adoption, after.adoption],
+            |mode| match mode {
+                None => 0,
+                Some(Mode::New) => 1,
+                Some(Mode::NewAndChanged) => 2,
+            },
+            |mode| mode.map_or("off", Mode::as_str).to_string(),
         );
         for rule in Rule::ALL {
             let values = [before.policy.strength(rule), after.policy.strength(rule)];
@@ -437,7 +449,7 @@ impl Found<'_> {
         );
     }
 
-    // [impl:policy-diff/fr-001-approvals#3]
+    // [impl:policy-diff/fr-001-approvals#4]
     fn approvals(&mut self, before: Option<&Approvals>, after: Option<&Approvals>) {
         let code = "approvals.enabled";
         let (old, new) = match (before, after) {
