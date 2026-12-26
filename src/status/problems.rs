@@ -266,6 +266,11 @@ fn wording(code: &str) -> Option<(Unit, &'static str, &'static str)> {
             "reviews that cannot be compared",
         ),
         "approval.missing" => (Finding, "missing approval", "missing approvals"),
+        "adoption.untraced" => (
+            Finding,
+            "file without a requirement that is no recorded gap",
+            "files without a requirement that are no recorded gaps",
+        ),
         "policy.tests" => (
             Requirement,
             "requirement that needs no test, although the policy demands one",
@@ -336,6 +341,8 @@ fn details(code: &str, findings: &[&Finding]) -> String {
     match code {
         code if code.starts_with("trace.") => "trace".to_string(),
         "approval.missing" => "check".to_string(),
+        "adoption.untraced" => "adoption".to_string(),
+        "adoption.closed" | "adoption.unusable" => "adoption record".to_string(),
         "tests.failed"
         | "tests.skipped"
         | "tests.flaky"

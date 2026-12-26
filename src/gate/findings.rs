@@ -69,6 +69,11 @@ impl Results {
         self.mark(id, check, State::NotApplicable, Some("exempt"));
     }
 
+    /// What a rule demands was missing before the project adopted specknit.
+    pub fn recorded(&mut self, id: &str, check: Check) {
+        self.mark(id, check, State::NotApplicable, Some("recorded"));
+    }
+
     pub fn trace(&mut self, defects: &[Defect]) {
         for defect in defects {
             let message = match &defect.item {

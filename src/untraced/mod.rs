@@ -16,7 +16,7 @@ use crate::error::{Error, Result};
 use crate::files::normalize;
 use crate::git::{Change, Comparison};
 use crate::impact::has_form_of_document;
-use crate::project::Project;
+use crate::project::{CONFIG_FILE, Project};
 use crate::trace::{Link, Requirements, can_be_traced};
 
 use exclude::Exclusions;
@@ -45,6 +45,7 @@ pub fn untraced(project: &Project, cwd: &Path, options: &Options) -> Result<Untr
 
     let files = requirements.files.iter().map(String::as_str);
     let files = files.filter(|file| scope.has(file) && !has_form_of_document(file));
+    let files = files.filter(|file| *file != CONFIG_FILE);
     let files = files.filter(|file| exclusions.pattern(file, false).is_none());
     let files: BTreeSet<&str> = files.filter(|file| !is_generated(file)).collect();
     let mut gaps = gaps(&requirements, &files);
@@ -100,7 +101,7 @@ pub fn untraced(project: &Project, cwd: &Path, options: &Options) -> Result<Untr
     })
 }
 
-// [impl:untraced/fr-001#1]
+// [impl:untraced/fr-001#2]
 /// Those of the `files` that no requirement leads to.
 fn gaps(requirements: &Requirements, files: &BTreeSet<&str>) -> Vec<Gap> {
     let linked = requirements.linked_tags();

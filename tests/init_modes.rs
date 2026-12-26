@@ -273,6 +273,9 @@ mod the_first_result {
         for mode in ["--minimal", "--existing"] {
             let project = initialized(mode);
             project.run(&["trace"]).assert_code(0);
+            if mode == "--existing" {
+                project.run(&["adoption", "record"]).assert_code(0);
+            }
             implement(&project);
             project.run(&["trace"]).assert_code(0);
             project.run(&["gate"]).assert_code(0);

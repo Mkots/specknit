@@ -17,9 +17,9 @@ use clap::FromArgMatches;
 
 pub use args::Cli;
 use args::{
-    AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand, FeatureCommand,
-    PolicyCommand, ReporterCommand, RevisionCommand, ScenariosCommand, SetupCommand, StackCommand,
-    TasksCommand,
+    AdoptionCommand, AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand,
+    FeatureCommand, PolicyCommand, ReporterCommand, RevisionCommand, ScenariosCommand,
+    SetupCommand, StackCommand, TasksCommand,
 };
 use overrides::configured_evidence;
 pub(crate) use overrides::configured_inputs;
@@ -34,9 +34,9 @@ use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::verify::fingerprint;
 use crate::{
-    approval, baseline, check, context, edges, export, extract, feature, gate, impact, init, lint,
-    matrix, memory, parity, policy_diff, query, reporter, review, revision, scenarios, status,
-    task_graph, test_plan, trace, untraced, verify,
+    adoption, approval, baseline, check, context, edges, export, extract, feature, gate, impact,
+    init, lint, matrix, memory, parity, policy_diff, query, reporter, review, revision, scenarios,
+    status, task_graph, test_plan, trace, untraced, verify,
 };
 
 /// Run the command of this process.
@@ -363,6 +363,25 @@ pub fn run_with(
                 review_settings(&config),
             )?;
             emit(&report, args.view.json)
+        }
+        Command::Adoption(args) => {
+            let project = Project::require(cwd)?;
+            let config = Config::load(&project, profile, runners)?;
+            let inputs = configured_inputs(&project, &config, runners)?;
+            let request = adoption::Request {
+                project: &project,
+                cwd,
+                config: &config,
+                runners,
+                inputs: &inputs,
+                execution: configured_evidence(&project, &config),
+            };
+            match args.command {
+                Some(AdoptionCommand::Record { accept_new, json }) => {
+                    emit(&adoption::record(&request, accept_new)?, json.json)
+                }
+                None => emit(&adoption::adoption(&request)?, args.json.json),
+            }
         }
         Command::Untraced(args) => {
             let project = Project::find_or_at(cwd);

@@ -8,8 +8,10 @@
 //!
 //! `evidence` says what is known about a requirement, whatever the policy demands,
 //! `scope` says which requirements count, `findings` translates, `obligations`
-//! holds the policy against the result, and `report` has the verdict.
+//! holds the policy against the result, `adoption` excuses what is recorded,
+//! and `report` has the verdict.
 
+mod adoption;
 mod evidence;
 mod findings;
 mod obligations;
@@ -37,6 +39,7 @@ use crate::verify::{
     self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, TestCounts,
     execution,
 };
+use adoption::Recorded;
 pub use evidence::{Evidence as Known, Proof, Proven};
 use findings::Results;
 use obligations::Seen;
@@ -135,13 +138,17 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     let compared = gate.revisions(requirements);
     let policy = &request.config.policy;
     let known: BTreeSet<String> = all.iter().map(|item| item.id.clone()).collect();
+    let mode = request.config.adoption;
+    let (mut recorded, closed) = Recorded::load(request.project, mode, &mut gate.results);
     let exemptions = obligations::apply(
         policy,
         &gate.selected,
         &known,
         &gate.seen,
+        &mut recorded,
         &mut gate.results,
     );
+    recorded.closed(closed, policy, &known, &gate.ids, &mut gate.results);
     let Gate {
         selected,
         results,

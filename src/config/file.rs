@@ -12,6 +12,7 @@ use toml::Spanned;
 
 use super::Profile;
 use super::policy::PolicyLayer;
+use crate::adoption;
 use crate::approval::{Pattern, Policy};
 use crate::codeowners::Format;
 use crate::error::{Error, Result};
@@ -34,6 +35,7 @@ pub struct ConfigFile {
     pub untraced: UntracedLayer,
     pub gate: GateLayer,
     pub policy: PolicyLayer,
+    pub adoption: Option<Adoption>,
     pub approvals: Approvals,
     pub scenarios: Scenarios,
     pub impact: Impact,
@@ -50,6 +52,13 @@ pub struct Approvals {
     pub project: Option<String>,
     pub keys: BTreeMap<String, String>,
     pub rules: Vec<ApprovalRule>,
+}
+
+/// Not part of a [`Layer`]: the record is the same everywhere.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Adoption {
+    pub mode: adoption::Mode,
 }
 
 /// Not part of a [`Layer`], like the approvals.
