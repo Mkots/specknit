@@ -83,3 +83,4 @@ project is still analyzed, but the report and the exit code cover one feature, a
 | `sample-id` | A sample of a template that was left in |
 | `wrong-group`, `group-collision`, `invalid-group` | Problems with groups |
 | `decision-number`, `decision-status`, `replacement`, `broken-link`, `stack-table` | Problems in the [stack and the decisions](../guides/stack-and-decisions.md) |
+| `broken-binding`, `dead-pattern` | *Since 0.4.0.* Problems in the [files bound to a requirement](../verification/gate.md#files-that-no-tag-reaches) |

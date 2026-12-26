@@ -68,8 +68,8 @@ Needs: impl, test, req:review/fr-001#*
 `req:affected/fr-002#2`
 
 A requirement MUST be selected if one of these differs between the base and now: its definition, its links, a file of the package
-that holds its code or tests and that is no document (`req:impact-inputs/fr-001`), a file that its code or tests rely on, the contract of one of its scenarios, or the scenarios, edge
-cases or reviews of its feature. Files that only the base has count like changed ones.
+that holds its code or tests and that is no document (`req:impact-inputs/fr-001`), a file that its code or tests rely on, the contract
+of one of its scenarios, or the scenarios, edge cases or reviews of its feature. Files that only the base has count like changed ones.
 
 Needs: impl, test, req:review-inputs/fr-001#*, req:impact-inputs/fr-001#*
 

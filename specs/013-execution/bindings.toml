@@ -1,0 +1,4 @@
+# CI proves with these scripts that a hit in a child process and a gap are found.
+[[bindings]]
+requirements = ["FR-002", "FR-004"]
+inputs = ["scripts/ci/evidence-gap.sh", "scripts/ci/evidence-hit.sh", "scripts/evidence/**"]
