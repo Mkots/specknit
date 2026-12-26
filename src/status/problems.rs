@@ -8,6 +8,7 @@ use serde::Serialize;
 use super::Request;
 use crate::gate::{Check, Finding, GateReport, Kind};
 use crate::matrix::{Gap, Row};
+use crate::trace::Resolution;
 
 /// Findings of one kind.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -34,12 +35,6 @@ const LINK_GAPS: [Gap; 7] = [
     Gap::MissingTest,
     Gap::OutdatedTest,
     Gap::BrokenDependency,
-];
-
-const OUTDATED: [Gap; 3] = [
-    Gap::OutdatedDesign,
-    Gap::OutdatedImplementation,
-    Gap::OutdatedTest,
 ];
 
 // [impl:status/fr-003#1]
@@ -106,18 +101,32 @@ pub(super) fn problems(
     problems
 }
 
-/// Whether the gaps of its requirement say the same as the finding.
+/// Whether a gap of its requirement says the same as the finding.
 fn is_link_gap(finding: &Finding, rows: &[Row]) -> bool {
-    let gaps: &[Gap] = match finding.code.as_str() {
-        "trace.uncovered-need" => &LINK_GAPS,
-        // a tag for another revision
-        "trace.unwanted-item" => &OUTDATED,
-        _ => return false,
-    };
-    let own = rows
+    let mut own = rows
         .iter()
         .filter(|row| Some(&row.id) == finding.requirement.as_ref());
-    own.flat_map(|row| &row.gaps).any(|gap| gaps.contains(gap))
+    match finding.code.as_str() {
+        "trace.uncovered-need" => own.any(|row| row.gaps.iter().any(|gap| LINK_GAPS.contains(gap))),
+        "trace.unwanted-item" => own.any(|row| is_outdated_link(finding, row)),
+        _ => false,
+    }
+}
+
+/// Whether a tag or a design item that nobody needs is one that was made for
+/// another revision. Others have no gap.
+fn is_outdated_link(finding: &Finding, row: &Row) -> bool {
+    let is_here =
+        |file: &String, line| (finding.file.as_ref(), finding.line) == (Some(file), Some(line));
+    let tests = row.tagged_tests.iter().map(|test| &test.code);
+    let mut codes = row.code.iter().chain(tests);
+    let mut design = row.design_items.iter();
+    codes.any(|code| code.outdated && is_here(&code.file, code.line))
+        || design.any(|edge| {
+            let to = edge.to.as_ref();
+            edge.resolution == Resolution::RevisionMismatch
+                && to.is_some_and(|to| is_here(&to.file, to.line))
+        })
 }
 
 /// What a number counts.

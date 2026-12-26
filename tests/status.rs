@@ -269,6 +269,17 @@ mod problems {
     }
 
     #[test]
+    fn do_not_hide_a_tag_behind_another_gap() {
+        let project = shop();
+        edit(&project, CODE, "impl:shop/fr-003#1", "impl:shop/fr-003#2");
+        let unwanted = tag("test:shop/fr-003#1") + "export {};\n";
+        project.write("web/more.ts", unwanted);
+        let now = status(&project, &[]);
+        assert_eq!(problem(&now, "links.outdated-implementation")["count"], 1);
+        assert_eq!(problem(&now, "trace.unwanted-item")["count"], 1);
+    }
+
+    #[test]
     fn are_counted_and_have_a_command_that_shows_them() {
         let project = shop();
         edit(&project, CODE, "impl:shop/fr-002#1", "impl:shop/other#1");
