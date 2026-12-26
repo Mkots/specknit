@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use super::projects::{Coverage, FeatureProjects};
+use super::retries::Retries;
 use super::{fingerprint, reports};
 use crate::error::{Error, Result};
 use crate::project::Project;
@@ -22,8 +24,14 @@ pub struct Input {
     pub source: Option<String>,
     pub projects: Vec<String>,
     pub shards: Option<usize>,
+    /// Which tests need a result in each of `projects`.
+    pub coverage: Coverage,
+    /// The projects of single features. The same for all reports.
+    pub matrix: Vec<FeatureProjects>,
     /// Whether the run has to prove which files it tested.
     pub require_fingerprint: bool,
+    /// What to make of flaky tests. The same for all reports.
+    pub retries: Retries,
 }
 
 impl Input {
@@ -60,8 +68,12 @@ pub struct Source {
     pub root: PathBuf,
     pub tests: Box<dyn TestSources>,
     pub run: TestRun,
-    /// As in [`Input`].
+    /// As in [`Input`], like what follows.
+    pub projects: Vec<String>,
+    pub coverage: Coverage,
+    pub matrix: Vec<FeatureProjects>,
     pub require_fingerprint: bool,
+    pub retries: Retries,
 }
 
 impl Source {
@@ -98,7 +110,11 @@ impl Source {
             root: input.root.clone(),
             tests,
             run,
+            projects: input.projects.clone(),
+            coverage: input.coverage,
+            matrix: input.matrix.clone(),
             require_fingerprint: input.require_fingerprint,
+            retries: input.retries,
         }])
     }
 

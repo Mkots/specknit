@@ -116,165 +116,86 @@ specknit keeps the workflow of Spec Kit: constitution, specify, clarify, plan, t
 
 Checked on 25 December 2026. specknit is before 1.0, see [Versions](CONTRIBUTING.md#versions).
 
-## The whole workflow
-
-See [Workflow in Claude Code](docs/getting-started/workflow.md).
-
 ## Install
 
 ```sh
 npm install -g specknit   # or: pnpm add -g specknit
 ```
 
-For Linux and macOS, see [Installation](docs/getting-started/installation.md) for the platforms and for how to pin a version.
+This is for Linux and macOS. [Installation](docs/getting-started/installation.md) has the platforms, and how to pin a version.
 
 ### Without Node.js
 
-See [Without Node.js](docs/getting-started/installation.md#without-nodejs).
-
-## How requirements are written
-
-See [Requirements and tags](docs/concepts/requirements.md).
+Take an executable from the [releases](https://github.com/Mkots/specknit/releases), see
+[how to check and install it](docs/getting-started/installation.md#without-nodejs).
 
 ## Commands
 
-See [Commands](docs/reference/commands.md).
-
-## Dependencies between features
-
-See [Dependencies between features](docs/concepts/dependencies.md).
-
-## Before and after a change
-
-See [Before and after a change](docs/guides/changes.md).
-
-## Review a change
-
-See [Review a change](docs/guides/changes.md#review-a-change).
-
-## Files without a requirement
-
-See [Files without a requirement](docs/guides/files-without-a-requirement.md).
-
-## Approvals
-
-See [Approvals](docs/security/approvals.md).
-
-## A fresh session
-
-See [A fresh session](docs/guides/brief.md).
-
-## Stack and decisions
-
-See [Stack and decisions](docs/guides/stack-and-decisions.md).
-
-## Upgrades
-
-See [Upgrading](docs/getting-started/upgrading.md).
-
-## What specknit is responsible for
-
-See [What specknit is responsible for](docs/concepts/responsibility.md).
-
-## Several agents
-
-See [Several agents](docs/guides/brief.md#several-agents).
-
-## Order of tasks
-
-See [Order of tasks](docs/guides/order-of-tasks.md).
-
-## Implementation loop
-
-See [Implementation loop](docs/guides/implementation-loop.md).
-
-## Test results
-
-See [Test results](docs/verification/test-results.md).
-
-### Rust
-
-See [Rust tests](docs/verification/rust.md).
-
-### Execution evidence
-
-See [Execution evidence](docs/verification/rust.md#execution-evidence).
-
-### Vitest and Playwright
-
-See [Vitest and Playwright](docs/verification/vitest-and-playwright.md).
-
-### Several reports
-
-See [Several reports](docs/verification/test-results.md#several-reports).
-
-### Focused test runs
-
-See [Focused test runs](docs/verification/focused-test-runs.md).
-
-### Matrix
-
-See [Matrix](docs/verification/matrix.md).
-
-### Scenarios
-
-See [Scenarios](docs/verification/scenarios.md).
-
-#### Reviews of scenarios
-
-See [Reviews of scenarios](docs/verification/scenarios.md#reviews-of-scenarios).
-
-### Review of assertions
-
-See [Review of assertions](docs/verification/review-of-assertions.md).
-
-#### What a test relies on
-
-See [What a test relies on](docs/verification/scenarios.md#what-a-test-relies-on).
-
-### Edge cases
-
-See [Edge cases](docs/guides/edge-cases.md).
-
-## From an existing application to a new one
-
-See [From an existing application to a new one](docs/guides/rewrite.md).
-
-### Baseline
-
-See [Baseline](docs/guides/rewrite.md#baseline).
-
-### Export
-
-See [Export](docs/guides/rewrite.md#export).
-
-### Parity
-
-See [Parity](docs/guides/rewrite.md#parity).
-
-## One gate
-
-See [One gate](docs/verification/gate.md).
-
-### Only what a change affects
-
-See [Only what a change affects](docs/verification/gate.md#only-what-a-change-affects).
-
-## Configuration
-
-See [Configuration](docs/reference/configuration.md).
-
-## Monorepos
-
-See [Monorepos](docs/integrations/monorepos.md).
-
-## Reports
-
-See [Reports and GitHub Actions](docs/integrations/reports.md).
-
-### Code owners
-
-See [Code owners](docs/integrations/reports.md#code-owners).
+The skills call these commands for you, and you can call them yourself. Core works without the skills. All options are in
+[the reference](docs/reference/commands.md).
+
+**Core**: check requirements, code and tests
+
+| Command | Purpose |
+|---|---|
+| `specknit status` | *Since 0.4.0.* Show where the project stands, its problems and the next steps |
+| `specknit explain` | *Since 0.4.0.* Show everything about one requirement, with the reasons for its state |
+| `specknit init` | Scaffold .specify/ and the agent skills |
+| `specknit check` | Report required tools and project health |
+| `specknit lint` | Catch what flashtrace skips silently, and broken records |
+| `specknit trace` | Run flashtrace over the whole project |
+| `specknit verify` | Check that the tagged tests passed in the last test run |
+| `specknit fingerprint` | *Since 0.4.0.* Write down which files a test run is about to test |
+| `specknit gate` | Decide whether the requirements hold, in one verdict from links, test results, scenarios, edge cases and reviews |
+| `specknit policy` | *Since 0.4.0.* Show how a change weakens or strengthens what is checked |
+| `specknit review` | Show which requirements changed since a Git revision, and what is linked to them |
+| `specknit revision` | *Since 0.4.0.* Find texts that changed without a new revision, and raise or confirm them |
+| `specknit impact` | Show what a change of a requirement or a file can affect |
+| `specknit tests` | Plan a focused test run for the changes since a Git revision, and show what is left to check |
+| `specknit query` | Look up requirements by ID, feature or file, with their code, tests and links to other requirements |
+| `specknit matrix` | Show one row for each requirement, with its design, code, tests and their results |
+| `specknit untraced` | List source and test files that lead to no requirement |
+| `specknit adoption` | *Since 0.4.0.* Start in a project whose code is older than its requirements |
+| `specknit scenarios` | Show the outcomes in a feature's scenarios.md with their evidence |
+| `specknit edges` | Show which edge cases of a feature are covered, missing or undecided |
+| `specknit approve` | Sign files that specknit.toml protects, after you reviewed them |
+| `specknit reporter` | *Since 0.4.0.* Check a reporter for another test runner, and what it writes |
+
+**Delivery**: specify, plan and build with an agent
+
+| Command | Purpose |
+|---|---|
+| `specknit feature` | Create a feature or show the active one |
+| `specknit plan` | Work with a feature's plan.md |
+| `specknit tasks` | Create a feature's tasks.md, or show the order of its tasks |
+| `specknit auto` | Keep the record of an implementation loop, for the skill /specknit-auto |
+| `specknit context` | Collect what an agent needs to work on tasks of a feature, or with --brief to start on a change |
+| `specknit stack` | Show the technologies in .specify/memory/stack.md with the current state of their evidence |
+| `specknit adr` | Create and look up records of architecture decisions |
+
+**Migration**: from an existing application to a new one
+
+| Command | Purpose |
+|---|---|
+| `specknit extract` | Show where the requirements of a studied application come from, what is approved, and what was looked at |
+| `specknit baseline` | Freeze reviewed requirements, and show later what became of them |
+| `specknit export` | Hand over a specification without its history, or check one |
+| `specknit parity` | Compare two running systems by the results of tests that ran against both |
+
+## Documentation
+
+Read it [on the website](https://mkots.github.io/specknit/docs/), which has a search, or [in this repository](docs/README.md).
+
+| About | Pages |
+|---|---|
+| Start | <a id="the-whole-workflow"></a>[Workflow in Claude Code](docs/getting-started/workflow.md), [Modes](docs/getting-started/modes.md), <a id="upgrades"></a>[Upgrading](docs/getting-started/upgrading.md) |
+| Concepts | <a id="how-requirements-are-written"></a>[Requirements and tags](docs/concepts/requirements.md), <a id="dependencies-between-features"></a>[Dependencies between features](docs/concepts/dependencies.md), <a id="what-specknit-is-responsible-for"></a>[What specknit is responsible for](docs/concepts/responsibility.md) |
+| Specify and build | <a id="edge-cases"></a>[Edge cases](docs/guides/edge-cases.md), <a id="stack-and-decisions"></a>[Stack and decisions](docs/guides/stack-and-decisions.md), <a id="a-fresh-session"></a>[A fresh session](docs/guides/brief.md), <a id="several-agents"></a>[Several agents](docs/guides/brief.md#several-agents), <a id="order-of-tasks"></a>[Order of tasks](docs/guides/order-of-tasks.md), <a id="implementation-loop"></a>[Implementation loop](docs/guides/implementation-loop.md) |
+| Change | <a id="before-and-after-a-change"></a>[Before and after a change](docs/guides/changes.md), <a id="review-a-change"></a>[Review a change](docs/guides/changes.md#review-a-change), [Changed texts](docs/guides/revisions.md), <a id="files-without-a-requirement"></a>[Files without a requirement](docs/guides/files-without-a-requirement.md) |
+| Test results | <a id="test-results"></a>[Test results](docs/verification/test-results.md), <a id="several-reports"></a>[Several reports](docs/verification/test-results.md#several-reports), <a id="rust"></a>[Rust](docs/verification/rust.md), <a id="execution-evidence"></a>[Execution evidence](docs/verification/rust.md#execution-evidence), <a id="vitest-and-playwright"></a>[Vitest and Playwright](docs/verification/vitest-and-playwright.md), [Tagging them](docs/guides/tagging-vitest-and-playwright.md), [Other test runners](docs/guides/writing-a-reporter.md), <a id="focused-test-runs"></a>[Focused test runs](docs/verification/focused-test-runs.md) |
+| Verdict | <a id="one-gate"></a>[One gate](docs/verification/gate.md), <a id="only-what-a-change-affects"></a>[Only what a change affects](docs/verification/gate.md#only-what-a-change-affects), [Policies](docs/verification/policies.md), [Project status](docs/verification/status.md), <a id="matrix"></a>[Matrix](docs/verification/matrix.md), <a id="scenarios"></a>[Scenarios](docs/verification/scenarios.md), <a id="reviews-of-scenarios"></a>[Reviews of scenarios](docs/verification/scenarios.md#reviews-of-scenarios), <a id="what-a-test-relies-on"></a>[What a test relies on](docs/verification/scenarios.md#what-a-test-relies-on), <a id="review-of-assertions"></a>[Review of assertions](docs/verification/review-of-assertions.md) |
+| Team and CI | [CI](docs/integrations/ci.md), <a id="reports"></a>[Reports](docs/integrations/reports.md), <a id="code-owners"></a>[Code owners](docs/integrations/reports.md#code-owners), <a id="monorepos"></a>[Monorepos](docs/integrations/monorepos.md), <a id="approvals"></a>[Approvals](docs/security/approvals.md), [Weaker checks](docs/security/weaker-checks.md), <a id="configuration"></a>[Configuration](docs/reference/configuration.md) |
+| Existing application | <a id="from-an-existing-application-to-a-new-one"></a>[Build it again](docs/guides/rewrite.md), <a id="baseline"></a>[Baseline](docs/guides/rewrite.md#baseline), <a id="export"></a>[Export](docs/guides/rewrite.md#export), <a id="parity"></a>[Parity](docs/guides/rewrite.md#parity) |
 
 ## Developing specknit
 

@@ -29,6 +29,9 @@ pub enum Rule {
     StackTable,
     BrokenBinding,
     DeadPattern,
+    BrokenChange,
+    ReusedId,
+    UnknownHistory,
 }
 
 impl Rule {
@@ -52,6 +55,9 @@ impl Rule {
             Self::StackTable => "stack-table",
             Self::BrokenBinding => "broken-binding",
             Self::DeadPattern => "dead-pattern",
+            Self::BrokenChange => "broken-change",
+            Self::ReusedId => "reused-id",
+            Self::UnknownHistory => "unknown-history",
         }
     }
 }

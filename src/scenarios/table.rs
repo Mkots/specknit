@@ -15,6 +15,8 @@ pub struct Row {
     pub contract: String,
     pub tests: Vec<String>,
     pub projects: Vec<String>,
+    /// Why the scenario needs no other projects.
+    pub reason: String,
     pub reviewed: String,
 }
 
@@ -42,6 +44,7 @@ pub fn parse(text: &str) -> Result<Vec<Row>, String> {
                 "contract" => row.contract = target(&cell),
                 "tests" => row.tests = list(&cell),
                 "projects" => row.projects = list(&cell),
+                "reason" => row.reason = cell,
                 "reviewed" => row.reviewed = cell,
                 _ => {}
             }

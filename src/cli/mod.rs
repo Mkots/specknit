@@ -18,8 +18,8 @@ use clap::FromArgMatches;
 pub use args::Cli;
 use args::{
     AdoptionCommand, AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand,
-    FeatureCommand, PolicyCommand, RevisionCommand, ScenariosCommand, SetupCommand, StackCommand,
-    TasksCommand,
+    FeatureCommand, PolicyCommand, ReporterCommand, RevisionCommand, ScenariosCommand,
+    SetupCommand, StackCommand, TasksCommand,
 };
 use overrides::configured_evidence;
 pub(crate) use overrides::configured_inputs;
@@ -35,8 +35,8 @@ use crate::runners::{RUNNERS, Registry};
 use crate::verify::fingerprint;
 use crate::{
     adoption, approval, baseline, check, context, edges, export, extract, feature, gate, impact,
-    init, lint, matrix, memory, parity, policy_diff, query, review, revision, scenarios, status,
-    task_graph, test_plan, trace, untraced, verify,
+    init, lint, matrix, memory, parity, policy_diff, query, reporter, review, revision, scenarios,
+    status, task_graph, test_plan, trace, untraced, verify,
 };
 
 /// Run the command of this process.
@@ -494,6 +494,14 @@ pub fn run_with(
             let destinations = args.publish.destinations(cwd, config.as_ref().ok());
             publish(&destinations, printed(Ok(report), args.json))
         }
+        Command::Reporter(ReporterCommand::Validate { reports, json }) => {
+            let reports: Vec<_> = reports.iter().map(|path| cwd.join(path)).collect();
+            emit(&reporter::validate(&reports)?, json)
+        }
+        Command::Reporter(ReporterCommand::Conformance { dir, json, .. }) => match dir {
+            Some(dir) => emit(&reporter::conformance(&cwd.join(dir))?, json),
+            None => emit(&reporter::list(), json),
+        },
         Command::Fingerprint(args) => {
             let project = Project::find_or_at(cwd);
             let run = args.run_id.or_else(|| std::env::var("NEXTEST_RUN_ID").ok());

@@ -106,7 +106,10 @@ fn inputs(project: &Project, config: &Config) -> Vec<Input> {
         source: report.source.clone(),
         projects: report.projects.clone(),
         shards: report.shards,
+        coverage: report.coverage,
+        matrix: config.verify.matrix.clone(),
         require_fingerprint: config.verify.require_fingerprint,
+        retries: config.verify.retries.unwrap_or_default(),
     });
     reports.collect()
 }

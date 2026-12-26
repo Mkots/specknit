@@ -224,6 +224,17 @@ mod the_content {
     }
 
     #[test]
+    fn has_the_last_file_of_its_kind() {
+        let project = repository(Vitest);
+        project.write("web/tax.py", "RATE = 1\n");
+        commit(&project);
+        run(&project, Vitest);
+        assert_passes(&project);
+        std::fs::remove_file(project.path().join("web/tax.py")).unwrap();
+        assert_outdated(&project, "web/tax.py");
+    }
+
+    #[test]
     fn of_documents_about_the_work_does_not_matter() {
         let project = repository(Vitest);
         run(&project, Vitest);
@@ -485,22 +496,59 @@ mod a_required_fingerprint {
 }
 
 // [test:fingerprint/fr-007#1]
-#[test]
-fn a_file_that_git_ignores_proves_nothing() {
-    let project = repository(Nextest);
-    project.write(".gitignore", "target/\nCargo.lock\n");
-    git(&project, &["rm", "--quiet", "--cached", "Cargo.lock"]);
-    commit(&project);
-    make_old(project.path());
-    run(&project, Nextest);
-    let result = project.run(&["verify"]);
-    let text = result.assert_code(0).stdout();
-    for part in ["⚠", "Cargo.lock", "ignored by Git"] {
-        assert!(text.contains(part), "{part} is missing\n{result}");
+mod its_time_decides {
+    use super::*;
+
+    #[test]
+    fn for_a_file_that_git_ignores() {
+        let project = repository(Nextest);
+        project.write(".gitignore", "target/\nCargo.lock\n");
+        git(&project, &["rm", "--quiet", "--cached", "Cargo.lock"]);
+        commit(&project);
+        make_old(project.path());
+        run(&project, Nextest);
+        let result = project.run(&["verify"]);
+        let text = result.assert_code(0).stdout();
+        for part in ["⚠", "Cargo.lock", "ignored by Git"] {
+            assert!(text.contains(part), "{part} is missing\n{result}");
+        }
+        project.write("specknit.toml", STRICT);
+        commit(&project);
+        make_old(project.path());
+        run(&project, Nextest);
+        assert_error(&project, &["Cargo.lock", "ignored by Git"]);
     }
-    project.write("specknit.toml", STRICT);
-    commit(&project);
-    make_old(project.path());
-    run(&project, Nextest);
-    assert_error(&project, &["Cargo.lock", "ignored by Git"]);
+
+    #[test]
+    #[cfg(unix)]
+    fn for_what_a_link_leads_to_outside_of_the_project() {
+        let project = repository(Nextest);
+        let elsewhere = Sandbox::new();
+        elsewhere.write("Cargo.lock", project.read("Cargo.lock"));
+        make_old(elsewhere.path());
+        let link = project.path().join("Cargo.lock");
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(elsewhere.path().join("Cargo.lock"), &link).unwrap();
+        commit(&project);
+        make_old(project.path());
+        run(&project, Nextest);
+        let result = project.run(&["verify"]);
+        let text = result.assert_code(0).stdout();
+        for part in ["⚠", "Cargo.lock", "outside of the project"] {
+            assert!(text.contains(part), "{part} is missing\n{result}");
+        }
+
+        elsewhere.write("Cargo.lock", "# Changed\n");
+        let result = project.run(&["verify"]);
+        assert!(
+            result.assert_code(2).stderr().contains("Cargo.lock"),
+            "{result}"
+        );
+        make_old(elsewhere.path());
+        project.write("specknit.toml", STRICT);
+        commit(&project);
+        make_old(project.path());
+        run(&project, Nextest);
+        assert_error(&project, &["Cargo.lock", "outside of the project"]);
+    }
 }

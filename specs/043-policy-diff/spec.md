@@ -56,28 +56,31 @@ A team wants a trusted person to agree before a check becomes weaker. The change
 
 #### FR-001: Settings
 
-`req:policy-diff/fr-001#1`
+`req:policy-diff/fr-001#3`
 
 The comparison MUST take the effective settings of both profiles in the merge base and in the working tree, and tell apart what became weaker, what
 became stricter, and what only changed. A setting without a known order MUST be listed as changed. Weaker is:
 
 | Setting | Weaker |
 |---|---|
-| `lint.fail_on`, `untraced.strict`, `gate.require_scenarios`, `gate.require_edges`, `scenarios.require_current_review`, rules of `policy` | It demands less |
+| `lint.fail_on`, `untraced.strict`, `gate.require_scenarios`, `gate.require_edges`, `scenarios.require_current_review`, `verify.require_fingerprint`, rules of `policy` | It demands less |
 | `gate.require_evaluation`, `scenarios.inputs`, `impact.global_inputs`, `export.aliases` | An entry less |
 | `policy.exemptions`, `impact.documentation` | An entry more |
-| `verify.reports` | A report, a project or shards less |
+| `verify.reports` | A report, a project, shards or `coverage` less |
+| `verify.matrix` | A project less for a feature, also compared with what `coverage` demands without an entry |
 | `verify.evidence` | It is gone, or the minimum is lower |
+| `verify.retries` | From `fail` to `threshold` to `allow`, or a higher `max_flaky_percent` |
 | `approvals` | Not enabled, a protected path less, one more signer for a path, another key for a signer |
 
 Needs: impl, impl:policy-diff/fr-001-approvals, test, req:config/fr-003#*
 
 #### FR-002: Documents
 
-`req:policy-diff/fr-002#1`
+`req:policy-diff/fr-002#2`
 
 The comparison MUST also list as weaker: a scenario or an edge case that applied and is gone or no longer applies, a test or a project less for a
-scenario, a removed review, and a new pattern in `.gitignore`, `.ignore` or `.specknitignore`. A new review, a confirmed editorial change
+scenario, a removed review, and a new pattern in `.gitignore`, `.ignore` or `.specknitignore`, or another order of the patterns if
+one of them starts with `!`. A new review, a confirmed editorial change
 and a new case that was dismissed right away MUST be listed as changed, because nothing shows who did it.
 
 Needs: impl, test

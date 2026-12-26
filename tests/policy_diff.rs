@@ -82,7 +82,7 @@ fn weaker(strict: &str, weak: &str, code: &str) {
     );
 }
 
-// [test:policy-diff/fr-001#1]
+// [test:policy-diff/fr-001#3]
 mod a_setting {
     use super::*;
 
@@ -149,6 +149,26 @@ mod a_setting {
                 "verify.evidence.min_hit_percent",
             ),
             ("verify.evidence.path = \"e\"\n", "", "verify.evidence"),
+            (
+                "verify.require_fingerprint = true\n",
+                "",
+                "verify.require_fingerprint",
+            ),
+            (
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 1 }\n",
+                "verify.retries.policy = \"allow\"\n",
+                "verify.retries",
+            ),
+            (
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 1 }\n",
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 2 }\n",
+                "verify.retries",
+            ),
+            (
+                "verify.retries.policy = \"fail\"\n",
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 0 }\n",
+                "verify.retries",
+            ),
         ] {
             weaker(strict, weak, code);
         }
@@ -172,6 +192,12 @@ mod a_setting {
             &format!("{REPORTS}shards = 3\n"),
             REPORTS,
             "verify.reports.shards",
+        );
+        let projects = format!("{REPORTS}projects = [\"desktop\", \"phone\"]\n");
+        weaker(
+            &format!("{projects}coverage = \"all-applicable-projects\"\n"),
+            &projects,
+            "verify.reports.coverage",
         );
         assert_eq!(
             between(REPORTS, "")[0],
@@ -198,6 +224,32 @@ mod a_setting {
                 vec!["verify.reports.place: a.xml → c.xml".to_string()]
             ]
         );
+    }
+
+    #[test]
+    fn can_be_the_projects_of_a_feature() {
+        let reports = format!("{REPORTS}projects = [\"desktop\", \"phone\"]\n");
+        let every = format!("{reports}coverage = \"all-applicable-projects\"\n");
+        let entry = |projects: &str, reason: &str| {
+            format!(
+                "[[verify.matrix]]\nfeatures = [\"shop\"]\nprojects = [{projects}]\nreason = \"{reason}\"\n"
+            )
+        };
+        let desktop = entry("\"desktop\"", "No page for phones");
+        let both = entry("\"desktop\", \"phone\"", "No page for phones");
+        // where every test needs all projects, an entry takes some away
+        weaker(&every, &format!("{every}{desktop}"), "verify.matrix");
+        // and elsewhere it is the only demand
+        weaker(&format!("{reports}{desktop}"), &reports, "verify.matrix");
+        weaker(
+            &format!("{reports}{both}"),
+            &format!("{reports}{desktop}"),
+            "verify.matrix",
+        );
+        let other = entry("\"desktop\"", "Too slow");
+        let changes = between(&format!("{reports}{desktop}"), &format!("{reports}{other}"));
+        let reason = "verify.matrix.reason: No page for phones → Too slow".to_string();
+        assert_eq!(changes, [vec![], vec![], vec![reason]]);
     }
 
     #[test]
@@ -285,7 +337,7 @@ mod a_setting {
     }
 }
 
-// [test:policy-diff/fr-002#1]
+// [test:policy-diff/fr-002#2]
 #[test]
 fn documents_can_ask_for_less() {
     let project = committed("");
@@ -330,6 +382,25 @@ fn documents_can_ask_for_less() {
         shown(&report, "changed"),
         ["edges.dismissed: - → the decision \"dismissed\""]
     );
+
+    // the last pattern that fits decides
+    let ignored = |before: &str, after: &str| {
+        let project = committed("");
+        project.write(".ignore", before);
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        project.write(".ignore", after);
+        diff(&project)
+    };
+    let report = ignored("*.rs\n!new.rs\n", "!new.rs\n*.rs\n");
+    assert_eq!(
+        shown(&report, "weakened"),
+        ["ignored.order: `*.rs`, `!new.rs` → `!new.rs`, `*.rs`"]
+    );
+    let report = ignored("*.rs\n!new.rs\n", "*.rs\n!new.rs\n*.rs\n");
+    assert_eq!(shown(&report, "weakened").len(), 1);
+    let report = ignored("*.rs\n*.ts\n", "*.ts\n*.rs\n");
+    assert_eq!(shown(&report, "weakened"), [""; 0]);
 
     // a document that is gone
     let project = committed("");

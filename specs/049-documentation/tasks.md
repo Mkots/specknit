@@ -13,8 +13,8 @@
 
 ## Phase 2: User Story 2 - Change the documentation with the code (P2)
 
-- [X] T003 [US2] Test links, old sections, examples and samples in tests/documentation.rs (`req:documentation/fr-002#1` (tag), `req:documentation/fr-003#1` (tag), `req:documentation/fr-004#1` (tag), `req:documentation/fr-005#1` (tag))
-- [X] T004 [US2] Move the sections of the README and the pages of the wiki to docs/, and leave a link below each heading in README.md (`req:documentation/fr-003#1`)
+- [X] T003 [US2] Test links, old sections, examples and samples in tests/documentation.rs (`req:documentation/fr-002#1` (tag), `req:documentation/fr-003#2` (tag), `req:documentation/fr-004#1` (tag), `req:documentation/fr-005#1` (tag))
+- [X] T004 [US2] Move the sections of the README and the pages of the wiki to docs/, and leave a link below each heading in README.md (`req:documentation/fr-003#2`)
 - [X] T005 [US2] Repair the samples that the tests found in docs/ (`req:documentation/fr-004#1`)
 
 ## Phase 3: User Story 1 - Find out how something works (P1)
@@ -30,6 +30,11 @@
 - [X] T011 Publish on a change of docs/ in .github/workflows/site.yml, and describe the rules in CONTRIBUTING.md
 - [X] T012 Point SECURITY.md, the READMEs in packages/, npm/launcher/ and examples/, and scripts/tasks/versions.sh to the new pages
 - [X] T013 Run all tests, `specknit lint`, `specknit trace` and `specknit gate`, and expect them to pass
+
+## Phase 5: A short README (issue 120)
+
+- [X] T014 Test the length, the parts, the commands and the old addresses in tests/documentation.rs (`req:documentation/fr-003#2` (tag), `req:documentation/fr-009#1` (tag))
+- [X] T015 Shorten README.md, with the old names at the links to the pages (`req:documentation/fr-003#2`, `req:documentation/fr-009#1`)
 
 ## Dependencies & Execution Order
 

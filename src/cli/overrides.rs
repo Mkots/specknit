@@ -55,6 +55,7 @@ impl VerifyArgs {
                 results: self.results.as_ref().map(|path| cwd.join(path)),
                 root: root.unwrap_or_else(|| project.root().to_path_buf()),
                 require_fingerprint: config.verify.require_fingerprint,
+                retries: config.verify.retries.unwrap_or_default(),
                 ..verify::Input::default()
             }]);
         }
@@ -111,10 +112,12 @@ pub fn configured_inputs(
     let root = project.root();
     let configured = &config.verify.reports;
     let require_fingerprint = config.verify.require_fingerprint;
+    let retries = config.verify.retries.unwrap_or_default();
     if configured.is_empty() {
         let mut inputs = discovered(project, runners)?;
         for input in &mut inputs {
             input.require_fingerprint = require_fingerprint;
+            input.retries = retries;
         }
         return Ok(inputs);
     }
@@ -128,7 +131,10 @@ pub fn configured_inputs(
         source: report.source.clone(),
         projects: report.projects.clone(),
         shards: report.shards,
+        coverage: report.coverage,
+        matrix: config.verify.matrix.clone(),
         require_fingerprint,
+        retries,
     });
     Ok(inputs.collect())
 }

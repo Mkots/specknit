@@ -8,7 +8,8 @@ cd "$(dirname "$0")/../.."
 
 pnpm install --frozen-lockfile
 pnpm run build
-rm -f "$out"/mkots-specknit-vitest-*.tgz "$out"/mkots-specknit-playwright-*.tgz
-for package in vitest playwright; do
+rm -f "$out"/mkots-specknit-vitest-*.tgz "$out"/mkots-specknit-playwright-*.tgz \
+  "$out"/mkots-specknit-reporter-sdk-*.tgz
+for package in vitest playwright reporter-core; do
   (cd "packages/$package" && pnpm pack --pack-destination "$out" > /dev/null)
 done

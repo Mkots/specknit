@@ -21,6 +21,7 @@ use crate::inputs::Declared;
 use crate::lint::Severity;
 use crate::runners::{self, Registry};
 use crate::verify::execution::Percent;
+use crate::verify::{Coverage, FeatureProjects, RetryPolicy};
 
 /// The whole file. The other tables are shared by the profiles. They
 /// repeat the fields of [`Layer`], because serde cannot combine `flatten`
@@ -234,8 +235,35 @@ pub struct CodeownersLayer {
 #[serde(default, deny_unknown_fields)]
 pub struct VerifyLayer {
     pub reports: Option<Vec<TestReportLayer>>,
+    pub matrix: Option<Vec<MatrixLayer>>,
     pub evidence: EvidenceLayer,
     pub require_fingerprint: Option<bool>,
+    pub retries: RetriesLayer,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MatrixLayer {
+    pub features: Vec<String>,
+    pub projects: Vec<String>,
+    pub reason: Option<String>,
+}
+
+impl From<MatrixLayer> for FeatureProjects {
+    fn from(entry: MatrixLayer) -> Self {
+        Self {
+            features: entry.features,
+            projects: entry.projects,
+            reason: entry.reason.filter(|reason| !reason.trim().is_empty()),
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RetriesLayer {
+    pub policy: Option<RetryPolicy>,
+    pub max_flaky_percent: Option<Percent>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -254,6 +282,7 @@ pub struct TestReportLayer {
     pub source: Option<Spanned<String>>,
     pub projects: Option<Spanned<Vec<String>>>,
     pub shards: Option<Spanned<NonZeroUsize>>,
+    pub coverage: Option<Spanned<Coverage>>,
 }
 
 /// A pattern of files that something has to be evaluated for.
@@ -323,15 +352,26 @@ pub fn parse(path: &Path, text: &str, runners: &Registry) -> Result<ConfigFile> 
                 report.source.as_ref().map(Spanned::span),
                 report.projects.as_ref().map(Spanned::span),
                 report.shards.as_ref().map(Spanned::span),
+                report.coverage.as_ref().map(Spanned::span),
             ];
             if let Some(span) = spans.into_iter().flatten().next()
                 && runner.directory().is_none()
             {
                 let message = format!(
-                    "reports of `{name}` do not name a source, so `source`, `projects` and \
-                     `shards` cannot be checked"
+                    "reports of `{name}` do not name a source, so `source`, `projects`, \
+                     `shards` and `coverage` cannot be checked"
                 );
                 return Err(refused(span, &message));
+            }
+            if let Some(coverage) = &report.coverage
+                && *coverage.get_ref() == Coverage::AllApplicableProjects
+                && report
+                    .projects
+                    .as_ref()
+                    .is_none_or(|names| names.get_ref().is_empty())
+            {
+                let message = "`coverage` needs `projects`, the projects that count";
+                return Err(refused(coverage.span(), message));
             }
         }
     }

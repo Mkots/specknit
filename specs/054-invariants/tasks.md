@@ -15,9 +15,9 @@
 
 - [x] T003 [US1] Attack the order of files and repeated runs in tests/invariants/determinism.rs (`req:invariants/fr-001#1`)
 - [x] T004 [US1] Name files of the base without the temporary directory in src/git.rs (`req:invariants/fr-001#1`)
-- [x] T005 [US1] Attack reports, helpers and projects in tests/invariants/evidence.rs (`req:invariants/fr-002#1`)
+- [x] T005 [US1] Attack reports, helpers and projects in tests/invariants/evidence.rs (`req:invariants/fr-002#2`)
 - [x] T006 [US1] Damage every input in tests/invariants/degradation.rs (`req:invariants/fr-003#1`)
-- [x] T007 [US1] Weaken the policy of approvals in tests/invariants/policy.rs (`req:invariants/fr-005#1`)
+- [x] T007 [US1] Weaken the policy of approvals in tests/invariants/policy.rs (`req:invariants/fr-005#2`)
 - [x] T008 [US1] Look for results without a reason in tests/invariants/explainability.rs (`req:invariants/fr-006#1`)
 - [x] T009 [US1] Compare with a checkout elsewhere in tests/invariants/reproducibility.rs (`req:invariants/fr-007#1`)
 - [x] T010 [US1] Record the fields of the formats in tests/invariants/compatibility.rs (`req:invariants/fr-008#1`)
@@ -33,13 +33,13 @@
 
 ## Phase 5: Known gaps
 
-- [ ] T014 [P] Attack a preserved modification time after issue 98 (`req:invariants/fr-002#1`)
-- [x] T015 [P] Attack shards of different commits in tests/invariants/evidence.rs, after issue 99 (`req:invariants/fr-002#1`)
-- [ ] T016 [P] Attack a requirement with a new text at the same revision after issue 101 (`req:invariants/fr-005#1`)
+- [x] T014 [P] Attack a preserved modification time in tests/invariants/evidence.rs, after issue 98 (`req:invariants/fr-002#2`)
+- [x] T015 [P] Attack shards of different commits in tests/invariants/evidence.rs, after issue 99 (`req:invariants/fr-002#2`)
+- [x] T016 [P] Attack a requirement with a new text at the same revision in tests/invariants/evidence.rs, after issue 101 (`req:invariants/fr-002#2`)
 - [x] T017 [P] Attack Markdown that is loaded at run time in tests/invariants/incremental.rs, after issue 104 (`req:invariants/fr-004#1`)
-- [ ] T018 [P] Attack weaker settings, a removed scenario and a removed source after issue 105 (`req:invariants/fr-005#1`)
-- [ ] T019 [P] Attack a missing project that no scenario names after issue 114 (`req:invariants/fr-002#1`)
+- [x] T018 [P] Attack weaker settings, a removed scenario and a removed source in tests/invariants/policy.rs, after issue 105 (`req:invariants/fr-005#2`)
+- [ ] T019 [P] Attack a missing project that no scenario names after issue 114 (`req:invariants/fr-002#2`)
 
 ## Dependencies & Execution Order
 
-Phases run in order. T014, T016, T018 and T019 wait for their issues.
+Phases run in order. T019 waits for its issue.

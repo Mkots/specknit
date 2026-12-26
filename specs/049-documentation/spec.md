@@ -25,8 +25,8 @@ search engine, and it is true for the version that they have.
    results.
 2. **Given** a page with something that no release has yet, **When** the reader opens it on the website, **Then** the page says so in
    front of that part.
-3. **Given** a link to a section of the README from before, **When** the reader follows it, **Then** they get to its new page with
-   one more click.
+3. **Given** a link to a section of the README from before, **When** the reader follows it, **Then** they get to the link to its
+   new page.
 
 ---
 
@@ -75,9 +75,10 @@ Needs: impl, test, test:documentation/fr-002-page
 
 #### FR-003: Old addresses
 
-`req:documentation/fr-003#1`
+`req:documentation/fr-003#2`
 
-Each heading that the README of version 0.3.0 had MUST stay in the README, with its text or with a link to the page that has it now.
+The address of each section that the README of version 0.3.0 had MUST still lead to a place in the README: to the section, or to the link to
+the page that has its text now.
 There is nothing to implement, so there is only a test.
 
 Needs: test
@@ -128,6 +129,16 @@ readable and all pages reachable by the navigation.
 
 Needs: impl, test
 
+#### FR-009: A short README
+
+`req:documentation/fr-009#1`
+
+The README MUST have at most 250 lines. It MUST say what specknit does, show the output for a stale requirement, and have the installation,
+a quick start, the example, and a link to the documentation. It MUST list each command once, in the area where the help shows it, and say since
+which version there is a command if `docs/reference/commands.md` says it. There is nothing to implement, so there is only a test.
+
+Needs: test
+
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
@@ -141,5 +152,5 @@ Needs: impl, test
 - There is one version of the pages. A second copy for each release would double every page in the search, and the marks tell the two apart.
 - Visits of the documentation are not counted, so its pages have no banner that asks for consent.
 - The wiki is a repository of its own. Its pages become links to the website, which no test here can check.
-- Shortening the README to an introduction is issue 120.
+- The README of the npm package is a text of its own, see [its specification](../018-npm/spec.md).
 - The edge cases above were decided by the author of this specification and not one by one with the owner, so there is no `edges.md`.

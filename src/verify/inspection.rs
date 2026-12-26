@@ -12,8 +12,10 @@ use super::evaluation::check_tag;
 use super::fingerprint::Current;
 use super::freshness::{Ran, age, read_all};
 use super::matching;
+use super::projects::{Exceptions, NotApplicable};
 use super::report::{TagReport, TestReport};
 use super::reports;
+use super::retries::Flakiness;
 use super::source::{Input, Source};
 use crate::error::Result;
 use crate::project::Project;
@@ -27,6 +29,9 @@ pub struct Inspection {
     /// Why the reports do not belong together, if they do not.
     #[serde(skip)]
     pub mixed: Option<String>,
+    /// Set when the settings limit flaky tests.
+    #[serde(skip)]
+    pub retries: Option<Flakiness>,
 }
 
 /// A report of a test run. Paths start at the root of the project.
@@ -87,6 +92,12 @@ pub struct InspectedTag {
     pub state: TestState,
     pub tests: Vec<TestReport>,
     pub reason: Option<String>,
+    /// The projects in which it does not have to pass, and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_applicable: Vec<NotApplicable>,
+    /// The projects that the settings demand, whatever a scenario says.
+    #[serde(skip)]
+    pub demanded: BTreeSet<String>,
     /// The current reports that are about it, as [`InspectedReport::results`].
     #[serde(skip)]
     pub results: BTreeSet<String>,
@@ -98,6 +109,8 @@ pub enum TestState {
     /// Every test behind the tag passed in a current run.
     Passed,
     Failed,
+    /// A test passed only when it was repeated, and the settings refuse that.
+    Flaky,
     Skipped,
     /// There are results, but the sources are newer.
     Outdated,
@@ -114,6 +127,11 @@ impl TestState {
             Self::Unresolved
         } else if any(Status::Failed) || any(Status::ExpectedFailure) {
             Self::Failed
+        } else if tests
+            .iter()
+            .any(|test| test.status == Status::Flaky && !test.passed())
+        {
+            Self::Flaky
         } else if any(Status::Skipped) {
             Self::Skipped
         } else if any(Status::NotRun) {
@@ -127,6 +145,7 @@ impl TestState {
         match self {
             Self::Passed => "passed",
             Self::Failed => "failed",
+            Self::Flaky => "flaky",
             Self::Skipped => "skipped",
             Self::Outdated => "outdated",
             Self::NoResult => "no result",
@@ -157,6 +176,7 @@ pub(super) fn inspect_traced(
         files.map(|file| real(&file)).collect()
     });
     let wanted = wanted.as_deref();
+    let exceptions = Exceptions::load(project, inputs)?;
     let mut loaded = Vec::new();
     let mut found = Vec::new();
     let mut unusable: Vec<PathBuf> = Vec::new();
@@ -219,14 +239,21 @@ pub(super) fn inspect_traced(
         }
     }
 
+    let retries = Flakiness::of(&current);
     let root = project.root();
     let tags = evidence.test_tags.iter();
     let tags = tags.filter(|tag| only.is_none_or(|only| only.contains(&tag.file)));
     let tags = tags.cloned();
     let tags = tags.map(|tag| {
-        let mut found = inspect_tag(tag, root, &current, &old, &unusable);
+        let mut found = inspect_tag(tag, root, &current, &old, &unusable, &exceptions);
         let file = root.join(&found.tag.file);
         let about = matching::select(&file, found.tag.line, &current).unwrap_or_default();
+        let demanded = about.iter().flat_map(|(source, _)| {
+            let applicable = exceptions.applicable(source, &found.tag);
+            applicable.demanded
+        });
+        let demanded: BTreeSet<String> = demanded.collect();
+        found.demanded = demanded;
         let results = about.iter().map(|(source, _)| &source.results);
         found.results = results.map(|path| project.relative(path)).collect();
         found
@@ -235,6 +262,7 @@ pub(super) fn inspect_traced(
         tags: tags.collect(),
         reports: found,
         mixed: mixed.map(|error| error.to_string()),
+        retries,
     })
 }
 
@@ -249,16 +277,17 @@ fn inspect_tag(
     current: &[Source],
     old: &[Source],
     unusable: &[PathBuf],
+    exceptions: &Exceptions,
 ) -> InspectedTag {
     let file: PathBuf = root.join(&tag.file);
     let real_root = real(root);
-    let checked = check_tag(tag.clone(), &real_root, root, current);
+    let checked = check_tag(tag.clone(), &real_root, root, current, exceptions);
     let not_run = |report: &TagReport| report.tests.iter().all(|t| t.status == Status::NotRun);
     let mut state = TestState::of(&checked.tests);
     let (mut tests, mut reason) = (checked.tests.clone(), checked.reason.clone());
     // Without a result in the current reports, another one may say why.
     if not_run(&checked) {
-        let earlier = check_tag(tag.clone(), &real_root, root, old);
+        let earlier = check_tag(tag.clone(), &real_root, root, old, exceptions);
         if !not_run(&earlier) {
             state = TestState::Outdated;
             tests = earlier.tests;
@@ -273,6 +302,8 @@ fn inspect_tag(
         state,
         tests,
         reason,
+        not_applicable: checked.not_applicable,
+        demanded: BTreeSet::new(),
         results: BTreeSet::new(),
     }
 }

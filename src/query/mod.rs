@@ -4,12 +4,14 @@
 mod mermaid;
 mod report;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
+use crate::lifecycle::{Records, key};
 use crate::memory::{self, Decision, Register};
 use crate::project::Project;
-use crate::trace::{Direction, Requirements, can_be_traced};
+use crate::trace::{Direction, Requirements, can_be_traced, in_group};
 
 pub use mermaid::diagram;
 pub(crate) use mermaid::escape;
@@ -39,6 +41,7 @@ pub fn query(
     options: Options,
 ) -> Result<QueryReport> {
     let requirements = Requirements::load(project)?;
+    let records = Records::load(project)?;
     let mut file = None;
     let mut decisions = Vec::new();
     let (subject, found) = match target {
@@ -48,7 +51,13 @@ pub fn query(
             let at = register.named(name)?;
             by_decision(&requirements, &register, at, &mut decisions)
         }
-        Target::Name(name) => by_name(project, &requirements, name)?,
+        Target::Name(name) => match by_name(project, &requirements, name) {
+            Ok(found) => found,
+            Err(error) => match gone(&requirements, &records, name) {
+                Some(key) => (Subject::Item(key), Vec::new()),
+                None => return Err(error),
+            },
+        },
         Target::Feature(feature) => {
             let (group, found) = requirements.of_feature(project, feature)?;
             (Subject::Feature(group), found)
@@ -72,7 +81,24 @@ pub fn query(
     if decisions.is_empty() {
         decisions = decisions_about(project, &requirements, &found, &subject)?;
     }
+    let mut keys: BTreeSet<String> = found
+        .iter()
+        .map(|&index| requirements.items[index].key.clone())
+        .collect();
+    match &subject {
+        Subject::Item(key) => keys.extend([key.clone()]),
+        // Also what it does not have any more.
+        Subject::Feature(group) => {
+            let own = records
+                .keys()
+                .into_iter()
+                .filter(|key| in_group(key, group));
+            keys.extend(own.map(str::to_string));
+        }
+        Subject::File(_) | Subject::Decision(_) => {}
+    }
     Ok(QueryReport {
+        history: records.history(&keys),
         subject,
         file,
         upstream: walk(options.upstream, Direction::Upstream),
@@ -83,6 +109,17 @@ pub fn query(
             .map(|&index| requirements.items[index].clone())
             .collect(),
     })
+}
+
+/// A requirement that only records know, as a user names it.
+fn gone(requirements: &Requirements, records: &Records, name: &str) -> Option<String> {
+    let name = key(name);
+    let full = match name.contains(':') {
+        true => name.to_string(),
+        false => format!("req:{name}"),
+    };
+    let is_defined = requirements.find(&full).is_some();
+    (!is_defined && records.keys().contains(full.as_str())).then_some(full)
 }
 
 /// The requirements that a decision names.

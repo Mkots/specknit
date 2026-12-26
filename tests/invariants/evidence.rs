@@ -1,14 +1,20 @@
 //! Results and reviews count only for what they are about.
 
+use std::fs::File;
+use std::time::{Duration, SystemTime};
+
 use serde_json::{Value, json};
 
 use crate::common::Sandbox;
 use crate::common::example::{commit, edit, git};
 use crate::common::report::Report;
 use crate::common::review::approve;
-use crate::common::workspace::{HELPER, affected, code_file, gate, result, workspace};
+use crate::common::workspace::{
+    HELPER, PACKAGES, affected, code_file, gate, result, spec, test_file, workspace,
+};
 use crate::support::codes;
 
+const CONFIG: &str = "specknit.toml";
 const REPORT: &str = ".specknit/results/cart.json";
 
 fn change_report(project: &Sandbox, changes: &[(&str, Value)]) {
@@ -65,6 +71,84 @@ fn a_run_that_proves_less_than_it_seems_does_not_count() {
         assert_ne!(project.run(&["verify"]).code(), 0, "{name}");
         result(&project, "cart", "passed");
         assert_eq!(gate(&project, &[])["verdict"], "pass", "after {name}");
+    }
+}
+
+/// Issue 98: caches, archives and copies keep the times of files.
+#[test]
+fn a_change_with_an_old_time_makes_the_result_outdated() {
+    let project = workspace();
+    let config = "[verify]\nrequire_fingerprint = true\n\n".to_string();
+    project.write(CONFIG, config + &project.read(CONFIG));
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    for package in PACKAGES {
+        let file = format!("{package}.test.ts");
+        Report::new("vitest", package, &format!("packages/{package}"))
+            .test(&project, &file, package, "passed")
+            .tested(&project)
+            .write(&project);
+    }
+    assert_eq!(gate(&project, &[])["verdict"], "pass");
+    // Each run started after these times, whatever happens to the files.
+    let long_ago = SystemTime::now() - Duration::from_secs(24 * 3600);
+    for file in [
+        &code_file("cart"),
+        &test_file("cart"),
+        HELPER,
+        "packages/testing/src/index.ts",
+    ] {
+        let tested = project.read(file);
+        for (content, is_tested) in [(tested.clone() + "// changed\n", false), (tested, true)] {
+            project.write(file, content);
+            let changed = File::options().append(true).open(project.path().join(file));
+            changed.unwrap().set_modified(long_ago).unwrap();
+            let full = gate(&project, &[]);
+            let state = state_of_tests(&full, "req:cart/fr-001#1");
+            assert_eq!(state, if is_tested { "pass" } else { "fail" }, "{file}");
+            let is_outdated = codes(&full).contains(&"tests.outdated");
+            assert_eq!(is_outdated, !is_tested, "{file}");
+            assert_eq!(affected(&project)["verdict"], full["verdict"], "{file}");
+        }
+    }
+
+    // Without a fingerprint nobody can tell, and that is no pass.
+    result(&project, "cart", "passed");
+    assert_eq!(gate(&project, &[])["verdict"], "error");
+}
+
+/// Issue 101: the tests passed, but nobody wrote them for this text.
+#[test]
+fn a_new_text_at_the_same_revision_is_not_verified_by_old_tests() {
+    let project = workspace();
+    let rule = "\n[policy]\nrequire_revision_on_change = true\n";
+    project.write(CONFIG, project.read(CONFIG) + rule);
+    // Otherwise the decisions and reviews notice the change as well.
+    edit(&project, CONFIG, "require_current_review = true", "");
+    for name in ["scenarios.md", "edges.md", "reviews.json"] {
+        let file = format!("specs/001-cart/{name}");
+        std::fs::remove_file(project.path().join(file)).unwrap();
+    }
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    for (from, to) in [
+        ("It MUST work.", "It MUST work within a second."),
+        ("FR-001: Work", "FR-001: Fail"),
+    ] {
+        edit(&project, &spec("cart"), from, to);
+        for change in ["uncommitted", "committed"] {
+            if change == "committed" {
+                commit(&project);
+            }
+            for option in ["--base", "--revision-base"] {
+                let report = gate(&project, &[option, "main"]);
+                assert_eq!(report["verdict"], "fail", "{to}, {change}, {option}");
+                assert_eq!(codes(&report), ["revision.unchanged"], "{to}");
+            }
+        }
+        git(&project, &["reset", "--quiet", "--hard", "main"]);
+        result(&project, "cart", "passed");
+        assert_eq!(affected(&project)["verdict"], "pass");
     }
 }
 
