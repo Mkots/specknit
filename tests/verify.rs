@@ -492,6 +492,22 @@ mod results_in_git {
     }
 
     #[test]
+    fn are_refused_if_git_fails_for_another_report() {
+        let project = repository();
+        project.write("other/junit.xml", project.read(REPORT));
+        project.write("other/.git", "gitdir: nowhere\n");
+        project.write(
+            "specknit.toml",
+            format!(
+                "[[verify.reports]]\nrunner = \"nextest\"\nresults = \"other/junit.xml\"\n\n\
+                 [[verify.reports]]\nrunner = \"nextest\"\nresults = \"{REPORT}\"\n"
+            ),
+        );
+        git(&project, &["add", "--force", REPORT]);
+        refused(&project, &[], REPORT);
+    }
+
+    #[test]
     fn are_uncertain_if_git_cannot_say_it() {
         let project = one_test();
         project.write(".git", "gitdir: nowhere\n");
