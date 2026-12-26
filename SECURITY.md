@@ -20,7 +20,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 |---|---|
 | Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by the commands that write into it |
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
-| `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow |
+| `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow. `specknit policy diff` shows what became weaker |
 | `.specknitignore` | Hides files from `specknit untraced` only. Review a change of it like one of `specknit.toml` |
 | Approvals in `specknit.toml`, `*.minisig` | Not trusted in a change. `--trusted-base` takes the policy from a revision that the change cannot influence, see below |
 | `CODEOWNERS` | Not trusted. It is read only if `specknit.toml` enables it. A link out of the repository is not followed, and owners are shown as text |
@@ -44,6 +44,15 @@ and do not take the report from a job that you trust less.
 
 **A part of the project.** `specknit gate --base` follows the source and the manifests. Whoever writes the change can hide a dependency from it, for
 example in a computed path. Run the full gate on `main` and before a release.
+
+**Four kinds of trust.** A verdict is worth as much as the weakest of them:
+
+| Trust in | Where it comes from | What protects it |
+|---|---|---|
+| the specification | Specs, scenarios, edge cases | A review, or a signature with `approvals` |
+| the settings of the check | `specknit.toml`, ignore files, workflows, the configuration of the test runners | [`require_approved_policy`](docs/security/weaker-checks.md) with `--trusted-base` for what specknit understands, else a review |
+| the results of CI | Reports of the test runners | The job that runs the tests and the gate |
+| the reviews | `reviews.json`, `editorial.json`, columns of tables | Only a signature |
 
 **Approvals.** With `approvals` in `specknit.toml`, a protected file needs the signature of an allowed person. That is worth as
 much as these conditions:
@@ -77,7 +86,7 @@ decided by accounts and file permissions, never by specknit. See
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit auto`, `status`, `explain`, `review`, `revision check`, `revision confirm`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit auto`, `status`, `explain`, `review`, `revision check`, `revision confirm`, `policy diff`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run

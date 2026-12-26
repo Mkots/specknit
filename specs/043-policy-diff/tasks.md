@@ -1,0 +1,27 @@
+# Tasks: Weaker checks are visible
+
+**Input**: Design documents from `/specs/043-policy-diff/`
+
+**Prerequisites**: plan.md, spec.md
+
+**Tests**: Every requirement whose `Needs:` line lists `test` has a test task.
+
+## Phase 1: User Story 1 - See what a change does to the checks (P1)
+
+- [x] T001 [US1] Test the comparison in tests/policy_diff.rs (`req:policy-diff/fr-001#2`, `req:policy-diff/fr-002#1`, `req:policy-diff/fr-003#1`, `req:policy-diff/fr-004#1`)
+- [x] T002 [US1] Compare the settings in src/policy_diff/settings.rs (`req:policy-diff/fr-001#2`)
+- [x] T003 [US1] Compare the documents in src/policy_diff/documents.rs (`req:policy-diff/fr-002#1`, `req:policy-diff/fr-003#1`)
+- [x] T004 [US1] Show the result in src/policy_diff/report.rs (`req:policy-diff/fr-004#1`)
+
+## Phase 2: User Story 2 - Nobody weakens the checks alone (P1)
+
+- [x] T005 [US2] Test the rule in tests/policy_diff.rs (`req:policy-diff/fr-005#1`, `req:policy-diff/fr-006#1`)
+- [x] T006 [US2] Add the rule in src/policy/mod.rs, src/config/policy.rs and src/gate/mod.rs (`req:policy-diff/fr-005#1`, `req:policy-diff/fr-006#1`, `req:policy/fr-001#3`)
+
+## Phase 3: Polish
+
+- [x] T007 Use the rule in specknit.toml and scripts/tasks/dogfood.sh, and describe it in docs/security/weaker-checks.md and SECURITY.md
+
+## Dependencies & Execution Order
+
+Phases run in order.

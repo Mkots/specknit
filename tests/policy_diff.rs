@@ -1,0 +1,561 @@
+//! `specknit policy diff`, and the rule of the gate about weaker checks.
+
+mod common;
+
+use common::example::{commit, edit, git};
+use common::shop::*;
+use common::{Sandbox, field};
+use minisign::{KeyAlgorithm, KeyPair};
+use serde_json::{Value, json};
+use specknit::approval::approve;
+use specknit::config::{Config, Profile};
+use specknit::project::Project;
+use specknit::runners::RUNNERS;
+
+const CONFIG: &str = "specknit.toml";
+const PASSWORD: &str = "correct horse";
+const RULE: &str = "[policy]\nrequire_approved_policy = true\n";
+
+/// The shop with these settings, committed as `main`, on a branch.
+fn committed(config: &str) -> Sandbox {
+    let project = shop();
+    project.write(CONFIG, config);
+    git(&project, &["init", "--quiet", "--initial-branch=main"]);
+    commit(&project);
+    git(&project, &["switch", "--quiet", "--create", "work"]);
+    project
+}
+
+#[track_caller]
+fn diff(project: &Sandbox) -> Value {
+    let result = project.run(&["policy", "diff", "--base", "main", "--json"]);
+    result.assert_code(0).json()
+}
+
+/// `code: before → after` of each change in a list.
+fn shown(report: &Value, list: &str) -> Vec<String> {
+    let changes = report[list].as_array().unwrap().iter();
+    let text = |value: &Value| value.as_str().unwrap_or("-").to_string();
+    changes
+        .map(|c| {
+            format!(
+                "{}: {} → {}",
+                text(&c["code"]),
+                text(&c["before"]),
+                text(&c["after"])
+            )
+        })
+        .collect()
+}
+
+/// The lists of changes between two texts of `specknit.toml`.
+#[track_caller]
+fn between(before: &str, after: &str) -> [Vec<String>; 3] {
+    let project = committed(before);
+    project.write(CONFIG, after);
+    let report = diff(&project);
+    ["weakened", "strengthened", "changed"].map(|list| shown(&report, list))
+}
+
+/// One direction weakens, and the way back strengthens.
+#[track_caller]
+fn weaker(strict: &str, weak: &str, code: &str) {
+    let [weakened, strengthened, changed] = between(strict, weak);
+    let is_it = |line: &String| line.starts_with(&format!("{code}: "));
+    assert!(
+        !weakened.is_empty() && weakened.iter().all(is_it),
+        "{weakened:?}"
+    );
+    assert!(
+        strengthened.is_empty() && changed.is_empty(),
+        "{strengthened:?} {changed:?}"
+    );
+
+    let [weakened, strengthened, changed] = between(weak, strict);
+    assert!(
+        !strengthened.is_empty() && strengthened.iter().all(is_it),
+        "{strengthened:?}"
+    );
+    assert!(
+        weakened.is_empty() && changed.is_empty(),
+        "{weakened:?} {changed:?}"
+    );
+}
+
+// [test:policy-diff/fr-001#2]
+mod a_setting {
+    use super::*;
+
+    const REPORTS: &str = "[[verify.reports]]\nrunner = \"specknit\"\nsource = \"web\"\n";
+
+    #[test]
+    fn has_a_weaker_and_a_stricter_side() {
+        for (strict, weak, code) in [
+            ("lint.fail_on = \"warning\"\n", "", "lint.fail_on"),
+            ("untraced.strict = true\n", "", "untraced.strict"),
+            (
+                "gate.require_scenarios = true\n",
+                "",
+                "gate.require_scenarios",
+            ),
+            (
+                "gate.require_edges = true\n",
+                "gate.require_edges = false\n",
+                "gate.require_edges",
+            ),
+            (
+                "gate.require_evaluation = [\"src/**\"]\n",
+                "",
+                "gate.require_evaluation",
+            ),
+            (
+                "scenarios.require_current_review = true\n",
+                "scenarios.require_current_review = false\n",
+                "scenarios.require_current_review",
+            ),
+            (
+                "[[scenarios.inputs]]\nof = [\"web/**\"]\npaths = [\"data/**\", \"more/**\"]\n",
+                "[[scenarios.inputs]]\nof = [\"web/**\"]\npaths = [\"data/**\"]\n",
+                "scenarios.inputs",
+            ),
+            (
+                "impact.global_inputs = [\"lock\"]\n",
+                "",
+                "impact.global_inputs",
+            ),
+            (
+                "",
+                "impact.documentation = [\"web/**\"]\n",
+                "impact.documentation",
+            ),
+            (
+                "export.aliases = [\"a\", \"b\"]\n",
+                "export.aliases = [\"a\"]\n",
+                "export.aliases",
+            ),
+            (
+                "policy = \"strict\"\n",
+                "policy = \"standard\"\n",
+                "policy.rule",
+            ),
+            (
+                "",
+                "[[policy.exemptions]]\nrequirement = \"req:shop/fr-003\"\ncheck = \"tests\"\nreason = \"A text\"\n",
+                "policy.exemptions",
+            ),
+            (
+                "verify.evidence = { path = \"e\", min_hit_percent = 80 }\n",
+                "verify.evidence = { path = \"e\", min_hit_percent = 70 }\n",
+                "verify.evidence.min_hit_percent",
+            ),
+            ("verify.evidence.path = \"e\"\n", "", "verify.evidence"),
+            (
+                "verify.require_fingerprint = true\n",
+                "",
+                "verify.require_fingerprint",
+            ),
+            (
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 1 }\n",
+                "verify.retries.policy = \"allow\"\n",
+                "verify.retries",
+            ),
+            (
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 1 }\n",
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 2 }\n",
+                "verify.retries",
+            ),
+            (
+                "verify.retries.policy = \"fail\"\n",
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 0 }\n",
+                "verify.retries",
+            ),
+        ] {
+            weaker(strict, weak, code);
+        }
+    }
+
+    #[test]
+    fn can_be_a_report() {
+        let second = REPORTS.replace("web", "e2e");
+        weaker(&format!("{REPORTS}{second}"), REPORTS, "verify.reports");
+        weaker(
+            &format!("{REPORTS}projects = [\"desktop\", \"phone\"]\n"),
+            &format!("{REPORTS}projects = [\"desktop\"]\n"),
+            "verify.reports.projects",
+        );
+        weaker(
+            &format!("{REPORTS}shards = 3\n"),
+            &format!("{REPORTS}shards = 2\n"),
+            "verify.reports.shards",
+        );
+        weaker(
+            &format!("{REPORTS}shards = 3\n"),
+            REPORTS,
+            "verify.reports.shards",
+        );
+        assert_eq!(
+            between(REPORTS, "")[0],
+            ["verify.reports: the source `web` → -"]
+        );
+        // what the default is depends on the files that exist
+        let named = ["verify.reports: the default reports → the source `web`"];
+        assert_eq!(between("", REPORTS)[2], named);
+
+        // two of a runner are told apart by what they hold
+        let vitest = "[[verify.reports]]\nrunner = \"vitest\"\nresults = \"a.xml\"\nroot = \"a\"\n";
+        let other = vitest.replace("\"a", "\"b");
+        let [weakened, ..] = between(&format!("{vitest}{other}"), &other);
+        assert_eq!(
+            weakened,
+            ["verify.reports: the results of vitest in `a` → -"]
+        );
+        let moved = vitest.replace("a.xml", "c.xml");
+        assert_eq!(
+            between(vitest, &moved),
+            [
+                vec![],
+                vec![],
+                vec!["verify.reports.place: a.xml → c.xml".to_string()]
+            ]
+        );
+    }
+
+    #[test]
+    fn can_be_about_the_approvals() {
+        let key = || {
+            KeyPair::generate_unencrypted_keypair(KeyAlgorithm::Ed25519)
+                .unwrap()
+                .pk
+                .to_base64()
+        };
+        let (ada, bob) = (key(), key());
+        let policy = |enabled: bool, ada: &str, paths: &str, signers: &str| {
+            format!(
+                "[approvals]\nenabled = {enabled}\nproject = \"shop\"\n[approvals.keys]\nada = \"{ada}\"\n\
+                 bob = \"{bob}\"\n[[approvals.rules]]\npaths = [{paths}]\nsigners = [{signers}]\n"
+            )
+        };
+        let all = policy(true, &ada, "\"a\", \"b\"", "\"ada\"");
+        weaker(
+            &all,
+            &policy(false, &ada, "\"a\", \"b\"", "\"ada\""),
+            "approvals.enabled",
+        );
+        weaker(
+            &all,
+            &policy(true, &ada, "\"a\"", "\"ada\""),
+            "approvals.rules",
+        );
+        let both = policy(true, &ada, "\"a\", \"b\"", "\"ada\", \"bob\"");
+        weaker(&all, &both, "approvals.signers");
+        let [weakened, ..] = between(&all, &policy(true, &key(), "\"a\", \"b\"", "\"ada\""));
+        assert!(weakened[0].starts_with("approvals.keys: "), "{weakened:?}");
+    }
+
+    #[test]
+    fn counts_as_it_takes_effect() {
+        // the same in another table
+        let nothing: [Vec<String>; 3] = Default::default();
+        let profiles = "[profiles.local.gate]\nrequire_edges = true\n[profiles.ci.gate]\nrequire_edges = true\n";
+        assert_eq!(between(profiles, "gate.require_edges = true\n"), nothing);
+        assert_eq!(
+            between("", "gate.require_edges = false\npolicy = \"basic\"\n"),
+            nothing
+        );
+
+        // one of the profiles
+        let project = committed("[profiles.ci.lint]\nfail_on = \"warning\"\n");
+        std::fs::remove_file(project.path().join(CONFIG)).unwrap();
+        let report = diff(&project);
+        assert_eq!(
+            shown(&report, "weakened"),
+            ["lint.fail_on: warning → error"]
+        );
+        assert_eq!(report["weakened"][0]["profiles"], json!(["ci"]));
+    }
+
+    #[test]
+    fn without_an_order_only_changed() {
+        let [weakened, strengthened, changed] = between(
+            "parity.target = [\"a\"]\n",
+            "parity.target = [\"b\"]\nimpact.runtime_inputs = [\"x\"]\nreports.github_actions.enabled = true\n",
+        );
+        assert!(weakened.is_empty() && strengthened.is_empty());
+        assert_eq!(
+            changed,
+            [
+                "impact.runtime_inputs: - → `x`",
+                "setting: [\"a\"] → [\"b\"]",
+                "setting: false → true"
+            ]
+        );
+    }
+
+    #[test]
+    fn of_the_base_alone_is_no_change() {
+        let project = committed("gate.require_edges = true\n");
+        git(&project, &["switch", "--quiet", "main"]);
+        project.write(
+            CONFIG,
+            "gate.require_edges = true\ngate.require_scenarios = true\n",
+        );
+        commit(&project);
+        git(&project, &["switch", "--quiet", "work"]);
+        assert_eq!(shown(&diff(&project), "weakened"), [""; 0]);
+    }
+}
+
+// [test:policy-diff/fr-002#1]
+#[test]
+fn documents_can_ask_for_less() {
+    let project = committed("");
+    edit(&project, SCENARIOS, "| refusal | yes |", "| refusal | no |");
+    edit(
+        &project,
+        SCENARIOS,
+        "test:shop/fr-001 | |",
+        "test:shop/fr-009 | phone |",
+    );
+    edit(
+        &project,
+        EDGES,
+        "| accepted | It is charged",
+        "| dismissed | It is charged",
+    );
+    edit(
+        &project,
+        EDGES,
+        "| A refund of nothing |",
+        "| A refund of a refund |",
+    );
+    project.write(".specknitignore", "# notes\nweb/old/**\n!web/old/new.ts\n");
+    let report = diff(&project);
+    let weakened = [
+        "ignored: - → `web/old/**`",
+        "edges.dropped: accepted → dismissed",
+        "scenarios.tests: the test `test:shop/fr-001` → -",
+        "scenarios.not_applicable: applies → does not apply",
+    ];
+    assert_eq!(shown(&report, "weakened"), weakened);
+    assert_eq!(report["weakened"][3]["line"], 6);
+    assert_eq!(
+        shown(&report, "strengthened"),
+        [
+            "ignored: - → `!web/old/new.ts`",
+            "scenarios.tests: - → the test `test:shop/fr-009`",
+            "scenarios.projects: - → the project `phone`"
+        ]
+    );
+    assert_eq!(
+        shown(&report, "changed"),
+        ["edges.dismissed: - → the decision \"dismissed\""]
+    );
+
+    // a document that is gone
+    let project = committed("");
+    for file in [SCENARIOS, EDGES, REVIEWS] {
+        std::fs::remove_file(project.path().join(file)).unwrap();
+    }
+    let report = diff(&project);
+    let codes = field(&report["weakened"], "code");
+    assert_eq!(
+        codes,
+        [
+            "edges.removed",
+            "edges.removed",
+            "reviews.removed",
+            "reviews.removed",
+            "scenarios.removed",
+            "scenarios.removed"
+        ]
+    );
+    // and one that comes back asks for more, but anyone can write a review
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    git(&project, &["checkout", "--quiet", "HEAD~1", "--", "specs"]);
+    project.write("specs/001-shop/editorial.json", "{}");
+    let report = diff(&project);
+    assert_eq!(field(&report["weakened"], "code"), [""; 0]);
+    assert_eq!(
+        field(&report["changed"], "code"),
+        [
+            "edges.dismissed",
+            "editorial",
+            "reviews.recorded",
+            "reviews.recorded"
+        ]
+    );
+
+    // a table that cannot be read
+    project.write(SCENARIOS, "# Scenarios\n");
+    let report = diff(&project);
+    assert_eq!(
+        report["changed"].as_array().unwrap().last().unwrap()["code"],
+        "file"
+    );
+}
+
+// [test:policy-diff/fr-003#1]
+#[test]
+fn of_other_files_only_the_change_is_known() {
+    let project = committed("");
+    for file in [
+        ".config/nextest.toml",
+        ".github/workflows/ci.yml",
+        "web/playwright.config.ts",
+        "web/config.ts",
+    ] {
+        project.write(file, "// less\n");
+    }
+    let report = diff(&project);
+    assert_eq!(
+        field(&report["changed"], "file"),
+        [
+            ".config/nextest.toml",
+            ".github/workflows/ci.yml",
+            "web/playwright.config.ts"
+        ]
+    );
+    assert_eq!(report["changed"][0]["code"], "file");
+    assert_eq!(report["weakened"], json!([]));
+}
+
+// [test:policy-diff/fr-004#1]
+#[test]
+fn the_command_shows_and_does_not_judge() {
+    let project = committed(
+        "gate.require_scenarios = true\n[profiles.ci.untraced]\nstrict = true\n\
+         [[verify.reports]]\nrunner = \"specknit\"\nsource = \"e2e\"\nprojects = [\"desktop\", \"phone\"]\n",
+    );
+    let text = project.run(&["policy", "diff", "--base", "main"]);
+    assert!(
+        text.assert_code(0)
+            .stdout()
+            .ends_with("\n\nNothing was weakened.\n")
+    );
+
+    project.write(
+        CONFIG,
+        "gate.require_edges = true\n[[verify.reports]]\nrunner = \"specknit\"\nsource = \"e2e\"\nprojects = [\"desktop\"]\n",
+    );
+    project.write("vitest.config.ts", "export default {};\n");
+    let text = project.run(&["policy", "diff", "--base", "main"]);
+    let (_, lists) = text.assert_code(0).stdout().split_once('\n').unwrap();
+    assert_eq!(
+        lists,
+        "\nPOLICY WEAKENED\n\
+         \x20 - gate.require_scenarios: true → false  specknit.toml\n\
+         \x20 - verify.reports: the source `e2e`: the project `phone` was removed  specknit.toml\n\
+         \x20 - untraced.strict: true → false (profile ci)  specknit.toml\n\
+         \nStrengthened\n\
+         \x20 - gate.require_edges: false → true  specknit.toml\n\
+         \nChanged, look at the difference\n\
+         \x20 - vitest.config.ts changed  vitest.config.ts\n"
+    );
+    let unknown = project.run(&["policy", "diff", "--base", "nowhere"]);
+    unknown.assert_code(2);
+}
+
+/// The gate, and the messages of its findings about the checks.
+#[track_caller]
+fn gate(project: &Sandbox, code: i32, list: &str) -> Vec<String> {
+    let result = project.run(&["gate", "--json", "--trusted-base", "main"]);
+    let report = result.assert_code(code).json();
+    let findings = report[list].as_array().unwrap().iter();
+    let own = findings.filter(|finding| finding["code"] == "policy.weakened");
+    own.map(|finding| finding["message"].as_str().unwrap().to_string())
+        .collect()
+}
+
+// [test:policy-diff/fr-005#1]
+mod the_rule {
+    use super::*;
+
+    #[test]
+    fn cannot_be_switched_off_by_the_change() {
+        let project = committed(RULE);
+        gate(&project, 0, "findings");
+        project.write(CONFIG, "");
+        assert_eq!(
+            gate(&project, 1, "findings"),
+            ["policy.require_approved_policy: true → false"]
+        );
+        project.write(
+            CONFIG,
+            format!("{RULE}require_resolved_dependencies = true\n"),
+        );
+        assert_eq!(gate(&project, 0, "findings"), [""; 0]);
+    }
+
+    #[test]
+    fn can_only_warn() {
+        let config =
+            "[policy]\nrequire_approved_policy = \"warning\"\nrequire_edges = \"warning\"\n";
+        let project = committed(config);
+        project.write(CONFIG, "[policy]\nrequire_approved_policy = \"warning\"\n");
+        assert_eq!(
+            gate(&project, 0, "warnings"),
+            ["policy.require_edges: \"warning\" → false"]
+        );
+        // without the rule, nobody asks
+        let project = committed("gate.require_edges = true\n");
+        project.write(CONFIG, "");
+        assert_eq!(gate(&project, 0, "warnings"), [""; 0]);
+    }
+
+    #[test]
+    fn needs_a_trusted_base() {
+        let project = committed(RULE);
+        let result = project.run(&["--profile", "ci", "gate", "--json"]);
+        let report = result.assert_code(2).json();
+        assert_eq!(field(&report["findings"], "code"), ["policy.no_base"]);
+        let report = project.run(&["gate", "--json"]).assert_code(0).json();
+        assert!(field(&report["warnings"], "code").contains(&"policy.no_base"));
+    }
+}
+
+// [test:policy-diff/fr-006#1]
+#[test]
+fn a_trusted_person_can_agree() {
+    let key =
+        KeyPair::generate_encrypted_keypair(KeyAlgorithm::Ed25519, Some(PASSWORD.to_string()));
+    let key = key.unwrap();
+    let secret = tempfile::tempdir().unwrap();
+    let file = secret.path().join("minisign.key");
+    std::fs::write(&file, key.sk.to_box(None).unwrap().into_string()).unwrap();
+    let approvals = format!(
+        "[approvals]\nenabled = true\nproject = \"shop\"\n[approvals.keys]\nada = \"{}\"\n\
+         [[approvals.rules]]\npaths = [\"specknit.toml\"]\nsigners = [\"ada\"]\n",
+        key.pk.to_base64()
+    );
+    let sign = |project: &Sandbox| {
+        let root = Project::find_or_at(project.path());
+        let config = Config::load(&root, Profile::Local, RUNNERS).unwrap();
+        let files = [project.path().join(CONFIG)];
+        let password = |_: &std::path::Path| Ok(PASSWORD.to_string());
+        approve(&root, config.approvals.as_ref(), &files, &file, password).unwrap();
+    };
+    let project = committed("");
+    project.write(
+        CONFIG,
+        format!("{RULE}require_edges = \"warning\"\n{approvals}"),
+    );
+    sign(&project);
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    gate(&project, 0, "findings");
+
+    project.write(CONFIG, format!("{RULE}{approvals}"));
+    let less = ["policy.require_edges: \"warning\" → false"];
+    assert_eq!(gate(&project, 1, "findings"), less);
+    sign(&project);
+    assert_eq!(gate(&project, 0, "findings"), [""; 0]);
+
+    // that was about this file only
+    edit(&project, SCENARIOS, "| refusal | yes |", "| refusal | no |");
+    let other = gate(&project, 1, "findings");
+    assert_eq!(
+        other,
+        ["the scenario \"The card is declined\": applies → does not apply"]
+    );
+}
