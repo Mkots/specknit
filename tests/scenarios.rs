@@ -2,9 +2,10 @@
 
 mod common;
 
-use common::Sandbox;
 use common::example::{after_the_sources, edit};
 use common::report::Report;
+use common::workspace::{code_file, spec, test_file, workspace};
+use common::{Sandbox, tag};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
@@ -214,6 +215,98 @@ mod the_evidence {
         assert_eq!(accepted["evidence"], "open");
         let note = "test:checkout/fr-001 was made for another revision";
         assert_eq!(accepted["notes"][0], note);
+    }
+
+    /// A second test with the tag of the package `lone`, in a file before or
+    /// after the first one. Returns the first scenario and edge case.
+    fn with_a_second_test(file: &str, old: bool, states: [&str; 2]) -> (Value, Value) {
+        let project = workspace();
+        if old {
+            // gift relies on the revision
+            edit(&project, &spec("gift"), ", req:lone/fr-001#1", "");
+            for file in [spec("lone"), code_file("lone"), test_file("lone")] {
+                edit(&project, &file, "lone/fr-001#1", "lone/fr-001#2");
+            }
+        }
+        let test = tag("test:lone/fr-001#1") + "test('other', () => {});\n";
+        let import = "import { test } from 'vitest';\n";
+        project.write(format!("packages/lone/{file}"), format!("{import}{test}"));
+        Report::new("vitest", "lone", "packages/lone")
+            .test(&project, "lone.test.ts", "lone", states[0])
+            .test(&project, file, "other", states[1])
+            .write(&project);
+        let scenarios = project.run(&["scenarios", "--feature", "lone", "--json"]);
+        let edges = project.run(&["edges", "--feature", "lone", "--json"]);
+        let text = project.run(&["edges", "--feature", "lone"]);
+        for file in ["lone.test.ts:", &format!("{file}:")] {
+            assert!(text.stdout().contains(file), "{text}");
+        }
+        assert_ne!(project.run(&["gate"]).code(), 0);
+        let matrix = project.run(&["matrix", "--json"]).json();
+        let mut rows = matrix["rows"].as_array().unwrap().iter();
+        let row = rows.find(|row| row["id"].as_str().unwrap().contains(":lone/"));
+        assert_ne!(row.unwrap()["gaps"], json!([]));
+        let scenario = scenarios.assert_code(1).json()["scenarios"][0].clone();
+        (scenario, edges.json()["cases"][0]["scenario"].clone())
+    }
+
+    #[test]
+    fn comes_from_every_test_with_the_tag() {
+        for states in [["passed", "failed"], ["failed", "passed"]] {
+            for file in ["a.test.ts", "z.test.ts"] {
+                let (scenario, edge) = with_a_second_test(file, false, states);
+                for found in [&scenario, &edge] {
+                    assert_eq!(found["evidence"], "open", "{file}, {states:?}");
+                    let tests = found["tests"].as_array().unwrap();
+                    assert_eq!(tests.len(), 2, "{tests:?}");
+                    for (name, state) in [("lone.test.ts", states[0]), (file, states[1])] {
+                        let mut tests = tests.iter();
+                        let test =
+                            tests.find(|test| test["file"].as_str().unwrap().ends_with(name));
+                        assert_eq!(test.unwrap()["state"], state, "{file}, {name}");
+                    }
+                }
+                let notes = scenario["notes"].as_array().unwrap();
+                let failed = if states[0] == "failed" {
+                    "lone.test.ts"
+                } else {
+                    file
+                };
+                let note = notes[0].as_str().unwrap();
+                assert!(
+                    note.contains(failed) && note.ends_with("failed"),
+                    "{notes:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn does_not_come_from_a_test_for_another_revision() {
+        for states in [
+            ["passed", "failed"],
+            ["failed", "passed"],
+            ["passed", "passed"],
+        ] {
+            for file in ["a.test.ts", "z.test.ts"] {
+                let (scenario, edge) = with_a_second_test(file, true, states);
+                for found in [&scenario, &edge] {
+                    assert_eq!(found["evidence"], "open");
+                    let tests = found["tests"].as_array().unwrap();
+                    let (old, now): (Vec<_>, Vec<_>) =
+                        tests.iter().partition(|test| test["outdated"] == true);
+                    assert_eq!((old.len(), now.len()), (1, 1), "{tests:?}");
+                    assert!(old[0]["file"].as_str().unwrap().ends_with(file));
+                    assert_eq!(old[0]["state"], Value::Null);
+                    assert_eq!(now[0]["state"], states[0]);
+                }
+                let notes = scenario["notes"].to_string();
+                assert!(
+                    notes.contains(&format!("{file}:2) was made for another revision")),
+                    "{notes}"
+                );
+            }
+        }
     }
 
     #[test]

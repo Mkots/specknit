@@ -22,6 +22,11 @@
 
 - [x] T007 Describe the command in README.md, SECURITY.md and CONTRIBUTING.md
 
+## Phase 4: Every test with the ID (issue 174)
+
+- [x] T008 [US1] Test two files with one revision and with two, in both orders, in tests/scenarios.rs (`req:scenarios/fr-004#3`)
+- [x] T009 [US1] Look at all of them in src/scenarios/mod.rs, src/scenarios/review.rs and src/edges/report.rs (`req:scenarios/fr-004#3`)
+
 ## Dependencies & Execution Order
 
 Phases run in order.
