@@ -8,6 +8,7 @@ thing. It runs no tests, records nothing and changes no file.
 FAIL  policy basic not satisfied
 full  2 of 2 requirements evaluated
 Changed texts were not looked for, because there is no --revision-base
+Removed requirements were not looked for, because there is no --revision-base
 
 req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  review=stale
   ✘ tests.failed  test:checkout/fr-002#1 failed  test/pay.test.ts:4
@@ -30,6 +31,8 @@ req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  
   [`scenarios.require_current_review`](scenarios.md#reviews-of-scenarios).
 - **How much is demanded.** `policy = "standard"` or `"strict"` asks for tests, scenarios and more for each requirement, see
   [Policies](policies.md).
+- **What is gone.** With a base, a requirement that was removed needs a [record of what became of it](../guides/history.md#the-gate-demands-a-record), or
+  the gate fails with the profile `ci`. *Since 0.5.0.*
 - **What is optional.** With the default policy, a feature without `scenarios.md` or `edges.md` passes, and the check is shown as `not_configured`. To demand
   the documents, set `gate.require_scenarios` or `gate.require_edges`, for both profiles or for one.
 - **Covered is not passed.** An edge case can be covered while its test fails. Both are shown.
@@ -113,7 +116,8 @@ nothing, such as a corrected README, the gate passes and says `no_impact`.
 *Since 0.4.0.*
 
 The gate then begins with `NO IMPACT` instead of `PASS`. In the JSON and the step outputs, `evaluation` is `no_impact` and not
-`evaluated`. Set `gate.require_evaluation` to refuse that for files that always need a requirement.
+`evaluated`. A change that removes requirements and affects no other one begins with `ONLY REMOVED`, and `evaluation` is `only_removed`
+(*since 0.5.0*). Set `gate.require_evaluation` to refuse that for files that always need a requirement.
 
 **A part is not the whole.** The output gives the number of requirements that were left out, and what nobody declares is not found: a test
 that needs another package without an import or a dependency in `package.json`. Run all tests and `specknit gate` without `--base`

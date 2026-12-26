@@ -143,7 +143,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `export/` | what can be handed over (`collect`), without its history (`clean`) and with new numbers (`rewrite`), the search for private names (`private`), what a document may consist of (`form`), the check without other sources (`check`), and how it is shown (`report`) |
 | `extract/` | the private ledger and inventory (`ledger`) held against the requirements, and how that is shown (`report`) |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
-| `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), what is known about each requirement (`evidence`), and how it is shown (`report`) |
+| `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), what is known about each requirement (`evidence`), what became of requirements that are gone (`removed`), and how it is shown (`report`) |
 | `impact/` | what follows from a change, what a change of a file means (`settings`), and how it is shown (`report`) |
 | `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) for the bindings (`bindings`), for the history of requirements (`changes`) and for the stack and decisions (`memory`), findings (`report`) |
 | `matrix/` | the gaps of each requirement, and how they are shown (`report`) |
@@ -168,7 +168,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what a parsed file leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
 | `snapshot.rs` | one state of the project for all evaluators: its trace, the results, the tests and what they rely on, each loaded on first use |
 | `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
-| `verify/` | test reports (`source`), which of them make a whole (`reports`), whether they are about the present files (`freshness`), whose content is in `fingerprint`, the results behind a tag (`matching`), the verdict on it (`evaluation`), what a retry means (`retries`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
+| `verify/` | test reports (`source`), which of them make a whole (`reports`), whether they are about the present files (`freshness`), whose content is in `fingerprint`, whether what a single test relies on is still the same (`relying`), the results behind a tag (`matching`), the verdict on it (`evaluation`), what a retry means (`retries`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
 
 **Domain**, what a project can write down:
 

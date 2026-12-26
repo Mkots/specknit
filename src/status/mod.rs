@@ -53,10 +53,11 @@ impl Request<'_> {
             base: None,
             revision_base: None,
         });
-        // `changes` compares the texts, whatever the policy demands. Weaker
+        // `changes` compares the requirements and their texts, whatever the policy demands. Weaker
         // checks are a matter of the gate of a pull request.
         let is_known = |finding: &gate::Finding| {
-            !matches!(finding.code.as_str(), "revision.no_base" | "policy.no_base")
+            let code = finding.code.as_str();
+            !["revision.no_base", "removed.no_base", "policy.no_base"].contains(&code)
         };
         report.findings.retain(is_known);
         report.warnings.retain(is_known);
