@@ -630,6 +630,6 @@ mod the_policy {
         // Changed texts have their own line, also without the base.
         let problems = now["problems"].as_array().unwrap();
         let codes = problems.iter().map(|problem| problem["code"].as_str());
-        assert!(!codes.flatten().any(|code| code.starts_with("revision.")));
+        assert!(!codes.flatten().any(|code| code.ends_with(".no_base")));
     }
 }

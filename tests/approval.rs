@@ -179,7 +179,9 @@ mod without_protection {
             for args in [&CHECK[..], &["check", "--json"], &VERIFY] {
                 let result = project.run(args);
                 result.assert_code(0);
-                assert!(!result.stdout().contains("approv"), "{result}");
+                // `check` lists every rule of the policy.
+                let text = result.stdout().replace("require_approved_policy", "");
+                assert!(!text.contains("approv"), "{result}");
             }
             let json = project.run(&[&VERIFY[..], &["--json"]].concat()).json();
             assert_eq!(json.get("approvals"), None);

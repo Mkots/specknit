@@ -24,13 +24,13 @@ project, look for [new files without a requirement](../guides/files-without-a-re
 ```
 
 On other pushes, the full gate looks for [changed texts](../guides/revisions.md) only if it knows what to compare with. The
-policies `standard` and `strict` demand that:
+policies `standard` and `strict` demand that, and `strict` also asks whether [the checks became weaker](../security/weaker-checks.md):
 
 ```yaml
-- run: specknit --profile ci gate --revision-base HEAD^1
+- run: specknit --profile ci gate --revision-base HEAD^1 --trusted-base HEAD^1
 ```
 
-Both options need the history, so set `fetch-depth: 0` for `actions/checkout`. Run all tests and the full gate on `main`, on a
+All of these options need the history, so set `fetch-depth: 0` for `actions/checkout`. Run all tests and the full gate on `main`, on a
 schedule and before a release. The [example](../../examples/turborepo/.github/workflows/verify.yml) has a workflow with both.
 
 To check signatures in a pull request, see [Approvals](../security/approvals.md).
