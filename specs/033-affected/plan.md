@@ -53,6 +53,16 @@ stays an error, which recommends the full suite.
 Every file is parsed at most once for each side. A cache would have to be right about every setting, and the reports, not the
 sources, are what takes time in CI.
 
+### An empty evaluation is no verdict of its own
+
+`verdict` keeps `pass`, `fail` and `error`, so that nobody who reads it breaks. The field `evaluation` next to it says whether the verdict is
+about any requirement. For people, the first word changes, because the line below it is easy to miss.
+
+### Refusing it is a rule about files
+
+A repository has files that affect nothing and should not, so a general switch would fail for each corrected README. Which files need a
+requirement is known to the project, not to specknit.
+
 ## Project Structure
 
 ```text

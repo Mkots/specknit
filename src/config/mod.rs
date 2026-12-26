@@ -12,7 +12,7 @@ use std::path::Path;
 use clap::ValueEnum;
 use serde::Serialize;
 
-use crate::approval::Policy;
+use crate::approval::{Pattern, Policy};
 pub use crate::codeowners::Settings as Codeowners;
 use crate::error::{Error, Result};
 use crate::files;
@@ -148,12 +148,15 @@ pub struct Untraced {
 }
 
 /// What `specknit gate` demands.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Gate {
     /// Whether every feature with requirements needs a `scenarios.md`.
     pub require_scenarios: bool,
     /// The same for `edges.md`.
     pub require_edges: bool,
+    /// Files whose change must not lead to an empty evaluation.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub require_evaluation: Vec<Pattern>,
 }
 
 impl Gate {
