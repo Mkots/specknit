@@ -59,7 +59,7 @@ Five minutes to your first `trace`, in a Git repository of yours:
 ```sh
 npm install -g specknit   # or: pnpm add -g specknit
 cd your-repo
-specknit init
+specknit init --minimal
 claude
 ```
 
@@ -72,7 +72,7 @@ Finally, see whether every requirement has its code and its tests:
 specknit trace
 ```
 
-From version 0.4 on, `specknit init --minimal` installs only what these steps need, and you can [take more later](docs/getting-started/modes.md).
+`--minimal` installs only what these steps need, and you can [take more later](docs/getting-started/modes.md).
 
 How long the skills take depends on your feature. To see a finished project first, take [the example](#example). For all
 steps, see [the whole workflow](docs/getting-started/workflow.md).

@@ -28,7 +28,7 @@ jobs:
       # Installs the version in package.json
       - run: corepack enable
       # The version of the reporters in package.json
-      - run: npm install --global specknit@0.3.0
+      - run: npm install --global specknit@0.4.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @example/e2e exec playwright install --with-deps chromium
 

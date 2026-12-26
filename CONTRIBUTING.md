@@ -392,8 +392,7 @@ days. There is no npm token in GitHub: npm trusts the workflow `release.yml` in 
    ```
 
 3. Reserve the names with an empty version `0.0.0`, and register the workflow for them. For a new package
-   later, name it. Release 0.4.0 needs `npm/bootstrap.sh @mkots/specknit-reporter-sdk` before its tag. Without it, only that package is
-   missing on npm, and the job can run again afterwards.
+   later, name it before the tag, as in `npm/bootstrap.sh @mkots/specknit-reporter-sdk`.
 
    ```sh
    npm login

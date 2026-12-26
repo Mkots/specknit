@@ -3,7 +3,7 @@ import { hero } from './hero';
 // [impl:site/fr-019#1]
 export const start = {
   own: {
-    commands: [hero.install, 'cd your-repo', 'specknit init'],
+    commands: [hero.install, 'cd your-repo', 'specknit init --minimal'],
     /** In Claude Code, in this order. */
     skills: ['/specknit-specify', '/specknit-plan', '/specknit-tasks', '/specknit-implement'],
     finally: 'specknit trace',

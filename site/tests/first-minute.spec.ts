@@ -231,7 +231,7 @@ test.describe('the way to the first trace', () => {
     expect(headings.indexOf('start')).toBeLessThan(headings.indexOf('how'));
 
     const own = page.locator('[data-way=own]');
-    await expect(own.locator('pre')).toHaveText(`${command}\ncd your-repo\nspecknit init`);
+    await expect(own.locator('pre')).toHaveText(`${command}\ncd your-repo\nspecknit init --minimal`);
     // The order in which each skill finds what the one before it has written.
     const skills = await own.locator('ol code').allTextContents();
     expect(skills).toEqual(['/specknit-specify', '/specknit-plan', '/specknit-tasks', '/specknit-implement']);
