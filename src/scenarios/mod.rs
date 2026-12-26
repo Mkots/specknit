@@ -5,7 +5,7 @@
 //! a test passes is known from its report. Whether it checks the outcome is
 //! what a reviewer states, and both are shown apart.
 //!
-//! `table` reads the document. `snapshot` is what a review is about, `record`
+//! `documents` reads the table. `snapshot` is what a review is about, `record`
 //! the file with the reviews, `review` compares them, and `approve` records
 //! one. `report` holds the result.
 
@@ -14,12 +14,12 @@ mod record;
 mod report;
 mod review;
 mod snapshot;
-pub(crate) mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use crate::approval::{self, Policy};
+use crate::documents::{self, Row};
 use crate::error::{Error, Result};
 use crate::feature::{self, FeatureReport};
 use crate::files;
@@ -30,15 +30,14 @@ use crate::trace::{Requirement, Requirements};
 use crate::verify::{Declarations, InspectedTag, Inspection, TestReport, TestState};
 
 pub(crate) use approve::ask;
-pub use approve::{Preview, PreviewedTest, Recorded, confirm, preview, record};
+pub use approve::{Preview, confirm, preview, record};
 use record::Records;
 pub use report::{
     Evidence, Implementation, NamedRequirement, NamedTest, ProjectResult, Reviews, Scenario,
     ScenariosReport,
 };
 pub use review::{Review, ReviewState};
-pub use snapshot::{Change, Input as ReviewInput};
-use table::Row;
+pub use snapshot::Change;
 
 /// What `specknit.toml` says about reviews.
 #[derive(Debug, Clone, Copy, Default)]
@@ -160,8 +159,8 @@ impl<'a> Context<'a> {
         let Some(text) = files::read_text_optional(&project.root().join(&file))? else {
             return Ok(None);
         };
-        let rows =
-            table::parse(&text).map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
+        let rows = documents::scenarios(&text)
+            .map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
         let reviews_file = reviews_file(status);
         let records = match settings.ignore_records {
             true => None,

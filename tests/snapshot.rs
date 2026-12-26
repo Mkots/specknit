@@ -12,7 +12,7 @@ use common::shop::{REPORT, finding, gate, shop};
 use common::{Sandbox, tag};
 use specknit::cli;
 use specknit::runners::RUNNERS;
-use specknit::sources::observe::{self, Parsed};
+use specknit::testing::sources::{Parsed, watch};
 
 /// Commands that only read, in the project as it is.
 const ALONE: [&[&str]; 13] = [
@@ -50,7 +50,7 @@ const REQUIREMENT: &str = "package-02/fr-001";
 #[track_caller]
 fn parsed(project: &Sandbox, args: &[&str]) -> Vec<Parsed> {
     let args = ["specknit"].iter().chain(args).map(OsString::from);
-    let (result, parsed) = observe::watch(|| cli::run_with(args, project.path(), RUNNERS));
+    let (result, parsed) = watch(|| cli::run_with(args, project.path(), RUNNERS));
     if let Err(error) = result {
         panic!("{error}");
     }

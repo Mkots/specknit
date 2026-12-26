@@ -8,14 +8,14 @@ use std::io::ErrorKind;
 
 use common::Sandbox;
 use serde::{Serialize, Serializer};
-use specknit::config::{Config, Profile};
 use specknit::error::Error;
-use specknit::files;
-use specknit::output::{Report, emit, to_json};
-use specknit::project::Project;
 use specknit::runners::RUNNERS;
-use specknit::snapshot::Snapshot;
-use specknit::verify::{Input, verify};
+use specknit::testing::Project;
+use specknit::testing::Snapshot;
+use specknit::testing::config::{Config, Profile};
+use specknit::testing::files;
+use specknit::testing::output::{Report, emit, to_json};
+use specknit::testing::verify::{Input, verify};
 
 #[test]
 fn an_empty_registry_is_an_error() {

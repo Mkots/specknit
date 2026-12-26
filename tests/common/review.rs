@@ -1,11 +1,11 @@
 //! What `specknit scenarios approve` does after a person said yes.
 
-use specknit::config::{Config, Profile};
-use specknit::project::Project;
 use specknit::runners::RUNNERS;
-use specknit::scenarios::{Preview, Settings, preview, record};
-use specknit::snapshot::Snapshot;
-use specknit::verify::Input;
+use specknit::testing::Project;
+use specknit::testing::Snapshot;
+use specknit::testing::config::{Config, Profile};
+use specknit::testing::scenarios::{Preview, Settings, preview, record};
+use specknit::testing::verify::Input;
 
 use super::Sandbox;
 

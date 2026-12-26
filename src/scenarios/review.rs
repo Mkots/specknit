@@ -3,8 +3,8 @@
 use serde::Serialize;
 
 use super::snapshot::{Change, Snapshot, Subject, Test};
-use super::table::Row;
 use super::{Context, requirement};
+use crate::documents::Row;
 use crate::inputs::{Input as Dependency, Inputs};
 
 #[derive(Debug, Clone, Serialize)]

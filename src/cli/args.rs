@@ -6,9 +6,9 @@ use clap::{ArgGroup, Args, Parser, Subcommand};
 
 use crate::auto::Reviewer;
 use crate::config::Profile;
-use crate::init::Setup;
 use crate::memory::Status;
 use crate::query::Target;
+use crate::scaffold::init::Setup;
 use crate::verify::execution::Percent;
 
 #[derive(Debug, Parser)]

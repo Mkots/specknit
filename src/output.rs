@@ -25,7 +25,7 @@ pub struct Printed<R> {
     pub written: Result<()>,
 }
 
-/// Print a report and return its outcome, see [`conclude`].
+/// Print a report and return its outcome, see `conclude`.
 pub fn emit<R: Report>(report: &R, json: bool) -> Result<Outcome> {
     let failure = print(report, json).err();
     conclude(Ok(report.outcome()), failure.into_iter().collect())

@@ -9,7 +9,7 @@ use crate::memory::adr::ADR_DIR;
 use crate::memory::stack::STACK;
 use crate::memory::{Register, Status};
 use crate::project::Project;
-use crate::templates;
+use crate::scaffold::templates;
 
 pub const CONSTITUTION: &str = ".specify/memory/constitution.md";
 

@@ -9,8 +9,8 @@ use common::report::Report;
 use common::review::{approve, show, try_approve};
 use common::{Sandbox, tag};
 use serde_json::{Value, json};
-use specknit::project::Project;
-use specknit::scenarios::record;
+use specknit::testing::Project;
+use specknit::testing::scenarios::record;
 
 const CONFIG: &str = "specknit.toml";
 const SPEC: &str = "specs/001-pay/spec.md";

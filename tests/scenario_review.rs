@@ -6,10 +6,10 @@ use common::example::edit;
 use common::report::Report;
 use common::{Sandbox, field, tag};
 use serde_json::{Value, json};
-use specknit::project::Project;
 use specknit::runners::RUNNERS;
-use specknit::scenarios::{Settings, preview, record};
-use specknit::verify::Input;
+use specknit::testing::Project;
+use specknit::testing::scenarios::{Settings, preview, record};
+use specknit::testing::verify::Input;
 
 const CONFIG: &str = "specknit.toml";
 const SPEC: &str = "specs/001-wallet/spec.md";
@@ -391,7 +391,7 @@ fn rust_tests_can_be_reviewed() {
         let project = Project::at(project.path());
         let settings = Settings::default();
         let preview = preview(
-            &specknit::snapshot::Snapshot::new(&project, RUNNERS, &inputs),
+            &specknit::testing::Snapshot::new(&project, RUNNERS, &inputs),
             Some("wallet"),
             BALANCE,
             settings,
@@ -710,10 +710,12 @@ fn a_protected_record_counts_once_it_is_signed() {
 
     let sign = || {
         let root = Project::at(project.path());
-        let config = specknit::config::Config::load(&root, Default::default(), RUNNERS).unwrap();
+        let config =
+            specknit::testing::config::Config::load(&root, Default::default(), RUNNERS).unwrap();
         let files = [project.path().join(REVIEWS)];
         let ask = |_: &std::path::Path| Ok(PASSWORD.to_string());
-        specknit::approval::approve(&root, config.approvals.as_ref(), &files, &key, ask).unwrap();
+        specknit::testing::approval::approve(&root, config.approvals.as_ref(), &files, &key, ask)
+            .unwrap();
     };
     sign();
     assert_state(&project, "current");

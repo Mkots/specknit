@@ -17,6 +17,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::bindings::Bound;
+use crate::documents;
 use crate::error::Result;
 use crate::feature;
 use crate::files::read_text_optional;
@@ -285,7 +286,7 @@ fn linked_files(project: &Project, requirements: &Requirements) -> Result<BTreeM
         };
         let text = read_text_optional(&feature.dir.join("scenarios.md"))?;
         // A broken table is a finding of the gate.
-        let rows = text.and_then(|text| scenarios::table::parse(&text).ok());
+        let rows = text.and_then(|text| documents::scenarios(&text).ok());
         for row in rows.into_iter().flatten() {
             let index = scenarios::position(requirements, &status.group, &row.requirement);
             let Some(index) = index else {

@@ -23,7 +23,7 @@ use std::path::Path;
 
 use crate::affected;
 use crate::approval;
-use crate::config::{Config, Profile};
+use crate::config::{self, Config, Profile};
 use crate::edges;
 use crate::error::Result;
 use crate::feature::{self, FeatureReport};
@@ -43,12 +43,9 @@ pub use evidence::{Evidence as Known, Proof, Proven};
 use findings::Results;
 use obligations::Seen;
 pub(crate) use obligations::shown_as;
-pub use report::{
-    Check, Checked, Compared, Evaluated, Evaluation, Finding, GateReport, Kind, State, Summary,
-    Verdict, Work,
-};
+pub use report::{Check, Checked, Compared, Evaluated, Finding, GateReport, Kind, State, Work};
 use scope::Part;
-pub use scope::{Base, Extent, Scope};
+pub use scope::Scope;
 
 /// What to evaluate, and with which settings.
 pub struct Request<'a> {
@@ -243,7 +240,8 @@ impl Gate<'_> {
         } = self.request;
         let project = &self.snapshot.project;
         let policy = config.approvals.as_ref();
-        match approval::check(project, cwd, policy, *trusted_base) {
+        let trusted = trusted_base.map(config::trusted);
+        match approval::check(project, cwd, policy, trusted) {
             Ok(report) => {
                 for problem in report.iter().flat_map(|report| &report.problems) {
                     let finding = Finding::new(

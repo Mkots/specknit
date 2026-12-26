@@ -96,7 +96,9 @@ fn differences_include_the_files_that_are_kept() {
 
     // Windows line endings are not an edit, and no difference either
     let text = project.read(PLAN);
-    let bundled = specknit::skills::agent("claude").unwrap().files();
+    let bundled = specknit::testing::scaffold::agent("claude")
+        .unwrap()
+        .files();
     let bundled = bundled.iter().find(|file| file.path == PLAN).unwrap();
     project.write(PLAN, bundled.content.replace('\n', "\r\n") + "mine\r\n");
     let result = project.run(&["init", "--diff"]);

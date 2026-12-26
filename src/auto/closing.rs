@@ -10,7 +10,7 @@ use super::record::{FailedCheck, Finished, Round, now};
 use super::status::Step;
 use super::{Session, opened, read_tasks, required, snapshot};
 use crate::approval;
-use crate::cli::{configured_inputs, review_settings};
+use crate::config::{configured_inputs, review_settings};
 use crate::context::Task;
 use crate::error::{Error, Outcome, Result};
 use crate::feature;

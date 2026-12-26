@@ -12,9 +12,9 @@ mod relevant;
 pub mod stack;
 
 pub use adr::{Adr, Status};
-pub use register::{ListReport, NewReport, Register, ShowReport, is_number, list, new, show};
+pub use register::{Register, is_number, list, new, show};
 pub use relevant::{Decision, Overview, Relevant, StackEntry, Subject, relevant};
-pub use stack::{Entry, Stack, StackReport};
+pub use stack::Stack;
 
 /// The documents that belong to the project itself.
 pub const DIR: &str = ".specify/memory";

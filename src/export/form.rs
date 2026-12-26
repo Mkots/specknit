@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use super::{Document, Finding};
-use crate::lint::hidden_lines;
+use crate::documents::hidden_lines;
 
 fn regex(pattern: &str) -> Regex {
     Regex::new(pattern).expect("the pattern is a valid constant")

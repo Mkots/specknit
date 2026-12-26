@@ -4,9 +4,9 @@ mod common;
 
 use common::Sandbox;
 use serde_json::{Value, json};
-use specknit::codeowners::{Codeowners, Format};
-use specknit::config;
-use specknit::project::Project;
+use specknit::testing::Project;
+use specknit::testing::codeowners::{Codeowners, Format};
+use specknit::testing::config;
 
 const CONFIG: &str = "specknit.toml";
 const SPEC: &str = "specs/001-app/spec.md";

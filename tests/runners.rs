@@ -489,7 +489,7 @@ mod an_adapter {
 
         fn sources(
             &self,
-            _files: &std::rc::Rc<specknit::sources::Sources>,
+            _files: &std::rc::Rc<specknit::runners::Sources>,
             _project: &Path,
             root: &Path,
         ) -> Result<Box<dyn TestSources>> {

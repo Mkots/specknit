@@ -7,10 +7,10 @@ use common::shop::*;
 use common::{Sandbox, field};
 use minisign::{KeyAlgorithm, KeyPair};
 use serde_json::{Value, json};
-use specknit::approval::approve;
-use specknit::config::{Config, Profile};
-use specknit::project::Project;
 use specknit::runners::RUNNERS;
+use specknit::testing::Project;
+use specknit::testing::approval::approve;
+use specknit::testing::config::{Config, Profile};
 
 const CONFIG: &str = "specknit.toml";
 const PASSWORD: &str = "correct horse";

@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::Serialize;
 
-use crate::lint::hidden_lines;
+use crate::documents::hidden_lines;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Task {

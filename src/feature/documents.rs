@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use crate::templates;
+use crate::scaffold::templates;
 
 pub fn title_from_slug(slug: &str) -> String {
     let text = slug.replace('-', " ");

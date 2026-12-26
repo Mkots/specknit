@@ -10,10 +10,10 @@ use common::rewrite::{
     CONTRACT, EVIDENCE, SCENARIOS, SPEC, decide, remove, requirement, target, workspace,
 };
 use common::{CliResult, Sandbox};
-use specknit::config::{Config, Profile};
-use specknit::export::{Handoff, Request, prepare, write};
-use specknit::project::Project;
 use specknit::runners::RUNNERS;
+use specknit::testing::Project;
+use specknit::testing::config::{Config, Profile};
+use specknit::testing::export::{Handoff, Request, prepare, write};
 
 const CONFIG: &str = "specknit.toml";
 const ADR: &str = ".specify/memory/adr";

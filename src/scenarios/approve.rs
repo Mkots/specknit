@@ -9,8 +9,8 @@ use serde::Serialize;
 use super::record::Records;
 use super::review::Review;
 use super::snapshot::Snapshot;
-use super::table::Row;
 use super::{Context, NamedRequirement, Settings, missing};
+use crate::documents::Row;
 use crate::error::{Error, Result};
 use crate::feature;
 use crate::inputs::{Input as Dependency, Kind};
@@ -219,7 +219,7 @@ fn visible(text: &str) -> String {
 }
 
 /// Record what the preview showed. The caller has to have asked a person, see
-/// [`confirm`].
+/// `confirm`.
 pub fn record(project: &Project, preview: &Preview) -> Result<Recorded> {
     // Read again: somebody else can have recorded a review in the meantime.
     let mut records = Records::load(project, &preview.reviews_file)?.unwrap_or_default();

@@ -17,8 +17,8 @@ use crate::snapshot::Snapshot;
 use crate::trace::{Requirement, can_be_traced};
 use similar::{ChangeTag, TextDiff};
 
-pub use bump::{Bumped, Mention, bump};
-pub use confirm::{Confirmed, Preview, confirm, preview, record};
+pub use bump::bump;
+pub use confirm::{confirm, preview, record};
 use record::Records;
 pub use report::{ADVICE, RevisionReport, Unraised};
 

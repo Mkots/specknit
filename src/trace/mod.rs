@@ -38,12 +38,10 @@ pub use scope::in_group;
 use view::FeatureView;
 
 pub(crate) use analysis::Analysis;
-pub use analysis::{FLASHTRACE_VERSION, files};
+pub use analysis::files;
 pub use defects::{Defect, Traced};
 pub use evidence::{Evidence, TestTag};
-pub use graph::{
-    Direction, Edge, Graph, Node, Reached, Relation, Resolution, Traversal, feature_of,
-};
+pub use graph::{Direction, Edge, Graph, Node, Relation, Resolution, Traversal, feature_of};
 pub use report::TraceReport;
 pub use requirements::{Link, Requirement, Requirements, can_be_traced, fits, is_test, same_id};
 

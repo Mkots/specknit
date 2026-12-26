@@ -28,8 +28,6 @@ use std::path::Path;
 use crate::error::{Error, Result};
 use crate::project::Project;
 
-pub(crate) use syntax::hidden_lines;
-
 pub use report::{Finding, LintReport, Rule, Severity};
 
 /// Lints every Markdown file flashtrace would read in the project. It fails

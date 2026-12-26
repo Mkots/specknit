@@ -22,21 +22,20 @@ use args::{
     SetupCommand, StackCommand, TasksCommand,
 };
 
-pub use overrides::{configured_evidence, configured_inputs};
-
 use crate::codeowners::Codeowners;
-use crate::config::Config;
+use crate::config::{self, Config, configured_evidence, configured_inputs, review_settings};
 use crate::context::brief;
 use crate::error::{Error, Outcome, Result};
 use crate::output::{Printed, Report, emit, print, print_line, print_message};
 use crate::project::Project;
 use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
+use crate::scaffold::init;
 use crate::snapshot::Snapshot;
 use crate::verify::fingerprint;
 use crate::{
     adoption, approval, baseline, check, context, edges, export, extract, feature, gate, impact,
-    init, lint, matrix, memory, parity, policy_diff, query, reporter, review, revision, scenarios,
+    lint, matrix, memory, parity, policy_diff, query, reporter, review, revision, scenarios,
     status, task_graph, test_plan, trace, untraced, verify,
 };
 
@@ -100,7 +99,7 @@ pub fn run_with(
         Command::Check(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners)?;
-            let base = args.approvals.trusted_base.as_deref();
+            let base = args.approvals.trusted_base.as_deref().map(config::trusted);
             let policy = config.approvals.as_ref();
             let approvals = approval::check(&project, cwd, policy, base)?;
             let report = check::check(&project, config, approvals)?;
@@ -524,7 +523,7 @@ pub fn run_with(
             args.publish.publish(cwd, config, |config| {
                 let owners = codeowners(&project, config);
                 let inputs = args.inputs(&project, cwd, config, runners)?;
-                let base = args.approvals.trusted_base.as_deref();
+                let base = args.approvals.trusted_base.as_deref().map(config::trusted);
                 let policy = config.approvals.as_ref();
                 let result = approval::check(&project, cwd, policy, base);
                 let snapshot = Snapshot::new(&project, runners, &inputs);
@@ -556,15 +555,6 @@ fn status_request<'a>(
         config,
         execution: configured_evidence(&snapshot.project, config),
         base,
-    }
-}
-
-pub(crate) fn review_settings(config: &Config) -> scenarios::Settings<'_> {
-    scenarios::Settings {
-        require_current_review: config.scenarios.require_current_review,
-        policy: config.approvals.as_ref(),
-        declared: &config.scenarios.inputs,
-        ..scenarios::Settings::default()
     }
 }
 

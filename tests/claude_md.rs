@@ -89,7 +89,7 @@ mod the_text_around_the_block {
         let old = format!("{BEGIN}\nolder\n{END}");
         project.write(FILE, format!("before\n{old}\nafter"));
         let manifest = project.read(".specify/specknit.json");
-        let hash = |text: &str| specknit::init::hash(text.as_bytes());
+        let hash = |text: &str| specknit::testing::scaffold::hash(text.as_bytes());
         project.write(
             ".specify/specknit.json",
             manifest.replace(&hash(current), &hash(&old)),

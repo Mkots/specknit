@@ -7,8 +7,8 @@ mod common;
 use common::Sandbox;
 use flashtrace::analyze::{analyze, is_clean, summarize};
 use flashtrace::parse_markdown::parse_markdown;
-use specknit::lint::{LintReport, Rule, Severity, lint};
-use specknit::project::Project;
+use specknit::testing::Project;
+use specknit::testing::lint::{LintReport, Rule, Severity, lint};
 
 const SPEC: &str = "specs/001-login/spec.md";
 

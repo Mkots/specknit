@@ -17,7 +17,7 @@ use crate::review::{self, Compared, ReviewReport, State};
 use crate::snapshot::Snapshot;
 use crate::trace::{Direction, Graph, Requirements, Traversal, can_be_traced, is_test};
 
-pub use report::{Affected, Basis, Changed, FeatureImpact, ImpactReport, Reason, TestToReview};
+pub use report::{Affected, Basis, Changed, ImpactReport, Reason, TestToReview};
 pub use settings::{FileKind, Settings, has_form_of_document};
 
 /// What changes, or what would.

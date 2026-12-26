@@ -14,17 +14,16 @@ use crate::edges::fingerprint;
 use crate::error::{Error, Result};
 use crate::files;
 use crate::project::Project;
+use crate::scaffold::templates::{self, Template};
 use crate::scenarios::NamedRequirement;
 use crate::snapshot::Snapshot;
-use crate::templates::{self, Template};
 use crate::trace::{Requirement, Requirements};
 
 use ledger::{Candidate, Entry};
 pub(crate) use ledger::{key, keys};
 pub use report::{Coverage, ExtractReport, Extracted, InventoryEntry, SetupReport, State};
 
-/// Holds the private documents of an analysis.
-pub const DIR: &str = ".specify/extraction";
+/// The private documents of an analysis.
 pub const EVIDENCE: &str = ".specify/extraction/evidence.md";
 pub const INVENTORY: &str = ".specify/extraction/inventory.md";
 

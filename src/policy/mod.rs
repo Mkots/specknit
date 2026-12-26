@@ -30,6 +30,7 @@ pub enum Level {
 /// Named like its key in `specknit.toml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[expect(clippy::enum_variant_names, reason = "the keys are the interface")]
 pub enum Rule {
     RequirePassingTests,
     RequireRevisionOnChange,

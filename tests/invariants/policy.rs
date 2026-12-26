@@ -3,10 +3,10 @@
 use std::sync::LazyLock;
 
 use minisign::{KeyAlgorithm, KeyPair};
-use specknit::approval::approve;
-use specknit::config::{Config, Profile};
-use specknit::project::Project;
 use specknit::runners::RUNNERS;
+use specknit::testing::Project;
+use specknit::testing::approval::approve;
+use specknit::testing::config::{Config, Profile};
 
 use crate::common::Sandbox;
 use crate::common::example::{commit, edit, git};

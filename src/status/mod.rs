@@ -23,8 +23,7 @@ use crate::snapshot::Snapshot;
 use crate::trace::can_be_traced;
 use crate::verify::execution;
 
-pub use explain::{ExplainReport, Explained, Why, explain};
-pub use problems::Problem;
+pub use explain::explain;
 pub use report::{Compared, Progress, StatusReport, VERSION};
 
 /// What is compared with if the user names nothing.

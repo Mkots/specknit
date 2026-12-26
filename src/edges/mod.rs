@@ -10,11 +10,11 @@ pub(crate) mod table;
 use std::path::Path;
 
 use crate::context::tasks::{self, Task};
+use crate::documents::target;
 use crate::error::{Error, Result};
 use crate::feature::{self, FeatureReport};
 use crate::files;
 use crate::scaffold::manifest;
-use crate::scenarios::table::target;
 use crate::scenarios::{self, Evidence, NamedRequirement, Scenario, Settings};
 use crate::snapshot::Snapshot;
 use crate::trace::{Requirement, Requirements};

@@ -4,7 +4,7 @@
 //! access to the declarations in the code, to find the tests behind a tag, and
 //! [`Runner::read`] turns a report into a normalized [`TestRun`]. It decides
 //! nothing about requirements: whether results are fresh and whether a tag is
-//! verified is up to [`crate::verify`].
+//! verified is up to `verify`.
 //!
 //! To support another runner, implement [`Runner`], add it to [`RUNNERS`] and
 //! check it with the conformance helper in `tests/common/adapter.rs`.
@@ -24,7 +24,7 @@ use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::error::Result;
-use crate::sources::Sources;
+pub use crate::sources::Sources;
 
 pub use crate::sources::javascript::declarations::Place;
 pub use nextest::Nextest;
