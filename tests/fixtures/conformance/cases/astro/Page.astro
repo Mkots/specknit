@@ -1,0 +1,21 @@
+---
+// [impl:astro/frontmatter#1]
+const title = 'Astro';
+---
+
+<!-- [impl:astro/markup#1] -->
+<h1>{title}</h1>
+{/* [impl:astro/expression#1] */}
+<pre>// [impl:astro/sample#1] is text on the page, and no tag</pre>
+
+<script>
+  // [impl:astro/script#1]
+  document.title = 'Astro';
+</script>
+
+<style>
+  /* [impl:astro/style#1] */
+  h1 {
+    color: red;
+  }
+</style>

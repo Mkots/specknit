@@ -270,6 +270,36 @@ fn code_under_test_counts_by_its_place() {
     assert_eq!(messages(&review), ["packages/shop/pay.ts changed"]);
 }
 
+/// Nobody follows the imports of an Astro file, so only its tag ends the way.
+#[test]
+fn an_astro_file_is_code_under_test_if_it_has_a_tag() {
+    const PAGE: &str = "packages/shop/Page.astro";
+    let with_page = |page: &str| {
+        let project = shop();
+        project.write(PAGE, page);
+        let import = "import Page from './Page.astro';\n".to_string();
+        project.write(TESTS, import + &project.read(TESTS));
+        edit(&project, TESTS, "amount = 5", "amount = Page");
+        project
+    };
+    let project = with_page(&format!(
+        "---\n{}---\n\n<h1>Pay</h1>\n",
+        tag("impl:pay/page#1")
+    ));
+    approve(&project, "pay", DECLINED);
+    edit(&project, PAGE, "Pay", "Pay now");
+    let [review, _] = reviews(&project);
+    assert_eq!(review["state"], "current", "{review}");
+    assert!(inputs(&project, DECLINED).contains(&PAGE.to_string()));
+
+    let project = with_page("<h1>Pay</h1>\n");
+    let refused = try_approve(&project, "pay", DECLINED).unwrap_err();
+    assert!(
+        refused.contains("imports in .astro files are not followed"),
+        "{refused}"
+    );
+}
+
 // [test:review-inputs/fr-003#1]
 mod javascript {
     use super::*;

@@ -74,6 +74,21 @@ mod the_gaps {
         );
     }
 
+    /// flashtrace reads them since 0.16.
+    #[test]
+    fn include_astro_files() {
+        let project = project();
+        project.write("src/Page.astro", "<h1>Page</h1>\n");
+        assert_eq!(gaps(&project, &[]), ["src/Page.astro", LEGACY]);
+        let linked = tag("impl:app/fr-002#1");
+        project.write(
+            "src/Page.astro",
+            format!("---\n{linked}---\n\n<h1>Page</h1>\n"),
+        );
+        project.write("src/other.rs", "");
+        assert_eq!(gaps(&project, &[]), [LEGACY, "src/other.rs"]);
+    }
+
     #[test]
     fn do_not_include_a_file_with_one_link() {
         let project = project();

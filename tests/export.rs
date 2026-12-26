@@ -402,6 +402,7 @@ fn a_predecessor_is_not_mentioned() {
 fn only_text_is_handed_over() {
     for (text, reason) in [
         ("```python\ndef register(): pass\n```", "code is not part"),
+        ("```astro\n<p>{name}</p>\n```", "code is not part"),
         ("```pseudocode\nif empty then fail\n```", "code is not part"),
         ("<!-- to do -->", "a comment is hidden"),
         ("![form](https://example.com/form.png)", "an image"),

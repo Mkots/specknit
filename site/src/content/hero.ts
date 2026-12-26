@@ -1,7 +1,6 @@
 const category = 'Requirements verification for AI-assisted development';
 
 /** tests/site.rs compares the promise with the READMEs and the packages. */
-// [impl:site/fr-001#3]
 // [impl:site/fr-021#1]
 export const hero = {
   category,

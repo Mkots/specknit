@@ -1,0 +1,298 @@
+{
+  "schemaVersion": 0,
+  "flashtrace": "0.16.1",
+  "ok": true,
+  "items": [
+    {
+      "id": "impl:astro/frontmatter#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "Page.astro",
+        "line": 2,
+        "character": 4
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:astro/frontmatter#1",
+          "location": {
+            "file": "spec.md",
+            "line": 3,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "impl:astro/markup#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "Page.astro",
+        "line": 6,
+        "character": 6
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:astro/markup#1",
+          "location": {
+            "file": "spec.md",
+            "line": 7,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "impl:astro/expression#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "Page.astro",
+        "line": 8,
+        "character": 5
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:astro/expression#1",
+          "location": {
+            "file": "spec.md",
+            "line": 11,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "impl:astro/script#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "Page.astro",
+        "line": 12,
+        "character": 6
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:astro/script#1",
+          "location": {
+            "file": "spec.md",
+            "line": 15,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "impl:astro/style#1",
+      "title": null,
+      "origin": "code",
+      "tags": [],
+      "location": {
+        "file": "Page.astro",
+        "line": 17,
+        "character": 6
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": [
+        {
+          "id": "req:astro/style#1",
+          "location": {
+            "file": "spec.md",
+            "line": 19,
+            "character": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "req:astro/frontmatter#1",
+      "title": "Tags in Astro files",
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 3,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:astro/frontmatter#1",
+          "resolvedTo": [
+            "impl:astro/frontmatter#1"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "req:astro/markup#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 7,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:astro/markup#1",
+          "resolvedTo": [
+            "impl:astro/markup#1"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "req:astro/expression#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 11,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:astro/expression#1",
+          "resolvedTo": [
+            "impl:astro/expression#1"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "req:astro/script#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 15,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:astro/script#1",
+          "resolvedTo": [
+            "impl:astro/script#1"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    },
+    {
+      "id": "req:astro/style#1",
+      "title": null,
+      "origin": "spec",
+      "tags": [],
+      "location": {
+        "file": "spec.md",
+        "line": 19,
+        "character": 1
+      },
+      "status": "deep-covered",
+      "defective": false,
+      "deepCovered": true,
+      "needs": [
+        {
+          "ref": "impl:astro/style#1",
+          "resolvedTo": [
+            "impl:astro/style#1"
+          ]
+        }
+      ],
+      "covers": [],
+      "forwardsTo": null,
+      "forwardedFrom": [],
+      "defects": [],
+      "wantedBy": []
+    }
+  ],
+  "forwards": [],
+  "problems": [],
+  "summary": {
+    "items": 10,
+    "specItems": 5,
+    "codeItems": 5,
+    "okItems": 10,
+    "defectiveItems": 0,
+    "shallowCoveredItems": 0,
+    "problems": 0
+  }
+}

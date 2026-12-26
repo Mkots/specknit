@@ -25,6 +25,7 @@ page against specknit itself
 **Constraints**: no request to another host without consent, usable without JavaScript
 
 **Stack and decisions**: [ADR-0004](../../.specify/memory/adr/0004-build-the-website-with-astro.md),
+[ADR-0012](../../.specify/memory/adr/0012-keep-the-code-of-the-website-in-its-components.md),
 [ADR-0002](../../.specify/memory/adr/0002-own-the-format-of-test-reports-and-write-it-with-official.md) for the reporter,
 [website](../../.specify/memory/stack.md#website) and [delivery](../../.specify/memory/stack.md#development-and-delivery)
 
@@ -42,14 +43,16 @@ page against specknit itself
 
 ## Decisions
 
-### Texts and behaviour outside of the `.astro` files
+### Texts, styles and scripts in the components
 
-flashtrace does not read `.astro`. What a requirement is about is in `src/content/*.ts`, `src/scripts/*.ts` and `src/styles/*.css`, and has
-the tag there. The components only arrange it.
+Each section has its texts, styles, scripts and tags in its component, see [ADR-0012](../../.specify/memory/adr/0012-keep-the-code-of-the-website-in-its-components.md).
+Until flashtrace 0.16 they were in files of their own, because it did not read `.astro`. These stay in `src/content/`: `hero.ts` and `preview.ts`, which
+`astro.config.ts` needs, and `links.ts`, which most components share. The styles in `src/styles/` are for the documentation as well, and `src/docs/` is its
+loader.
 
-### Samples in files that flashtrace does not read
+### Samples outside of comments
 
-The output in the terminal is `src/content/trace-linked.txt` and `src/content/trace.txt`, and the sample code is in the components. So the IDs in them are no items of this
+The output in the terminal is `src/content/trace-linked.txt` and `src/content/trace.txt`, and the sample code is in the markup of the components, where only comments can have tags. So the IDs in them are no items of this
 repository, without a rule that hides `site/` from the trace.
 
 ### The terminal is held against specknit
@@ -80,7 +83,7 @@ take up their space from the start, so nothing moves.
 ### Google Analytics loads only after consent
 
 Nothing of Google is in the page before the visitor allows it, not even its consent mode, which would send requests without cookies. The
-script `consent.ts` keeps the answer in the local storage, which needs no consent itself, and `analytics.ts` adds the tag. The cookies get the
+script in `Consent.astro` keeps the answer in the local storage, which needs no consent itself, and adds the tag. The cookies get the
 path `/specknit/`, because other projects have their pages on the same host. The tests answer for Google, so they count nothing.
 
 ### The site is a package of the workspace
@@ -101,10 +104,9 @@ may write to GitHub Pages, and it checks out no code.
 site/
   astro.config.ts           # address and base path
   playwright.config.ts
-  src/content/              # texts, links and the output of the terminal
-  src/components/           # the sections
-  src/scripts/              # copy button, consent, analytics
-  src/styles/
+  src/content/              # shared texts, links and recorded output
+  src/components/           # the sections, with their texts, styles and scripts
+  src/styles/               # shared with the documentation
   src/pages/index.astro
   tests/                    # Playwright
 tests/site.rs               # the page against specknit

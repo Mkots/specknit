@@ -422,4 +422,4 @@ Needs: test
   reason to weaken the spec.
 - Claude Code is the only supported agent. Other agents and conversion of existing Spec Kit specs are out of scope.
 - Nobody changes links in the project while a command runs. SECURITY.md describes what else is trusted.
-- flashtrace 0.15.1 defines what an item, a tag and a defect are.
+- flashtrace 0.16.1 defines what an item, a tag and a defect are.

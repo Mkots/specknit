@@ -1,5 +1,5 @@
 /* The fonts are part of the build, so that a visit concerns no other host.
-   Only scripts/analytics.ts loads something else, after consent. */
+   Only Consent.astro loads something else, after consent. */
 /* A font that comes too late is not used, because a change of the font moves the text. */
 /* [impl:site/fr-011#2] */
 @font-face {

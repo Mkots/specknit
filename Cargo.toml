@@ -1,6 +1,6 @@
 [package]
 name = "specknit"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.100"
 description = "Requirements verification for AI-assisted development"
@@ -23,7 +23,7 @@ harness = false
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 # Pinned exactly: pre-1.0, no stability promise. Only src/trace/ and src/lint/ may use it.
-flashtrace = "=0.15.1"
+flashtrace = "=0.16.1"
 # The same version requirement as flashtrace, for the same rules.
 ignore = "0.4"
 jiff = { version = "1.1.1", features = ["serde"] }

@@ -21,6 +21,7 @@ pub fn is_invisible(c: char) -> bool {
 /// Languages of code blocks that hold code. Others, such as JSON, are data in
 /// a contract.
 const CODE: &[&str] = &[
+    "astro",
     "bash",
     "c",
     "c#",

@@ -6,5 +6,5 @@
     "moduleResolution": "Bundler",
     "types": ["node", "astro/client"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.astro", "tests/**/*.ts", "*.ts"]
 }

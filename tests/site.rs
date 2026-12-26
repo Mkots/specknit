@@ -187,7 +187,8 @@ fn samples_on_the_page_are_no_items() {
         .collect();
     // The site is not hidden from the trace, or this would prove nothing.
     assert!(ids.contains(&"impl:site/fr-003#2"), "{ids:?}");
-    // The page has the sample, and the trace does not.
+    // flashtrace reads the page. The sample is in its markup and not in a
+    // comment, so it is no item.
     let page = std::fs::read_to_string(Path::new(ROOT).join("site/src/components/Thread.astro"));
     assert!(page.unwrap().contains("impl:greeting/fr-001#1"));
     for id in ids {

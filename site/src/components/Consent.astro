@@ -1,5 +1,10 @@
 ---
-import { consent } from '../content/privacy';
+const consent = {
+  question: 'May we count your visit?',
+  text: 'Google Analytics would set cookies and tell us how many people come here and what they click. Nothing of it is loaded unless you allow it.',
+  decline: 'Decline',
+  allow: 'Allow',
+};
 ---
 
 <section class="consent" data-consent aria-labelledby="consent" hidden>
@@ -12,6 +17,125 @@ import { consent } from '../content/privacy';
     <button type="button" data-choice="allowed">{consent.allow}</button>
   </p>
 </section>
+
+<script>
+  declare global {
+    interface Window {
+      dataLayer?: unknown[];
+      [disabled: `ga-disable-${string}`]: boolean | undefined;
+    }
+  }
+
+  /** The property in Google Analytics. It is in every page that uses it, and no secret. */
+  const measurementId = 'G-H73ZC6SG47';
+  const path = import.meta.env.BASE_URL;
+  const sixMonths = 60 * 60 * 24 * 180;
+
+  /** Google's tag reads `arguments` objects and ignores arrays. */
+  function gtag(..._: unknown[]): void {
+    window.dataLayer?.push(arguments);
+  }
+
+  /** Load Google Analytics and count the visit. Only called after the visitor agreed. */
+  // [impl:site/fr-015#1]
+  function count(): void {
+    window[`ga-disable-${measurementId}`] = false;
+    if (window.dataLayer) return;
+    window.dataLayer = [];
+    gtag('consent', 'default', {
+      analytics_storage: 'granted',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+    });
+    gtag('js', new Date());
+    gtag('config', measurementId, {
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+      cookie_expires: sixMonths,
+      // Other projects have their pages on the same host.
+      cookie_path: path,
+    });
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
+    document.head.append(script);
+  }
+
+  /** Stop counting, and remove the cookies of an earlier consent. */
+  function forget(): void {
+    window[`ga-disable-${measurementId}`] = true;
+    for (const cookie of document.cookie.split('; ')) {
+      const [name = ''] = cookie.split('=');
+      if (name !== '_ga' && !name.startsWith('_ga_')) continue;
+      for (const domain of ['', `; domain=${location.hostname}`]) {
+        document.cookie = `${name}=; max-age=0; path=${path}${domain}`;
+      }
+    }
+  }
+
+  type Choice = 'allowed' | 'declined';
+
+  const key = 'specknit-analytics';
+
+  /** Without access to the storage, a choice lasts as long as the page is open. */
+  function remembered(): Choice | undefined {
+    try {
+      const value = localStorage.getItem(key);
+      return value === 'allowed' || value === 'declined' ? value : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  function remember(choice: Choice): void {
+    try {
+      localStorage.setItem(key, choice);
+    } catch {
+      // The banner asks again on the next visit.
+    }
+  }
+
+  const banner = document.querySelector<HTMLElement>('[data-consent]');
+  const change = document.querySelector<HTMLButtonElement>('[data-consent-change]');
+
+  // Both parts are hidden in the page, because without this script nothing is counted.
+  // [impl:site/fr-014#1]
+  if (banner && change) {
+    let back: HTMLElement | null = document.querySelector('main');
+
+    banner.addEventListener('click', (event) => {
+      const choice = (event.target as HTMLElement).closest<HTMLElement>('[data-choice]')?.dataset.choice as Choice | undefined;
+      if (!choice) return;
+      remember(choice);
+      if (choice === 'allowed') count();
+      else forget();
+      banner.hidden = true;
+      // The button that had the focus is gone.
+      back?.focus({ preventScroll: true });
+    });
+
+    change.addEventListener('click', () => {
+      back = change;
+      banner.hidden = false;
+      banner.querySelector('button')?.focus();
+    });
+    change.hidden = false;
+
+    const start = remembered();
+    if (start === 'allowed') count();
+    banner.hidden = start !== undefined;
+
+    // The answer in one tab holds for the others, too. The key is null if the storage was cleared.
+    window.addEventListener('storage', (event) => {
+      if (event.key !== key && event.key !== null) return;
+      const choice = remembered();
+      if (choice === 'allowed') count();
+      else forget();
+      banner.hidden = choice !== undefined;
+    });
+  }
+</script>
 
 <style>
   .consent {

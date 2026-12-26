@@ -10,7 +10,7 @@ lockfile = true
 [tools]
 # The task `versions` compares both with Cargo.toml.
 rust = { version = "1.100.1", profile = "minimal", components = ["clippy", "llvm-tools", "rustfmt"] }
-"cargo:flashtrace" = "0.15.1"
+"cargo:flashtrace" = "0.16.1"
 cargo-nextest = "0.9.154"
 # for the npm packages and their tests
 node = "24.24.0"

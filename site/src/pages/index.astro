@@ -3,11 +3,6 @@ import display from '@fontsource-variable/bricolage-grotesque/files/bricolage-gr
 import code from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import body from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
 import '../styles/fonts.css';
-import '../styles/base.css';
-import '../styles/layout.css';
-import '../styles/terminal.css';
-import '../styles/states.css';
-import '../styles/thread.css';
 import Comparison from '../components/Comparison.astro';
 import Consent from '../components/Consent.astro';
 import Features from '../components/Features.astro';
@@ -20,7 +15,10 @@ import Thread from '../components/Thread.astro';
 import { hero } from '../content/hero';
 import { links } from '../content/links';
 import { preview } from '../content/preview';
-import { siteVerification } from '../content/privacy';
+
+/** Shows Google Search Console who owns the site. It is public, and sends nothing. */
+// [impl:site/fr-017#1]
+const siteVerification = 'rFyhQGIGogR5QGnkv9UXyr6Ma3TNOXLlW9d16ybyey8';
 
 const title = 'specknit: verify what your AI agents actually built';
 const address = new URL(import.meta.env.BASE_URL, Astro.site);
@@ -69,12 +67,185 @@ const address = new URL(import.meta.env.BASE_URL, Astro.site);
       <Comparison />
     </main>
     <Footer />
-    <script>
-      import '../scripts/copy';
-      import '../scripts/consent';
-    </script>
   </body>
 </html>
+
+<style is:global>
+  /* Colors, text and focus. Each text color has a contrast of at least 4.5 on each background. */
+  /* [impl:site/fr-010#1] */
+  :root {
+    color-scheme: dark;
+    --ground: #17141a;
+    --raised: #1d1921;
+    --sunken: #100e13;
+    --line: #3a3342;
+    --text: #f4eff5;
+    --quiet: #b9afbf;
+    --yarn: #fa2f31;
+    --fine: #83d8a8;
+    --stale: #f6bd66;
+    --display: 'Bricolage Grotesque', system-ui, sans-serif;
+    --body: 'Onest', system-ui, sans-serif;
+    --code: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  :focus-visible,
+  input:focus-visible + label {
+    outline: 3px solid var(--yarn);
+    outline-offset: 3px;
+  }
+
+  .skip {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 2;
+    padding: 0.6rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--text);
+    color: var(--ground);
+  }
+
+  .skip:focus {
+    top: 1rem;
+  }
+
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    background: var(--ground);
+    color: var(--text);
+    font: 400 1.0625rem/1.6 var(--body);
+    scroll-padding-top: 1.5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  h2 {
+    font-size: clamp(2rem, 5vw, 3.1rem);
+  }
+
+  h3 {
+    font-size: 1.35rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+
+  p,
+  ol,
+  ul,
+  dl,
+  dd {
+    margin: 0;
+    padding: 0;
+  }
+
+  code,
+  pre {
+    font-family: var(--code);
+    font-variant-ligatures: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration-color: var(--yarn);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
+
+  a:hover {
+    color: var(--yarn);
+  }
+
+  /* What has the focus is never behind the banner. */
+  html:has([data-consent]:not([hidden])) {
+    scroll-padding-bottom: 15rem;
+  }
+
+  html:has([data-consent]:not([hidden])) body {
+    padding-bottom: 15rem;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  /* The page is made for 320 pixels and gets columns when there is room for them. */
+  /* [impl:site/fr-009#1] */
+  .wide {
+    width: min(100% - 2.5rem, 72rem);
+    margin-inline: auto;
+  }
+
+  .section {
+    padding-block: clamp(4rem, 10vw, 7.5rem);
+  }
+
+  .intro {
+    max-width: 40rem;
+    margin-top: 1.1rem;
+    color: var(--quiet);
+    font-size: 1.125rem;
+  }
+
+  /* A long path or ID breaks instead of widening the page. */
+  code,
+  pre,
+  td,
+  dd {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  pre {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
+  .columns {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  @media (min-width: 44rem) {
+    .columns {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .columns {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>
 
 <style>
   header {

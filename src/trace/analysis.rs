@@ -18,7 +18,7 @@ use crate::sources::observe;
 
 /// Version of the linked crate, which it does not export. The JSON report
 /// carries it; a test holds it against Cargo.lock.
-pub const FLASHTRACE_VERSION: &str = "0.15.1";
+pub const FLASHTRACE_VERSION: &str = "0.16.1";
 
 pub struct Analysis {
     pub files: Vec<String>,
