@@ -1,211 +1,161 @@
-//! How much work `specknit gate --base` saves in a workspace with many
-//! packages: `cargo bench --bench gate`.
-//!
-//! The workspace is generated and always the same, so the counts are too. Only
-//! the times depend on the computer.
+//! What `specknit gate` needs in a workspace of a certain size, or in a real
+//! project: `mise run benchmark medium`, `mise run benchmark path/to/project`.
+//! `benches/README.md` has the results and explains the columns.
 
 #[path = "../tests/common/mod.rs"]
 mod common;
 
+use std::path::Path;
+use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use common::example::{commit, edit, git};
-use common::report::Report;
-use common::review::approve;
-use common::{Sandbox, tag};
-use serde_json::Value;
+use common::example::{edit, git};
+use common::measure::{self, Counting, Run};
+use common::scale::{HELPER, Shape, Subject, keep_reports, source, workspace};
 
-const PACKAGES: usize = 40;
-/// Only these use the shared helper.
-const WITH_HELPER: usize = 10;
-/// In each package, with one tagged test each.
-const REQUIREMENTS: usize = 5;
-/// In each package, without a tag.
-const OTHER_TESTS: usize = 45;
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+/// Runs are repeated until there are this many or they took this long.
 const RUNS: usize = 5;
+const ENOUGH: Duration = Duration::from_secs(20);
+/// In seconds, for one run of the command.
+const LIMIT: &str = "BENCHMARK_LIMIT";
 
-const HELPER: &str = "packages/testing/src/expect.ts";
-
-fn main() {
+fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
     // `cargo test --all-targets` starts it without this argument.
-    if !std::env::args().any(|argument| argument == "--bench") {
-        return;
+    if !arguments.iter().any(|argument| argument == "--bench") {
+        return ExitCode::SUCCESS;
     }
-    println!(
-        "{PACKAGES} packages, {} requirements, {} tests. Median of {RUNS} runs.\n",
-        PACKAGES * REQUIREMENTS,
-        PACKAGES * (REQUIREMENTS + OTHER_TESTS),
-    );
-    println!("| Run | Requirements | Reports | Files parsed | Time |");
-    println!("|---|---|---|---|---|");
+    let mut chosen = arguments.iter().filter(|argument| *argument != "--bench");
+    let limit = std::env::var(LIMIT).ok();
+    let limit = limit.map_or(Some(300), |seconds| seconds.parse().ok());
+    let (Some(limit), size, None) = (limit, chosen.next(), chosen.next()) else {
+        eprintln!("usage: mise run benchmark [SIZE or DIRECTORY], with {LIMIT} in seconds");
+        return ExitCode::from(2);
+    };
+    let limit = Duration::from_secs(limit);
+    let size = size.map_or("workspace", String::as_str);
+    let complete = match Subject::find(size) {
+        Ok(Subject::Generated(shape)) => generated(&shape, limit),
+        Ok(Subject::Project(root)) => {
+            heading(&root.display().to_string());
+            row(&root, "everything", None, limit)
+        }
+        Err(reason) => {
+            eprintln!("{reason}");
+            return ExitCode::from(2);
+        }
+    };
+    ExitCode::from(u8::from(!complete))
+}
 
-    let project = workspace();
-    show("everything", &measure(&project, &[]));
+fn generated(shape: &Shape, limit: Duration) -> bool {
+    let start = Instant::now();
+    let project = workspace(shape);
+    eprintln!("generated in {} s", start.elapsed().as_secs());
+    heading(&format!(
+        "{}: {} packages, {} requirements, {} tests",
+        shape.name,
+        shape.packages,
+        shape.requirements(),
+        shape.all_tests(),
+    ));
+    let mut complete = row(project.path(), "everything", None, limit);
 
-    edit(&project, &source(0), "=> 1", "=> 2 - 1");
-    keep_reports(&project, 1);
-    show(
-        "`--base`, one package changed",
-        &measure(&project, &["--base", "main"]),
-    );
+    let helped = shape.with_helper();
+    edit(&project, &source(helped[0]), "=> 1", "=> 2 - 1");
+    keep_reports(&project, shape, &helped[..1]);
+    let name = "`--base`, one package changed";
+    complete &= row(project.path(), name, Some("main"), limit);
     git(&project, &["restore", "."]);
 
-    edit(
-        &project,
-        HELPER,
-        "export",
-        "export const unused = 0;\nexport",
-    );
-    keep_reports(&project, WITH_HELPER);
-    show(
-        "`--base`, shared helper changed",
-        &measure(&project, &["--base", "main"]),
-    );
+    let unused = "export const unused = 0;\nexport";
+    edit(&project, HELPER, "export", unused);
+    keep_reports(&project, shape, &helped);
+    let name = "`--base`, shared helper changed";
+    complete &= row(project.path(), name, Some("main"), limit);
+    complete
 }
 
-struct Measured {
-    report: Value,
-    time: Duration,
+fn heading(title: &str) {
+    println!("{title}\n");
+    println!(
+        "| Run | Verdict | Requirements | Reports | Files parsed | Read | Allocations | Heap | Memory | Cold | Warm |"
+    );
+    println!("|---|---|---|---|---|---|---|---|---|---|---|");
 }
 
-/// The gate has to pass, because a run that stops early says nothing.
-fn measure(project: &Sandbox, options: &[&str]) -> Measured {
-    let args = [&["gate", "--json"], options].concat();
-    let mut runs: Vec<Measured> = Vec::new();
-    for _ in 0..RUNS {
-        let start = Instant::now();
-        let result = project.run(&args);
-        let time = start.elapsed();
-        result.assert_code(0);
-        let report = result.json();
-        runs.push(Measured { report, time });
+/// Whether the run was completed.
+fn row(root: &Path, name: &str, base: Option<&str>, limit: Duration) -> bool {
+    let mut args = vec!["gate", "--json"];
+    args.extend(base.iter().flat_map(|base| ["--base", base]));
+    let run = || measure::run(root, &args, limit);
+    let cold = forget_files().then(run);
+    let measured = match &cold {
+        Some(Err(reason)) => Err(reason.clone()),
+        _ => warm(run),
+    };
+    let warm = match measured {
+        Ok(warm) => warm,
+        Err(reason) => {
+            println!("| {name} | not completed: {reason} |");
+            return false;
+        }
+    };
+    let (report, counts) = measure::counts(root, base);
+    let cold = cold.and_then(Result::ok);
+    println!(
+        "| {name} | {} | {} of {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+        warm.report["verdict"].as_str().unwrap_or("?"),
+        counts.requirements,
+        report.summary.requirements,
+        counts.reports,
+        counts.files,
+        counts.read.map_or("?".to_string(), megabytes),
+        counts.allocations,
+        megabytes(counts.heap),
+        warm.memory.map_or("?".to_string(), megabytes),
+        cold.map_or("?".to_string(), |run| seconds(run.time)),
+        seconds(warm.time),
+    );
+    if base.is_none() {
+        let steps = measure::steps(root);
+        let rest = counts.time.saturating_sub(steps.trace + steps.results);
+        eprintln!(
+            "steps: trace {}, test results {}, the rest {}; following all links once {:.1} ms",
+            seconds(steps.trace),
+            seconds(steps.results),
+            seconds(rest),
+            steps.graph.as_secs_f64() * 1000.0,
+        );
+    }
+    true
+}
+
+/// The median.
+fn warm(run: impl Fn() -> Result<Run, String>) -> Result<Run, String> {
+    let start = Instant::now();
+    let mut runs = Vec::new();
+    while runs.len() < RUNS && (runs.is_empty() || start.elapsed() < ENOUGH) {
+        runs.push(run()?);
     }
     runs.sort_by_key(|run| run.time);
-    runs.swap_remove(RUNS / 2)
+    Ok(runs.swap_remove(runs.len() / 2))
 }
 
-fn show(name: &str, measured: &Measured) {
-    let Measured { report, time } = measured;
-    println!(
-        "| {name} | {} of {} | {} | {} | {} ms |",
-        report["summary"]["evaluated"],
-        report["summary"]["requirements"],
-        report["work"]["reports"],
-        report["work"]["files"],
-        time.as_millis(),
-    );
+/// Make the system read files from the disk again. Only root on Linux may.
+fn forget_files() -> bool {
+    let synced = std::process::Command::new("sync").status();
+    synced.is_ok_and(|status| status.success())
+        && std::fs::write("/proc/sys/vm/drop_caches", "3").is_ok()
 }
 
-fn name(package: usize) -> String {
-    format!("package-{package:02}")
+fn megabytes(bytes: u64) -> String {
+    format!("{}.{} MB", bytes / 1_000_000, bytes / 100_000 % 10)
 }
 
-fn source(package: usize) -> String {
-    format!("packages/{}/src/index.ts", name(package))
-}
-
-/// Everything is linked, passed, reviewed and committed.
-fn workspace() -> Sandbox {
-    let project = Sandbox::initialized();
-    project.write(".gitignore", ".specknit/\n");
-    project.write("package.json", "{\"private\": true}\n");
-    project.write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
-    project.write(
-        "packages/testing/package.json",
-        "{\"name\": \"@x/testing\", \"main\": \"./src/index.ts\"}",
-    );
-    project.write(
-        "packages/testing/src/index.ts",
-        "export * from './expect';\n",
-    );
-    project.write(
-        HELPER,
-        "export const expectOk = (result) => expect(result).toBe(1);\n",
-    );
-    let mut config = "[scenarios]\nrequire_current_review = true\n".to_string();
-    for package in 0..PACKAGES {
-        let name = name(package);
-        config += &format!(
-            "\n[[verify.reports]]\nrunner = \"specknit\"\nsource = \"{name}\"\nroot = \"packages/{name}\"\n"
-        );
-        add(&project, package);
-    }
-    project.write("specknit.toml", config);
-    git(&project, &["init", "--quiet", "--initial-branch=main"]);
-    commit(&project);
-    keep_reports(&project, PACKAGES);
-    for package in 0..PACKAGES {
-        approve(&project, &name(package), "It works");
-    }
-    commit(&project);
-    project
-}
-
-fn add(project: &Sandbox, package: usize) {
-    let name = name(package);
-    let dir = format!("packages/{name}");
-    let (dependencies, import, check) = if package < WITH_HELPER {
-        (
-            "{\"@x/testing\": \"workspace:*\"}",
-            "import { expectOk } from '@x/testing';\n",
-            "expectOk(work1())",
-        )
-    } else {
-        ("{}", "", "expect(work1()).toBe(1)")
-    };
-    project.write(
-        format!("{dir}/package.json"),
-        format!(
-            "{{\"name\": \"@x/{name}\", \"scripts\": {{\"test\": \"vitest run\"}}, \"devDependencies\": {dependencies}}}"
-        ),
-    );
-    let mut code = String::new();
-    let mut tests = format!(
-        "import {{ expect, test }} from 'vitest';\nimport {{ work1 }} from '../src/index';\n{import}"
-    );
-    let mut spec = format!("# Feature Specification: {name}\n");
-    for number in 1..=REQUIREMENTS {
-        let id = format!("{name}/fr-{number:03}");
-        code += &tag(&format!("impl:{id}#1"));
-        code += &format!("export const work{number} = () => 1;\n");
-        tests += &tag(&format!("test:{id}#1"));
-        tests += &format!("test('works {number}', () => {{ {check}; }});\n");
-        spec += &format!(
-            "\n#### FR-{number:03}: Work\n\n`req:{id}#1`\n\nIt MUST work.\n\nNeeds: impl, test\n"
-        );
-    }
-    for number in 0..OTHER_TESTS {
-        tests += &format!("test('other {number}', () => {{ {check}; }});\n");
-    }
-    project.write(source(package), code);
-    project.write(format!("{dir}/test/index.test.ts"), tests);
-    let feature = format!("specs/{:03}-{name}", package + 1);
-    project.write(format!("{feature}/spec.md"), spec);
-    project.write(
-        format!("{feature}/scenarios.md"),
-        format!(
-            "# Scenarios\n\n\
-             | Scenario | Kind | Applies | Requirement | Contract | Tests | Projects | Reviewed |\n\
-             |---|---|---|---|---|---|---|---|\n\
-             | It works | success | yes | FR-001 | | test:{name}/fr-001 | | no |\n"
-        ),
-    );
-}
-
-/// The reports of the first packages, as if only their tests had run.
-fn keep_reports(project: &Sandbox, count: usize) {
-    let results = project.path().join(".specknit/results");
-    if results.exists() {
-        std::fs::remove_dir_all(&results).expect("the reports can be removed");
-    }
-    for package in 0..count {
-        let name = name(package);
-        let mut report = Report::new("vitest", &name, &format!("packages/{name}")).tested(project);
-        let required = (1..=REQUIREMENTS).map(|number| format!("works {number}"));
-        let other = (0..OTHER_TESTS).map(|number| format!("other {number}"));
-        for title in required.chain(other) {
-            report = report.test(project, "test/index.test.ts", &title, "passed");
-        }
-        report.write(project);
-    }
+fn seconds(time: Duration) -> String {
+    format!("{:.2} s", time.as_secs_f64())
 }
