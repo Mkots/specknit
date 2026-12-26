@@ -50,7 +50,7 @@ const SCENARIOS_RULE: &str = "policy.scenarios";
 const EDGES_RULE: &str = "policy.edges";
 const REVIEW_RULE: &str = "policy.review";
 
-// [test:policy/fr-001#3]
+// [test:policy/fr-001#4]
 mod a_level {
     use super::*;
 
@@ -63,6 +63,7 @@ mod a_level {
         };
         let standard = [
             "require_passing_tests",
+            "require_removal_record",
             "require_revision_on_change",
             "require_scenarios",
             "require_exemption_reason",
@@ -80,7 +81,7 @@ mod a_level {
         for (level, errors, warnings) in [
             (
                 "basic",
-                error(&[]),
+                error(&["require_removal_record"]),
                 error(&[
                     "require_resolved_dependencies",
                     "require_exemption_reason",
@@ -108,7 +109,7 @@ mod a_level {
             };
             assert_eq!(with("error"), errors, "{level}");
             assert_eq!(with("warning"), warnings, "{level}");
-            assert_eq!(policy["rules"].as_object().unwrap().len(), 9);
+            assert_eq!(policy["rules"].as_object().unwrap().len(), 10);
         }
         let message = refused("policy = \"lax\"\n");
         assert!(message.contains(":1:10: "), "{message}");
@@ -133,7 +134,7 @@ mod a_level {
             ),
         ] {
             let project = without_documents(&format!(
-                "[profiles.ci.policy]\nlevel = \"{level}\"\nrequire_revision_on_change = \"warning\"\nrequire_approved_policy = false\n"
+                "[policy]\nrequire_removal_record = false\n[profiles.ci.policy]\nlevel = \"{level}\"\nrequire_revision_on_change = \"warning\"\nrequire_approved_policy = false\n"
             ));
             gate(&project, 0);
             let result = project.run(&["gate", "--profile", "ci", "--json"]);
@@ -520,7 +521,7 @@ fn check_shows_where_each_rule_comes_from() {
     assert_eq!(edges["origin"], "policy.require_edges");
 }
 
-// [test:policy/fr-010#1]
+// [test:policy/fr-010#2]
 #[test]
 fn without_a_policy_nothing_more_is_demanded() {
     let project = without_documents("");
@@ -529,6 +530,11 @@ fn without_a_policy_nothing_more_is_demanded() {
     assert_eq!(report["policy"]["level"], "basic");
     assert_eq!(report["policy"]["origin"], "default");
     assert_eq!(demanded(&report), Vec::<&str>::new());
+    // that is about requirements that are gone, see `tests/removed.rs`
+    let rules = report["policy"]["rules"].as_object().unwrap().iter();
+    let rules = rules.filter(|(_, rule)| rule["strength"] == "error");
+    let rules: Vec<_> = rules.map(|(name, _)| name).collect();
+    assert_eq!(rules, ["require_removal_record"]);
 
     // the older settings are about documents, and work next to a policy
     project.write(CONFIG, "[gate]\nrequire_scenarios = true\n");

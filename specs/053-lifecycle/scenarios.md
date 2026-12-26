@@ -15,5 +15,8 @@ this repository demands at least one scenario for each requirement.
 | Record a change of a requirement that never existed: the lint reports it | validation | yes | FR-006 | | test:lifecycle/fr-006 | | no |
 | Lint in a shallow clone: it warns that the history is unknown and names the command to fetch it | validation | yes | FR-007 | | test:lifecycle/fr-007 | | no |
 | Deprecate a requirement: it still needs its code and tests, and the query names the replacement | success | yes | FR-008 | | test:lifecycle/fr-008 | | no |
+| Delete a requirement with its tags in CI: the gate fails until a record says what became of it | failure | yes | FR-009 | | test:lifecycle/fr-009 | | no |
+| Delete it on a developer's computer, or without a base: a warning or a line says so, and the exit code stays 0 | success | yes | FR-010 | | test:lifecycle/fr-010 | | no |
+| Read the report about a recorded removal: it names the requirement, the reason and who decided it | success | yes | FR-011 | | test:lifecycle/fr-011 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

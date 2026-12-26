@@ -43,6 +43,7 @@ req:greeting/fr-001#1 "FR-001: Greet by name": edited at the same revision
 - Requirements and design items are matched by ID, also if they moved to another file. The review names added, removed
   and revised ones, changed texts, changed needs, and evidence that is gone. Whitespace does not count.
 - *Since 0.4.0.* A split, a merge, a move, a replacement or a withdrawal is one entry if it is [recorded](history.md).
+  Since 0.5.0, `specknit gate` demands that in CI.
 - It is no verdict. The exit code is `0` whatever changed, and defects that were there before are left to `trace`.
 - In CI, `actions/checkout` needs `fetch-depth: 0`. If the base is missing, the message says how to fetch it.
 

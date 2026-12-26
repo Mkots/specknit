@@ -88,15 +88,17 @@ pub fn record(project: &Project, run: &str) -> Result<Recorded> {
         fingerprint,
     };
     let text = serde_json::to_string_pretty(&content).expect("it has only strings") + "\n";
-    let dir = project.root().join(RUNS);
-    std::fs::create_dir_all(&dir).map_err(Error::io("create", &dir))?;
+    let root = project.root();
+    let dir = root.join(RUNS);
+    // Refuse a bad destination before the first change.
+    files::target(root, &file)?;
     // The same that the reporters write.
     let ignore = dir.with_file_name(".gitignore");
-    if !ignore.exists() {
-        std::fs::write(&ignore, "*\n").map_err(Error::io("write", &ignore))?;
+    if files::read_optional(&ignore)?.is_none() {
+        files::create(root, &ignore, "*\n")?;
     }
-    files::replace(project.root(), &file, text)?;
-    remove_old(&dir, &file)?;
+    files::replace(root, &file, text)?;
+    remove_old(root, &dir, &file)?;
     Ok(recorded)
 }
 
@@ -110,7 +112,7 @@ fn file_of(project: &Project, run: &str) -> Option<PathBuf> {
 }
 
 /// Keep the last runs, among them the one in `new`.
-fn remove_old(dir: &Path, new: &Path) -> Result<()> {
+fn remove_old(root: &Path, dir: &Path, new: &Path) -> Result<()> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir).map_err(Error::io("read", dir))? {
         let path = entry.map_err(Error::io("read", dir))?.path();
@@ -125,7 +127,7 @@ fn remove_old(dir: &Path, new: &Path) -> Result<()> {
     found.sort();
     found.reverse();
     for (_, path) in found.iter().skip(KEPT - 1) {
-        let _ = std::fs::remove_file(path);
+        let _ = files::remove(root, path);
     }
     Ok(())
 }

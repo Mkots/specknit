@@ -2,9 +2,9 @@
 //! withdrawn: `changes.toml` of a feature, and the rules for such a change.
 //!
 //! A record is what a person says about the past. It tells where to look, and
-//! is never evidence: only `review`, `query` and `lint` read the file, and none
-//! of the commands with a verdict about code or tests does. The decisions about
-//! a baseline have a table of their own and follow the same rules.
+//! is never evidence for code or tests. `gate` only asks whether there is one for
+//! each requirement that is gone. The decisions about a baseline have a table of
+//! their own and follow the same rules.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -294,6 +294,45 @@ impl Records {
         ids.map(|id| key(id)).collect()
     }
 
+    /// The record that ended a requirement as it was at this revision, or later.
+    pub fn end_of(&self, id: &str) -> Option<&Record> {
+        self.0.iter().find(|Record { change, .. }| {
+            let old = change.old(key(id));
+            change.is_end()
+                && change.lives_on(id).is_none()
+                && old.is_some_and(|old| revision(old) >= revision(id))
+        })
+    }
+
+    /// A requirement that is said to have taken over from an ended one, and is
+    /// neither defined nor ended itself. In a circle, that is where it closes.
+    pub fn lost_successor(&self, id: &str, is_defined: &dyn Fn(&str) -> bool) -> Option<&str> {
+        self.lost_after(id, is_defined, &mut Vec::new())
+    }
+
+    /// `way` has the requirements that lead to `id`.
+    fn lost_after(
+        &self,
+        id: &str,
+        is_defined: &dyn Fn(&str) -> bool,
+        way: &mut Vec<String>,
+    ) -> Option<&str> {
+        way.push(key(id).to_string());
+        let successors = self.end_of(id).into_iter();
+        let mut successors = successors.flat_map(|record| &record.change.to);
+        let lost = successors.find_map(|next| {
+            if is_defined(key(next)) {
+                None
+            } else if self.end_of(next).is_none() || way.iter().any(|before| before == key(next)) {
+                Some(next.as_str())
+            } else {
+                self.lost_after(next, is_defined, way)
+            }
+        });
+        way.pop();
+        lost
+    }
+
     // [impl:lifecycle/fr-005#1]
     /// The records that lead to one of the requirements, the earliest first,
     /// and those that lead on from there. Each step has its own direction, so
@@ -356,5 +395,49 @@ mod tests {
         assert!(revision("req:a#10") > revision("req:a#9"));
         assert_eq!(revision("req:a#1"), revision("req:a#1.0"));
         assert!(revision("req:a#1.2") < revision("req:a#2"));
+    }
+
+    fn moves(steps: &[(&str, &[&str])]) -> Records {
+        let records = steps.iter().map(|(from, to)| Record {
+            change: Change {
+                kind: Kind::Replaced,
+                from: vec![(*from).to_string()],
+                to: to.iter().map(ToString::to_string).collect(),
+                reason: String::new(),
+                decided_by: String::new(),
+            },
+            file: FILE.to_string(),
+            line: 1,
+        });
+        Records(records.collect())
+    }
+
+    #[test]
+    fn successors_have_to_lead_somewhere() {
+        let is_defined = |key: &str| key == "req:z";
+        let lost = |steps: &[(&str, &[&str])]| {
+            let records = moves(steps);
+            let lost = records.lost_successor("req:a#1", &is_defined);
+            lost.map(str::to_string)
+        };
+        assert_eq!(lost(&[("req:a#1", &["req:z#1"])]), None);
+        // two ways to the same requirement are no circle
+        let both = ("req:a#1", &["req:b#1", "req:c#1"][..]);
+        let ends = [("req:b#1", &["req:d#1"][..]), ("req:c#1", &["req:d#1"])];
+        let steps = [both, ends[0], ends[1], ("req:d#1", &["req:z#1"])];
+        assert_eq!(lost(&steps), None);
+        assert_eq!(lost(&steps[..3]).as_deref(), Some("req:d#1"));
+        let circle = [("req:a#1", &["req:b#1"][..]), ("req:b#1", &["req:a#1"])];
+        assert_eq!(lost(&circle).as_deref(), Some("req:a#1"));
+    }
+
+    #[test]
+    fn a_record_ends_only_the_revisions_up_to_its_own() {
+        let records = moves(&[("req:a#2", &["req:z#1"]), ("req:b#1", &["req:b#2"])]);
+        assert!(records.end_of("req:a#1").is_some());
+        assert!(records.end_of("req:a#2").is_some());
+        assert!(records.end_of("req:a#3").is_none());
+        // it lives on
+        assert!(records.end_of("req:b#1").is_none());
     }
 }

@@ -53,6 +53,9 @@ newer one. The job `minimum Rust version` checks that.
 when it finds real problems here and few false ones, not a whole group such as `pedantic`. An exception is an
 `#[expect(..., reason = "...")]` at the code it is about.
 
+`clippy.toml` forbids direct writes in `src/`, because a link in a project can lead out of it. Use the functions of
+`src/files.rs`, which check the path.
+
 ### Which jobs run
 
 CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint` and `test` always run, because
@@ -140,7 +143,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `export/` | what can be handed over (`collect`), without its history (`clean`) and with new numbers (`rewrite`), the search for private names (`private`), what a document may consist of (`form`), the check without other sources (`check`), and how it is shown (`report`) |
 | `extract/` | the private ledger and inventory (`ledger`) held against the requirements, and how that is shown (`report`) |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
-| `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), what is known about each requirement (`evidence`), and how it is shown (`report`) |
+| `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), what is known about each requirement (`evidence`), what became of requirements that are gone (`removed`), and how it is shown (`report`) |
 | `impact/` | what follows from a change, what a change of a file means (`settings`), and how it is shown (`report`) |
 | `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) for the bindings (`bindings`), for the history of requirements (`changes`) and for the stack and decisions (`memory`), findings (`report`) |
 | `matrix/` | the gaps of each requirement, and how they are shown (`report`) |

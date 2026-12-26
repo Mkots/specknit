@@ -23,7 +23,7 @@ project, look for [new files without a requirement](../guides/files-without-a-re
 - run: specknit --profile ci untraced --base "origin/$GITHUB_BASE_REF"
 ```
 
-On other pushes, the full gate looks for [changed texts](../guides/revisions.md) only if it knows what to compare with. The
+On other pushes, the full gate looks for [changed texts](../guides/revisions.md) and [removed requirements](../guides/history.md#the-gate-demands-a-record) only if it knows what to compare with. The
 policies `standard` and `strict` demand that, and `strict` also asks whether [the checks became weaker](../security/weaker-checks.md):
 
 ```yaml

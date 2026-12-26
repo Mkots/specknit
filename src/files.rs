@@ -4,6 +4,13 @@
 //! A repository can hold symbolic links that lead anywhere, so every command
 //! that writes to a path it chose itself goes through this module. It does not
 //! defend against a program that changes links while specknit runs.
+//!
+//! `clippy.toml` forbids direct writes in the other modules. One that needs
+//! them says why.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "this is the module that checks the paths"
+)]
 
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
@@ -52,7 +59,7 @@ fn existing<T>(path: &Path, content: io::Result<T>) -> Result<Option<T>> {
     }
 }
 
-// [impl:core/fr-028#1]
+// [impl:core/fr-028#2]
 /// The real path behind `path`, which need not exist. Links are followed, and
 /// one that leads out of `root` or nowhere is refused.
 pub fn inside(root: &Path, path: &Path) -> Result<PathBuf> {
@@ -152,6 +159,30 @@ pub fn create_dir_with(root: &Path, path: &Path, name: &str, text: &str) -> Resu
         fs::rename(dir.path(), &real)
     };
     write().map_err(Error::io("create", path))
+}
+
+/// Remove a file below `root`. Of a link, only the link itself is removed.
+pub fn remove(root: &Path, path: &Path) -> Result<()> {
+    let real = place(root, path)?;
+    fs::remove_file(real).map_err(Error::io("remove", path))
+}
+
+/// Remove a directory below `root` with all that is in it, if it is there. A
+/// link that leads out of `root` is refused, and of another one only the link
+/// itself is removed.
+pub fn remove_dir(root: &Path, path: &Path) -> Result<()> {
+    inside(root, path)?;
+    match fs::remove_dir_all(place(root, path)?) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(Error::io("remove", path)(error)),
+        _ => Ok(()),
+    }
+}
+
+/// Like [`inside`], without following `path` if it is a link itself.
+fn place(root: &Path, path: &Path) -> Result<PathBuf> {
+    let dir = parent(path).map_err(Error::io("resolve", path))?;
+    let name = path.file_name().unwrap_or_default();
+    Ok(inside(root, dir)?.join(name))
 }
 
 // [impl:core/fr-029#1]

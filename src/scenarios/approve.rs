@@ -186,6 +186,7 @@ pub fn confirm(preview: &Preview) -> Result<()> {
 /// `command` is what they have to run if there is no terminal.
 pub(crate) fn ask(text: &str, question: &str, command: &str) -> Result<bool> {
     let ask = || -> std::io::Result<String> {
+        #[expect(clippy::disallowed_methods, reason = "this is the terminal")]
         let mut terminal = File::options().read(true).write(true).open("/dev/tty")?;
         write!(terminal, "{}\n\n{question}: ", visible(text))?;
         terminal.flush()?;

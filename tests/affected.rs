@@ -547,7 +547,7 @@ fn a_change_without_impact_passes() {
     assert_eq!(affected(&project)["scope"]["no_impact"], true);
 }
 
-// [test:affected/fr-006#2]
+// [test:affected/fr-006#3]
 #[test]
 fn every_report_tells_an_empty_evaluation_from_a_pass() {
     let published = |project: &Sandbox| {
