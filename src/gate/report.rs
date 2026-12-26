@@ -212,7 +212,7 @@ impl Check {
         Self::Review,
     ];
 
-    fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Trace => "trace",
             Self::Tests => "tests",
@@ -224,7 +224,7 @@ impl Check {
 }
 
 impl State {
-    fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::NotConfigured => "not_configured",
             Self::NotApplicable => "not_applicable",

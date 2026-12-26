@@ -42,7 +42,7 @@ pub struct Reviews {
     pub without_scenario: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Scenario {
     /// If the table has IDs.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -91,14 +91,14 @@ pub struct NamedRequirement {
     pub line: usize,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Implementation {
     pub id: String,
     pub file: String,
     pub line: usize,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct NamedTest {
     /// Without a revision.
     pub id: String,
@@ -109,7 +109,7 @@ pub struct NamedTest {
 }
 
 /// A project or browser that the scenario asks for.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct ProjectResult {
     pub name: String,
     pub has_result: bool,

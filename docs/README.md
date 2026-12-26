@@ -6,11 +6,13 @@ quick start, and [`examples/turborepo`](../examples/turborepo) is a finished pro
 | You want to | Read |
 |---|---|
 | install or update it | [Installation](getting-started/installation.md), [Upgrading](getting-started/upgrading.md) |
+| start small, and take more later | [Modes](getting-started/modes.md) |
 | go from an idea to code in Claude Code | [Workflow](getting-started/workflow.md) |
 | understand IDs, revisions and tags | [Requirements and tags](concepts/requirements.md) |
 | tag tests in a project with Page Objects and fixtures | [Tagging Vitest and Playwright](guides/tagging-vitest-and-playwright.md) |
 | know what a change affects | [Before and after a change](guides/changes.md) |
 | change the text of a requirement | [Changed texts](guides/revisions.md) |
+| see where the project stands and what to do next | [Project status](verification/status.md) |
 | know whether the requirements still hold | [One gate](verification/gate.md) |
 | decide how much each requirement needs | [Policies](verification/policies.md) |
 | check that in every pull request | [CI](integrations/ci.md) |
