@@ -59,12 +59,20 @@ told that each of its old files is a weakening, and one that turns it off is tol
 Nobody can tell whether the new file is written by the tests, so a trusted person has to look. An alternative was a list of places that are allowed
 without that, such as `.specknit/results/`. It does not fit nextest, whose report is in `target/`, and each runner would need a list of its own.
 
+### Patterns are compared for all paths
+
+Whoever has a rule that fits a path may approve it, so a new rule can add a signer to paths of an old one. The files of both sides would be a simple
+way to find that, but a rule for files that come later would look harmless. `src/approval/coverage.rs` asks instead whether a path exists that fits
+some patterns and none of the others. It follows all paths at once through the patterns, and stops after a fixed number of steps with the careful
+answer. As a result, a rule that is only written differently is no change any more.
+
 ## Project Structure
 
 ```text
 src/policy_diff/mod.rs        # the sides
 src/policy_diff/settings.rs   # what is weaker
 src/policy_diff/documents.rs
+src/approval/coverage.rs      # which paths patterns leave to each other
 src/policy_diff/adoption.rs   # what the record of the gaps excuses
 src/policy_diff/report.rs
 src/gate/mod.rs               # the rule

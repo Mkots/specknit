@@ -23,6 +23,8 @@ It compares the **effective** settings of both profiles with those of the merge 
   (since 0.5.0): from then on, another file counts as the proof. Another order of ignore patterns counts as well if one of them starts with `!`, because the last one that
   fits a file decides. `[adoption]` is gone or has the mode `new` instead of `new-and-changed`, or
   `.specify/adoption.json` excuses a gap that it did not excuse before, see [An existing project](../guides/existing-project.md).
+- **Weakened** by a rule of `approvals` (since 0.5.0): a protected path has one more signer, also if that comes from a new rule with a narrower or a wider
+  pattern. A new rule for paths that nobody protected is stricter.
 - **Strengthened**: the other way round.
 - **Changed**: nobody can order the two sides without looking. That is every other setting, a new review, a confirmed editorial change, and
   files that specknit does not understand: workflows, and the configuration of Playwright, Vitest, Vite, Jest and nextest. For these it says only that they changed.
