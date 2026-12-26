@@ -36,7 +36,8 @@ All you need to know is how [requirements and tags](../concepts/requirements.md)
 
 Did the tests pass, and do they cover what a user can see? `--standard` adds the skills `/specknit-constitution`, `/specknit-analyze`,
 `/specknit-converge` and `/specknit-checklist`, and sets the [policy](../verification/policies.md) `standard`. [`specknit gate`](../verification/gate.md)
-then demands passed [test results](../verification/test-results.md) and a [scenario](../verification/scenarios.md) for each requirement.
+then demands passed [test results](../verification/test-results.md) and a [scenario](../verification/scenarios.md) for each requirement, and in CI a
+[new revision for each changed text](../guides/revisions.md).
 
 ## Strict
 

@@ -65,7 +65,7 @@ specknit --profile ci adoption record --accept-new
 ```
 
 Requirements that are new or get a new revision have to meet the policy, and the others follow when you touch them. Use the profile of CI, if its
-policy is the stricter one. Broken links, failed tests and outdated reviews are never excused, and neither is missing
+policy is the stricter one. From `standard` on, the gate in CI also needs [`--revision-base`](revisions.md). Broken links, failed tests and outdated reviews are never excused, and neither is missing
 [execution evidence](../verification/rust.md#execution-evidence).
 
 ## See how far you are
