@@ -94,7 +94,7 @@ one of them starts with `!`. So is a file that `bindings.toml` binds to a requir
 binding is gone. A new binding is stricter, and another relation is only a change. A new review, a confirmed editorial change
 and a new case that was dismissed right away MUST be listed as changed, because nothing shows who did it.
 
-Needs: impl, test
+Needs: impl, test, test:policy-diff/fr-002-bindings
 
 #### FR-003: Files that specknit does not understand
 

@@ -265,7 +265,6 @@ impl Bindings {
         })
     }
 
-    // [impl:bindings/fr-002#2]
     /// What only one of the sides binds, by the key of the requirement. The order
     /// and the file with the binding do not matter.
     pub fn differences(before: &Self, after: &Self) -> BTreeMap<String, BTreeSet<Rebound>> {

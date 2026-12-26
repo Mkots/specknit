@@ -532,7 +532,7 @@ fn documents_can_ask_for_less() {
     );
 }
 
-// [test:policy-diff/fr-002#3]
+// [test:policy-diff/fr-002-bindings#3]
 mod bindings {
     use super::*;
 
