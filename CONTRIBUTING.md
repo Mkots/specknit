@@ -29,7 +29,7 @@ that publish have theirs in `release.yml`, because they check out no code.
 | `mise run test` | all tests in Rust. Arguments go to nextest: `mise run test -- npm` |
 | `mise run dogfood` | specknit with its own specs, no new files without a requirement, and the installed copies. Run `git fetch origin main` before |
 | `mise run evidence` | which test ran which code |
-| `mise run benchmark` | nothing. It measures what `specknit gate --base` saves in a generated workspace with 40 packages. Not part of CI |
+| `mise run benchmark medium` | nothing. It measures `specknit gate` in a generated workspace, or in a project if you name its directory, see [`benches/`](benches/README.md). Not part of CI, except for the counts of `small` in `tests/scale.rs` |
 | `mise run security` | `secrets`, `dependencies` and `workflows`, which are also tasks |
 | `mise run package x86_64-unknown-linux-musl` | the release archive on Linux. Needs `musl-tools`, or Docker for `x86_64-unknown-linux-gnu` |
 | `mise run reporters-packed` | the reporters, packed for npm, with the lowest supported and the current runners |
@@ -114,7 +114,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
 | `policy/` | the rules that a policy of the gate has, and their strength for each level. `config/policy` reads the settings |
 | `policy_diff/` | what a change does to the checks themselves: the settings (`settings`), the documents (`documents`), and how it is shown (`report`) |
-| `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
+| `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the modes with their skills and policy (`setup`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
 | `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
 | `workspace.rs` | the packages of a pnpm workspace |

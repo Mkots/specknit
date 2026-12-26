@@ -83,6 +83,7 @@ pub fn run_with(
                 agent: args.agent,
                 force: args.force,
                 claude_md: args.claude_md,
+                setup: args.mode.setup(),
                 mode: if args.dry_run || args.diff {
                     init::Mode::Preview { diff: args.diff }
                 } else {

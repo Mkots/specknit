@@ -16,4 +16,6 @@ specknit init             # do it
 Both previews change nothing, also together with `--force`. Skills and templates that you edited are kept. `--diff` shows
 their differences, too, so that you can copy what you like. The constitution and your own skills are never touched.
 
+*Since 0.4.0.* An update keeps the [mode](modes.md) of the project.
+
 If `CLAUDE.md` has the [block of specknit](../guides/brief.md), repeat `specknit init --claude-md`, too.

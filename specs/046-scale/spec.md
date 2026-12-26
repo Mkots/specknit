@@ -1,0 +1,126 @@
+# Feature Specification: Large repositories
+
+**Feature Branch**: `046-scale`
+
+**Created**: 2026-12-26
+
+**Status**: Implemented
+
+**Input**: User description: "Benchmark specknit on large repositories" (issue 107)
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Know the limits (Priority: P1)
+
+A team with thousands of requirements wants to know whether the gate fits into its pull requests. The maintainer wants to know which step
+to improve first.
+
+**Why this priority**: Every optimization of 0.5 is chosen by these numbers.
+
+**Independent Test**: Measure a size with one command, and find the result and the most expensive step in the output.
+
+**Acceptance Scenarios**:
+
+1. **Given** the name of a size, **When** the benchmark runs, **Then** it shows the work, the time and the memory of a full gate and of
+   two gates with a base.
+2. **Given** the directory of a real project with test results, **When** the benchmark runs, **Then** it shows the same for its full gate.
+3. **Given** a size that takes too long, **When** the limit is reached, **Then** the result says that the run was stopped, and after how long.
+
+---
+
+### User Story 2 - Notice when it gets slower (Priority: P1)
+
+A contributor changes how files are read. CI should tell them if the gate now does more work for the same project.
+
+**Independent Test**: Read each report once more, and see the check fail with the count that grew.
+
+**Acceptance Scenarios**:
+
+1. **Given** a change that makes the gate read more, **When** CI runs, **Then** a test fails and names the count, its value and the budget.
+2. **Given** a slow computer, **When** CI runs, **Then** the test passes, because no time is part of the budget.
+
+### Edge Cases
+
+- The size has no such name, and is no project either.
+- The system does not say how much a process read, or how much memory it had.
+- Files cannot be dropped from the memory of the system, so there is no cold start.
+- The command crashes, or is killed because the memory is used up.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+#### FR-001: Sizes
+
+`req:scale/fr-001#1`
+
+One command MUST measure the gate in a generated workspace of a chosen size, or in the project in a chosen directory. Another name is
+refused, and the answer lists the sizes. These sizes exist besides the one that the README uses as its example:
+
+| Size | Requirements | Tests | Packages |
+|---|---|---|---|
+| Small | 100 | 500 | 5 |
+| Medium | 1,000 | 10,000 | 50 |
+| Large | 10,000 | 100,000 | 200 |
+| Stress | 50,000 | 500,000 | 500 |
+
+Needs: impl, test
+
+#### FR-002: Always the same workspace
+
+`req:scale/fr-002#1`
+
+A size MUST always give the same sources, specifications and reviews. In the generated workspace, everything is linked, passed and
+reviewed, so the gate passes and does all of its work.
+
+Needs: impl, test, req:gate/fr-001#*
+
+#### FR-003: Counts
+
+`req:scale/fr-003#1`
+
+A measurement MUST count the evaluated requirements, the reports, the parsed files, the bytes read and the allocations of an evaluation,
+and the most memory in use. A second measurement of the same project gives the same counts, except for differences of less than one
+percent.
+
+Needs: impl, test
+
+#### FR-004: Budget
+
+`req:scale/fr-004#1`
+
+The counts of the size Small MUST stay within a budget that is part of the repository. The tests fail if one of them is above, and name it.
+Who raises the budget gives the reason in the same change.
+
+The code that this is about is the whole gate, so there is only a test.
+
+Needs: test
+
+#### FR-005: Runs that do not end
+
+`req:scale/fr-005#1`
+
+A run that takes longer than a limit MUST be stopped. The result then says that it was not completed, and why. The same is true if the
+command ends without a report.
+
+Needs: impl, test
+
+### Key Entities
+
+- **Size**: the number of packages, and of requirements and tests in each.
+- **Counts**: work that does not depend on the computer.
+- **Budget**: the highest allowed counts.
+
+## Success Criteria *(mandatory)*
+
+### Outcomes Checked by Hand
+
+- `benches/README.md` has the results of all sizes, of this repository and of the Turborepo example, with the computer and the
+  commit they are from.
+- It names the most expensive steps of Medium and Large, and how long a full gate should take.
+
+## Assumptions
+
+- Time is measured, published and not checked, because the computers of CI differ.
+- A generated workspace is uniform. Real projects have fewer, larger and stranger files, which is why two of them are measured as well.
+- Comparisons in memory are not counted, because that needs a counter in each search. The profile in `benches/README.md` shows them.

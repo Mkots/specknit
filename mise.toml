@@ -53,8 +53,8 @@ env.FLASHTRACE_BIN = "flashtrace"
 run = "cargo nextest run --locked --no-fail-fast"
 
 [tasks.benchmark]
-description = "How much work `specknit gate --base` saves in a large workspace"
-run = "cargo bench --locked --bench gate"
+description = "Work, time and memory of `specknit gate`: mise run benchmark medium. The sizes and results are in benches/README.md"
+run = "cargo bench --locked --bench gate --"
 
 [tasks.reporters]
 description = "Build and test the reporters for Vitest and Playwright"
