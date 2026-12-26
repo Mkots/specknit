@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
+const root = join(import.meta.dirname, '../..');
 const command = 'npm install -g specknit';
 const install = (page: Page) => page.locator('[data-install]').first();
 
@@ -18,15 +19,18 @@ const shift = (page: Page) =>
       }),
   );
 
-// [test:site/fr-001#1]
-test('the first screen says what it is and how to install it', async ({ page }) => {
+// [test:site/fr-001#2]
+test('the first screen says what the visitor gains and how to install it', async ({ page }) => {
   for (const viewport of [
     { width: 360, height: 740 },
     { width: 1280, height: 720 },
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('./');
-    const sentence = page.getByText('specknit is spec-driven development for Claude Code in a single binary');
+    const title = page.getByRole('heading', { level: 1, name: 'Requirements, code and tests stay in sync' });
+    await expect(title).toBeInViewport({ ratio: 1 });
+    const sentence = page.getByText('immediately see which code and tests are now stale');
+    await expect(sentence).toContainText('Built for Claude Code');
     await expect(sentence).toBeInViewport({ ratio: 1 });
     const line = install(page).getByText(command, { exact: true });
     await expect(line).toBeInViewport({ ratio: 1 });
@@ -37,6 +41,9 @@ test('the first screen says what it is and how to install it', async ({ page }) 
       expect((box?.y ?? Infinity) + (box?.height ?? 0)).toBeLessThan(banner?.y ?? 0);
     }
   }
+  const hero = page.locator('section', { has: page.getByRole('heading', { level: 1 }) });
+  await expect(hero.getByRole('link', { name: 'See the example' })).toHaveAttribute('href', /\/examples\/turborepo$/);
+  await expect(hero.getByRole('link', { name: 'Download an executable' })).toHaveAttribute('href', /\/releases$/);
 });
 
 // [test:site/fr-002#1]
@@ -61,15 +68,30 @@ test.describe('copying the command', () => {
 });
 
 // The output itself is compared with specknit in tests/site.rs.
-// [test:site/fr-003-page#1]
-test('the terminal shows the recorded output, and says that it is abridged', async ({ page }) => {
-  const recorded = readFileSync(join(import.meta.dirname, '../src/content/trace.txt'), 'utf8');
+// [test:site/fr-003-page#2]
+test('the terminal shows both recorded runs with the change between them, and says that they are abridged', async ({ page }) => {
   await page.goto('./');
   const terminal = page.locator('.terminal');
-  await expect(terminal.locator('[data-typed]')).toHaveText('specknit trace');
-  const shown = await terminal.locator('[data-step]').allTextContents();
-  expect(shown).toEqual(recorded.trimEnd().split('\n').map((line) => line.trim()));
-  await expect(terminal.locator('figcaption')).toContainText('abridged');
+  await expect(terminal.locator('[data-typed]')).toHaveText(['specknit trace', 'specknit trace']);
+  for (const [run, file] of [
+    ['linked', 'trace-linked.txt'],
+    ['stale', 'trace.txt'],
+  ] as const) {
+    const recorded = readFileSync(join(import.meta.dirname, '../src/content', file), 'utf8');
+    const shown = await terminal.locator(`[data-output=${run}] p`).allTextContents();
+    expect(shown).toEqual(recorded.trimEnd().split('\n').map((line) => line.trim()));
+  }
+
+  const parts = await terminal
+    .locator('[data-output], [data-change]')
+    .evaluateAll((all) => all.map((part) => (part as HTMLElement).dataset.output ?? 'change'));
+  expect(parts).toEqual(['linked', 'change', 'stale']);
+  const change = terminal.locator('[data-change]');
+  await expect(change).toContainText('You change a requirement and raise its revision');
+  await expect(change.locator('code')).toHaveText('req:greeting/fr-001#1 #2');
+  const font = (selector: string) => terminal.locator(selector).first().evaluate((part) => getComputedStyle(part).fontFamily);
+  expect(await font('[data-change] p')).not.toBe(await font('[data-output] p'));
+  await expect(terminal.locator('figcaption')).toContainText('Real output for the example project, abridged');
 });
 
 // [test:site/fr-004#1]
@@ -179,4 +201,63 @@ test.describe('without JavaScript', () => {
     }
     await switchRevision(page);
   });
+});
+
+// [test:site/fr-018#1]
+test('the problems come right after the first screen, each with an answer', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('main > section').nth(1).locator('h2')).toHaveAttribute('id', 'problems');
+  const problems = page.locator('#problems ~ ul > [data-problem]');
+  expect(await problems.count()).toBeGreaterThanOrEqual(2);
+  for (const problem of await problems.all()) {
+    await expect(problem.getByRole('heading')).not.toBeEmpty();
+    await expect(problem.locator('.answer')).toContainText(/revision|specknit (trace|gate)/);
+  }
+});
+
+// [test:site/fr-019#1]
+test.describe('the way to the first trace', () => {
+  test('comes before the explanation, and names commands and skills that exist', async ({ page }) => {
+    await page.goto('./');
+    const headings = await page.locator('main h2').evaluateAll((all) => all.map((heading) => heading.id));
+    expect(headings.indexOf('start')).toBeGreaterThan(-1);
+    expect(headings.indexOf('start')).toBeLessThan(headings.indexOf('how'));
+
+    const own = page.locator('[data-way=own]');
+    await expect(own.locator('pre')).toHaveText(`${command}\ncd your-repo\nspecknit init`);
+    // The order in which each skill finds what the one before it has written.
+    const skills = await own.locator('ol code').allTextContents();
+    expect(skills).toEqual(['/specknit-specify', '/specknit-plan', '/specknit-tasks', '/specknit-implement']);
+    for (const skill of skills) expect(existsSync(join(root, 'assets/skills', skill.slice(1), 'SKILL.md')), skill).toBe(true);
+    await expect(own).toContainText('Finally, specknit trace');
+  });
+
+  test('is complete for the example', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('./');
+    const example = page.locator('[data-way=example]');
+    await example.getByRole('button', { name: 'Copy the commands for the example' }).click();
+    await expect(example.getByRole('status')).toHaveText('Copied');
+    const directory = 'examples/turborepo';
+    expect((await page.evaluate(() => navigator.clipboard.readText())).split('\n')).toEqual([
+      command,
+      'git clone https://github.com/Mkots/specknit',
+      `cd specknit/${directory}`,
+      'specknit trace',
+    ]);
+    // What the visitor is asked to change is there.
+    const file = 'specs/001-greeting/spec.md';
+    await expect(example).toContainText(`change fr-001#1 to fr-001#2 in ${file}`);
+    expect(readFileSync(join(root, directory, file), 'utf8')).toContain('fr-001#1`');
+  });
+});
+
+// [test:site/fr-020#1]
+test('says how little it takes to try specknit and to remove it', async ({ page }) => {
+  await page.goto('./');
+  const barrier = page.locator('section', { has: page.locator('#start') }).locator('[data-barrier]');
+  const about = (heading: string) => barrier.filter({ has: page.getByRole('heading', { name: heading }) });
+  await expect(about('It stays a normal Git repository')).toContainText('overwrites none of yours');
+  await expect(about('You can remove it at any time')).toContainText('runs without specknit');
+  await expect(about('Already on Spec Kit?')).toContainText('both tools keep their documents in .specify/');
 });

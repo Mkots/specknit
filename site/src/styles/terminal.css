@@ -4,11 +4,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .terminal [data-step] {
     animation: appear 0.15s linear both;
-    animation-delay: calc(1.3s + var(--step) * 0.28s);
+    animation-delay: var(--at);
   }
 
   .terminal [data-typed] {
-    animation: type 0.8s steps(14, end) 0.4s both;
+    animation: type 0.8s steps(14, end) var(--at) both;
   }
 }
 

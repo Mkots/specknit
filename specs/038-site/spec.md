@@ -21,12 +21,14 @@ copy the command that installs it.
 
 **Acceptance Scenarios**:
 
-1. **Given** a visitor on a phone, **When** the page opens, **Then** they see what specknit is and the command to install it without
-   scrolling.
+1. **Given** a visitor on a phone, **When** the page opens, **Then** they see what specknit does for them and the command to install it
+   without scrolling.
 2. **Given** the first screen, **When** the visitor presses the button next to the command, **Then** the command is in the clipboard
    and the page says so.
 3. **Given** the explanation of how it works, **When** the visitor raises the revision of the sample requirement, **Then** the linked
    code and test are shown as stale.
+4. **Given** the first screen, **When** the visitor reads on, **Then** the problem that specknit solves and the way to a first trace come
+   before the details of how it works.
 
 ---
 
@@ -75,10 +77,11 @@ The maintainer changes the page in a pull request. After the merge it is online 
 
 #### FR-001: First screen
 
-`req:site/fr-001#1`
+`req:site/fr-001#2`
 
-The first screen MUST say in one sentence what specknit is, and show the command `npm install -g specknit`. Both MUST be visible
-without scrolling on a screen of 360 by 740 and of 1280 by 720 CSS pixels.
+The first screen MUST say what the visitor gains from specknit and that it is made for Claude Code, and show the command
+`npm install -g specknit`. Both MUST be visible without scrolling on a screen of 360 by 740 and of 1280 by 720 CSS pixels. Next to the
+command, the page MUST lead to the example project and to the releases.
 
 Needs: impl, test
 
@@ -93,11 +96,12 @@ Needs: impl, test
 
 #### FR-003: Real output
 
-`req:site/fr-003#1`
+`req:site/fr-003#2`
 
-The terminal on the page MUST show how `specknit trace` finds a stale requirement in the example project of this repository, after
-its revision was raised from 1 to 2. Each line of output MUST be one that specknit prints. Lines may be left out, and the page
-MUST say that the output is abridged.
+The terminal on the page MUST show two runs of `specknit trace` in the example project of this repository: first as the project is, where
+everything is linked, then after the revision of a requirement was raised from 1 to 2, where specknit finds what is stale. The change
+between the runs MUST be shown, and MUST NOT look like output. Each line of output MUST be one that specknit prints. Lines may be left out,
+and the page MUST say that the output is real and abridged.
 
 Needs: impl, test, test:site/fr-003-page
 
@@ -227,6 +231,33 @@ Needs: impl, test
 `req:site/fr-017#1`
 
 The page MUST carry the code with which Google Search Console confirms who owns the site. The code stays, because Google checks it again.
+
+Needs: impl, test
+
+#### FR-018: Problem and solution
+
+`req:site/fr-018#1`
+
+Directly after the first screen, the page MUST name the problems that specknit solves, each together with what specknit does about it.
+
+Needs: impl, test
+
+#### FR-019: Way to the first trace
+
+`req:site/fr-019#1`
+
+Before it explains how specknit works, the page MUST show the way to a first trace, once in a repository of the visitor and once in the
+example project. Each command and each skill it names MUST exist, and the skills MUST be in an order that works. The commands for the
+example MUST be complete, so that they can be copied together.
+
+Needs: impl, test
+
+#### FR-020: Low barrier
+
+`req:site/fr-020#1`
+
+Next to the way to the first trace, the page MUST say how much specknit changes in a project, how to get rid of it, and what applies to a
+project that uses Spec Kit already, including the directory that both share.
 
 Needs: impl, test
 
