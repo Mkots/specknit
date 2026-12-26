@@ -179,15 +179,34 @@ Where a change goes:
 - The packages have the version of `Cargo.toml`, which `mise run lint` compares.
 - `pnpm test` runs what `pnpm run build` made. Its results are evidence for `specknit verify`, too.
 
+## The documentation
+
+A change of behaviour changes its page in `docs/` in the same pull request. The pages are specified in `specs/049-documentation/`, and
+the website shows them at <https://mkots.github.io/specknit/docs/>.
+
+- **One page for each subject.** Link to it instead of repeating it. The README is an introduction and links to the pages.
+- **Plain Markdown**, which GitHub shows as well: a heading, then a paragraph that says what the page is about, because search
+  engines show its first sentence. Links go to files, such as `../verification/gate.md#only-what-a-change-affects`.
+- **Something new** gets the line `*Since 0.4.0.*` in front of it, with the version that will have it. The website shows it as not
+  released until `Cargo.toml` has that version.
+- **A new page** goes into `site/src/docs/sidebar.ts`, too.
+- **Examples are tested** by `tests/documentation.rs`. A command has to exist, a block with the language `toml` is a `specknit.toml`
+  unless its first line names another file, and a block with the language `text` is output of specknit, for which the test needs a
+  project that prints it.
+- `.ignore` hides `docs/` from the trace, so samples of IDs and tags can be written as they are.
+
+`pnpm --filter @mkots/specknit-site dev` shows the pages while you edit.
+
 ## The website
 
-`site/` is a page built with Astro and specified in `specs/038-site/`. `pnpm --filter @mkots/specknit-site dev` shows it while you
+`site/` is built with Astro. Its first page is specified in `specs/038-site/`. `pnpm --filter @mkots/specknit-site dev` shows it while you
 edit. After a merge to `main`, the workflow `site.yml` tests and publishes it at <https://mkots.github.io/specknit/>. In the
 settings of the repository, the source of GitHub Pages has to be "GitHub Actions".
 
 - flashtrace reads no `.astro` files. Put what a requirement is about, and its tag, into the `.ts` and `.css` files. Samples of IDs
   belong into `.astro` or `.txt` files, so that they are no items.
 - `src/content/trace.txt` is output of specknit. `tests/site.rs` fails when specknit prints something else.
+- The pages of the documentation are made by Starlight. `src/content.config.ts` loads them, and `src/docs/` has what is special about them.
 - Check the comparison with Spec Kit now and then, and update its date in `src/content/fit.ts`.
 
 ## Add a test runner
@@ -207,7 +226,7 @@ the reports are shared and need no change. A new runner takes:
    - Reuse `junit.rs` for JUnit XML. Another runner for JavaScript and TypeScript needs no adapter, only a reporter that writes
      the format in `schemas/`.
 2. **An entry** in `RUNNERS` in the same file. `--runner` and `specknit.toml` accept its name from then on. Add it to the
-   help text in `src/cli/args.rs` and to the table in the README.
+   help text in `src/cli/args.rs` and to the table in `docs/verification/test-results.md`.
 3. **Tests**: describe the runner with an `Example` from `tests/common/adapter.rs` and call `check`, as in
    `tests/runners.rs`. Add reports of real runs to `tests/fixtures/runners/`.
 
@@ -250,8 +269,8 @@ Container images come from `ghcr.io` where their publisher offers them there, be
 downloads and CI has no login. Each image is pinned by the digest of its index. An exception states its reason in a comment
 next to the image.
 
-The minimum Rust version is `rust-version` in `Cargo.toml`. Raising it is a minor release and is also noted in the
-README. `mise.toml` has a patch release of the same version, and `mise run lint` fails if the two differ. The published
+The minimum Rust version is `rust-version` in `Cargo.toml`. Raising it is a minor release and is also noted in
+`docs/getting-started/installation.md`. `mise.toml` has a patch release of the same version, and `mise run lint` fails if the two differ. The published
 executables are built with it.
 
 ## Versions
@@ -262,7 +281,7 @@ not. The Rust library is internal and has no stable interface.
 
 ## Release
 
-1. Raise `version` in `Cargo.toml` and in `packages/*/package.json`, and the version in the section "Install" of the README.
+1. Raise `version` in `Cargo.toml` and in `packages/*/package.json`, and the version in `docs/getting-started/installation.md`.
    `mise run lint` compares them. Run `cargo build` to update `Cargo.lock` and `cargo run -- init` to update the installed copies.
    If users have to look at something, write a guide in `docs/migrations/`. Merge this as a pull request.
 2. Optional dry run: start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by
@@ -283,9 +302,8 @@ not. The Rust library is internal and has no stable interface.
    reporters and the same executables to npm, with `specknit` as the last package. A version such as `0.2.0-rc.1` becomes a pre-release, and
    gets the tag `next` on npm instead of `latest`.
 4. In `examples/turborepo/`, raise the reporters in the `package.json` files and specknit in `.github/workflows/verify.yml`, and run
-   `pnpm install` to update the lock file. Bring the [wiki](https://github.com/Mkots/specknit/wiki) up to date, which is a repository
-   of its own.
-5. Verify the release: follow the installation in the README, including the checksum and `gh attestation verify`. Edit the
+   `pnpm install` to update the lock file.
+5. Verify the release: follow the [installation](docs/getting-started/installation.md), including the checksum and `gh attestation verify`. Edit the
    release notes if the generated list does not explain a breaking change.
 
 If the workflow fails before it publishes, fix the cause on `main`, delete the tag and set it again. Never move the tag of
@@ -324,5 +342,5 @@ days. There is no npm token in GitHub: npm trusts the workflow `release.yml` in 
 ### Platforms of the npm package
 
 `npm/targets.mjs` lists them, with the oldest glibc and macOS that they support. `npm/verify.mjs` fails when an
-executable needs a newer one. In that case raise the version there, in `npm/launcher/` and in the README. For macOS it
+executable needs a newer one. In that case raise the version there, in `npm/launcher/` and in the installation page. For macOS it
 is set in `scripts/package.sh`, and for glibc it follows from the image in `scripts/package-gnu.sh`.

@@ -1,0 +1,7 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { status } from '../../docs/status';
+---
+
+<Default><slot /></Default>
+<p class="release" data-pagefind-ignore>{status.text} <a href={status.link.href}>{status.link.text}</a></p>

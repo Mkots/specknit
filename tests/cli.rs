@@ -77,15 +77,14 @@ fn every_command_has_one_area() {
     assert_eq!(placed, known, "see src/cli/areas.rs");
 }
 
-// [test:areas/fr-003#1]
+// [test:areas/fr-003#2]
 #[test]
-fn the_readme_has_the_same_areas() {
-    let readme = include_str!("../README.md");
-    let (_, commands) = readme.split_once("\n## Commands\n").unwrap();
-    let (commands, _) = commands.split_once("\n## ").unwrap();
+fn the_documentation_has_the_same_areas() {
+    let page = include_str!("../docs/reference/commands.md");
+    let (commands, _) = page.split_once("\n## Options").unwrap();
     let groups = groups(
         commands,
-        |line| line.strip_prefix("### "),
+        |line| line.strip_prefix("## "),
         |line| {
             let cell = line
                 .strip_prefix("| `")

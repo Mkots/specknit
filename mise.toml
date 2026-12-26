@@ -43,7 +43,7 @@ run = [
 ]
 
 [tasks.versions]
-description = "Rust, flashtrace, the npm packages and the README have the versions of Cargo.toml"
+description = "Rust, flashtrace, the npm packages and the documentation have the versions of Cargo.toml"
 run = "scripts/tasks/versions.sh"
 
 [tasks.test]
@@ -73,7 +73,7 @@ description = "Check specknit with specknit. Needs the results of `reporters`, `
 run = "scripts/tasks/dogfood.sh"
 
 [tasks.evidence]
-description = "Which test ran which code, see \"Execution evidence\" in README.md. Needs the results of `reporters` and `site`"
+description = "Which test ran which code, see docs/verification/rust.md. Needs the results of `reporters` and `site`"
 run = [
   "scripts/evidence/collect.sh --locked --no-fail-fast",
   # Gaps are shown and do not fail the task.

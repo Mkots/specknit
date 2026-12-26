@@ -56,7 +56,7 @@ The whole division can be read in one place, and its order is the order of the h
 ```text
 src/cli/areas.rs     # the table and the help
 src/cli/mod.rs       # parses with it
-tests/cli.rs         # help, completeness, README
+tests/cli.rs         # help, completeness, documentation
 ```
 
 **Structure Decision**: Next to the arguments that it groups.
