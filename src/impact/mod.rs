@@ -165,11 +165,8 @@ pub fn of_review<'a>(
     for change in &review.changes {
         let current = change.current();
         let key = current.id.split_once('#').map_or("", |(key, _)| key);
-        let same = |index: &usize| {
-            let node = graph.node(*index);
-            (&node.id, &node.file, node.line) == (&current.id, &current.file, current.line)
-        };
-        let defined = (0..requirements.items.len()).find(same);
+        let defined = graph.defined_at(&current.id, &current.file, current.line);
+        let defined = defined.filter(|&index| index < requirements.items.len());
         let Some(index) = defined.or_else(|| graph.position(key)) else {
             continue;
         };
