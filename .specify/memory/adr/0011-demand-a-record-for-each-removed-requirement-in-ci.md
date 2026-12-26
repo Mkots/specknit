@@ -1,6 +1,6 @@
 # ADR-0011 — Demand a record for each removed requirement in CI
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-26
 

@@ -45,7 +45,7 @@ requirements that do not exist any more. `status`, `impact` and
 
 ### A rule of the policy that `basic` has, too
 
-See the proposal [Demand a record for each removed requirement in CI](../../.specify/memory/adr/0011-demand-a-record-for-each-removed-requirement-in-ci.md).
+See the decision [Demand a record for each removed requirement in CI](../../.specify/memory/adr/0011-demand-a-record-for-each-removed-requirement-in-ci.md).
 A rule can be switched off, and `policy diff` shows that as weaker without another entry. An exemption for a single requirement makes no sense, because its record
 is as much work.
 
