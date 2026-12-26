@@ -48,6 +48,14 @@ shown in the preview, so a helper in such a file is not lost silently.
 A string that names an existing file, from the file with the string, its package or the root, is an input. That finds fixtures
 without knowing the functions that read them.
 
+### Paths that leave the project
+
+The paths of a manifest are resolved by name from its directory, and one that leaves the project ends the search with the name of the
+manifest. `Files` refuses such a path once more when it looks for a file or reads one. For `exports` and `imports`, one condition that
+leaves is enough, because which one counts is up to who imports. `extends`, `references` and `baseUrl` of a `tsconfig.json` say nothing
+about a single import, so they are only a reason for doubt if nothing else is found: a project below the root of a repository often extends a
+configuration above it.
+
 ### Whole files for Rust
 
 Macros and globs hide names in Rust. Inside of the test's file single items are told apart, and beyond it a module counts as a

@@ -4,7 +4,7 @@ use std::collections::{HashSet, VecDeque};
 use std::rc::Rc;
 
 use super::super::files::{ancestors, below, name_of, parent};
-use super::resolve::Target;
+use super::resolve::{Found, Target};
 use super::{Content, Doubt, Files, Module, Node, Step, declare};
 use crate::sources::javascript::options::Options;
 
@@ -118,6 +118,7 @@ impl Files {
             let target = path.and_then(|path| {
                 let base = self.join(dir, path)?;
                 self.find(&base)
+                    .unwrap_or_default()
                     .or_else(|| match self.resolve(config, path) {
                         Target::File(file) => Some(file),
                         _ => None,
@@ -155,24 +156,35 @@ impl Files {
     }
 
     /// The file behind an alias in the configuration of Vite.
-    pub(super) fn alias(&self, dir: &str, specifier: &str) -> Option<String> {
+    pub(super) fn alias(&self, dir: &str, specifier: &str) -> Found {
         let configs = self.configs(dir, Runner::Vitest);
-        let config = configs.first()?;
+        let Some(config) = configs.first() else {
+            return Ok(None);
+        };
         let source = self.source(config);
-        let aliases = &source.script().ok()?.options.aliases;
+        let Ok(script) = source.script() else {
+            return Ok(None);
+        };
         let home = parent(config);
-        aliases.iter().find_map(|(find, replacement)| {
-            let rest = specifier.strip_prefix(find.as_str())?;
-            if !(rest.is_empty() || rest.starts_with('/') || find.ends_with('/')) {
-                return None;
-            }
-            let start = self.join(home, replacement.as_ref()?)?;
-            let path = format!(
-                "{}/{}",
-                start.trim_end_matches('/'),
-                rest.trim_start_matches('/')
-            );
-            self.find(path.trim_matches('/'))
-        })
+        let mut bases = script
+            .options
+            .aliases
+            .iter()
+            .filter_map(|(find, replacement)| {
+                let rest = specifier.strip_prefix(find.as_str())?;
+                if !(rest.is_empty() || rest.starts_with('/') || find.ends_with('/')) {
+                    return None;
+                }
+                let start = self.join(home, replacement.as_ref()?)?;
+                let path = format!(
+                    "{}/{}",
+                    start.trim_end_matches('/'),
+                    rest.trim_start_matches('/')
+                );
+                Some(path.trim_matches('/').to_string())
+            });
+        bases
+            .find_map(|base| self.find(&base).transpose())
+            .transpose()
     }
 }

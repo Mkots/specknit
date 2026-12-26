@@ -1,5 +1,7 @@
 //! From an import to a file, without `node_modules` and without a build.
 
+use std::path::Path;
+
 use serde_json::Value;
 
 use super::super::files::{ancestors, below, name_of, parent};
@@ -15,6 +17,26 @@ pub enum Target {
     Builtin,
     /// With the end of a sentence about the import.
     Unknown(String),
+}
+
+/// The manifest or `tsconfig.json` with a path that leaves the project. Nobody
+/// looks at what is there, so the import is a doubt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Leaves(String);
+
+/// The file behind something, if there is one.
+pub(super) type Found = Result<Option<String>, Leaves>;
+
+impl From<Found> for Target {
+    fn from(found: Found) -> Self {
+        match found {
+            Ok(Some(file)) => Self::File(file),
+            Ok(None) => Self::Unknown("leads to no file".into()),
+            Err(Leaves(manifest)) => Self::Unknown(format!(
+                "leads to no file, because a path in {manifest} leaves the project"
+            )),
+        }
+    }
 }
 
 const EXTENSIONS: [&str; 9] = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "json"];
@@ -66,21 +88,19 @@ const BUILTINS: [&str; 41] = [
     "zlib",
 ];
 
-// [impl:review-inputs/fr-009#1]
+// [impl:review-inputs/fr-009#2]
 impl Files {
     pub(super) fn resolve(&self, file: &str, specifier: &str) -> Target {
         let path = specifier.split(['?', '#']).next().unwrap_or_default();
         let dir = parent(file);
         if specifier.starts_with('.') {
             let base = self.join(dir, path);
-            let found = base.and_then(|base| self.find(&base));
-            return found.map_or_else(|| Target::Unknown("leads to no file".into()), Target::File);
+            return base.map_or(Ok(None), |base| self.find(&base)).into();
         }
         if let Some(path) = path.strip_prefix('/') {
             // from the root of a Vite project
-            let base = below(self.package_dir(dir), path);
-            let found = self.find(&base);
-            return found.map_or_else(|| Target::Unknown("leads to no file".into()), Target::File);
+            let base = self.join(self.package_dir(dir), path);
+            return base.map_or(Ok(None), |base| self.find(&base)).into();
         }
         if specifier.starts_with("node:") {
             return Target::Builtin;
@@ -90,37 +110,62 @@ impl Files {
             let manifest = self.json(&below(&own, "package.json"));
             let imports = manifest.as_ref().map(|manifest| &manifest["imports"]);
             let leaves = imports.map_or_else(Vec::new, |imports| mapped(imports, specifier));
-            let found = leaves
-                .iter()
-                .find_map(|leaf| match leaf.strip_prefix("./") {
-                    Some(path) => self.built_or_source(&own, path).map(Target::File),
-                    None => Some(self.resolve(file, leaf)),
-                });
+            if let Err(leaves) = self.stay_inside(&own, &leaves) {
+                return Err(leaves).into();
+            }
+            let found = leaves.iter().find_map(|leaf| match leaf.chars().next() {
+                Some('.' | '/') => match self.built_or_source(&own, leaf) {
+                    Ok(None) => None,
+                    found => Some(found.into()),
+                },
+                // it cannot lead to another of these names
+                Some('#') | None => None,
+                Some(_) => Some(self.resolve(file, leaf)),
+            });
             return found
                 .unwrap_or_else(|| Target::Unknown("is not in `imports` of package.json".into()));
         }
-        if let Some(found) = self.alias(dir, path).or_else(|| self.path_of(dir, path)) {
-            return Target::File(found);
-        }
+        let known = match self.alias(dir, path) {
+            Ok(None) => self.path_of(dir, path),
+            found => found,
+        };
+        // Whatever else has the name comes before a doubt.
+        let leaves = match known {
+            Ok(Some(found)) => return Target::File(found),
+            Ok(None) => None,
+            Err(leaves) => Some(leaves),
+        };
         if BUILTINS.contains(&path.split('/').next().unwrap_or_default()) {
             return Target::Builtin;
         }
         let (name, below_name) = package_name(path);
         if let Some(home) = self.package(self.renamed(dir, name).as_deref().unwrap_or(name)) {
             return match self.exported(home, below_name) {
-                Some(found) => Target::File(found),
-                None => Target::Unknown(format!("leads to no source of the package in {home}")),
+                Ok(None) => Target::Unknown(format!("leads to no source of the package in {home}")),
+                found => found.into(),
             };
         }
         if RUNNERS.contains(&name) || self.depends_on(dir, name) {
             return Target::Package(name.to_string());
         }
-        Target::Unknown("is no file, no alias and no dependency of the package".to_string())
+        let mut reason = "is no file, no alias and no dependency of the package".to_string();
+        if let Some(Leaves(config)) = leaves {
+            reason += &format!(", and a path in {config} leaves the project");
+        }
+        Target::Unknown(reason)
     }
 
     /// The file for a path without an extension, or with that of the compiled
-    /// file, or the index of a directory.
-    pub(super) fn find(&self, base: &str) -> Option<String> {
+    /// file, or the entry of a directory.
+    pub(super) fn find(&self, base: &str) -> Found {
+        match self.file_at(base) {
+            Some(found) => Ok(Some(found)),
+            None => self.main(base),
+        }
+    }
+
+    /// Like [`Self::find`], without the manifest of a directory.
+    fn file_at(&self, base: &str) -> Option<String> {
         if self.exists(base) {
             return Some(base.to_string());
         }
@@ -140,7 +185,6 @@ impl Files {
             .chain(with(base))
             .chain(with(&index))
             .find(|path| self.exists(path))
-            .or_else(|| self.main(base))
     }
 
     /// The directory of the nearest package, or the root.
@@ -179,8 +223,10 @@ impl Files {
     }
 
     /// What a package of the workspace offers at a path below its name.
-    fn exported(&self, home: &str, path: &str) -> Option<String> {
-        let manifest = self.json(&below(home, "package.json"))?;
+    fn exported(&self, home: &str, path: &str) -> Found {
+        let Some(manifest) = self.json(&below(home, "package.json")) else {
+            return Ok(None);
+        };
         let exports = &manifest["exports"];
         let wanted = match path {
             "" => ".".to_string(),
@@ -192,39 +238,66 @@ impl Files {
                 .is_some_and(|map| map.keys().any(|key| key.starts_with('.')));
             let leaves = match (keyed, path) {
                 (true, _) => mapped(exports, &wanted),
-                (false, "") => leaves(exports),
+                (false, "") => strings(exports),
                 (false, _) => Vec::new(),
             };
-            return self.first(home, &leaves);
+            self.stay_inside(home, &leaves)?;
+            return self.first(home, leaves.iter().map(String::as_str).filter(is_path));
         }
         if path.is_empty() {
             return self.main(home);
         }
-        self.built_or_source(home, path)
+        // This path is in the import and in no manifest.
+        let Some(base) = self.join(home, path) else {
+            return Ok(None);
+        };
+        match self.built_or_source(home, path)? {
+            Some(found) => Ok(Some(found)),
+            None => self.main(&base),
+        }
     }
 
-    fn first(&self, home: &str, leaves: &[String]) -> Option<String> {
-        let mut paths = leaves.iter().filter_map(|leaf| leaf.strip_prefix("./"));
-        paths.find_map(|path| self.built_or_source(home, path))
+    /// Refuse the conditions of `exports` or `imports` if one of them leaves the
+    /// project, because which of them counts is up to who imports.
+    fn stay_inside(&self, home: &str, leaves: &[String]) -> Result<(), Leaves> {
+        let mut paths = leaves.iter().map(String::as_str).filter(is_path);
+        match paths.all(|path| self.join(home, path).is_some()) {
+            true => Ok(()),
+            false => Err(Leaves(below(home, "package.json"))),
+        }
+    }
+
+    /// What the first of these paths in a manifest leads to.
+    fn first<'a>(&self, home: &str, paths: impl IntoIterator<Item = &'a str>) -> Found {
+        for path in paths {
+            if let Some(found) = self.built_or_source(home, path)? {
+                return Ok(Some(found));
+            }
+        }
+        Ok(None)
     }
 
     /// The entry of the package in a directory without `exports`.
-    fn main(&self, home: &str) -> Option<String> {
-        let manifest = self.json(&below(home, "package.json"))?;
+    fn main(&self, home: &str) -> Found {
+        let Some(manifest) = self.json(&below(home, "package.json")) else {
+            return Ok(None);
+        };
         let fields = ["source", "module", "main", "types"];
         let mains = fields.iter().filter_map(|field| manifest[*field].as_str());
-        let mut mains = mains.map(|main| main.trim_start_matches("./"));
-        let found = mains.find_map(|main| self.built_or_source(home, main));
+        let found = self.first(home, mains)?;
         let names = ["index", "src/index"].iter();
         let mut index = names.flat_map(|name| {
             EXTENSIONS.map(|extension| below(home, &format!("{name}.{extension}")))
         });
-        found.or_else(|| index.find(|path| self.exists(path)))
+        Ok(found.or_else(|| index.find(|path| self.exists(path))))
     }
 
     /// The source of a file in a package. What a build wrote is only second
     /// best, because it need not be up to date.
-    fn built_or_source(&self, home: &str, path: &str) -> Option<String> {
+    fn built_or_source(&self, home: &str, path: &str) -> Found {
+        let Some(base) = self.join(home, path) else {
+            return Err(Leaves(below(home, "package.json")));
+        };
         let mut parts: Vec<&str> = path.split('/').collect();
         if let Some(at) = parts.iter().position(|part| BUILT.contains(part)) {
             let stem = |path: &str| {
@@ -241,73 +314,100 @@ impl Files {
             parts.remove(at);
             let without = stem(&parts.join("/"));
             let found = [with_source, without].into_iter().find_map(|path| {
-                let path = below(home, &path);
+                let path = self.join(home, &path)?;
                 let mut files = EXTENSIONS
                     .iter()
                     .map(|extension| format!("{path}.{extension}"));
                 files.find(|file| self.exists(file))
             });
             if found.is_some() {
-                return found;
+                return Ok(found);
             }
         }
         if path.ends_with(".d.ts") {
-            return None;
+            return Ok(None);
         }
-        self.find(&below(home, path))
+        Ok(self.file_at(&base))
     }
 
     /// `paths` and `baseUrl` of the nearest `tsconfig.json`.
-    fn path_of(&self, dir: &str, specifier: &str) -> Option<String> {
+    fn path_of(&self, dir: &str, specifier: &str) -> Found {
         let names = ["tsconfig.json", "jsconfig.json"];
         let mut dirs = ancestors(dir).flat_map(|dir| names.map(|name| below(dir, name)));
-        let config = dirs.find(|file| self.exists(file))?;
-        self.path_in(&config, specifier, 0)
+        match dirs.find(|file| self.exists(file)) {
+            Some(config) => self.path_in(&config, specifier, 0),
+            None => Ok(None),
+        }
     }
 
-    fn path_in(&self, config: &str, specifier: &str, depth: usize) -> Option<String> {
+    fn path_in(&self, config: &str, specifier: &str, depth: usize) -> Found {
         const DEEPEST: usize = 10;
-        let value = self.json(config).filter(|_| depth < DEEPEST)?;
+        let Some(value) = self.json(config).filter(|_| depth < DEEPEST) else {
+            return Ok(None);
+        };
+        let leaves = || Leaves(config.to_string());
         let dir = parent(config);
         let options = &value["compilerOptions"];
         let base = options["baseUrl"].as_str();
-        let base = base.and_then(|base| self.join(dir, base));
-        let start = base.clone().unwrap_or_else(|| dir.to_string());
+        // A base outside of the project can have paths that lead back.
+        let at = |path: &str| {
+            let path = Path::new(base.unwrap_or_default()).join(path);
+            self.join(dir, &path.to_string_lossy()).ok_or_else(leaves)
+        };
         for target in mapped(&options["paths"], specifier) {
-            let found = self.join(&start, &target).and_then(|path| self.find(&path));
+            let found = self.find(&at(&target)?)?;
             if found.is_some() {
-                return found;
+                return Ok(found);
             }
         }
-        let from_base = base.and_then(|base| self.find(&below(&base, specifier)));
-        if options["paths"].is_null() || from_base.is_some() {
-            let others = [&value["extends"]].into_iter().flat_map(leaves);
-            let others = others.filter_map(|path| self.config(dir, &path));
+        // The rest says nothing about this import, so what leaves the project
+        // only matters if nothing else is found.
+        let mut left = None;
+        if base.is_some() {
+            match at(specifier).and_then(|path| self.find(&path)) {
+                Ok(None) => {}
+                Ok(found) => return Ok(found),
+                Err(leaves) => left = Some(leaves),
+            }
+        }
+        if options["paths"].is_null() {
+            let others = strings(&value["extends"]);
             let references = value["references"].as_array().into_iter().flatten();
             let references = references.filter_map(|reference| reference["path"].as_str());
-            let references = references.filter_map(|path| self.config(dir, path));
-            let mut configs = others.chain(references);
-            return from_base.or_else(|| {
-                configs.find_map(|config| self.path_in(&config, specifier, depth + 1))
-            });
+            for path in others.into_iter().chain(references.map(str::to_string)) {
+                let found = match self.config(config, &path) {
+                    Ok(Some(config)) => self.path_in(&config, specifier, depth + 1),
+                    other => other,
+                };
+                match found {
+                    Ok(None) => {}
+                    Ok(found) => return Ok(found),
+                    Err(leaves) => left = left.or(Some(leaves)),
+                }
+            }
         }
-        None
+        left.map_or(Ok(None), Err)
     }
 
-    fn config(&self, dir: &str, path: &str) -> Option<String> {
-        let path = match path.starts_with('.') {
-            true => self.join(dir, path)?,
-            false => {
-                let (name, rest) = package_name(path);
-                below(self.package(name)?, rest)
-            }
+    /// Another configuration that `config` names.
+    fn config(&self, config: &str, path: &str) -> Found {
+        let base = if path.starts_with(['.', '/']) {
+            self.join(parent(config), path)
+        } else {
+            let (name, rest) = package_name(path);
+            // one from a registry is not looked at
+            let Some(home) = self.package(name) else {
+                return Ok(None);
+            };
+            self.join(home, rest)
         };
+        let path = base.ok_or_else(|| Leaves(config.to_string()))?;
         let names = [
             path.clone(),
             format!("{path}.json"),
             below(&path, "tsconfig.json"),
         ];
-        names.into_iter().find(|name| self.exists(name))
+        Ok(names.into_iter().find(|name| self.exists(name)))
     }
 
     /// The files behind the patterns of `import.meta.glob`, or `None` if one is
@@ -363,6 +463,11 @@ impl Files {
     }
 }
 
+/// Whether a target in a manifest is a path and no name.
+fn is_path(target: &&str) -> bool {
+    target.starts_with(['.', '/'])
+}
+
 /// `@scope/name/path` as name and path.
 fn package_name(path: &str) -> (&str, &str) {
     let parts = if path.starts_with('@') { 2 } else { 1 };
@@ -385,11 +490,11 @@ fn alternatives(pattern: &str) -> Vec<String> {
 }
 
 /// Every string in a value, in order: the conditions of `exports`.
-fn leaves(value: &Value) -> Vec<String> {
+fn strings(value: &Value) -> Vec<String> {
     match value {
         Value::String(text) => vec![text.clone()],
-        Value::Array(values) => values.iter().flat_map(leaves).collect(),
-        Value::Object(map) => map.values().flat_map(leaves).collect(),
+        Value::Array(values) => values.iter().flat_map(strings).collect(),
+        Value::Object(map) => map.values().flat_map(strings).collect(),
         _ => Vec::new(),
     }
 }
@@ -401,7 +506,7 @@ fn mapped(map: &Value, name: &str) -> Vec<String> {
         return Vec::new();
     };
     if let Some(value) = map.get(name) {
-        return leaves(value);
+        return strings(value);
     }
     let fits = map.iter().filter_map(|(key, value)| {
         let (start, end) = key.split_once('*')?;
@@ -411,7 +516,7 @@ fn mapped(map: &Value, name: &str) -> Vec<String> {
     let Some((_, inner, value)) = fits.max_by_key(|(length, ..)| *length) else {
         return Vec::new();
     };
-    let leaves = leaves(value).into_iter();
+    let leaves = strings(value).into_iter();
     leaves.map(|leaf| leaf.replace('*', inner)).collect()
 }
 
