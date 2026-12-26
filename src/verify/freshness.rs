@@ -185,36 +185,20 @@ impl<'a> Checked<'a> {
         Ok(None)
     }
 
-    // [impl:verify/fr-015#1]
+    // [impl:verify/fr-006#2]
+    // [impl:runners/fr-008#2]
     /// Hold the report of `source`, which is one of all, against the files. One
     /// that Git tracks says nothing about them.
     pub fn age(&self, source: &'a Source, ran: &mut Ran) -> Result<Age> {
-        let results = source.results.display();
-        let unknown = match &self.tracked {
-            Ok(tracked) => {
-                if let Some(file) = source.files.iter().find(|file| tracked.contains(*file)) {
-                    let file = file.display();
-                    let reason = format!(
-                        "{file} is tracked by Git, so nothing shows that a test run wrote it; \
-                         remove it with `git rm --cached`, and let Git ignore it"
-                    );
-                    return Ok(Age {
-                        unproven: Some(reason),
-                        ..Age::default()
-                    });
-                }
-                None
+        let unknown = match self.refuse_tracked(source) {
+            Ok(unknown) => unknown,
+            Err(reason) => {
+                return Ok(Age {
+                    unproven: Some(reason),
+                    ..Age::default()
+                });
             }
-            Err(reason) => Some(format!(
-                "it is not known whether Git tracks {results}: {reason}"
-            )),
         };
-        if source.require_fingerprint && unknown.is_some() {
-            return Ok(Age {
-                unproven: unknown,
-                ..Age::default()
-            });
-        }
         let mut age = self.compared(source, ran)?;
         if let Some(unknown) = unknown {
             age.warning = Some(match age.warning {
@@ -225,8 +209,32 @@ impl<'a> Checked<'a> {
         Ok(age)
     }
 
-    // [impl:verify/fr-006#2]
-    // [impl:runners/fr-008#2]
+    // [impl:verify/fr-015#1]
+    /// The error is about a report that Git tracks. If that is not known, there
+    /// is a warning, or also an error if the settings demand a proof.
+    fn refuse_tracked(&self, source: &Source) -> std::result::Result<Option<String>, String> {
+        let tracked = match &self.tracked {
+            Ok(tracked) => tracked,
+            Err(reason) => {
+                let results = source.results.display();
+                let unknown = format!("it is not known whether Git tracks {results}: {reason}");
+                return match source.require_fingerprint {
+                    true => Err(unknown),
+                    false => Ok(Some(unknown)),
+                };
+            }
+        };
+        match source.files.iter().find(|file| tracked.contains(*file)) {
+            Some(file) => Err(format!(
+                "{} is tracked by Git, so nothing shows that a test run wrote it; remove it with \
+                 `git rm --cached`, and let Git ignore it",
+                file.display()
+            )),
+            None => Ok(None),
+        }
+    }
+
+    /// The age without a look at Git.
     fn compared(&self, source: &'a Source, ran: &mut Ran) -> Result<Age> {
         let results = source.results.display().to_string();
         let mut age = Age::default();
