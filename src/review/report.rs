@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use super::recorded::Recorded;
-use crate::bindings::Bound;
+use crate::bindings::{Bound, Rebound};
 use crate::codeowners::{self, Codeowners, Ownership};
 use crate::git::Comparison;
 use crate::output::Report;
@@ -32,6 +32,9 @@ pub struct ReviewReport {
     /// to one that did not change.
     #[serde(skip)]
     pub bound: BTreeMap<String, BTreeSet<Bound>>,
+    /// The bindings that only one side has, likewise.
+    #[serde(skip)]
+    pub rebound: BTreeMap<String, BTreeSet<Rebound>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -260,6 +263,7 @@ impl ReviewReport {
         comparison: Comparison,
         changes: Vec<RequirementChange>,
         bound: BTreeMap<String, BTreeSet<Bound>>,
+        rebound: BTreeMap<String, BTreeSet<Rebound>>,
     ) -> Self {
         let mut summary = BTreeMap::new();
         for change in &changes {
@@ -273,6 +277,7 @@ impl ReviewReport {
             codeowners: None,
             owners: BTreeMap::new(),
             bound,
+            rebound,
         }
     }
 

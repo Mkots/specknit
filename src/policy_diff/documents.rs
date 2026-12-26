@@ -1,16 +1,19 @@
-//! What else decides about the checks: scenarios, edge cases, reviews, ignore
-//! files, and files that specknit does not understand.
+//! What else decides about the checks: scenarios, edge cases, reviews, bindings,
+//! ignore files, and files that specknit does not understand.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
 use super::report::{Change, Direction};
+use crate::approval::{self, Pattern};
+use crate::bindings::{self, Binding, Relation};
 use crate::documents::{Row, scenarios};
 use crate::edges;
 use crate::error::Result;
 use crate::files;
 use crate::git;
+use crate::ident::group_for_dir;
 use crate::project::Project;
 use Direction::{Changed, Strengthened, Weakened};
 
@@ -22,7 +25,7 @@ struct Document {
     changes: Vec<Change>,
 }
 
-// [impl:policy-diff/fr-002#2]
+// [impl:policy-diff/fr-002#3]
 /// The files that differ from `commit`.
 pub fn compare(project: &Project, commit: &str) -> Result<Vec<Change>> {
     let mut changes = Vec::new();
@@ -33,6 +36,7 @@ pub fn compare(project: &Project, commit: &str) -> Result<Vec<Change>> {
             "scenarios.md" if of_feature => Document::scenarios,
             "edges.md" if of_feature => Document::edges,
             "reviews.json" if of_feature => Document::reviews,
+            bindings::FILE if of_feature => Document::bindings,
             "editorial.json" => Document::confirmations,
             ".gitignore" | ".ignore" | ".specknitignore" => Document::ignored,
             _ if decides(file, name) => Document::unknown,
@@ -234,6 +238,55 @@ impl Document {
         }
     }
 
+    /// A change of a bound file selects the requirement, so a file less means that
+    /// nobody looks.
+    fn bindings(&mut self) {
+        let dir = self.file.rsplit('/').nth(1).unwrap_or_default();
+        // Without a group, no command reads the file.
+        let Ok(group) = group_for_dir(dir) else {
+            return self.unknown();
+        };
+        let read = |text: &str| bindings::parse(&self.file, &group, text);
+        let (Ok(before), Ok(after)) = (read(&self.before), read(&self.after)) else {
+            return self.unknown();
+        };
+        let (old, new) = (bound(&before), bound(&after));
+        let keys: BTreeSet<&str> = old.keys().chain(new.keys()).copied().collect();
+        for key in keys {
+            let name = format!("the binding of `{key}`");
+            let none = Files::new();
+            let [old, new] = [&old, &new].map(|side| side.get(key).unwrap_or(&none));
+            for (direction, own, other) in [(Weakened, old, new), (Strengthened, new, old)] {
+                let rest: Vec<&Pattern> = other.values().map(|(pattern, ..)| *pattern).collect();
+                for (text, (pattern, _, line)) in own {
+                    // Others can bind the same files.
+                    if other.contains_key(text) || !approval::has_path(pattern, &[pattern], &rest) {
+                        continue;
+                    }
+                    let entry = Some(format!("`{text}`"));
+                    let (sides, line) = match direction {
+                        Weakened => ([entry, None], None),
+                        _ => ([None, entry], Some(*line)),
+                    };
+                    self.add(direction, "bindings", name.clone(), sides, line);
+                }
+            }
+            for (text, (_, before, _)) in old {
+                if let Some((_, after, line)) = new.get(text)
+                    && before != after
+                {
+                    let subject = format!("{name}: `{text}`");
+                    let sides = [before, after].map(|relations| {
+                        let relations = relations.iter().map(|relation| relation.role());
+                        Some(relations.collect::<Vec<_>>().join(" and "))
+                    });
+                    // It selects the requirement either way.
+                    self.add(Changed, "bindings.relation", subject, sides, Some(*line));
+                }
+            }
+        }
+    }
+
     fn confirmations(&mut self) {
         let subject = "confirmed editorial changes".to_string();
         self.add(Changed, "editorial", subject, [None, None], None);
@@ -283,4 +336,23 @@ impl Document {
             self.add(Weakened, code, subject.to_string(), sides, None);
         }
     }
+}
+
+/// The bound files of a requirement by the text of their pattern, with the line.
+type Files<'a> = BTreeMap<&'a str, (&'a Pattern, BTreeSet<Relation>, usize)>;
+
+/// By the key of the requirement.
+fn bound(bindings: &[Binding]) -> BTreeMap<&str, Files<'_>> {
+    let mut found: BTreeMap<&str, Files> = BTreeMap::new();
+    for binding in bindings {
+        for name in &binding.requirements {
+            let own = found.entry(&name.key).or_default();
+            for (relation, pattern, line) in &binding.files {
+                let new = || (pattern, BTreeSet::new(), *line);
+                let (_, relations, _) = own.entry(pattern.as_str()).or_insert_with(new);
+                relations.insert(*relation);
+            }
+        }
+    }
+    found
 }

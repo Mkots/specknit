@@ -16,7 +16,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::bindings::Bound;
+use crate::bindings::{Bound, Rebound};
 use crate::documents;
 use crate::error::Result;
 use crate::feature;
@@ -64,6 +64,8 @@ pub enum Reason {
     RemovedLink { id: String, file: String },
     /// A binding says that a changed file belongs to it.
     Bound(Bound),
+    /// `bindings.toml` says something else about it than before.
+    Binding(Rebound),
     /// Scenarios, edge cases or reviews of its feature.
     Document { file: String },
     /// Its code or a test is or relies on a changed file. The way starts at
@@ -93,6 +95,7 @@ impl Reason {
             Self::RemovedLink { id, file } => format!("{id} was removed from {file}"),
             Self::Document { file } => format!("{file} changed"),
             Self::Bound(bound) => format!("{} changed, which {}", bound.file, bound.claim()),
+            Self::Binding(binding) => binding.text(),
             Self::File { way } if way.len() == 1 => format!("{} changed", way[0]),
             Self::File { way } => format!("relies on a changed file: {}", way.join(" → ")),
             Self::Package {
@@ -332,7 +335,10 @@ impl Seeds {
         let reasons = self.0.entry(index).or_default();
         let is_own = matches!(
             reason,
-            Reason::Definition { .. } | Reason::RemovedLink { .. } | Reason::Document { .. }
+            Reason::Definition { .. }
+                | Reason::RemovedLink { .. }
+                | Reason::Document { .. }
+                | Reason::Binding(_)
         );
         let same = |other: &Reason| {
             if let (Reason::Bound(other), Reason::Bound(reason)) = (other, &reason) {
@@ -358,6 +364,7 @@ impl Seeds {
                 }
                 impact::Reason::Document { file } => Reason::Document { file },
                 impact::Reason::Bound(bound) => Reason::Bound(bound),
+                impact::Reason::Binding(binding) => Reason::Binding(binding),
                 impact::Reason::Named => continue,
             };
             self.add(index, reason);

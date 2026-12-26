@@ -423,7 +423,7 @@ mod a_setting {
     }
 }
 
-// [test:policy-diff/fr-002#2]
+// [test:policy-diff/fr-002#3]
 #[test]
 fn documents_can_ask_for_less() {
     let project = committed("");
@@ -530,6 +530,123 @@ fn documents_can_ask_for_less() {
         report["changed"].as_array().unwrap().last().unwrap()["code"],
         "file"
     );
+}
+
+// [test:policy-diff/fr-002-bindings#3]
+mod bindings {
+    use super::*;
+
+    const BINDINGS: &str = "specs/001-shop/bindings.toml";
+    const OLD: &str = "[[bindings]]\nrequirements = [\"FR-001\", \"FR-002\"]\n\
+                       implementation = [\"web/form/**\"]\ninputs = [\"data/*.json\"]\n";
+
+    /// `main` has these settings and [`OLD`].
+    fn bound(config: &str) -> Sandbox {
+        let project = committed(config);
+        project.write(BINDINGS, OLD);
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        project
+    }
+
+    #[test]
+    fn can_ask_for_less() {
+        let first = "the binding of `req:shop/fr-001`";
+        let second = "the binding of `req:shop/fr-002`";
+        let (form, data) = ("`web/form/**`", "`data/*.json`");
+        let gone = |name: &str, what: &str| format!("{name}: {what} was removed");
+        let new = |name: &str, what: &str| format!("{name}: {what} was added");
+        type Lists = [Vec<String>; 3];
+        let both = |what: &dyn Fn(&str) -> String| vec![what(first), what(second)];
+        let cases: Vec<(String, Lists)> = vec![
+            (
+                String::new(),
+                [
+                    [first, second]
+                        .iter()
+                        .flat_map(|name| [gone(name, data), gone(name, form)])
+                        .collect(),
+                    vec![],
+                    vec![],
+                ],
+            ),
+            (
+                OLD.replace(", \"FR-002\"", ""),
+                [vec![gone(second, data), gone(second, form)], vec![], vec![]],
+            ),
+            (
+                OLD.replace("\ninputs = [\"data/*.json\"]", ""),
+                [both(&|name| gone(name, data)), vec![], vec![]],
+            ),
+            (
+                OLD.replace("inputs", "# ")
+                    .replace("\"web/form/**\"", "\"web/form/**\", \"data/*.json\""),
+                [
+                    vec![],
+                    vec![],
+                    both(&|name| format!("{name}: {data}: input → implementation")),
+                ],
+            ),
+            (
+                OLD.replace("\"data/*.json\"", "\"data/*.json\", \"api/**\""),
+                [vec![], both(&|name| new(name, "`api/**`")), vec![]],
+            ),
+            // a wider pattern has the old files as well
+            (
+                OLD.replace("data/*.json", "data/**"),
+                [vec![], both(&|name| new(name, "`data/**`")), vec![]],
+            ),
+            (
+                OLD.replace("data/*.json", "data/a.json"),
+                [both(&|name| gone(name, data)), vec![], vec![]],
+            ),
+            (
+                format!(
+                    "# A comment\n{}",
+                    OLD.replace("\"FR-001\", \"FR-002\"", "\"FR-002\", \"req:shop/fr-001\"")
+                ),
+                [vec![], vec![], vec![]],
+            ),
+            (
+                "[[bindings]]\n".to_string(),
+                [vec![], vec![], vec![format!("{BINDINGS} changed")]],
+            ),
+        ];
+        let project = bound("");
+        for (text, expected) in cases {
+            project.write(BINDINGS, &text);
+            let output = project.run(&["policy", "diff", "--base", "main"]);
+            let output = output.assert_code(0).stdout();
+            let heading = [
+                "POLICY WEAKENED",
+                "Strengthened",
+                "Changed, look at the difference",
+            ];
+            let found = heading.map(|heading| {
+                let list = output.split_once(&format!("{heading}\n"));
+                let lines = list.map_or("", |(_, rest)| rest).lines();
+                let lines = lines.take_while(|line| !line.is_empty());
+                let lines = lines.map(|line| line.trim_start_matches("  - "));
+                lines
+                    .map(|line| line.rsplit_once("  ").unwrap().0.to_string())
+                    .collect::<Vec<_>>()
+            });
+            assert_eq!(found, expected, "{text}");
+        }
+        std::fs::remove_file(project.path().join(BINDINGS)).unwrap();
+        assert_eq!(shown(&diff(&project), "weakened").len(), 4);
+    }
+
+    #[test]
+    fn need_an_approval_to_go() {
+        let project = bound(RULE);
+        std::fs::remove_file(project.path().join(BINDINGS)).unwrap();
+        let found = gate(&project, 1, "findings");
+        assert_eq!(found.len(), 4, "{found:?}");
+        let options = ["gate", "--json", "--base", "main", "--trusted-base", "main"];
+        let report = project.run(&options).assert_code(1).json();
+        assert_eq!(report["evaluation"], "evaluated");
+    }
 }
 
 // [test:policy-diff/fr-007#1]

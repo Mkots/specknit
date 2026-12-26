@@ -456,7 +456,7 @@ pub fn brief(
     })
 }
 
-// [impl:bindings/fr-005#1]
+// [impl:bindings/fr-005#2]
 /// The bindings of the items at `own`.
 fn bound_files(
     project: &Project,
