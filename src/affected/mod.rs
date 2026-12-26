@@ -138,7 +138,8 @@ pub fn select(
     settings: &Settings,
 ) -> Result<Selection> {
     let changed = &compared.review.comparison.changed_files;
-    let packages = Packages::load(project, &compared.base.project)?;
+    let packages = Packages::load(project, &compared.base.project)
+        .map_err(|error| compared.base.describe(error))?;
     let sources = changed.keys().filter_map(|file| {
         let kind = settings.kind(file, || packages.of(file).is_some());
         (kind != FileKind::Document).then(|| (file.clone(), kind))
