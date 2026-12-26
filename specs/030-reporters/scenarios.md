@@ -23,7 +23,7 @@ this repository demands at least one scenario for each requirement.
 | Use the runner `vitest` or its own JSON: the message names the new package and the guide | validation | yes | FR-014 | | test:reporters/fr-014 | | no |
 | Run Vitest with the reporter: every case is recorded with its place, project and attempts | success | yes | FR-015 | | test:reporters/fr-015 | | no |
 | Run Playwright with the reporter: every case is recorded for each project, also those that never started | success | yes | FR-016 | | test:reporters/fr-016 | | no |
-| Start a run: the old report is replaced by an incomplete one, and a report that cannot be written fails the run | failure | yes | FR-017 | | test:reporters/fr-017 | | no |
+| Start a run: the old report is replaced by an incomplete one, and a report that cannot be written, or a link out of the project on the way to it, fails the run | failure | yes | FR-017 | | test:reporters/fr-017 | | no |
 | Combine two sources of one run with different commits: there is no verdict, and both are named | validation | yes | FR-019 | | test:reporters/fr-019 | | no |
 | Demand every project and run a test in one of them: the missing project is a defect | failure | yes | FR-020 | | test:reporters/fr-020 | | no |
 | Leave out a project for a feature with a reason: its missing result is no defect, and the report says why | success | yes | FR-021 | | test:reporters/fr-021 | | no |

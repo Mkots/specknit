@@ -17,7 +17,7 @@
 - [x] T004 [US1] Find declarations with their positions in src/runners/js_tests/ (`req:runners/fr-005#2`, `req:runners/fr-006#2`)
 - [x] T005 [US1] Join cases with declarations and suites in src/runners/mod.rs and src/verify/matching.rs, and test it in tests/reporters.rs (`req:reporters/fr-004#1`, `req:reporters/fr-005#1`, `req:reporters/fr-006#1`)
 - [x] T006 [US1] Show expected failures and errors outside of tests in src/verify/report.rs, and test it in tests/reporters.rs (`req:reporters/fr-008#1`, `req:reporters/fr-009#1`)
-- [x] T007 [US1] Write paths, Git state and files in packages/reporter-core/src/, with tests next to them (`req:reporters/fr-001#1`, `req:reporters/fr-017#1`)
+- [x] T007 [US1] Write paths, Git state and files in packages/reporter-core/src/, with tests next to them (`req:reporters/fr-001#1`, `req:reporters/fr-017#2`)
 - [x] T008 [P] [US1] Write and test the reporter for Vitest in packages/vitest/ (`req:reporters/fr-015#1`)
 - [x] T009 [P] [US1] Write and test the reporter for Playwright in packages/playwright/ (`req:reporters/fr-016#1`)
 - [x] T010 [US1] Generate the reports in tests/fixtures/runners/ with the packed reporters and use them in tests/runners.rs
@@ -51,6 +51,10 @@
 - [x] T023 [US2] Leave projects out with a reason in src/verify/projects.rs, and test it in tests/projects.rs (`req:reporters/fr-021#1`)
 - [x] T024 [US2] Check the matrix in src/config/mod.rs, and test it in tests/projects.rs (`req:reporters/fr-022#1`)
 - [x] T025 [US2] Inherit the projects in src/scenarios/mod.rs, and test it in tests/projects.rs (`req:scenarios/fr-005#3`)
+
+## Phase 8: Links out of the project (issue 187)
+
+- [x] T026 [US1] Refuse a link out of the project in packages/reporter-core/src/file.ts, with tests next to it (`req:reporters/fr-017#2`)
 
 ## Dependencies & Execution Order
 
