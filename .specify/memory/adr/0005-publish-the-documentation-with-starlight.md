@@ -1,6 +1,6 @@
 # ADR-0005 — Publish the documentation with Starlight
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-26
 
