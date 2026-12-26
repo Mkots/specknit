@@ -251,9 +251,9 @@ impl Context<'_> {
         let tests: Vec<NamedTest> = row
             .tests
             .iter()
-            .map(|id| self.test(id, requirement, &row.projects, &mut notes))
+            .flat_map(|id| self.tests(id, requirement, &row.projects, &mut notes))
             .collect();
-        let projects = self.projects(row, &mut notes);
+        let projects = self.projects(row, requirement, &mut notes);
         let answer = row.reviewed.to_ascii_lowercase();
         let reviewed = answer
             .strip_prefix("yes")
@@ -299,56 +299,85 @@ impl Context<'_> {
     }
 
     // [impl:scenarios/fr-004#3]
-    fn test(
+    /// Every test with this ID. The first one is no answer: which one that is
+    /// depends on the names of the files.
+    fn tests(
         &self,
         id: &str,
         requirement: Option<&Requirement>,
         projects: &[String],
         notes: &mut Notes,
-    ) -> NamedTest {
+    ) -> Vec<NamedTest> {
         let key = id.split_once('#').map_or(id, |(key, _)| key);
         let is_key = |other: &str| other.split_once('#').is_some_and(|(other, _)| other == key);
-        if let Some(requirement) = requirement {
-            let link = requirement.links.iter().find(|link| link.key() == key);
-            let is_missing = requirement.missing.iter().any(|need| is_key(need));
-            if link.is_none() && !is_missing {
-                let requirement = &requirement.id;
-                notes
-                    .unclear
-                    .push(format!("{requirement} does not need {key}"));
-            } else if link.is_some_and(|link| link.outdated) {
+        if let Some(requirement) = requirement
+            && !requirement.links.iter().any(|link| link.key() == key)
+            && !requirement.missing.iter().any(|need| is_key(need))
+        {
+            let requirement = &requirement.id;
+            notes
+                .unclear
+                .push(format!("{requirement} does not need {key}"));
+        }
+        let found: Vec<&InspectedTag> = self.inspection.with_key(key).collect();
+        if found.is_empty() {
+            notes.open.push(format!("{key} does not exist"));
+            return vec![NamedTest {
+                id: key.to_string(),
+                file: None,
+                line: None,
+                state: None,
+                outdated: false,
+            }];
+        }
+        let is_single = found.len() == 1;
+        let tests = found.into_iter().map(|found| {
+            let tag = &found.tag;
+            let name = match is_single {
+                true => key.to_string(),
+                false => format!("{key} ({}:{})", tag.file, tag.line),
+            };
+            let outdated = is_of_another_revision(found, requirement);
+            let state = if outdated {
                 notes
                     .open
-                    .push(format!("{key} was made for another revision"));
-            }
-        }
-        let found = self.inspection.with_key(key).next();
-        let result = found.map(|found| Counted::of(found, projects));
-        match (found, &result) {
-            (Some(found), Some(result)) if result.state != TestState::Passed => {
-                let mut note = format!("{key}: {}", result.describe());
-                if let Some(reason) = &found.reason {
-                    note += &format!(", {reason}");
+                    .push(format!("{name} was made for another revision"));
+                None
+            } else {
+                let result = Counted::of(found, projects);
+                if result.state != TestState::Passed {
+                    let mut note = format!("{name}: {}", result.describe());
+                    if let Some(reason) = &found.reason {
+                        note += &format!(", {reason}");
+                    }
+                    notes.open.push(note);
                 }
-                notes.open.push(note);
+                Some(result.state)
+            };
+            NamedTest {
+                id: key.to_string(),
+                file: Some(tag.file.clone()),
+                line: Some(tag.line),
+                state,
+                outdated,
             }
-            (Some(_), _) => {}
-            (None, _) => notes.open.push(format!("{key} does not exist")),
-        }
-        NamedTest {
-            id: key.to_string(),
-            file: found.map(|found| found.tag.file.clone()),
-            line: found.map(|found| found.tag.line),
-            state: result.map(|result| result.state),
-        }
+        });
+        tests.collect()
     }
 
     // [impl:scenarios/fr-005#3]
     /// The results in each project that the row asks for, or else the settings.
-    fn projects(&self, row: &Row, notes: &mut Notes) -> Vec<ProjectResult> {
+    fn projects(
+        &self,
+        row: &Row,
+        requirement: Option<&Requirement>,
+        notes: &mut Notes,
+    ) -> Vec<ProjectResult> {
         let named = row.tests.iter().filter_map(|test| test.split('#').next());
         let tags = named.flat_map(|key| self.inspection.with_key(key));
-        let tags = tags.filter(|tag| tag.state != TestState::Outdated);
+        let tags = tags.filter(|tag| {
+            tag.state != TestState::Outdated && !is_of_another_revision(tag, requirement)
+        });
         let tags: Vec<_> = tags.collect();
         let demanded: BTreeSet<&String> = tags.iter().flat_map(|tag| &tag.demanded).collect();
         let left_out: Vec<&str> = demanded
@@ -405,6 +434,15 @@ impl Context<'_> {
             }
         }
     }
+}
+
+/// Whether a tag was made for another revision than the requirement has now.
+/// Without a requirement, nobody can tell.
+fn is_of_another_revision(found: &InspectedTag, requirement: Option<&Requirement>) -> bool {
+    let tag = &found.tag;
+    let mut links = requirement.into_iter().flat_map(|item| &item.links);
+    let link = links.find(|link| link.place() == (tag.id.as_str(), tag.file.as_str(), tag.line));
+    link.is_some_and(|link| link.outdated)
 }
 
 /// Look up `FR-001` of the feature with this group, or an ID.

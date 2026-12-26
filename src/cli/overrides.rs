@@ -1,6 +1,7 @@
 //! Options that take precedence over the settings of the project.
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use super::args::{PublishArgs, VerifyArgs};
 use crate::config::{Config, configured_evidence, configured_inputs};
@@ -9,6 +10,7 @@ use crate::output::Printed;
 use crate::project::Project;
 use crate::publish::{Destinations, Publish, publish};
 use crate::runners::{self, Registry, real};
+use crate::sources::Sources;
 use crate::verify::{self, execution};
 
 impl PublishArgs {
@@ -169,13 +171,17 @@ impl Named<'_> {
                 && root.as_ref().is_none_or(|root| real(&input.root) == *root)
         };
         let mut fitting: Vec<_> = configured.into_iter().filter(is_meant).collect();
-        if let Some(results) = &self.results {
+        if let Some(results) = &self.results
+            && fitting.len() > 1
+        {
+            let results = real(results);
             let is_there = |input: &verify::Input| {
-                let place = input.expected_results(project, runners);
-                place.is_some_and(|place| real(&project.root().join(place)) == real(results))
+                place(project, input, runners).is_some_and(|place| real(&place) == results)
             };
-            if fitting.iter().any(is_there) {
-                fitting.retain(is_there);
+            let there: Vec<bool> = fitting.iter().map(is_there).collect();
+            if there.contains(&true) {
+                let mut there = there.into_iter();
+                fitting.retain(|_| there.next().unwrap_or_default());
             }
         }
         match fitting.as_mut_slice() {
@@ -197,6 +203,17 @@ impl Named<'_> {
             ))),
         }
     }
+}
+
+/// Where a configured report is, also if only its runner knows that.
+fn place(project: &Project, input: &verify::Input, runners: &Registry) -> Option<PathBuf> {
+    if let Some(place) = input.expected_results(project, runners) {
+        return Some(project.root().join(place));
+    }
+    let runner = input.runner(runners).ok()?;
+    let files = Rc::new(Sources::default());
+    let tests = runner.sources(&files, project.root(), &input.root).ok()?;
+    tests.default_report()
 }
 
 /// A line about a configured report, as the settings have it.

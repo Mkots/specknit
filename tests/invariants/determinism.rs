@@ -1,8 +1,9 @@
 //! The same input gives the same result.
 
 use crate::common::example::{commit, edit, git};
+use crate::common::report::Report;
 use crate::common::workspace::{affected, workspace};
-use crate::common::{CliResult, Sandbox};
+use crate::common::{CliResult, Sandbox, tag};
 use crate::support::{COMMANDS, broken, codes, copy, files};
 
 /// The output without the place of the project, which some commands name.
@@ -38,6 +39,37 @@ fn another_run_and_another_order_of_the_files_change_nothing() {
             assert_eq!(output(project, &again), expected, "{args:?}");
         }
     }
+}
+
+/// Issue 174: which of two tests with one tag comes first is chance.
+#[test]
+fn the_names_of_the_files_do_not_decide() {
+    let answers = ["a.test.ts", "z.test.ts"].map(|file| {
+        let project = workspace();
+        let test = tag("test:lone/fr-001#1") + "test('other', () => {});\n";
+        project.write(
+            format!("packages/lone/{file}"),
+            format!("import {{ test }} from 'vitest';\n{test}"),
+        );
+        Report::new("vitest", "lone", "packages/lone")
+            .test(&project, "lone.test.ts", "lone", "passed")
+            .test(&project, file, "other", "failed")
+            .write(&project);
+        let feature = ["--feature", "lone", "--json"];
+        let scenarios = project.run(&[&["scenarios"], &feature[..]].concat());
+        let edges = project.run(&[&["edges"], &feature[..]].concat()).json();
+        let gate = project.run(&["gate", "--json"]);
+        let mut found: Vec<String> = codes(&gate.json())
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        found.sort();
+        let evidence = scenarios.json()["scenarios"][0]["evidence"].clone();
+        assert_eq!(evidence, "open", "{file}");
+        let of_edges = edges["cases"][0]["scenario"]["evidence"].clone();
+        (scenarios.code(), evidence, of_edges, gate.code(), found)
+    });
+    assert_eq!(answers[0], answers[1]);
 }
 
 /// The base is unpacked into a directory with a new name each time.

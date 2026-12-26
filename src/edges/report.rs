@@ -9,7 +9,6 @@ use crate::error::Outcome;
 use crate::feature::FeatureReport;
 use crate::output::Report;
 use crate::scenarios::{NamedRequirement, Scenario};
-use crate::verify::TestState;
 
 #[derive(Debug, Serialize)]
 pub struct EdgesReport {
@@ -152,8 +151,13 @@ impl Case {
             let place = format!("scenarios.md:{line}");
             lines.push(format!("      {:<11}{place}  {evidence}", "scenario"));
             for test in &scenario.tests {
-                let state = test.state.map_or("no such tag", TestState::as_str);
-                lines.push(format!("      {:<11}{}  {state}", "test", test.id));
+                let state = test.state();
+                let same = scenario.tests.iter().filter(|other| other.id == test.id);
+                let place = match (&test.file, test.line) {
+                    (Some(file), Some(line)) if same.count() > 1 => format!("  {file}:{line}"),
+                    _ => String::new(),
+                };
+                lines.push(format!("      {:<11}{}{place}  {state}", "test", test.id));
             }
         }
         for task in &self.tasks {

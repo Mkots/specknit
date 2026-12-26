@@ -168,8 +168,8 @@ impl Context<'_> {
     fn subject_test(&self, id: &str) -> Test {
         let tags = self.inspection.with_key(id);
         let mut tags = tags.map(|inspected| &inspected.tag);
-        let tag = tags.next();
-        let declaration = match (tag, tags.next()) {
+        let (tag, second) = (tags.next(), tags.next());
+        let declaration = match (tag, second) {
             (None, _) => Err("does not exist".to_string()),
             (Some(first), Some(second)) => Err(format!(
                 "two tests have the tag, {}:{} and {}:{}",
@@ -183,6 +183,7 @@ impl Context<'_> {
         Test {
             id: id.to_string(),
             tag: tag.map(|tag| (tag.file.clone(), tag.line)),
+            is_shared: second.is_some(),
             declaration,
         }
     }
