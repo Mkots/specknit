@@ -1,5 +1,6 @@
 //! From an import to a file, without `node_modules` and without a build.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use serde_json::Value;
@@ -26,6 +27,9 @@ pub(super) struct Leaves(String);
 
 /// The file behind something, if there is one.
 pub(super) type Found = Result<Option<String>, Leaves>;
+
+/// Directories whose manifest was read for one entry, so that a circle ends.
+type Homes = BTreeSet<String>;
 
 impl From<Found> for Target {
     fn from(found: Found) -> Self {
@@ -114,7 +118,7 @@ impl Files {
                 return Err(leaves).into();
             }
             let found = leaves.iter().find_map(|leaf| match leaf.chars().next() {
-                Some('.' | '/') => match self.built_or_source(&own, leaf) {
+                Some('.' | '/') => match self.built_or_source(&own, leaf, &mut Homes::new()) {
                     Ok(None) => None,
                     found => Some(found.into()),
                 },
@@ -160,7 +164,7 @@ impl Files {
     pub(super) fn find(&self, base: &str) -> Found {
         match self.file_at(base) {
             Some(found) => Ok(Some(found)),
-            None => self.main(base),
+            None => self.main(base, &mut Homes::new()),
         }
     }
 
@@ -242,19 +246,17 @@ impl Files {
                 (false, _) => Vec::new(),
             };
             self.stay_inside(home, &leaves)?;
-            return self.first(home, leaves.iter().map(String::as_str).filter(is_path));
+            let paths = leaves.iter().map(String::as_str).filter(is_path);
+            return self.first(home, paths, &mut Homes::new());
         }
         if path.is_empty() {
-            return self.main(home);
+            return self.main(home, &mut Homes::new());
         }
         // This path is in the import and in no manifest.
-        let Some(base) = self.join(home, path) else {
+        if self.join(home, path).is_none() {
             return Ok(None);
-        };
-        match self.built_or_source(home, path)? {
-            Some(found) => Ok(Some(found)),
-            None => self.main(&base),
         }
+        self.built_or_source(home, path, &mut Homes::new())
     }
 
     /// Refuse the conditions of `exports` or `imports` if one of them leaves the
@@ -268,9 +270,14 @@ impl Files {
     }
 
     /// What the first of these paths in a manifest leads to.
-    fn first<'a>(&self, home: &str, paths: impl IntoIterator<Item = &'a str>) -> Found {
+    fn first<'a>(
+        &self,
+        home: &str,
+        paths: impl IntoIterator<Item = &'a str>,
+        seen: &mut Homes,
+    ) -> Found {
         for path in paths {
-            if let Some(found) = self.built_or_source(home, path)? {
+            if let Some(found) = self.built_or_source(home, path, seen)? {
                 return Ok(Some(found));
             }
         }
@@ -278,13 +285,16 @@ impl Files {
     }
 
     /// The entry of the package in a directory without `exports`.
-    fn main(&self, home: &str) -> Found {
+    fn main(&self, home: &str, seen: &mut Homes) -> Found {
+        if !seen.insert(home.to_string()) {
+            return Ok(None);
+        }
         let Some(manifest) = self.json(&below(home, "package.json")) else {
             return Ok(None);
         };
         let fields = ["source", "module", "main", "types"];
         let mains = fields.iter().filter_map(|field| manifest[*field].as_str());
-        let found = self.first(home, mains)?;
+        let found = self.first(home, mains, seen)?;
         let names = ["index", "src/index"].iter();
         let mut index = names.flat_map(|name| {
             EXTENSIONS.map(|extension| below(home, &format!("{name}.{extension}")))
@@ -294,7 +304,7 @@ impl Files {
 
     /// The source of a file in a package. What a build wrote is only second
     /// best, because it need not be up to date.
-    fn built_or_source(&self, home: &str, path: &str) -> Found {
+    fn built_or_source(&self, home: &str, path: &str, seen: &mut Homes) -> Found {
         let Some(base) = self.join(home, path) else {
             return Err(Leaves(below(home, "package.json")));
         };
@@ -327,7 +337,11 @@ impl Files {
         if path.ends_with(".d.ts") {
             return Ok(None);
         }
-        Ok(self.file_at(&base))
+        match self.file_at(&base) {
+            Some(found) => Ok(Some(found)),
+            // Vite goes on to the manifest of a directory, unlike Node.js.
+            None => self.main(&base, seen),
+        }
     }
 
     /// `paths` and `baseUrl` of the nearest `tsconfig.json`.

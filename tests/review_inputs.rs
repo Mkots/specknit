@@ -548,6 +548,26 @@ mod an_import {
     }
 
     #[test]
+    fn follows_the_manifest_of_a_directory() {
+        let project = shop();
+        project.write(
+            "packages/testing/package.json",
+            r#"{"name": "@x/testing", "main": "./inner"}"#,
+        );
+        project.write(
+            "packages/testing/inner/package.json",
+            r#"{"main": "../src/index.ts"}"#,
+        );
+        approve(&project, "pay", DECLINED);
+        project.write(
+            "packages/testing/inner/package.json",
+            r#"{"main": "../../testing"}"#,
+        );
+        // a circle ends, and src/index.ts is the usual entry
+        approve(&project, "pay", DECLINED);
+    }
+
+    #[test]
     fn ends_if_names_and_directories_lead_to_themselves() {
         let project = shop();
         project.write(
