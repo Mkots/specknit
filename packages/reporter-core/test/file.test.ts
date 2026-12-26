@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -38,7 +38,7 @@ function passed(file = join(root, 'packages/cart/a.test.ts')): Result {
 const results = () => join(root, '.specknit/results');
 const read = (name = 'cart.json') => readJson(join(results(), name)) as Record<string, unknown>;
 
-// [test:reporters/fr-017#1]
+// [test:reporters/fr-017#2]
 describe('a report file', () => {
   test('replaces the one of the previous run at the start', () => {
     new ReportFile({ sourceId: 'cart' }, start()).finish(passed());
@@ -81,6 +81,80 @@ describe('a report file', () => {
     expect(output('out/x.json')).toBe(join(findProject(root), 'out/x.json'));
     expect(output('out/x.json', start(2, 3))).toBe(join(findProject(root), 'out/x.2-of-3.json'));
     expect(existsSync(join(root, '.specknit'))).toBe(false);
+  });
+
+  describe('with a link out of the project', () => {
+    let outside: string;
+    beforeEach(() => {
+      outside = realpathSync(mkdtempSync(join(tmpdir(), 'specknit-')));
+      mkdirSync(join(outside, 'results'));
+      for (const name of ['cart.json', 'cart.1-of-2.json', 'results/cart.json', 'results/cart.1-of-2.json']) {
+        writeFileSync(join(outside, name), 'theirs');
+      }
+    });
+    afterEach(() => rmSync(outside, { recursive: true, force: true }));
+
+    const content = () =>
+      (readdirSync(outside, { recursive: true }) as string[])
+        .filter((name) => name !== 'results')
+        .sort()
+        .map((name) => [name, readFileSync(join(outside, name), 'utf8')]);
+
+    test('touches nothing there', () => {
+      const refused = (link: string, output?: string) => {
+        mkdirSync(join(root, link, '..'), { recursive: true });
+        symlinkSync(outside, join(root, link));
+        const before = content();
+        const open = () => new ReportFile({ sourceId: 'cart', output }, start());
+        expect(open, link).toThrow(`leads out of the project to ${outside}`);
+        expect(content(), link).toEqual(before);
+        rmSync(join(root, link));
+      };
+      refused('.specknit');
+      refused('.specknit/results');
+      refused('out', 'out');
+      refused('out', 'out/results/cart.json');
+      refused('out', 'out/new/deeper');
+      expect(readdirSync(join(root, '.specknit'))).toEqual([]);
+    });
+
+    test('that comes back into the project is refused too', () => {
+      mkdirSync(join(root, 'back'));
+      rmSync(join(outside, 'results'), { recursive: true });
+      symlinkSync(join(root, 'back'), join(outside, 'results'));
+      symlinkSync(outside, join(root, '.specknit'));
+      expect(() => new ReportFile({ sourceId: 'cart' }, start())).toThrow('leads out of the project');
+      expect(existsSync(join(outside, '.gitignore'))).toBe(false);
+    });
+
+    test('that leads nowhere creates nothing', () => {
+      symlinkSync(join(outside, 'new'), join(root, '.specknit'));
+      expect(() => new ReportFile({ sourceId: 'cart' }, start())).toThrow('cannot be followed');
+      expect(existsSync(join(outside, 'new'))).toBe(false);
+    });
+
+    test('at a file is replaced or left alone, and never followed', () => {
+      mkdirSync(results(), { recursive: true });
+      symlinkSync(join(outside, 'new'), join(root, '.specknit/.gitignore'));
+      symlinkSync(join(outside, 'cart.json'), join(results(), 'cart.json'));
+      symlinkSync(join(outside, 'cart.json'), join(results(), `.cart.json.${process.pid}`));
+      const before = content();
+      new ReportFile({ sourceId: 'cart' }, start()).finish(passed());
+      expect(content()).toEqual(before);
+      expect(read()).toMatchObject({ complete: true });
+    });
+
+    test('is not needed if the output names the place', () => {
+      new ReportFile({ sourceId: 'cart', output: join(outside, 'mine') }, start()).finish(passed());
+      expect(readJson(join(outside, 'mine/cart.json'))).toMatchObject({ complete: true });
+    });
+  });
+
+  test('may be behind a link that stays in the project', () => {
+    mkdirSync(join(root, 'elsewhere'));
+    symlinkSync('elsewhere', join(root, '.specknit'));
+    new ReportFile({ sourceId: 'cart' }, start()).finish(passed());
+    expect(readdirSync(join(root, 'elsewhere')).sort()).toEqual(['.gitignore', 'results']);
   });
 
   test('starts at the project if a test is outside of the workspace', () => {

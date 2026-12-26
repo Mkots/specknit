@@ -18,7 +18,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 
 | Input | Trust |
 |---|---|
-| Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by every command that writes into it |
+| Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by every command that writes into it, and by the reporters |
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
 | `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow. `specknit policy diff` shows what became weaker |
 | `.specknitignore` | Hides files from `specknit untraced` only. Review a change of it like one of `specknit.toml` |
@@ -119,6 +119,9 @@ them.
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
 | `auto status`, `auto inspect`, `check`, `feature status`, `context`, `stack`, `adr list`, `adr show`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios`, `extract`, `baseline diff`, `export check`, `parity` | Nothing in the project |
 | `status`, `explain`, `review`, `revision check`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
+
+The reporters for Vitest and Playwright write `SOURCE.json` in `.specknit/results/`, or where the option `output` says, and
+`.specknit/.gitignore` if it is missing. They remove the reports of the same source from an earlier division into shards.
 
 The files in the project, except for reports, are written through a temporary file in the same directory. A
 command that is killed can leave one behind, with a name that starts with `.specknit-`. It can be deleted.

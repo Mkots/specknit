@@ -270,10 +270,13 @@ Needs: impl, test
 
 #### FR-017: Writing
 
-`req:reporters/fr-017#1`
+`req:reporters/fr-017#2`
 
 A reporter MUST replace the report of the previous run when it starts, by one that is marked as incomplete, and write the final
 one at once. If it cannot write, the run fails. It works next to other reporters.
+
+It MUST NOT create, change or remove anything outside the project when a link leads there from a place in the project. Then the run
+fails before anything is written, and the message names the link. A place outside may be used only if the option `output` names it.
 
 Needs: impl, test
 

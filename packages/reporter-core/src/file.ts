@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { below, findProject, findRunId, fingerprint, real } from './environment.js';
 import type { Report, RunError, Shard, Test } from './report.js';
 
@@ -11,7 +11,8 @@ export interface ReporterOptions {
   sourceId: string;
   /**
    * A directory for the report, or a file if it ends with `.json`. Starts at
-   * the root of the project.
+   * the root of the project. A place in the project must not be a link out of
+   * it; to write somewhere else, name that place.
    * @default '.specknit/results'
    */
   output?: string;
@@ -39,7 +40,7 @@ export type Result = Pick<
 
 const HOME = '.specknit';
 
-// [impl:reporters/fr-017#1]
+// [impl:reporters/fr-017#2]
 /**
  * The report of one run. It exists from the start, marked as incomplete, so
  * that nothing older can be taken for it if the run ends early.
@@ -110,8 +111,10 @@ export class ReportFile {
   private write(root: string, result: Result, finishedAt?: string): void {
     const report: Report = { ...this.head, root, ...(finishedAt && { finishedAt }), ...result };
     const temporary = join(dirname(this.path), `.${basename(this.path)}.${process.pid}`);
+    // One that a killed process with the same ID left, or a link.
+    rmSync(temporary, { force: true });
     try {
-      writeFileSync(temporary, `${JSON.stringify(report, null, 1)}\n`);
+      writeFileSync(temporary, `${JSON.stringify(report, null, 1)}\n`, { flag: 'wx' });
       renameSync(temporary, this.path);
     } catch (error) {
       rmSync(temporary, { force: true });
@@ -131,13 +134,41 @@ function place(root: string, output: string | undefined, sourceId: string, shard
   return join(target, `${sourceId}${part}.json`);
 }
 
+/**
+ * Refuse a directory below the project if a link on the way to it leads out.
+ * One that is named outside of the project is the choice of the user.
+ */
+function refuseLinks(root: string, dir: string): void {
+  const way = relative(root, dir);
+  if (way === '' || isAbsolute(way) || way.split(sep)[0] === '..') return;
+  let at = root;
+  for (const name of way.split(sep)) {
+    at = join(at, name);
+    if (!lstatSync(at, { throwIfNoEntry: false })) return;
+    let target: string;
+    try {
+      target = realpathSync(at);
+    } catch (error) {
+      throw new Error(`refusing to write to ${dir}: the link ${at} cannot be followed`, { cause: error });
+    }
+    if (below(root, target) === undefined) {
+      throw new Error(
+        `refusing to write to ${dir}: the link ${at} leads out of the project to ${target}; to have the report there, name that directory in the option \`output\``,
+      );
+    }
+  }
+}
+
 /** Make the directory, and remove what an earlier division into shards left. */
 function prepare(root: string, path: string, shard: Shard): void {
   const dir = dirname(path);
+  refuseLinks(root, dir);
   mkdirSync(dir, { recursive: true });
   const home = join(root, HOME);
-  if (path.startsWith(home) && !existsSync(join(home, '.gitignore'))) {
-    writeFileSync(join(home, '.gitignore'), '*\n');
+  const ignore = join(home, '.gitignore');
+  // A link counts as a file, also one that leads nowhere.
+  if (path.startsWith(home + sep) && !lstatSync(ignore, { throwIfNoEntry: false })) {
+    writeFileSync(ignore, '*\n');
   }
   const stem = basename(path).slice(0, -(suffix(shard).length + '.json'.length));
   for (const name of readdirSync(dir)) {

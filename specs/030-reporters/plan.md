@@ -35,7 +35,7 @@ Two npm packages translate what the runners report into one format. One reader i
 | I. Stock flashtrace is the authority | Pass. Tags and the trace do not change |
 | II. Traced requirements | Pass. The packages have tags and are verified like the Rust code |
 | III. No silent failures | Pass. Every way to a partial result has a message |
-| IV. The user's text is safe | Pass. Reporters write only their report |
+| IV. The user's text is safe | Pass. Reporters write only their report, and follow no link out of the project |
 | V. One binary, no scripts | Pass. The executable needs neither Node.js nor the packages to verify |
 | VI. Small and personal | Pass. Asked for in issue 70 |
 | VII. Scope of responsibility | Pass. Runners stay responsible for running tests |
@@ -53,6 +53,12 @@ One scenario that wants a test in all projects wins over others that leave some 
 nothing, so a mistake in it cannot hide a gap.
 
 Other dimensions, such as locales, can be projects of the runner today. A field of their own waits until somebody needs it.
+
+### Links out of the project (issue 187)
+
+The reporters keep the rule of `req:core/fr-028#2`: a place that is named outside of the project is a choice of the user, a place in
+the project has to be there. Each directory on the way is checked before the first one is created, because a link can also lead out
+and come back. The check is written again in TypeScript, since the packages run without the executable.
 
 ### Exact positions
 
