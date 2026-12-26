@@ -75,6 +75,11 @@
 - [X] T038 Test the steps, the keyboard, small screens and the page without JavaScript in site/tests/states.spec.ts (`req:site/fr-022#1` (tag))
 - [X] T039 Show the states with site/src/content/states.ts, site/src/components/States.astro and site/src/styles/states.css (`req:site/fr-022#1` (tag))
 
+## Phase 11: Preview of a link
+
+- [X] T040 Test the picture on the page and in the documentation in site/tests/preview.spec.ts (`req:site/fr-023#1` (tag))
+- [X] T041 Describe the picture in site/src/content/preview.ts, and use it in site/src/pages/index.astro and site/astro.config.ts (`req:site/fr-023#1` (tag))
+
 ## Dependencies & Execution Order
 
 Phases run in order. User story 1 alone is a page that can be published. The outcomes on GitHub Pages are checked after the merge.

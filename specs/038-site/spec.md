@@ -284,6 +284,15 @@ the other.
 
 Needs: impl, impl:site/fr-022-page, test, test:site/fr-022-page
 
+#### FR-023: Preview of a link
+
+`req:site/fr-023#1`
+
+A link to the page or to a page of the documentation MUST carry what chats and social networks need to show a large picture: the complete
+address of an image that the website serves, its size, and a text that describes it.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Sample requirement**: the greeting of the example project in `examples/turborepo`, with its code and its test.
