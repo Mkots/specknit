@@ -3,9 +3,11 @@
 
 pub mod adapter;
 pub mod example;
+pub mod measure;
 pub mod report;
 pub mod review;
 pub mod rewrite;
+pub mod scale;
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
