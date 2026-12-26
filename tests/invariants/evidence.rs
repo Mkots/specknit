@@ -261,3 +261,47 @@ fn a_project_of_playwright_that_did_not_run_is_missed() {
         }
     }
 }
+
+/// Issue 114: no scenario names the projects, and each of them has a result.
+#[test]
+fn a_test_without_a_result_in_one_project_is_missed() {
+    let project = workspace();
+    let source = "root = \"packages/cart\"\n";
+    let coverage = "projects = [\"desktop\", \"phone\"]\ncoverage = \"all-applicable-projects\"\n";
+    edit(&project, CONFIG, source, &format!("{source}{coverage}"));
+    let other = "test('other', () => {});\n";
+    let file = test_file("cart");
+    project.write(&file, project.read(&file) + other);
+    let run = |phone: Option<&str>| {
+        let mut report = Report::new("playwright", "cart", "packages/cart");
+        for name in ["desktop", "phone"] {
+            report = report.test_in(&project, "cart.test.ts", "other", name, "passed");
+        }
+        report = report.test_in(&project, "cart.test.ts", "cart", "desktop", "passed");
+        if let Some(status) = phone {
+            report = report.test_in(&project, "cart.test.ts", "cart", "phone", status);
+        }
+        report.write(&project);
+    };
+    run(Some("passed"));
+    approve(&project, "cart", "cart works");
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    run(Some("passed"));
+    assert_eq!(gate(&project, &[])["verdict"], "pass");
+    // The change is about something else in the package.
+    edit(&project, &code_file("cart"), "=> 1", "=> 1 + 0");
+    for phone in [None, Some("skipped"), Some("not-run"), Some("failed")] {
+        run(phone);
+        for report in [gate(&project, &[]), affected(&project)] {
+            assert_eq!(report["verdict"], "fail", "{phone:?}");
+            let state = state_of_tests(&report, "req:cart/fr-001#1");
+            assert_eq!(state, "fail", "{phone:?}");
+            let named = report["findings"].to_string();
+            assert!(named.contains("phone"), "{phone:?}: {named}");
+        }
+        project.run(&["verify"]).assert_code(1);
+    }
+    run(Some("passed"));
+    assert_eq!(affected(&project)["verdict"], "pass");
+}

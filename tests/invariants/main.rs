@@ -11,7 +11,7 @@ mod support;
 
 // [test:invariants/fr-001#1]
 mod determinism;
-// [test:invariants/fr-002#2]
+// [test:invariants/fr-002#3]
 mod evidence;
 // [test:invariants/fr-003#1]
 mod degradation;
