@@ -11,13 +11,13 @@ mod support;
 
 // [test:invariants/fr-001#1]
 mod determinism;
-// [test:invariants/fr-002#1]
+// [test:invariants/fr-002#2]
 mod evidence;
 // [test:invariants/fr-003#1]
 mod degradation;
 // [test:invariants/fr-004#1]
 mod incremental;
-// [test:invariants/fr-005#1]
+// [test:invariants/fr-005#2]
 mod policy;
 // [test:invariants/fr-006#1]
 mod explainability;

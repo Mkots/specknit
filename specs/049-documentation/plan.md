@@ -32,7 +32,7 @@ pages.
 | Principle | Result |
 |-----------|--------|
 | I. Stock flashtrace is the authority | Pass. `.ignore` hides `docs/` from flashtrace and specknit alike |
-| II. Traced requirements | Pass. `fr-003`, `fr-004` and `fr-005` have nothing to implement and say so |
+| II. Traced requirements | Pass. `fr-003`, `fr-004`, `fr-005` and `fr-009` have nothing to implement and say so |
 | III. No silent failures | Pass. An output that no test knows fails the test instead of being skipped |
 | IV. The user's text is safe | Pass. No document of a user is written |
 | V. One binary, no scripts | Pass. The site is no part of the binary |
@@ -60,9 +60,10 @@ so the samples can be written as users write them.
 
 A mark in the text tells what is not released. The version in `Cargo.toml` decides, so a release removes the marks without an edit.
 
-### The README keeps its headings
+### The README keeps its addresses
 
-Each heading stays with a link to its page, because other places link to it. Issue 120 shortens the README.
+Other places link to sections of the README. An empty heading for each of them would be half of the file, so the links to the pages carry
+the old names as anchors (issue 120).
 
 ## Project Structure
 

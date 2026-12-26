@@ -206,6 +206,7 @@ A change of behaviour changes its page in `docs/` in the same pull request. The 
 the website shows them at <https://mkots.github.io/specknit/docs/>.
 
 - **One page for each subject.** Link to it instead of repeating it. The README is an introduction and links to the pages.
+  It has at most 250 lines. A new command gets one line there.
 - **Plain Markdown**, which GitHub shows as well: a heading, then a paragraph that says what the page is about, because search
   engines show its first sentence. Links go to files, such as `../verification/gate.md#only-what-a-change-affects`.
 - **Something new** gets the line `*Since 0.4.0.*` in front of it, with the version that will have it. The website shows it as not
