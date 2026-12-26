@@ -130,6 +130,17 @@ mod a_changed_file {
     }
 
     #[test]
+    fn stays_unknown_if_the_requirement_does_not_exist() {
+        let project = project(&BOUND.replace("FR-002", "FR-009"));
+        edit(&project, TEXTS, "world", "planet");
+        for args in [&["impact", "--file", TEXTS][..], &since("impact")] {
+            let report = json_of(&project, args);
+            assert_eq!(report["changed"], json!([]), "{report:#}");
+            assert_eq!(report["untraced_files"], json!([TEXTS]), "{report:#}");
+        }
+    }
+
+    #[test]
     fn selects_its_requirement() {
         let project = project("");
         edit(&project, TEXTS, "world", "planet");

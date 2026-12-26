@@ -85,8 +85,13 @@ pub fn impact_on(
                     }
                 }
             }
+            // One that names an unknown requirement leads nowhere.
+            let is_bound = |file: &str| {
+                let mut keys = bindings.of(file).map(|(key, _)| key);
+                keys.any(|key| with_key(requirements, key).next().is_some())
+            };
             let is_untraced = |file: &&String| {
-                bindings.of(file).next().is_none()
+                !is_bound(file)
                     && !requirements.tags.iter().any(|tag| tag.file == **file)
                     && !requirements.items.iter().any(|item| item.file == **file)
             };

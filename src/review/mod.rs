@@ -59,7 +59,9 @@ pub fn compare(
         Ok(then) => (then, None),
         Err(error) => (Bindings::default(), Some(error)),
     };
-    let bound = bound(&comparison, &[now, then]);
+    let mut bound = bound(&comparison, &[now, then]);
+    // A claim about a requirement of neither side leads nowhere.
+    bound.retain(|key, _| graph.position(key).is_some());
     for change in &mut changes {
         let id = &change.current().id;
         let key = id.split_once('#').map_or(id.as_str(), |(key, _)| key);
