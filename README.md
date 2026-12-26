@@ -1474,7 +1474,8 @@ global_inputs = ["pnpm-lock.yaml"]        # affects everything
 If several lists have a file, the lowest one here counts. The reasons in the output name the pattern.
 
 An import that cannot be resolved selects its requirement with every change that is not only one of documents. If a change affects
-nothing, such as a corrected README, the gate passes and says `no_impact`.
+nothing, such as a corrected README, the gate passes, but it begins with `NO IMPACT` instead of `PASS`. In the JSON and the step outputs,
+`evaluation` is then `no_impact` and not `evaluated`. Set `gate.require_evaluation` to refuse that for files that always need a requirement.
 
 **A part is not the whole.** The output gives the number of requirements that were left out, and what nobody declares is not found: a test
 that needs another package without an import or a dependency in `package.json`. Run all tests and `specknit gate` without `--base`
@@ -1527,6 +1528,7 @@ enabled = true
 | `policy` | What `specknit gate` demands of each requirement: `"basic"`, `"standard"`, `"strict"`, or a table with single rules and exemptions, see [Policies](docs/policies.md) | `"basic"` |
 | `impact.documentation`, `impact.runtime_inputs`, `impact.global_inputs` | Lists of patterns that say what a change of a file means, see [Only what a change affects](#only-what-a-change-affects). The same in both profiles | none |
 | `gate.require_scenarios`, `gate.require_edges` | `true` makes `specknit gate` fail for a feature with requirements and without `scenarios.md` or `edges.md` | `false` |
+| `gate.require_evaluation` | A list of patterns, such as `"src/**"`. `gate --base` fails if such a file changed and no requirement was evaluated | none |
 | `export.aliases` | Names of a studied application that no exported document may contain, see [Export](#export). The same in both profiles | none, which blocks the export of a project with a ledger |
 | `parity.baseline`, `parity.target` | The test projects that ran against each of two systems, see [Parity](#parity). The same in both profiles | none |
 | `untraced.strict` | `true` has the effect of `--strict`, see [Files without a requirement](#files-without-a-requirement) | `false` |
@@ -1582,6 +1584,7 @@ provides:
   |---|---|
   | `ok` | `true` when the outcome is `clean`, otherwise `false` |
   | `outcome` | `clean`, `defects` or `error`, equal to the exit codes `0`, `1` and `2` |
+  | `evaluation` | only of `gate`: `evaluated`, [`no_impact`](#only-what-a-change-affects), `no_requirements` or `not_started` |
 
 A destination whose variable is not set is skipped. If a destination cannot be written, the command names it, writes the
 others, and exits with `2` unless it found defects. Wrong arguments are rejected before anything is published.

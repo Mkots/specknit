@@ -3,7 +3,7 @@
 use minijinja::value::Serde;
 use minijinja::{Environment, UndefinedBehavior, context};
 
-use super::{Publish, State, title};
+use super::{Publish, State, label, title};
 use crate::error::{Error, Result};
 
 const BASE_TEMPLATE: &str = include_str!("../../assets/reports/base.html");
@@ -20,7 +20,7 @@ pub fn render<R: Publish>(result: &Result<R>) -> Result<String> {
     let context = context! {
         title,
         outcome => state.name(),
-        label => state.label(),
+        label => label(result),
         error => result.as_ref().err().map(ToString::to_string),
         counts => Serde(report.map(Publish::counts)),
         report => Serde(report),
