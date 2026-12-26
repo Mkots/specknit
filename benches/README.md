@@ -73,6 +73,42 @@ The other commands were measured on `medium`: `matrix`, `status` and `explain` t
 times. For `verify`, the same work costs 9 % more instructions, a few milliseconds, because it notes the names and imports in each test file, which it does not
 need itself. The rest is as fast as before.
 
+## A large change
+
+A size also has one feature with as many requirements, edge cases, scenarios and tasks. All texts changed since `main`, and one in three requirements
+lost its code. Measured on 2026-12-26 with the changes of issue 172, on a slower virtual machine with 4 cores than the results above:
+
+| Command | 1,000 (`medium`) | 10,000 (`large`) |
+|---|---|---|
+| `review --base main` | 0.50 s | 1.9 s |
+| `impact --base main` | 0.51 s | 2.0 s |
+| `context --base main --brief` | 0.57 s | 2.8 s |
+| `scenarios` | 0.11 s | 1.0 s |
+| `edges` | 0.13 s | 1.2 s |
+| `tasks ready` | 0.09 s | 0.8 s |
+| `tasks waves` | 0.11 s | 0.8 s |
+| `tasks graph` | 0.13 s | 0.8 s |
+
+If a command takes much more than ten times as long for `large`, look for a search in a loop. `tests/scale.rs` holds the allocations and the
+memory of these commands against a feature of four times the size, but a search that allocates nothing is only visible here and in a profile.
+
+Before issue 172, with 0.4.0 and simpler projects of one feature:
+
+| Command | Version | 1,000 | 2,000 | 4,000 | 8,000 |
+|---|---|---|---|---|---|
+| `tasks waves`, each task waits for all before it | 0.4.0 | 2.9 s | 16 s | more than 15 s | more than 15 s |
+| | now | 0.03 s | 0.08 s | 0.11 s | 0.17 s |
+| `review --base`, all requirements changed | 0.4.0 | 0.52 s | 0.67 s | 1.0 s | 1.9 s |
+| | now | 0.52 s | 0.57 s | 0.92 s | 1.3 s |
+| `impact --base`, the same | 0.4.0 | 0.47 s | 0.62 s | 0.97 s | 2.0 s |
+| | now | 0.47 s | 0.57 s | 0.92 s | 1.4 s |
+| `context --base --brief`, the same | 0.4.0 | 0.57 s | 0.83 s | 1.2 s | 2.6 s |
+| | now | 0.57 s | 0.72 s | 1.1 s | 1.9 s |
+| `edges`, one case for each requirement | 0.4.0 | 0.11 s | 0.32 s | 1.0 s | 4.9 s |
+| | now | 0.11 s | 0.22 s | 0.42 s | 0.87 s |
+| `scenarios`, one for each requirement | 0.4.0 | 0.11 s | 0.27 s | 0.77 s | 2.7 s |
+| | now | 0.11 s | 0.22 s | 0.37 s | 0.72 s |
+
 ## Where the time goes
 
 Callgrind counted the instructions of a full gate of `medium`, 1.2 billion of them. Before issue 109 it was 4.4 billion:

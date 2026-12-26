@@ -147,14 +147,11 @@ impl Order {
     /// Something open that the task waits for. The last one, because that is
     /// usually also the last to be done. Nothing before `first_open` is open.
     pub fn blocker(&self, task: usize, done: &[bool], first_open: usize) -> Option<usize> {
-        let named = self.prerequisites[task].iter().copied();
+        let mut named = self.prerequisites[task].iter().copied();
         let before = (first_open..self.ranks[task].start).rev();
         let before = before.filter(|&other| !done[other]);
         let mut before = before.filter(|&other| self.because_of_place(task, other).is_some());
-        named
-            .filter(|&other| !done[other])
-            .next_back()
-            .or_else(|| before.next())
+        named.rfind(|&other| !done[other]).or_else(|| before.next())
     }
 
     /// The last tasks that it waits for because of its place. All others that
