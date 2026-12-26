@@ -1,0 +1,28 @@
+# Writing below a project goes through src/files.rs, which refuses a link that leads out of it.
+# Another place in src/ needs `#[expect(clippy::disallowed_methods, reason = "…")]`.
+disallowed-methods = [
+  { path = "std::fs::copy", reason = "use crate::files" },
+  { path = "std::fs::create_dir", reason = "use crate::files" },
+  { path = "std::fs::create_dir_all", reason = "use crate::files" },
+  { path = "std::fs::hard_link", reason = "use crate::files" },
+  { path = "std::fs::remove_dir", reason = "use crate::files" },
+  { path = "std::fs::remove_dir_all", reason = "use crate::files" },
+  { path = "std::fs::remove_file", reason = "use crate::files" },
+  { path = "std::fs::rename", reason = "use crate::files" },
+  { path = "std::fs::set_permissions", reason = "use crate::files" },
+  { path = "std::fs::write", reason = "use crate::files" },
+  { path = "std::fs::DirBuilder::new", reason = "use crate::files" },
+  { path = "std::fs::File::create", reason = "use crate::files" },
+  { path = "std::fs::File::create_new", reason = "use crate::files" },
+  { path = "std::fs::File::options", reason = "use crate::files" },
+  { path = "std::fs::OpenOptions::new", reason = "use crate::files" },
+  { path = "std::os::unix::fs::symlink", reason = "use crate::files" },
+  { path = "tempfile::Builder::tempdir_in", reason = "use crate::files" },
+  { path = "tempfile::Builder::tempfile_in", reason = "use crate::files" },
+  { path = "tempfile::NamedTempFile::new_in", reason = "use crate::files" },
+  { path = "tempfile::NamedTempFile::persist", reason = "use crate::files" },
+  { path = "tempfile::NamedTempFile::persist_noclobber", reason = "use crate::files" },
+  { path = "tempfile::TempDir::new_in", reason = "use crate::files" },
+  { path = "tempfile::tempdir_in", reason = "use crate::files" },
+  { path = "tempfile::tempfile_in", reason = "use crate::files" },
+]

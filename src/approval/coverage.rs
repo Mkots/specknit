@@ -11,6 +11,7 @@ use super::Pattern;
 /// After so many steps, the answer is the careful one.
 const LIMIT: usize = 20_000;
 
+// [impl:policy-diff/fr-001-paths#6]
 /// Whether a path matches `pattern` and one of `among`, but none of `except`. If
 /// that takes too long to find out, it does.
 pub fn has_path(pattern: &Pattern, among: &[&Pattern], except: &[&Pattern]) -> bool {

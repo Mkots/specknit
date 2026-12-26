@@ -341,11 +341,12 @@ Needs: impl, test
 
 #### FR-028: Writes stay inside the project
 
-`req:core/fr-028#1`
+`req:core/fr-028#2`
 
-`specknit init`, `feature new`, `plan setup` and `tasks setup` MUST NOT create or change a file outside the project, also
-when a link in the project leads there. They refuse such a link before they write anything. The directory given to `init`
-is the project, even if it is itself a link.
+No command may create, change or remove anything outside the project at a path that it chose itself, also when a link in the
+project leads there. It MUST refuse such a link with exit code `2`. `init`, `feature new`, `plan setup`, `tasks setup` and
+`fingerprint` refuse it before they write anything. The directory given to `init` is the project, even if it is itself a link.
+Files that the user or GitHub Actions names may be anywhere.
 
 Needs: impl, test
 

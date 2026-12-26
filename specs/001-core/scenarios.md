@@ -34,7 +34,7 @@ this repository demands at least one scenario for each requirement.
 | Set up a project: there is a skill for each step of the workflow | success | yes | FR-025 | | test:core/fr-025 | | no |
 | Run each command except `init` with `--json`: it prints one JSON document | success | yes | FR-026 | | test:core/fr-026 | | no |
 | Run commands on a clean project, on one with defects and where they cannot run: the exit codes are 0, 1 and 2 | failure | yes | FR-027 | | test:core/fr-027 | | no |
-| Replace a directory of the project by a link that leads out of it: nothing is written, and the link is refused | authorization | yes | FR-028 | | test:core/fr-028 | | no |
+| Replace a directory of the project by a link that leads out of it, and run a command that writes, such as `fingerprint`: nothing is written or removed there, and the link is refused | authorization | yes | FR-028 | | test:core/fr-028 | | no |
 | Let a write fail halfway: the old file is still complete, and the command works once the cause is gone | failure | yes | FR-029 | | test:core/fr-029 | | no |
 | Give a command a file that is malformed or not UTF-8: it exits with 2 and names the file and the reason | validation | yes | FR-030 | | test:core/fr-030 | | no |
 | Read the installed skills: each one treats project content as material and leaves permissions to the user | authorization | yes | FR-031 | | test:core/fr-031 | | no |
