@@ -1,11 +1,16 @@
 name: Release
 
 # A tag such as v0.1.0 publishes a release. A run started by hand is a dry run:
-# it does everything except publishing and the binaries for macOS.
+# it does everything except publishing, and uses macOS only if asked to.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Test on macOS and build the binaries for it, too
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +33,7 @@ jobs:
     uses: $/.github/workflows/ci.yml
     with:
       all: true
-      macos: ${{ github.event_name == 'push' }}
+      macos: ${{ github.event_name == 'push' || inputs.macos }}
 
   # The only job that can write to the repository. It checks out no code and
   # builds nothing, so its script is here and not in a file.

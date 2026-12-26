@@ -1016,13 +1016,18 @@ pub struct TraceArgs {
 
 #[derive(Debug, Args)]
 pub struct VerifyArgs {
-    /// Format of the report: nextest, or specknit for its reporters for Vitest
-    /// and Playwright [default with one of these options: nextest]
+    /// Check only one of the reports in specknit.toml: that of this runner,
+    /// nextest or specknit. Without reports there, the format to read [default
+    /// with one of these options: nextest]
     #[arg(long, value_name = "NAME")]
     pub runner: Option<String>,
-    /// Report of the test run, or a directory of specknit's reporters, instead
-    /// of those in specknit.toml [default for nextest:
-    /// target/nextest/default/junit.xml, for specknit: .specknit/results]
+    /// Check only the report of this source, for the runner specknit
+    #[arg(long, value_name = "NAME")]
+    pub source: Option<String>,
+    /// Report of the test run, or a directory of specknit's reporters: one of
+    /// those in specknit.toml, or another place of the only one that fits the
+    /// other options [default for nextest: target/nextest/default/junit.xml,
+    /// for specknit: .specknit/results]
     #[arg(long, value_name = "FILE")]
     pub results: Option<PathBuf>,
     /// Workspace that the report is about [default: the root of the project]

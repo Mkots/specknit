@@ -581,15 +581,9 @@ mod only_a_person {
 
     #[test]
     fn can_confirm_it() {
-        if !cfg!(target_os = "linux") {
-            return;
-        }
         let project = wallet();
         let recorded = || project.path().join(REVIEWS).exists();
-        let binary = env!("CARGO_BIN_EXE_specknit");
-        // `setsid` takes the terminal away, if the tests have one
-        let args = [&["--wait", binary], &APPROVE[..]].concat();
-        let result = project.run_program("setsid", &args);
+        let result = project.run_without_terminal(&APPROVE);
         let message = result.assert_code(2).stderr();
         assert!(
             message.contains("cannot ask for the confirmation"),
@@ -598,12 +592,7 @@ mod only_a_person {
         assert!(message.contains("a person has to run"), "{result}");
         assert!(!recorded());
 
-        // `script` gives it one
-        let command = format!("'{binary}' {} '{BALANCE}'", APPROVE[..5].join(" "));
-        let answer = |answer: &str| {
-            let line = format!("printf '{answer}\\n' | script -qec \"{command}\" /dev/null");
-            project.run_program("sh", &["-c", &line])
-        };
+        let answer = |answer: &str| project.run_with_terminal(&APPROVE, answer);
         for refusal in ["no", ""] {
             let result = answer(refusal);
             assert!(

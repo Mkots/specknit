@@ -180,6 +180,7 @@ fn the_small_size_stays_within_its_budget() {
     let number = |count: usize| count as u64;
     let above: Vec<String> = [
         ("parsed files", number(counts.files), number(BUDGET.files)),
+        // Only Linux says how much a process reads, so only a run there checks it.
         ("bytes read", counts.read.unwrap_or(0), BUDGET.read.unwrap()),
         ("allocations", counts.allocations, BUDGET.allocations),
         ("bytes of heap", counts.heap, BUDGET.heap),
