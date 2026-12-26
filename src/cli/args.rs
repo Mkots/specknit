@@ -27,6 +27,11 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Show where the project stands, its problems and the next steps. Start
+    /// here
+    Status(StatusArgs),
+    /// Show everything about one requirement, with the reasons for its state
+    Explain(ExplainArgs),
     /// Scaffold .specify/ and the agent skills
     Init(InitArgs),
     /// Report required tools and project health
@@ -102,6 +107,31 @@ pub enum Command {
     /// Compare two running systems by the results of tests that ran against
     /// both. Runs no tests
     Parity(ParityArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct StatusArgs {
+    /// Count the texts that changed at the same revision since the merge base
+    /// of HEAD and this revision [default: origin/main, if it exists]
+    #[arg(long, value_name = "REVISION")]
+    pub base: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ExplainArgs {
+    /// Requirement, such as auth/fr-001
+    #[arg(value_name = "ID")]
+    pub id: String,
+    /// Compare with the merge base of HEAD and this revision
+    /// [default: origin/main, if it exists]
+    #[arg(long, value_name = "REVISION")]
+    pub base: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

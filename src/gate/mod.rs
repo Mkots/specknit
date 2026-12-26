@@ -35,6 +35,7 @@ use crate::verify::{
 };
 use findings::Results;
 use obligations::Seen;
+pub(crate) use obligations::shown_as;
 pub use report::{
     Check, Checked, Compared, Evaluated, Evaluation, Finding, GateReport, Kind, State, Summary,
     Verdict, Work,

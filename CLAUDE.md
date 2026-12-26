@@ -36,6 +36,9 @@ These are not suggestions — run each step at the trigger.
 
 @.specify/memory/constitution.md
 
+To see where the project stands and what to do next, start with `specknit status`. `specknit explain <group>/fr-001` says
+why one requirement has its state.
+
 The requirements of this project are in `specs/`, linked to code and tests by ID. They change, so nothing here repeats
 them. Before a substantial change, and again after the specs changed, get a fresh brief with the command that fits:
 
