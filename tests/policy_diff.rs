@@ -82,7 +82,7 @@ fn weaker(strict: &str, weak: &str, code: &str) {
     );
 }
 
-// [test:policy-diff/fr-001#5]
+// [test:policy-diff/fr-001#6]
 mod a_setting {
     use super::*;
 
@@ -314,6 +314,60 @@ mod a_setting {
         weaker(&all, &both, "approvals.signers");
         let [weakened, ..] = between(&all, &policy(true, &key(), "\"a\", \"b\"", "\"ada\""));
         assert!(weakened[0].starts_with("approvals.keys: "), "{weakened:?}");
+    }
+
+    #[test]
+    fn can_be_a_signer_of_an_overlapping_rule() {
+        let pair = KeyPair::generate_unencrypted_keypair(KeyAlgorithm::Ed25519).unwrap();
+        let key = pair.pk.to_base64();
+        let head = format!(
+            "[approvals]\nenabled = true\nproject = \"shop\"\n[approvals.keys]\nada = \"{key}\"\nbob = \"{key}\"\n"
+        );
+        let rules = |rules: &[(&str, &str)]| {
+            let rules = rules.iter().map(|(path, signer)| {
+                format!("[[approvals.rules]]\npaths = [\"{path}\"]\nsigners = [\"{signer}\"]\n")
+            });
+            head.clone() + &rules.collect::<String>()
+        };
+        let old = ("specs/**", "ada");
+        for (path, is_weaker, is_stricter) in [
+            // narrower, wider, partly the same, and apart from it
+            ("specs/001-shop/**", true, false),
+            ("**", true, true),
+            ("**/spec.md", true, true),
+            ("docs/**", false, true),
+        ] {
+            let sides = [rules(&[old]), rules(&[old, (path, "bob")])];
+            let list = |is_there: bool, line: &str| match is_there {
+                true => vec![line.to_string()],
+                false => vec![],
+            };
+            let signer = list(is_weaker, "approvals.signers: - → the signer `bob`");
+            let rule = list(is_stricter, &format!("approvals.rules: - → `{path}`"));
+            assert_eq!(between(&sides[0], &sides[1]), [signer, rule, vec![]]);
+            // and back again
+            let signer = list(is_weaker, "approvals.signers: the signer `bob` → -");
+            let rule = list(is_stricter, &format!("approvals.rules: `{path}` → -"));
+            assert_eq!(between(&sides[1], &sides[0]), [rule, signer, vec![]]);
+        }
+
+        // it names the pattern
+        let project = committed(&rules(&[old]));
+        project.write(CONFIG, rules(&[old, ("specs/001-shop/**", "bob")]));
+        let report = diff(&project);
+        assert_eq!(
+            field(&report["weakened"], "subject"),
+            ["approvals.rules: `specs/001-shop/**`"]
+        );
+
+        // the same in other words
+        let split = rules(&[old, ("specs/a/**", "ada"), ("specs", "ada")]);
+        let nothing: [Vec<String>; 3] = Default::default();
+        assert_eq!(between(&rules(&[old]), &split), nothing);
+        // only a part of the rule is left
+        let [weakened, strengthened, _] = between(&rules(&[old]), &rules(&[("specs/a/**", "ada")]));
+        assert_eq!(weakened, ["approvals.rules: `specs/**` → -"]);
+        assert_eq!(strengthened, [""; 0]);
     }
 
     #[test]

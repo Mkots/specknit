@@ -2,9 +2,10 @@
 //!
 //! `policy` says who may approve what, `scan` finds the files, `signature`
 //! makes and checks one approval, `sign` is `specknit approve`, and `report`
-//! holds the result. This module puts the check together and holds the policy
+//! holds the result. `coverage` compares patterns. This module puts the check together and holds the policy
 //! against that of a trusted revision.
 
+mod coverage;
 mod policy;
 mod report;
 mod scan;
@@ -19,6 +20,7 @@ use crate::files;
 use crate::git::{Snapshot, TrustedBase};
 use crate::project::{CONFIG_FILE, Project};
 
+pub use coverage::has_path;
 pub use policy::{Pattern, Policy};
 pub use report::{Approvals, Approved, Problem, Report};
 use scan::scan;
