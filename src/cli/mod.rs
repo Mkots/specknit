@@ -18,7 +18,7 @@ use clap::FromArgMatches;
 pub use args::Cli;
 use args::{
     AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand, FeatureCommand,
-    RevisionCommand, ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
+    PolicyCommand, RevisionCommand, ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
 };
 
 pub use overrides::{configured_evidence, configured_inputs};
@@ -34,8 +34,8 @@ use crate::runners::{RUNNERS, Registry};
 use crate::verify::fingerprint;
 use crate::{
     approval, baseline, check, context, edges, export, extract, feature, gate, impact, init, lint,
-    matrix, memory, parity, query, review, revision, scenarios, status, task_graph, test_plan,
-    trace, untraced, verify,
+    matrix, memory, parity, policy_diff, query, review, revision, scenarios, status, task_graph,
+    test_plan, trace, untraced, verify,
 };
 
 /// Run the command of this process.
@@ -254,6 +254,10 @@ pub fn run_with(
             let report = review::review(&project, &args.base)?;
             emit(&report.with_owners(&project, owners.as_ref()), args.json)
         }
+        Command::Policy(PolicyCommand::Diff(args)) => {
+            let project = Project::find_or_at(cwd);
+            emit(&policy_diff::diff(&project, cwd, &args.base)?, args.json)
+        }
         Command::Revision(command) => {
             let project = Project::find_or_at(cwd);
             match command {
@@ -323,8 +327,18 @@ pub fn run_with(
             };
             let result = Config::load(&project, profile, runners).and_then(|config| {
                 let inputs = configured_inputs(&project, &config, runners)?;
-                let (feature, policy) = (args.feature.as_deref(), config.approvals.as_ref());
-                matrix::matrix(&project, cwd, feature, runners, &inputs, policy)
+                let request = gate::Request {
+                    project: &project,
+                    cwd,
+                    config: &config,
+                    runners,
+                    inputs: &inputs,
+                    execution: configured_evidence(&project, &config),
+                    trusted_base: None,
+                    base: None,
+                    revision_base: None,
+                };
+                matrix::matrix(&request, args.feature.as_deref())
             });
             publish(&destinations, printed(result, args.json))
         }

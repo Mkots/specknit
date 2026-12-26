@@ -58,11 +58,17 @@ report that cannot be read says nothing, so that is an error.
 A command either returned a report or an error. The gate returns a report whose verdict is an error, so `Outcome` gets a third value
 with exit code `2`.
 
+### Evidence before the policy
+
+What is known about a requirement does not depend on what a policy demands. So the kinds of evidence are taken from the results before the
+policy marks what it misses. They are no levels, because a level would hide a gap below it.
+
 ## Project Structure
 
 ```text
 src/gate/mod.rs         # the evaluation
 src/gate/findings.rs    # from the answers of the evaluators to findings
+src/gate/evidence.rs    # kinds of evidence for each requirement
 src/gate/report.rs      # verdict, text and JSON
 src/verify/shared.rs  # what the evaluators share
 src/trace/defects.rs    # defects of flashtrace by requirement

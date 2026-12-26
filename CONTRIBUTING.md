@@ -113,6 +113,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `project/` | root of the project and the repository, fixed paths, the features in `specs/` |
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
 | `policy/` | the rules that a policy of the gate has, and their strength for each level. `config/policy` reads the settings |
+| `policy_diff/` | what a change does to the checks themselves: the settings (`settings`), the documents (`documents`), and how it is shown (`report`) |
 | `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the modes with their skills and policy (`setup`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
 | `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
@@ -142,7 +143,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `parity/` | the results of two environments held against a baseline and the target, and how they are shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
 | `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what one leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
-| `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), and how it is shown (`report`) |
+| `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), what is known about each requirement (`evidence`), and how it is shown (`report`) |
 | `status/` | what `gate`, `matrix`, `review` and `query` say, in one place: the numbers (`mod.rs`), the problems and the next steps (`problems`), one requirement with the reasons for its state (`explain`), and how both are shown (`report`) |
 | `verify/` | test reports (`source`), which of them make a whole (`reports`), whether they are about the present files (`freshness`), whose content is in `fingerprint`, the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
 | `runners/` | the adapters of test runners, see below |

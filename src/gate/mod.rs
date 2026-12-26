@@ -6,9 +6,11 @@
 //! gate only turns their answers into findings. It writes nothing and runs
 //! nothing.
 //!
+//! `evidence` says what is known about a requirement, whatever the policy demands,
 //! `scope` says which requirements count, `findings` translates, `obligations`
 //! holds the policy against the result, and `report` has the verdict.
 
+mod evidence;
 mod findings;
 mod obligations;
 mod report;
@@ -25,6 +27,7 @@ use crate::error::Result;
 use crate::feature::{self, FeatureReport};
 use crate::inputs::{Doubt, Inputs};
 use crate::policy::{Rule, Strength};
+use crate::policy_diff;
 use crate::project::Project;
 use crate::revision;
 use crate::runners::Registry;
@@ -33,6 +36,7 @@ use crate::trace::{Requirement, Requirements};
 use crate::verify::{
     self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, execution,
 };
+pub use evidence::{Evidence as Known, Proof, Proven};
 use findings::Results;
 use obligations::Seen;
 pub(crate) use obligations::shown_as;
@@ -120,8 +124,12 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         }
     }
     gate.approvals();
+    gate.weakened();
     let reports = gate.tests()?;
     gate.features()?;
+    let ids = gate.ids.iter();
+    let known = ids.map(|id| (id.clone(), Known::of(id, &gate.results, &gate.seen)));
+    let mut evidence: BTreeMap<String, Known> = known.collect();
     let compared = gate.revisions(requirements);
     let policy = &request.config.policy;
     let known: BTreeSet<String> = all.iter().map(|item| item.id.clone()).collect();
@@ -144,6 +152,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     sort(&mut warnings, &all);
     let evaluated = selected.into_iter().filter_map(|item| {
         Some(Evaluated {
+            evidence: evidence.remove(&item.id)?,
             checks: states.remove(&item.id)?,
             id: item.id.clone(),
             title: item.title.clone(),
@@ -232,6 +241,75 @@ impl Gate<'_> {
                 let finding = Finding::error("approval.unusable", Check::Trace, &error);
                 self.results.add(finding, None);
             }
+        }
+    }
+
+    // [impl:policy-diff/fr-005#1]
+    /// What makes the checks weaker than those of the trusted base. The policy
+    /// there counts as well, so a change cannot switch this off.
+    fn weakened(&mut self) {
+        let rule = Rule::RequireApprovedPolicy;
+        let Request {
+            project,
+            cwd,
+            config,
+            trusted_base,
+            ..
+        } = self.request;
+        let own = config.policy.strength(rule);
+        let Some(revision) = trusted_base else {
+            let mut finding = Finding::new(
+                "policy.no_base",
+                Check::Trace,
+                "the policy asks whether the checks became weaker, and there is nothing to compare \
+                 with; name a protected revision with --trusted-base",
+            );
+            finding.kind = Kind::Error;
+            // Only a check that others rely on has to be complete.
+            let strength = match config.profile {
+                Profile::Ci => own,
+                Profile::Local => own.min(Strength::Warning),
+            };
+            return self.results.demand(finding, strength, "unknown");
+        };
+        // The approvals have the finding if the revision itself is the problem.
+        let Ok(base) = policy_diff::Base::load(project, cwd, revision) else {
+            return;
+        };
+        let compare = || -> Result<_> {
+            let trusted = base.config(config.profile)?;
+            let strength = trusted.policy.strength(rule).max(own);
+            if strength == Strength::Off {
+                return Ok(None);
+            }
+            Ok(Some((strength, trusted.approvals, base.diff()?)))
+        };
+        let (strength, approvals, diff) = match compare() {
+            Ok(Some(found)) => found,
+            Ok(None) => return,
+            Err(error) => {
+                let finding = Finding::error("policy.unusable", Check::Trace, &error);
+                return self.results.add(finding, None);
+            }
+        };
+        for change in &diff.weakened {
+            let file = &change.file;
+            // [impl:policy-diff/fr-006#1]
+            let signer = match &approvals {
+                Some(policy) => approval::signer(project, policy, file),
+                None => Ok(Err(format!(
+                    "a maintainer has to confirm that, because {revision} has no approvals"
+                ))),
+            };
+            let reason = match signer {
+                Ok(Ok(_)) => continue,
+                Ok(Err(reason)) => reason,
+                Err(error) => error.to_string(),
+            };
+            let mut finding =
+                Finding::new("policy.weakened", Check::Trace, change.text()).at(file, change.line);
+            finding.notes.push(reason);
+            self.results.demand(finding, strength, "weakened");
         }
     }
 
@@ -498,9 +576,13 @@ impl Gate<'_> {
         let project = self.request.project;
         match execution::measure(project, project.root(), &reports, settings.clone()) {
             Ok(execution) => {
-                let hits = execution.pairs.iter();
-                let hits = hits.filter(|pair| pair.result == execution::Hit::Hit);
-                self.seen.executed = Some(hits.map(|pair| pair.requirement.clone()).collect());
+                let with = |result| {
+                    let pairs = execution.pairs.iter();
+                    let pairs = pairs.filter(move |pair| pair.result == result);
+                    pairs.map(|pair| pair.requirement.clone()).collect()
+                };
+                self.seen.executed = Some(with(execution::Hit::Hit));
+                self.seen.missed = with(execution::Hit::Miss);
                 if execution.ok {
                     return;
                 }

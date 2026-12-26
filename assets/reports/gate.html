@@ -29,6 +29,18 @@
 <p class="muted">Scope: {{ report.scope.effective }}, profile <code>{{ report.profile }}</code>{% if report.policy is not none %}, policy <code>{{ report.policy.level }}</code>{% endif %}</p>
 {% if report.policy is not none and report.policy.rules.require_revision_on_change.strength != "off" and report.revision_base is none %}<p class="muted">Changed texts were not looked for, because there is no <code>--revision-base</code>.</p>
 {% endif -%}
+{% if report.requirements -%}
+<h2>Evidence</h2>
+<table>
+<thead><tr><th>Kind</th><th>Yes</th><th>No</th><th>Not needed</th><th>Not measured</th><th>Unknown</th></tr></thead>
+<tbody>
+{% for kind, name in [("traced", "Traced"), ("tested", "Tests passed"), ("executed", "Execution confirmed"), ("reviewed", "Reviewed")] -%}
+{% set counts = report.summary.evidence[kind] -%}
+<tr><td>{{ name }}</td>{% for proof in ["yes", "no", "not_needed", "not_measured", "unknown"] %}<td>{% if counts[proof] is defined %}{{ counts[proof] }}{% endif %}</td>{% endfor %}</tr>
+{% endfor -%}
+</tbody>
+</table>
+{% endif -%}
 {{ findings("Could not be evaluated", report.findings | selectattr("kind", "eq", "error") | list) }}
 {{ findings("Defects", report.findings | selectattr("kind", "eq", "defect") | list) }}
 {{ findings("Warnings", report.warnings) }}

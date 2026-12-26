@@ -4,10 +4,12 @@
 
 mod report;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::approval::{self, Policy};
 use crate::error::Result;
+use crate::gate::{self, Known};
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::trace::{Link, Requirement, Requirements, Resolution};
@@ -16,15 +18,16 @@ use crate::verify::{Input, InspectedReport, Inspection, TestState, inspect};
 pub use report::{Approval, Code, Column, Gap, MatrixReport, Results, Row, TaggedTest};
 
 // [impl:matrix/fr-001#1]
-/// `policy` is that of the project, if approvals are enabled.
-pub fn matrix(
-    project: &Project,
-    cwd: &Path,
-    feature: Option<&str>,
-    runners: &Registry,
-    inputs: &[Input],
-    policy: Option<&Policy>,
-) -> Result<MatrixReport> {
+/// The evidence is that of the gate with the same request.
+pub fn matrix(request: &gate::Request, feature: Option<&str>) -> Result<MatrixReport> {
+    let gate::Request {
+        project,
+        cwd,
+        runners,
+        inputs,
+        ..
+    } = *request;
+    let policy = request.config.approvals.as_ref();
     let requirements = Requirements::load(project)?;
     let (group, found) = match feature {
         Some(feature) => {
@@ -33,7 +36,16 @@ pub fn matrix(
         }
         None => (None, (0..requirements.items.len()).collect()),
     };
-    let (rows, reports) = rows(project, cwd, &requirements, found, runners, inputs, policy)?;
+    let (mut rows, reports) = rows(project, cwd, &requirements, found, runners, inputs, policy)?;
+    // [impl:matrix/fr-006#1]
+    let evaluated = gate::gate(request).requirements;
+    let evidence: BTreeMap<String, Known> = evaluated
+        .into_iter()
+        .map(|item| (item.id, item.evidence))
+        .collect();
+    for row in &mut rows {
+        row.evidence = evidence.get(&row.id).copied();
+    }
     Ok(MatrixReport::new(group, rows, reports))
 }
 
@@ -127,6 +139,7 @@ fn row(item: &Requirement, inspection: &Inspection, approval: Option<Approval>) 
         missing: item.missing.clone(),
         dependencies: item.dependencies.clone(),
         approval,
+        evidence: None,
         gaps: Vec::new(),
     };
     row.gaps = row.find_gaps();

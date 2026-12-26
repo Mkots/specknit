@@ -25,6 +25,7 @@ struct Table {
     level: Option<Level>,
     require_passing_tests: Option<Demand>,
     require_revision_on_change: Option<Demand>,
+    require_approved_policy: Option<Demand>,
     require_scenarios: Option<Demand>,
     require_edges: Option<Demand>,
     require_current_review: Option<Demand>,
@@ -109,6 +110,7 @@ impl Table {
         let demand = match rule {
             Rule::RequirePassingTests => self.require_passing_tests,
             Rule::RequireRevisionOnChange => self.require_revision_on_change,
+            Rule::RequireApprovedPolicy => self.require_approved_policy,
             Rule::RequireScenarios => self.require_scenarios,
             Rule::RequireEdges => self.require_edges,
             Rule::RequireCurrentReview => self.require_current_review,
