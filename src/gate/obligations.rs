@@ -21,6 +21,8 @@ pub struct Seen {
     pub unreviewed: BTreeMap<String, Vec<String>>,
     /// Those with a test that ran their code. `None` without any evidence.
     pub executed: Option<BTreeSet<String>>,
+    /// Those with a test that did not run their code.
+    pub missed: BTreeSet<String>,
 }
 
 /// A rule that a requirement does not meet.

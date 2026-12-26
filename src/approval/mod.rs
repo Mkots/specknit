@@ -81,6 +81,21 @@ impl<'a> Checkout<'a> {
     }
 }
 
+/// The signer of a file that `policy` protects, or the reason why its present
+/// content is not approved.
+pub fn signer(
+    project: &Project,
+    policy: &Policy,
+    path: &str,
+) -> Result<std::result::Result<String, String>> {
+    if !policy.protects(path) {
+        return Ok(Err(
+            "a maintainer has to confirm that, because no approval protects the file".to_string(),
+        ));
+    }
+    Checkout::new(project).approval(policy, path)
+}
+
 // [impl:approval/fr-001#1]
 /// Check the approvals that `policy` demands, and with a trusted base also
 /// those that its policy demands. `None` if nothing was asked for: neither a

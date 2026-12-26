@@ -65,6 +65,8 @@ review of `.github/workflows/`, because a pull request can change the workflow a
 To replace a key while `specknit.toml` is protected, first add the new key next to the old one and approve that with the
 old one. In a second change, approve all files with the new key and remove the old one.
 
+Which changes make a check weaker, and how to demand a signature for them, is described in [Weaker checks](weaker-checks.md).
+
 **What a signature does not tell.** It says that this text was approved at some time, not that it is the latest one. Someone
 can put back an older version with its old signature, and the check passes. `git log` and the diff of the pull request show
 it.

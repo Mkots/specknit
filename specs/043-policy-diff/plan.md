@@ -1,0 +1,66 @@
+# Implementation Plan: Weaker checks are visible
+
+**Branch**: `043-policy-diff` | **Date**: 2026-12-26 | **Spec**: [spec.md](./spec.md)
+
+## Summary
+
+`src/policy_diff/` reads `specknit.toml` of the merge base like that of the working tree and compares both as `Config`. Documents are compared by
+their tables. The gate turns what became weaker into findings of a rule.
+
+## Technical Context
+
+**Language/Version**: Rust, see the [platform](../../.specify/memory/stack.md#platform)
+
+**Primary Dependencies**: none new
+
+**Testing**: `cargo nextest run`
+
+**Constraints**: offline, writes nothing
+
+## Constitution Check
+
+| Principle | Result |
+|-----------|--------|
+| I. Stock flashtrace is the authority | Pass. Only the gate can fail |
+| II. Traced requirements | Pass |
+| III. No silent failures | Pass. A setting without a comparison is shown as changed |
+| IV. The user's text is safe | Pass |
+| V. One binary, no scripts | Pass |
+| VI. Focused and simple | Pass. Asked for in issue 105, and off in `basic` |
+| VII. Scope of responsibility | Pass. Only files of the repository |
+
+## Decisions
+
+### Effective settings, and a remainder
+
+Text says little: a value can move between tables without an effect. So both sides are resolved for both profiles. What has an order is
+compared by it. Everything else goes through a comparison of the JSON of the settings, so a new setting shows up without a line of code.
+
+### The merge base for the difference, the tip for the rule
+
+What only `main` changed is no weakening by the branch. But `main` decides now what it demands, so the rule and the approvals come from its tip, as
+for `--trusted-base` elsewhere. With several merge bases, all are compared.
+
+### No verdict from the command
+
+`specknit policy diff` is there to look at, like `specknit review`. The gate has the verdict, with the approvals that exist already.
+
+### Off in `basic`, a warning in `standard`
+
+The rule needs `--trusted-base`, and approval needs keys. Only `strict` asks for that.
+
+## Project Structure
+
+```text
+src/policy_diff/mod.rs        # the sides
+src/policy_diff/settings.rs   # what is weaker
+src/policy_diff/documents.rs
+src/policy_diff/report.rs
+src/gate/mod.rs               # the rule
+docs/security/weaker-checks.md
+tests/policy_diff.rs
+```
+
+## Complexity Tracking
+
+No violations.

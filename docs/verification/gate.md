@@ -5,8 +5,8 @@
 thing. It runs no tests, records nothing and changes no file.
 
 ```text
-FAIL  full  2 of 2 requirements evaluated
-Policy basic
+FAIL  policy basic not satisfied
+full  2 of 2 requirements evaluated
 Changed texts were not looked for, because there is no --revision-base
 
 req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  review=stale
@@ -38,6 +38,32 @@ req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  
 
 `--json` has every evaluated requirement with the state of each check, and a stable `code` for each finding. `--html-report` and
 `--github-actions` work as for `verify`, see [Reports](../integrations/reports.md).
+
+## What a pass proves
+
+*Since 0.4.0.*
+
+A pass means that the [policy](policies.md) is satisfied, and nothing else. A test with the right tag and the assertion `expect(true).toBe(true)`
+passes, too. So the report shows what is known about the requirements, one kind of evidence at a time:
+
+| Kind | Proven | Not proven |
+|---|---|---|
+| `traced` | The requirement is linked to all that it needs | That the code does what the requirement says |
+| `tests passed` | The linked tests passed, and nothing that they rely on is newer | That they check the requirement |
+| `execution confirmed` | One of the tests ran the linked code, see [Execution evidence](rust.md#execution-evidence) | That it looked at the result |
+| `reviewed` | A person confirmed that the tests check each scenario, and nothing changed since, see [Reviews of scenarios](scenarios.md#reviews-of-scenarios) | That the person was right |
+
+```text
+Evidence
+  traced               2
+  tests passed         1, 1 not
+  execution confirmed  not measured
+  reviewed             0, 2 not
+```
+
+These are no levels: a review is possible without knowing what the test ran. Evidence that nobody measured is called that, and is no zero. The
+policy decides what is demanded, and does not change these numbers. `--json` has them in `summary.evidence` and for each requirement, the HTML report
+and the run summary show them as well, and [`specknit matrix`](matrix.md) has the kinds for each requirement.
 
 ## Only what a change affects
 
