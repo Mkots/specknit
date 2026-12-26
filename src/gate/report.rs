@@ -9,6 +9,7 @@ use crate::affected::Reason;
 use crate::config::Profile;
 use crate::error::{Error, Outcome};
 use crate::output::Report;
+use crate::policy::{Exemption, Policy};
 use crate::publish::{self, Publish};
 use crate::scenarios::Change;
 
@@ -28,6 +29,12 @@ pub struct GateReport {
     /// The evaluated ones, in the order of their files.
     pub requirements: Vec<Evaluated>,
     pub findings: Vec<Finding>,
+    /// What the policy would like to have. They do not change the verdict.
+    pub warnings: Vec<Finding>,
+    /// `None` if the settings cannot be read.
+    pub policy: Option<Policy>,
+    /// The exemptions of the policy that were needed.
+    pub exemptions: Vec<Exemption>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -61,6 +68,7 @@ pub struct Summary {
     pub not_evaluated: usize,
     pub defects: usize,
     pub errors: usize,
+    pub warnings: usize,
     /// How many evaluated requirements have each state of each check.
     pub checks: BTreeMap<Check, BTreeMap<State, usize>>,
 }
@@ -144,6 +152,7 @@ pub struct Finding {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
+    Warning,
     Defect,
     Error,
 }
@@ -272,6 +281,7 @@ impl Finding {
         let mark = match self.kind {
             Kind::Defect => "✘",
             Kind::Error => "⚠",
+            Kind::Warning => "•",
         };
         let (code, message, place) = (&self.code, &self.message, self.place());
         lines.push(format!("  {mark} {code}  {message}{place}"));
@@ -343,12 +353,31 @@ impl GateReport {
                 not_evaluated: total - requirements.len(),
                 defects,
                 errors,
+                warnings: 0,
                 checks,
             },
             work,
             requirements,
             findings,
+            warnings: Vec::new(),
+            policy: None,
+            exemptions: Vec::new(),
         }
+    }
+
+    // [impl:policy/fr-008#1]
+    /// Add the policy, and what it said beside the findings.
+    pub fn with_policy(
+        mut self,
+        policy: &Policy,
+        exemptions: Vec<Exemption>,
+        warnings: Vec<Finding>,
+    ) -> Self {
+        self.policy = Some(policy.clone());
+        self.exemptions = exemptions;
+        self.summary.warnings = warnings.len();
+        self.warnings = warnings;
+        self
     }
 
     fn of(&self, id: Option<&str>) -> impl Iterator<Item = &Finding> {
@@ -375,6 +404,11 @@ impl Report for GateReport {
             "{verdict}  {extent}  {evaluated} of {total} requirements evaluated"
         )];
         lines.extend(self.scope.lines());
+        lines.extend(
+            self.policy
+                .iter()
+                .map(|policy| format!("Policy {}", policy.name())),
+        );
         let mut shown = Vec::new();
         for requirement in &self.requirements {
             let id = requirement.id.as_str();
@@ -418,6 +452,27 @@ impl Report for GateReport {
             lines.extend([String::new(), "Project".to_string()]);
             self.of(None).for_each(|found| found.lines(&mut lines));
         }
+        if !self.warnings.is_empty() {
+            lines.extend([String::new(), "Warnings".to_string()]);
+            for warning in &self.warnings {
+                match &warning.requirement {
+                    Some(id) => {
+                        let message = format!("{id}: {}", warning.message);
+                        let warning = warning.clone();
+                        Finding { message, ..warning }.lines(&mut lines);
+                    }
+                    None => warning.lines(&mut lines),
+                }
+            }
+        }
+        if !self.exemptions.is_empty() {
+            lines.extend([String::new(), "Exemptions".to_string()]);
+            for exemption in &self.exemptions {
+                let (id, check) = (&exemption.requirement, exemption.check.as_str());
+                let reason = exemption.reason.as_deref().unwrap_or("no reason given");
+                lines.push(format!("  {id}  {check}: {reason}"));
+            }
+        }
         lines.extend([String::new(), "Summary".to_string()]);
         for (check, states) in &self.summary.checks {
             let counts = states.iter().rev();
@@ -427,6 +482,9 @@ impl Report for GateReport {
         }
         lines.push(format!("  {:<11}{defects}", "defects"));
         lines.push(format!("  {:<11}{errors}", "errors"));
+        if !self.warnings.is_empty() {
+            lines.push(format!("  {:<11}{}", "warnings", self.warnings.len()));
+        }
         if not_evaluated > 0 {
             lines.push(format!("  {:<11}{not_evaluated}", "left out"));
         }
@@ -467,6 +525,7 @@ impl Publish for GateReport {
             ("not evaluated", self.summary.not_evaluated),
             ("defects", self.summary.defects),
             ("errors", self.summary.errors),
+            ("warnings", self.summary.warnings),
         ]
     }
 

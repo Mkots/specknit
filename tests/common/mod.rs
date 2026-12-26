@@ -2,10 +2,13 @@
 #![allow(dead_code)]
 
 pub mod adapter;
+pub mod evidence;
 pub mod example;
 pub mod report;
 pub mod review;
 pub mod rewrite;
+pub mod shop;
+pub mod workspace;
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
@@ -90,7 +93,19 @@ impl Sandbox {
     /// Run `specknit` in the sandbox directory with environment variables.
     #[track_caller]
     pub fn run_with_env(&self, args: &[&str], env: &[(&str, &str)]) -> CliResult {
-        let dir = self.path().to_path_buf();
+        self.run_in_with_env("", args, env)
+    }
+
+    /// Run `specknit` in an existing directory of the sandbox with environment
+    /// variables.
+    #[track_caller]
+    pub fn run_in_with_env(
+        &self,
+        subdir: impl AsRef<Path>,
+        args: &[&str],
+        env: &[(&str, &str)],
+    ) -> CliResult {
+        let dir = self.resolve(subdir.as_ref());
         CliResult::of(env!("CARGO_BIN_EXE_specknit"), args, dir, env)
     }
 

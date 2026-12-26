@@ -112,6 +112,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `cli/` | arguments (`args`), the areas of the commands (`areas`), options that override settings (`overrides`), dispatch and exit codes |
 | `project/` | root of the project and the repository, fixed paths, the features in `specs/` |
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
+| `policy/` | the rules that a policy of the gate has, and their strength for each level. `config/policy` reads the settings |
 | `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
 | `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
@@ -139,7 +140,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `parity/` | the results of two environments held against a baseline and the target, and how they are shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
 | `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what one leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
-| `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), and how it is shown (`report`) |
+| `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), and how it is shown (`report`) |
 | `status/` | what `gate`, `matrix`, `review` and `query` say, in one place: the numbers (`mod.rs`), the problems and the next steps (`problems`), one requirement with the reasons for its state (`explain`), and how both are shown (`report`) |
 | `verify/` | test reports (`source`), which of them make a whole (`reports`), their age (`freshness`), the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
 | `runners/` | the adapters of test runners, see below |
@@ -156,6 +157,7 @@ Where a change goes:
 - **A way to rely on a file**: a step in `inputs/rust.rs` or `inputs/javascript/`. If it changes what recorded reviews hold, raise `VERSION`
   in `scenarios/record.rs`, because they become stale otherwise.
 - **A check of the gate**: a finding in `gate/findings.rs`, from the evaluator that has the rule. The gate decides nothing by itself.
+- **A rule of the policies**: a variant of `Rule` in `policy/`, its key in `config/policy.rs`, and what is absent in `gate/obligations.rs`.
 - **A test runner**: an adapter in `runners/`, as described in the next section.
 - **A report destination**: a module in `publish/`, a field of `Destinations`, a call in `publish()`, and the option in
   `cli/args.rs`. The commands do not change: they describe their findings with `Publish`.
@@ -165,6 +167,21 @@ Where a change goes:
   belongs into `src/auto/` with a test, and not into the text of the skill.
 - **The skill `specknit-review-tests`**: try it on the project in `tests/fixtures/test-review/`, as its README says. CI checks
   the expected findings, but calls no model.
+
+## The invariants
+
+`specs/054-invariants` has what specknit promises for all commands, such as the same result on every machine. The tests in
+`tests/invariants/` try to break these promises, with one module for each.
+
+- **You repaired a wrong pass**: add the attack to the module of its invariant.
+- **You changed a requirement that an invariant relies on**: `specknit impact` names the invariant. Read it, and look whether its
+  tests still attack the new behaviour.
+- **You added a field to a JSON format with a version**: add it to the list in `tests/fixtures/invariants/`, so that it cannot get
+  lost.
+- **A property test failed**: it prints the smallest example and a seed. `PROPTEST_RNG_SEED=... cargo nextest run finds_what`
+  repeats the same cases.
+
+CI evaluates specknit on two runners, in the jobs `test` and `execution evidence`, and the job `ci` compares their reports.
 
 ## The reporters for Vitest and Playwright
 

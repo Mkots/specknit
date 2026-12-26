@@ -12,6 +12,7 @@ quick start, and [`examples/turborepo`](../examples/turborepo) is a finished pro
 | know what a change affects | [Before and after a change](guides/changes.md) |
 | see where the project stands and what to do next | [Project status](verification/status.md) |
 | know whether the requirements still hold | [One gate](verification/gate.md) |
+| decide how much each requirement needs | [Policies](verification/policies.md) |
 | check that in every pull request | [CI](integrations/ci.md) |
 | keep an agent from weakening a requirement | [Approvals](security/approvals.md) |
 | look up a command or a setting | [Commands](reference/commands.md), [Configuration](reference/configuration.md) |

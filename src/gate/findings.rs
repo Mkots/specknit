@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use super::report::{Check, Checked, Finding, Kind, State};
 use crate::edges::{Case, State as EdgeState};
+use crate::policy::Strength;
 use crate::scenarios::{Evidence, Review, ReviewState, Scenario};
 use crate::trace::{Defect, Requirement};
 use crate::verify::{InspectedTag, TestState};
@@ -13,6 +14,7 @@ use crate::verify::{InspectedTag, TestState};
 pub struct Results {
     pub states: BTreeMap<String, BTreeMap<Check, Checked>>,
     pub findings: Vec<Finding>,
+    pub warnings: Vec<Finding>,
 }
 
 impl Results {
@@ -40,12 +42,31 @@ impl Results {
     pub fn add(&mut self, finding: Finding, detail: Option<&'static str>) {
         if let Some(id) = finding.requirement.clone() {
             let state = match finding.kind {
-                Kind::Defect => State::Fail,
+                Kind::Defect | Kind::Warning => State::Fail,
                 Kind::Error => State::Error,
             };
             self.mark(&id, finding.check, state, detail);
         }
         self.findings.push(finding);
+    }
+
+    // [impl:policy/fr-005#1]
+    /// Add something that a rule of the policy misses.
+    pub fn demand(&mut self, mut finding: Finding, strength: Strength, detail: &'static str) {
+        match strength {
+            Strength::Off => {}
+            Strength::Warning => {
+                finding.kind = Kind::Warning;
+                self.warnings.push(finding);
+            }
+            Strength::Error => self.add(finding, Some(detail)),
+        }
+    }
+
+    // [impl:policy/fr-006#1]
+    /// The requirement goes without what a rule demands.
+    pub fn exempt(&mut self, id: &str, check: Check) {
+        self.mark(id, check, State::NotApplicable, Some("exempt"));
     }
 
     pub fn trace(&mut self, defects: &[Defect]) {
