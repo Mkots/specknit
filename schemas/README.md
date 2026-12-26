@@ -13,11 +13,11 @@ A report is about one process of a runner, and says what happened. It does not n
 
 | Field | Meaning |
 |---|---|
-| `runId` | Joins the reports of one run, such as a workflow in CI. specknit refuses reports of different runs |
+| `runId` | Joins the reports of one run, such as a workflow in CI. specknit refuses reports of different runs, and different commits in one run unless its ID is `local` |
 | `sourceId` | What is run as a whole. Two configurations of a runner are two sources, even in one directory |
 | `shard` | The part of the source that this process ran. Without shards `1` of `1` |
 | `root` | The directory of the tests, from the root of the project, which is the directory with `.specify/` |
-| `commit` | Only if there was no change to commit. It lets the report be used in another checkout of the same commit |
+| `commit` | Only if there was no change to commit. It lets the report be used in another checkout of the same commit. All shards of a source need the same one, or none |
 
 Paths use `/`, are relative and stay inside. `file` starts at `root`. Lines and columns start at 1, and a column counts UTF-16
 units, as JavaScript does. The position of a test is the point that the runner takes from the stack trace of its declaration.

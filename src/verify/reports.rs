@@ -179,11 +179,12 @@ fn names<'a>(sources: impl Iterator<Item = &'a String>) -> String {
 }
 
 /// Refuse reports of different runs, which can be about different code.
-pub fn one_run<'a>(mut runs: impl Iterator<Item = (&'a Path, &'a TestRun)>) -> Result<()> {
-    let Some((first, run)) = runs.next() else {
+pub fn one_run<'a>(runs: impl Iterator<Item = (&'a Path, &'a TestRun)> + Clone) -> Result<()> {
+    let mut others = runs.clone();
+    let Some((first, run)) = others.next() else {
         return Ok(());
     };
-    match runs.find(|(_, other)| other.id != run.id) {
+    match others.find(|(_, other)| other.id != run.id) {
         Some((other, found)) => {
             let id = |run: &TestRun| run.id.clone().unwrap_or_default();
             Err(Error::usage(format!(
@@ -195,7 +196,43 @@ pub fn one_run<'a>(mut runs: impl Iterator<Item = (&'a Path, &'a TestRun)>) -> R
                 id(found)
             )))
         }
+        None if run.id.as_deref() == Some(LOCAL) => Ok(()),
+        None => one_commit(runs),
+    }
+}
+
+/// The ID that the reporters use outside of CI. It joins the last report of
+/// each source, whenever that was, so their commits may differ.
+const LOCAL: &str = "local";
+
+// [impl:reporters/fr-019#1]
+/// Refuse a run that names two commits, as with an ID that was used again. A
+/// report without a commit is no contradiction: a job may change files before
+/// its tests. The age of each source is checked on its own.
+fn one_commit<'a>(runs: impl Iterator<Item = (&'a Path, &'a TestRun)>) -> Result<()> {
+    let origins = runs.filter_map(|(file, run)| Some((file, run.origin.as_ref()?)));
+    let mut named = origins.filter(|(_, origin)| origin.commit.is_some());
+    let Some((first, origin)) = named.next() else {
+        return Ok(());
+    };
+    match named.find(|(_, other)| other.commit != origin.commit) {
+        Some((file, other)) => Err(Error::usage(format!(
+            "one run tested different code: {} is {}, and {} is {}; run the tests again at the \
+             same commit, or give each run a SPECKNIT_RUN_ID of its own",
+            first.display(),
+            tested(origin),
+            file.display(),
+            tested(other)
+        ))),
         None => Ok(()),
+    }
+}
+
+/// What a report says about the code it is about.
+fn tested(origin: &Origin) -> String {
+    match &origin.commit {
+        Some(commit) => format!("from the commit {commit}"),
+        None => "from a working tree with changes, or without Git".to_string(),
     }
 }
 
@@ -205,7 +242,7 @@ struct Whole {
     origin: Origin,
 }
 
-// [impl:reporters/fr-010#1]
+// [impl:reporters/fr-010#2]
 /// The shards of one source as one run.
 fn join(mut shards: Vec<Part>) -> std::result::Result<Whole, String> {
     shards.sort_by_key(|part| part.origin.shard);
@@ -233,6 +270,16 @@ fn join(mut shards: Vec<Part>) -> std::result::Result<Whole, String> {
                 "{both} have the source `{source}`, but another workspace or runner"
             ));
         }
+        if a.origin.commit != b.origin.commit {
+            return Err(format!(
+                "the shards of the source `{source}` tested different code: {} is {}, and {} is \
+                 {}; run all shards again at the same commit",
+                a.file.display(),
+                tested(&a.origin),
+                b.file.display(),
+                tested(&b.origin)
+            ));
+        }
     }
     let missing: Vec<String> = (1..=total)
         .filter(|index| shards.iter().all(|part| part.origin.shard != *index))
@@ -249,7 +296,7 @@ fn join(mut shards: Vec<Part>) -> std::result::Result<Whole, String> {
     let mut whole: Option<(TestRun, Origin)> = None;
     for part in shards {
         files.push(part.file);
-        let Some((run, origin)) = &mut whole else {
+        let Some((run, _)) = &mut whole else {
             whole = Some((part.run, part.origin));
             continue;
         };
@@ -261,9 +308,6 @@ fn join(mut shards: Vec<Part>) -> std::result::Result<Whole, String> {
             if !run.problems.contains(&problem) {
                 run.problems.push(problem);
             }
-        }
-        if origin.commit != part.origin.commit {
-            origin.commit = None;
         }
     }
     let (run, origin) = whole.expect("a source has a report");
