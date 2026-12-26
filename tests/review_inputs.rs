@@ -388,7 +388,7 @@ fn assert_followed(statement: &str, changed: &str) {
     assert_eq!(review["state"], "stale", "{statement}: {review:#}");
 }
 
-// [test:review-inputs/fr-009#1]
+// [test:review-inputs/fr-009#2]
 mod an_import {
     use super::*;
 
@@ -429,6 +429,158 @@ mod an_import {
             messages(&review),
             ["`text` in packages/shop/new/text.ts was in packages/shop/old/text.ts"]
         );
+    }
+
+    /// A file outside of `project` that shows in each output if it is read. The
+    /// path starts at the root of the project.
+    fn secret(project: &Sandbox) -> (Sandbox, String) {
+        let outside = Sandbox::new();
+        outside.write("secret.ts", "import './behind';\nexport const x = 1;\n");
+        outside.write("secret.json", "{\"compilerOptions\": {\"paths\": {}}}\n");
+        assert_eq!(outside.path().parent(), project.path().parent());
+        let name = outside.path().file_name().unwrap().to_str().unwrap();
+        let path = format!("../{name}/secret");
+        (outside, path)
+    }
+
+    /// The import in the fixture cannot be followed because of a path in `file`.
+    #[track_caller]
+    fn assert_leaves(project: &Sandbox, file: &str, content: &str) {
+        let error = try_approve(project, "pay", DECLINED).expect_err(content);
+        let expected = format!("a path in {file} leaves the project");
+        assert!(error.contains(&expected), "{content}: {error}");
+        assert!(error.contains(FIXTURE), "{content}: {error}");
+        for hidden in ["secret", "behind"] {
+            assert!(!error.contains(hidden), "{content}: {error}");
+        }
+    }
+
+    #[test]
+    fn stays_in_the_project_whatever_a_package_says() {
+        const MANIFEST: &str = "packages/testing/package.json";
+        for fields in [
+            r#""source": "../../OUT.ts""#,
+            r#""module": "../../OUT.ts""#,
+            r#""main": "../../OUT.ts""#,
+            r#""main": "../../OUT""#,
+            r#""main": "./dist/../../../OUT.js""#,
+            r#""types": "../../OUT.ts""#,
+            r#""types": "../../OUT.d.ts""#,
+            r#""exports": "./../../OUT.ts""#,
+            r#""exports": "../../OUT.ts""#,
+            r#""exports": {"import": "./../../OUT.ts", "default": "./src/index.ts"}"#,
+            r#""exports": {".": ["./dist/../../../OUT.js"]}"#,
+        ] {
+            let project = shop();
+            let (_outside, out) = secret(&project);
+            let manifest = format!("{{\"name\": \"@x/testing\", {fields}}}");
+            project.write(MANIFEST, manifest.replace("OUT", &out));
+            assert_leaves(&project, MANIFEST, fields);
+        }
+
+        // One in the root has a shorter way.
+        let project = shop();
+        let (outside, _) = secret(&project);
+        let main = outside.path().join("secret.ts");
+        project.write(
+            "package.json",
+            json!({ "private": true, "main": main }).to_string(),
+        );
+        edit(&project, FIXTURE, "'@x/testing'", "'../..'");
+        assert_leaves(&project, "package.json", "an absolute path");
+    }
+
+    #[test]
+    fn stays_in_the_project_whatever_the_own_package_says() {
+        const MANIFEST: &str = "packages/shop/package.json";
+        for target in [
+            r##"{"#x": "./../../OUT.ts"}"##,
+            r##"{"#x": "../../OUT.ts"}"##,
+            r##"{"#x": {"node": "./dist/../../../OUT.js", "default": "./text.ts"}}"##,
+            r##"{"#*": "./../../OUT.ts"}"##,
+        ] {
+            let project = shop();
+            let (_outside, out) = secret(&project);
+            let manifest = format!("{{\"name\": \"@x/shop\", \"imports\": {target}}}");
+            project.write(MANIFEST, manifest.replace("OUT", &out));
+            edit(&project, FIXTURE, "'@x/testing'", "'#x'");
+            assert_leaves(&project, MANIFEST, target);
+        }
+    }
+
+    #[test]
+    fn stays_in_the_project_whatever_the_configuration_says() {
+        const CONFIG: &str = "packages/shop/tsconfig.json";
+        for config in [
+            r#"{"compilerOptions": {"paths": {"@/*": ["../../OUT.ts"]}}}"#,
+            r#"{"compilerOptions": {"baseUrl": "../..", "paths": {"@/*": ["OUT.ts"]}}}"#,
+            r#"{"compilerOptions": {"baseUrl": "../../OUT"}}"#,
+            r#"{"extends": "../../OUT.json"}"#,
+            r#"{"extends": ["../../OUT.json"]}"#,
+            r#"{"references": [{"path": "../../OUT.json"}]}"#,
+        ] {
+            let project = shop();
+            let (_outside, out) = secret(&project);
+            project.write(CONFIG, config.replace("OUT", &out));
+            // what has nothing to do with it is found
+            assert!(try_approve(&project, "pay", DECLINED).is_ok(), "{config}");
+            edit(&project, FIXTURE, "'@x/testing'", "'@/x'");
+            assert_leaves(&project, CONFIG, config);
+        }
+    }
+
+    #[test]
+    fn can_come_back_into_the_project() {
+        let project = shop();
+        let name = project.path().file_name().unwrap().to_str().unwrap();
+        let paths = json!({ "@/*": [format!("{name}/packages/testing/src/*")] });
+        let options = json!({ "baseUrl": "../../..", "paths": paths });
+        let config = json!({ "compilerOptions": options });
+        project.write("packages/shop/tsconfig.json", config.to_string());
+        edit(&project, FIXTURE, "'@x/testing'", "'@/index'");
+        approve(&project, "pay", DECLINED);
+        let expected = format!("`expectDeclined` in {HELPER}");
+        let inputs = inputs(&project, DECLINED);
+        assert!(
+            inputs.iter().any(|input| input.contains(&expected)),
+            "{inputs:?}"
+        );
+    }
+
+    #[test]
+    fn follows_the_manifest_of_a_directory() {
+        let project = shop();
+        project.write(
+            "packages/testing/package.json",
+            r#"{"name": "@x/testing", "main": "./inner"}"#,
+        );
+        project.write(
+            "packages/testing/inner/package.json",
+            r#"{"main": "../src/index.ts"}"#,
+        );
+        approve(&project, "pay", DECLINED);
+        project.write(
+            "packages/testing/inner/package.json",
+            r#"{"main": "../../testing"}"#,
+        );
+        // a circle ends, and src/index.ts is the usual entry
+        approve(&project, "pay", DECLINED);
+    }
+
+    #[test]
+    fn ends_if_names_and_directories_lead_to_themselves() {
+        let project = shop();
+        project.write(
+            "packages/shop/package.json",
+            r##"{"name": "@x/shop", "imports": {"#x": "#x"}}"##,
+        );
+        project.write("packages/shop/circle/package.json", r#"{"main": "."}"#);
+        for import in ["'#x'", "'./circle'"] {
+            let before = project.read(FIXTURE);
+            edit(&project, FIXTURE, "'@x/testing'", import);
+            assert!(try_approve(&project, "pay", DECLINED).is_err(), "{import}");
+            project.write(FIXTURE, before);
+        }
     }
 }
 
@@ -695,6 +847,19 @@ mod rust {
             messages(&reviews(&project)[0]),
             ["`tests::LIMIT` in src/lib.rs changed"]
         );
+    }
+
+    #[test]
+    fn stays_in_the_project() {
+        let project = wallet();
+        let outside = Sandbox::new();
+        outside.write("secret.rs", "pub fn pay() { behind(); } }\n");
+        let name = outside.path().file_name().unwrap().to_str().unwrap();
+        let library = format!("\n[lib]\nname = \"the_wallet\"\npath = \"../{name}/secret.rs\"\n");
+        let manifest = project.read("Cargo.toml") + &library;
+        project.write("Cargo.toml", manifest);
+        let error = show(&project, "pay", DECLINED, None).unwrap_err();
+        assert!(error.contains("it is outside of the project"), "{error}");
     }
 
     #[test]
