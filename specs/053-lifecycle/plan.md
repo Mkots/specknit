@@ -48,7 +48,7 @@ Programs read it. The records are a new list next to it, with the IDs of the ent
 
 ### Git decides whether a requirement existed
 
-A list of all old IDs would have to be maintained. `git log -G` finds the lines that define one, in one call for up to 1,000 IDs, and only if
+A list of all old IDs would have to be maintained. `git log -G` finds the versions of documents in which one came or went, in one call for up to 1,000 IDs, and only if
 there are records. A shallow clone cannot tell, so the lint warns, which fails with `fail_on = "warning"`.
 
 ### Four words for the relations of the issue

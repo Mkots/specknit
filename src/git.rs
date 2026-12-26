@@ -313,33 +313,33 @@ pub fn visible(project: &Project) -> Result<BTreeSet<String>> {
 /// What the history of `HEAD` has.
 #[derive(Debug)]
 pub struct History {
-    pub ids: BTreeSet<String>,
+    pub texts: Vec<String>,
     /// Why there can be more, if there can.
     pub incomplete: Option<String>,
 }
 
 // [impl:lifecycle/fr-007#1]
-/// The IDs that Markdown files ever had alone on a line, as a definition has
-/// it, with one of the `keys`, which are IDs without a revision.
-pub fn defined_ever(project: &Project, keys: &[&str]) -> History {
+/// The versions of Markdown files in which a line with one of the IDs came or
+/// went. `keys` are IDs without a revision.
+pub fn versions_with(project: &Project, keys: &[&str]) -> History {
     let root = project.root();
-    let found = found_ever(root, keys);
+    let found = texts_with(root, keys);
     let shallow = git(root, &["rev-parse", "--is-shallow-repository"]);
     let is_shallow = shallow.is_ok_and(|answer| line(&answer) == "true");
-    let (ids, incomplete) = match found {
-        Err(error) => (BTreeSet::new(), Some(error.to_string())),
-        Ok(ids) if is_shallow => (
-            ids,
+    let (texts, incomplete) = match found {
+        Err(error) => (Vec::new(), Some(error.to_string())),
+        Ok(texts) if is_shallow => (
+            texts,
             Some("this checkout is shallow; run `git fetch --unshallow`, or set `fetch-depth: 0` for actions/checkout".to_string()),
         ),
-        Ok(ids) => (ids, None),
+        Ok(texts) => (texts, None),
     };
-    History { ids, incomplete }
+    History { texts, incomplete }
 }
 
-fn found_ever(root: &Path, keys: &[&str]) -> Result<BTreeSet<String>> {
-    let mut ids = BTreeSet::new();
+fn texts_with(root: &Path, keys: &[&str]) -> Result<Vec<String>> {
     head_and(root, "HEAD").map_err(|error| error.within("there is no Git history"))?;
+    let mut objects = BTreeSet::new();
     // The length of an argument is limited.
     for keys in keys.chunks(1000) {
         let keys = keys.join("|").replace('.', "[.]");
@@ -347,8 +347,8 @@ fn found_ever(root: &Path, keys: &[&str]) -> Result<BTreeSet<String>> {
         let options = [
             "log",
             "--format=",
-            "--patch",
-            "--unified=0",
+            "--raw",
+            "--no-abbrev",
             // What only a merge added counts, too.
             "--diff-merges=first-parent",
             "--no-renames",
@@ -362,15 +362,32 @@ fn found_ever(root: &Path, keys: &[&str]) -> Result<BTreeSet<String>> {
             ":(top,icase)*.md",
             ":(top,icase)*.markdown",
         ];
-        let patches = git(root, &options)?;
-        let patches = String::from_utf8_lossy(&patches);
-        let lines = patches.lines().filter_map(|line| {
-            let line = line.strip_prefix(['+', '-'])?.trim();
-            line.strip_prefix('`')?.strip_suffix('`')
-        });
-        ids.extend(lines.map(str::to_string));
+        let log = git(root, &options)?;
+        // `:100644 100644 <before> <after> M<tab><file>`, with zeros for no file
+        for entry in String::from_utf8_lossy(&log).lines() {
+            let objects_of = entry.split_whitespace().skip(2).take(2);
+            let present = objects_of.filter(|object| object.bytes().any(|byte| byte != b'0'));
+            objects.extend(present.map(str::to_string));
+        }
     }
-    Ok(ids)
+    let dir = tempfile::Builder::new()
+        .prefix("specknit-history-")
+        .tempdir()
+        .map_err(Error::io("create a directory in", &std::env::temp_dir()))?;
+    let files = objects.into_iter().map(|object| {
+        let file = dir.path().join(&object);
+        (object, file)
+    });
+    let files: Vec<_> = files.collect();
+    if files.is_empty() {
+        return Ok(Vec::new());
+    }
+    write_objects(root, &files)?;
+    let texts = files.iter().map(|(_, file)| {
+        let bytes = std::fs::read(file).map_err(Error::io("read", file))?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    });
+    texts.collect()
 }
 
 /// A file of the project in a commit, or `None` if the commit has none.

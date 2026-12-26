@@ -169,6 +169,20 @@ impl Change {
         new.find(|id| key(id) == key_of_new)
     }
 
+    /// Whether another change is about what this one left.
+    fn comes_before(&self, other: &Self) -> bool {
+        let is_later = |id: &String| {
+            let later = other.old(key(id));
+            later.is_some_and(|later| revision(id) <= revision(later))
+        };
+        match (self.is_end(), other.is_end()) {
+            (true, _) => self.to.iter().any(is_later),
+            // It announced the end.
+            (false, true) => self.from.iter().any(is_later),
+            (false, false) => false,
+        }
+    }
+
     /// Without its reason.
     pub fn text(&self) -> String {
         let (from, to) = (self.from.join(", "), self.to.join(", "));
@@ -287,14 +301,21 @@ impl Records {
     pub fn history(&self, keys: &BTreeSet<String>) -> Vec<Record> {
         let old = |change: &Change| change.from.clone();
         let new = |change: &Change| change.to.clone();
-        let mut order = self.walk(keys, new, old);
-        order.reverse();
-        for at in self.walk(keys, old, new) {
-            if !order.contains(&at) {
-                order.push(at);
-            }
+        let mut found = self.walk(keys, new, old);
+        found.extend(self.walk(keys, old, new));
+        // Each time the first one that no other one comes before. In a circle,
+        // which the lint reports, that is the first of all.
+        let mut order = Vec::new();
+        while let Some(&first) = found.first() {
+            let comes_before =
+                |a: usize, b: usize| a != b && self.0[a].change.comes_before(&self.0[b].change);
+            let mut free = found.iter().copied();
+            let next = free.find(|&at| !found.iter().any(|&other| comes_before(other, at)));
+            let next = next.unwrap_or(first);
+            found.remove(&next);
+            order.push(self.0[next].clone());
         }
-        order.into_iter().map(|at| self.0[at].clone()).collect()
+        order
     }
 
     /// The records in reach, by distance: those with a wanted requirement on
@@ -304,17 +325,16 @@ impl Records {
         keys: &BTreeSet<String>,
         near: fn(&Change) -> Vec<String>,
         far: fn(&Change) -> Vec<String>,
-    ) -> Vec<usize> {
+    ) -> BTreeSet<usize> {
         let mut wanted = keys.clone();
-        let mut found = Vec::new();
+        let mut found = BTreeSet::new();
         loop {
             let mut next = BTreeSet::new();
             for (at, record) in self.0.iter().enumerate() {
                 let is_near = near(&record.change)
                     .iter()
                     .any(|id| wanted.contains(key(id)));
-                if is_near && !found.contains(&at) {
-                    found.push(at);
+                if is_near && found.insert(at) {
                     let far = far(&record.change);
                     next.extend(far.iter().map(|id| key(id).to_string()));
                 }

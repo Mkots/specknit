@@ -62,7 +62,7 @@ impl Document {
         ))
     }
 
-    fn parse(path: String, text: &str) -> Self {
+    pub fn parse(path: String, text: &str) -> Self {
         // flashtrace drops a byte order mark as well
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut forwards = Vec::new();

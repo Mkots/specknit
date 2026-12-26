@@ -68,7 +68,7 @@ pub fn lint(project: &Project, documents: &[Document]) -> Result<Vec<Finding>> {
         known.predecessors(at, record, &mut findings);
     }
     circles(&records.0, &mut findings);
-    history(project, &records.0, &mut findings);
+    known.history(project, &mut findings);
     Ok(findings.0)
 }
 
@@ -188,33 +188,47 @@ fn leads_to<'a>(records: &'a [Record], from: &str, goal: &str, way: &mut Vec<&'a
     false
 }
 
-/// Whether the old requirements ever existed, which only Git can tell.
-fn history(project: &Project, records: &[Record], findings: &mut Findings) {
-    let ended = records.iter().filter(|record| record.change.is_end());
-    let ended: Vec<_> = ended
-        .flat_map(|record| record.change.from.iter().map(move |id| (record, id)))
-        .collect();
-    let keys: BTreeSet<&str> = ended.iter().map(|(_, id)| key(id)).collect();
-    if keys.is_empty() {
-        return;
-    }
-    let history = git::defined_ever(project, &keys.into_iter().collect::<Vec<_>>());
-    let had: BTreeSet<_> = history
-        .ids
-        .iter()
-        .map(|id| (key(id), revision(id)))
-        .collect();
-    for (record, id) in ended {
-        if had.contains(&(key(id), revision(id))) {
-            continue;
-        }
-        let Some(reason) = &history.incomplete else {
-            let message = format!("{id} never existed in the history of this branch");
-            findings.broken(record, message);
-            continue;
+impl Known<'_> {
+    /// Whether the old requirements ever existed, which only Git can tell.
+    fn history(&self, project: &Project, findings: &mut Findings) {
+        // A deprecated one is still there. Only an earlier revision is history.
+        let is_past = |record: &Record, id: &str| {
+            let now = self.defined.get(key(id));
+            record.change.is_end() || now.is_none_or(|now| revision(now) > revision(id))
         };
-        let (rule, severity) = (Rule::UnknownHistory, Severity::Warning);
-        let message = format!("whether {id} existed is unknown: {reason}");
-        findings.add(rule, severity, &record.file, record.line, message);
+        let mut old = Vec::new();
+        for record in self.records {
+            let ids = record.change.from.iter();
+            old.extend(
+                ids.filter(|id| is_past(record, id))
+                    .map(|id| (record, id.as_str())),
+            );
+        }
+        let keys: BTreeSet<&str> = old.iter().map(|(_, id)| key(id)).collect();
+        if keys.is_empty() {
+            return;
+        }
+        let history = git::versions_with(project, &keys.into_iter().collect::<Vec<_>>());
+        let mut had = BTreeSet::new();
+        for text in &history.texts {
+            let document = Document::parse(String::new(), text);
+            // A sample in a fence or a comment defined nothing.
+            let items = document.items.iter();
+            let items = items.filter(|item| !document.hidden[item.line]);
+            had.extend(items.map(|item| (item.key.clone(), revision(&item.id))));
+        }
+        for (record, id) in old {
+            if had.contains(&(key(id).to_string(), revision(id))) {
+                continue;
+            }
+            let Some(reason) = &history.incomplete else {
+                let message = format!("{id} never existed in the history of this branch");
+                findings.broken(record, message);
+                continue;
+            };
+            let (rule, severity) = (Rule::UnknownHistory, Severity::Warning);
+            let message = format!("whether {id} existed is unknown: {reason}");
+            findings.add(rule, severity, &record.file, record.line, message);
+        }
     }
 }

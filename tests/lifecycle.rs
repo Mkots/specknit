@@ -456,6 +456,43 @@ fn a_query_shows_where_a_requirement_came_from_and_went() {
     project.run(&["query", "greeting/fr-044"]).assert_code(2);
 }
 
+#[test]
+fn a_history_starts_with_the_earliest_record() {
+    let project = repository();
+    let old = "req:greeting/fr-002#1";
+    let [second, third] = ["req:greeting/fr-002#2", "req:greeting/fr-002#3"];
+    let deprecated = record("deprecated", &[old], &[]);
+    let first = record("split", &[old], &[second, "req:greeting/fr-003#1"]);
+    let next = record("split", &[second], &[third, "req:greeting/fr-004#1"]);
+    let last = record(
+        "moved",
+        &["req:greeting/fr-004#1"],
+        &["req:escaping/fr-002#1"],
+    );
+    // whatever the order in the file is
+    for text in [
+        [&deprecated, &first, &next, &last],
+        [&last, &next, &first, &deprecated],
+    ] {
+        project.write(CHANGES, text.map(String::as_str).concat());
+        for name in ["greeting", "greeting/fr-002", "escaping/fr-002"] {
+            let report = json_of(&project, &["query", name]);
+            let history = report["history"].as_array().unwrap().iter();
+            let from: Vec<_> = history
+                .map(|record| (record["type"].as_str().unwrap(), &record["from"][0]))
+                .collect();
+            let expected = [
+                ("deprecated", &json!(old)),
+                ("split", &json!(old)),
+                ("split", &json!(second)),
+                ("moved", &json!("req:greeting/fr-004#1")),
+            ];
+            assert_eq!(from[..], expected[4 - from.len()..], "{name}");
+            assert!(from.len() >= 3, "{name}");
+        }
+    }
+}
+
 // [test:lifecycle/fr-006#1]
 mod the_lint {
     use super::*;
@@ -504,6 +541,42 @@ mod the_lint {
             2,
             "no record says what became of it",
         );
+    }
+
+    #[test]
+    fn takes_no_sample_for_a_requirement() {
+        let project = repository();
+        let sample = "`req:greeting/fr-020#1`";
+        let notes = format!("# Notes\n\n```markdown\n{sample}\n```\n\n<!--\n{sample}\n-->\n");
+        project.write("notes.md", notes);
+        commit(&project);
+        std::fs::remove_file(project.path().join("notes.md")).unwrap();
+        project.write(
+            CHANGES,
+            record("withdrawn", &["req:greeting/fr-020#1"], &[]),
+        );
+        assert_finding(&project, "broken-change", 2, "never existed in the history");
+    }
+
+    #[test]
+    fn knows_the_revisions_of_a_deprecated_requirement() {
+        let project = repository();
+        edit(&project, SPEC, "greeting/fr-002#1", "greeting/fr-002#3");
+        // The present one needs no commit, and an earlier one was committed.
+        for id in ["req:greeting/fr-002#3", OLD] {
+            project.write(CHANGES, record("deprecated", &[id], &[]));
+            assert_eq!(findings(&project), []);
+        }
+        for (id, message) in [
+            ("req:greeting/fr-002#2", "never existed in the history"),
+            (
+                "req:greeting/fr-002#4",
+                "the requirement is req:greeting/fr-002#3",
+            ),
+        ] {
+            project.write(CHANGES, record("deprecated", &[id], &[]));
+            assert_finding(&project, "broken-change", 2, message);
+        }
     }
 
     #[test]
