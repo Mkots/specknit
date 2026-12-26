@@ -5,7 +5,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::ErrorKind;
 use std::ops::Deref;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
 
 use serde::Serialize;
@@ -146,11 +146,12 @@ impl Files {
         parsed.count()
     }
 
+    /// Whether there is a file in the project. One outside is never looked for.
     pub(crate) fn exists(&self, file: &str) -> bool {
         if let Some(exists) = self.known.borrow().get(file) {
             return *exists;
         }
-        let exists = self.root.join(file).is_file();
+        let exists = is_inside(file) && self.root.join(file).is_file();
         self.known.borrow_mut().insert(file.to_string(), exists);
         exists
     }
@@ -177,6 +178,9 @@ impl Files {
             line,
             message: format!("{file} cannot be understood: {reason}"),
         };
+        if !is_inside(file) {
+            return unknown(1, "it is outside of the project");
+        }
         let path = Path::new(file);
         let extension = path.extension().unwrap_or_default().to_string_lossy();
         let is_rust = extension == "rs";
@@ -218,12 +222,14 @@ impl Files {
     }
 
     pub(super) fn text(&self, file: &str) -> Option<String> {
-        std::fs::read_to_string(self.root.join(file)).ok()
+        let path = is_inside(file).then(|| self.root.join(file))?;
+        std::fs::read_to_string(path).ok()
     }
 
     /// The fingerprint of a file, however little is known about its format.
     pub(super) fn raw(&self, file: &str) -> Option<String> {
-        let bytes = std::fs::read(self.root.join(file)).ok()?;
+        let path = is_inside(file).then(|| self.root.join(file))?;
+        let bytes = std::fs::read(path).ok()?;
         let extension = Path::new(file).extension().unwrap_or_default();
         Some(data(&extension.to_string_lossy(), &bytes))
     }
@@ -286,6 +292,23 @@ impl Files {
 
 fn matches(patterns: &[Pattern], file: &str) -> bool {
     patterns.iter().any(|pattern| pattern.matches(file))
+}
+
+/// Whether a path from the root stays below it, by its name.
+pub(super) fn is_inside(file: &str) -> bool {
+    let mut depth = 0_usize;
+    Path::new(file).components().all(|part| match part {
+        Component::Normal(_) => {
+            depth += 1;
+            true
+        }
+        Component::CurDir => true,
+        Component::ParentDir if depth > 0 => {
+            depth -= 1;
+            true
+        }
+        _ => false,
+    })
 }
 
 pub(super) fn parent(file: &str) -> &str {
@@ -378,6 +401,16 @@ fn without_comments(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_can_leave_the_project_on_its_way() {
+        for file in ["a.ts", "./a/b.ts", "a/../b.ts", "a/b/../../c.ts"] {
+            assert!(is_inside(file), "{file}");
+        }
+        for file in ["../a.ts", "a/../../b.ts", "/a.ts", "a/../../a/b.ts"] {
+            assert!(!is_inside(file), "{file}");
+        }
+    }
 
     #[test]
     fn json_with_comments_is_read() {

@@ -15,7 +15,7 @@ this repository demands at least one scenario for each requirement.
 | Import something that cannot be resolved: the review is unverifiable, and the place is named | failure | yes | FR-006 | | test:review-inputs/fr-006 | | no |
 | Use a review that was recorded without inputs: it counts only after a person renewed it | change | yes | FR-007 | | test:review-inputs/fr-007 | | no |
 | Change a helper of a reviewed test: the preview names the helper and the way to it | change | yes | FR-008 | | test:review-inputs/fr-008 | | no |
-| Import through an alias, a re-export or a package of the workspace: the source is found | success | yes | FR-009 | | test:review-inputs/fr-009 | | no |
+| Import through an alias, a re-export or a package of the workspace: the source is found, and a manifest that leads out of the project is a doubt | success | yes | FR-009 | | test:review-inputs/fr-009 | | no |
 | Change a setup file of the runner: it is an input of the tests that run with it | change | yes | FR-010 | | test:review-inputs/fr-010 | | no |
 | Load data with a glob or a dynamic import: the loaded files are inputs | change | yes | FR-011 | | test:review-inputs/fr-011 | | no |
 

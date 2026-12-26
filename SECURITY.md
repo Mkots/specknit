@@ -27,7 +27,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | Paths on the command line, `GITHUB_STEP_SUMMARY`, `GITHUB_OUTPUT` | Trusted. They may lead anywhere |
 | Test results given to `specknit verify` | Trusted. See below |
 | The Cargo project and toolchain given to `specknit verify` | Trusted, as for every `cargo` command |
-| JavaScript and TypeScript tests, and all that they rely on | Not trusted. They are parsed and never run, also the configuration of a runner. The paths in them stay inside the project. A link can lead out of it, and then only a fingerprint of the file is kept |
+| JavaScript and TypeScript tests, and all that they rely on | Not trusted. They are parsed and never run, also the configuration of a runner. The paths in them, in a `package.json` and in a `tsconfig.json` stay inside the project. A link can lead out of it, and then only a fingerprint of the file is kept |
 | `package.json` and `pnpm-workspace.yaml` | Not trusted. They are read for `specknit tests`, and their scripts are never run |
 | `edges.md` | Its column **Decided by** is a statement of whoever changed the file, like **Reviewed** in `scenarios.md` |
 | `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |

@@ -12,7 +12,7 @@ use quote::ToTokens;
 use syn::spanned::Spanned;
 use syn::{ImplItem, Item, ItemMod, TraitItem, UseTree};
 
-use super::files::{below, fingerprint, name_of, parent};
+use super::files::{below, fingerprint, is_inside, name_of, parent};
 use super::{Content, Doubt, Files, Input, Node, Step};
 use crate::runners::rust_tests::{path_attribute, tokens};
 
@@ -622,13 +622,18 @@ impl Files {
             let field = |field: &str| Some(library?.get(field)?.as_str()?.to_string());
             let library = field("name").unwrap_or_else(|| name.replace('-', "_"));
             let root = field("path").unwrap_or_else(|| "src/lib.rs".to_string());
-            let library_root = below(&home, &root);
+            // A path that leaves the project stays as it is, and is a doubt.
+            let place = |path: &str| {
+                let inside = self.join(&home, path);
+                inside.unwrap_or_else(|| below(&home, path))
+            };
+            let library_root = place(&root);
             let mut roots = BTreeSet::from([below(&home, "src/main.rs"), library_root.clone()]);
             for kind in ["bin", "test", "bench", "example"] {
                 let targets = manifest.get(kind).and_then(toml::Value::as_array);
                 let paths = targets.into_iter().flatten();
                 let paths = paths.filter_map(|target| target.get("path")?.as_str());
-                roots.extend(paths.map(|path| below(&home, path)));
+                roots.extend(paths.map(place));
             }
             for dir in ["src/bin", "tests", "benches", "examples"] {
                 let start = below(&home, dir) + "/";
@@ -641,7 +646,7 @@ impl Files {
                 let found = inside.filter(|(_, path)| is_root(path));
                 roots.extend(found.map(|(file, _)| file.clone()));
             }
-            roots.retain(|root| self.exists(root));
+            roots.retain(|root| self.exists(root) || !is_inside(root));
             crates.extend(roots.into_iter().map(|root| Crate {
                 library: (root == library_root).then(|| library.clone()),
                 home: home.clone(),

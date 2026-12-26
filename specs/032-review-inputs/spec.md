@@ -45,6 +45,7 @@ A test loads a module whose name is computed. The reviewer wants to be told, and
 
 - Modules import each other in a circle, or two of them share a helper.
 - An alias or a re-export leads to another file than before.
+- A manifest names a path that leaves the project, and maybe comes back into it.
 - A helper is deleted.
 - A review was recorded before this feature.
 - The test imports the code that it tests.
@@ -131,11 +132,15 @@ Needs: impl, test
 
 #### FR-009: Where an import leads
 
-`req:review-inputs/fr-009#1`
+`req:review-inputs/fr-009#2`
 
 For JavaScript and TypeScript, relative imports, re-exports, aliases of `tsconfig.json`, `package.json` and Vite, and packages of the
 workspace MUST be followed to the source, also if the manifest names what a build writes. The tag of an implementation ends the way
 (`req:review-inputs/fr-002`).
+
+Nothing outside of the project MUST be looked for or read because of a path in the source, a `package.json`, a `tsconfig.json` or a
+`Cargo.toml`. An import that such a path would lead out of the project is a reason for doubt, and for JavaScript and TypeScript the
+message names the manifest.
 
 Needs: impl, test
 
