@@ -105,12 +105,12 @@ Needs: impl, test, req:impact-inputs/fr-002#*, req:impact-inputs/fr-003#*
 
 #### FR-006: Nothing affected
 
-`req:affected/fr-006#2`
+`req:affected/fr-006#3`
 
 If the change affects no requirement and the links are sound, the gate MUST pass and exit with `0`, and every form of the report MUST
 tell this from a pass with evaluated requirements: the first line begins with `NO IMPACT` instead of `PASS`, and the HTML file and the
-run summary say "no impact" instead of "clean". The JSON and the step outputs have the field `evaluation` with `evaluated`, `no_impact`,
-`no_requirements` for a project without any, or `not_started`. The verdict keeps its three values. No impact differs from every reason
+run summary say "no impact" instead of "clean". A change that removes requirements and affects no other one is not without impact: it begins with
+`ONLY REMOVED`. The JSON and the step outputs have the field `evaluation` with `evaluated`, `no_impact`, `only_removed`, `no_requirements` for a project without any, or `not_started`. The verdict keeps its three values. No impact differs from every reason
 to evaluate more.
 
 Needs: impl, test, req:gate/fr-009#*

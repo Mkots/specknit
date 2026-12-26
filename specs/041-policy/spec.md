@@ -56,7 +56,7 @@ Some requirements cannot have a test. The maintainer writes down which one, whic
 
 #### FR-001: Three policies
 
-`req:policy/fr-001#3`
+`req:policy/fr-001#4`
 
 `policy` in `specknit.toml` MUST select `"basic"`, `"standard"` or `"strict"`, and with it what `specknit gate` demands of each
 evaluated requirement:
@@ -66,6 +66,7 @@ evaluated requirement:
 | Links, results of the tests that are needed, their age, recorded reviews | always | always | always |
 | `require_passing_tests`: at least one test | no | yes | yes |
 | `require_revision_on_change`: a new revision for a changed text, see `req:revision/fr-003` | warning | yes | yes |
+| `require_removal_record`: a record for a removed requirement, see `req:lifecycle/fr-009`. In the profile `local` a warning at most | yes | yes | yes |
 | `require_approved_policy`: a trusted person agreed to weaker checks, see `req:policy-diff/fr-005` | no | warning | yes |
 | `require_scenarios`: at least one scenario that applies | no | yes | yes |
 | `require_edges`: at least one edge case | no | no | yes |
@@ -154,10 +155,10 @@ Needs: impl, test, req:config/fr-007#*
 
 #### FR-010: Without a setting
 
-`req:policy/fr-010#1`
+`req:policy/fr-010#2`
 
-Without `policy`, the policy MUST be `basic`, whose verdict is the one that the gate gave before there were policies. The
-settings `gate.require_scenarios`, `gate.require_edges` and `scenarios.require_current_review` keep their meaning, next to any policy.
+Without `policy`, the policy MUST be `basic`, whose verdict is the one that the gate gave before there were policies, except that in the profile
+`ci` a removed requirement needs a record. The settings `gate.require_scenarios`, `gate.require_edges` and `scenarios.require_current_review` keep their meaning, next to any policy.
 
 Needs: impl, test
 

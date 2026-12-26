@@ -36,7 +36,46 @@ decided_by = "Ada"
 ## Nothing is inherited
 
 A record says where to look, and proves nothing. The new requirement needs its own tags, test results and reviews, also if its text is the same.
-`trace`, `verify`, `gate` and `matrix` do not read the file. specknit does not change tags: look at the old code and tests, and tag what fits.
+`trace`, `verify` and `matrix` do not read the file, and `gate` only looks for the records of requirements that are gone. specknit does not change tags:
+look at the old code and tests, and tag what fits.
+
+## The gate demands a record
+
+*Since 0.5.0.*
+
+If a requirement is deleted together with its tags, nothing is left that could fail. So `specknit gate` compares the requirements with its base, and
+one that is gone needs a record of any type but `deprecated`:
+
+```sh
+specknit --profile ci gate --base origin/main
+```
+
+```text
+FAIL  policy basic not satisfied
+affected  0 of 1 requirements evaluated
+
+Removed requirements
+  req:auth/fr-001#3  has no record
+
+req:auth/fr-001#3  removed
+  ✘ removed.unrecorded  it was removed, and no record says what became of it  specs/001-auth/spec.md
+```
+
+With a record, the gate passes and shows it with its reason. If nothing else is affected, the report begins with `ONLY REMOVED`.
+
+- **In CI it is a defect, and on your computer a warning.** That is the profile, `ci` or `local`. The rule `require_removal_record` of the
+  [policy](../verification/policies.md) can be `"warning"` or `false`.
+- **A new ID is a removal**, with the record `moved`. A new revision or another file is none.
+- **The record has to fit:** it has the revision that the base has, or a later one, and the new requirements exist or have records themselves.
+- **The gate needs a base**, `--base` or [`--revision-base`](revisions.md). Without one it says that nobody looked.
+- **To have each removal signed**, protect `specs/**` with [approvals](../security/approvals.md). That includes `changes.toml`.
+
+| Code | Meaning |
+|---|---|
+| `removed.unrecorded` | No record ends the requirement |
+| `removed.no_successor` | The record leads to a requirement that does not exist |
+| `removed.no_base` | The project chose the rule, and in CI there is nothing to compare with |
+| `removed.unusable` | A `changes.toml` or the base cannot be read |
 
 ## Where it is shown
 

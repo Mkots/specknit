@@ -24,20 +24,22 @@ pub use report::{ADVICE, RevisionReport, Unraised};
 
 /// Compare the working tree with the merge base of `HEAD` and `base`.
 pub fn check(snapshot: &Snapshot, base: &str) -> Result<RevisionReport> {
+    of(snapshot, &compare(snapshot, base)?)
+}
+
+/// The comparison that [`of`] looks at.
+pub fn compare(snapshot: &Snapshot, base: &str) -> Result<Compared> {
     let comparison = Comparison::new(&snapshot.project, base)?;
-    of(
-        snapshot,
-        review::compare(snapshot, comparison, can_be_traced)?,
-    )
+    review::compare(snapshot, comparison, can_be_traced)
 }
 
 // [impl:revision/fr-001#1]
 /// The same for a comparison that somebody made already.
-pub fn of(snapshot: &Snapshot, compared: Compared) -> Result<RevisionReport> {
+pub fn of(snapshot: &Snapshot, compared: &Compared) -> Result<RevisionReport> {
     let (project, after) = (&snapshot.project, snapshot.requirements()?);
     let earlier = compared.before.requirements()?;
     let (mut unraised, mut confirmed) = (Vec::new(), Vec::new());
-    for change in compared.review.changes {
+    for change in &compared.review.changes {
         let (Kind::Edited, Some(old), Some(new)) = (change.kind, &change.before, &change.after)
         else {
             continue;
@@ -71,7 +73,7 @@ pub fn of(snapshot: &Snapshot, compared: Compared) -> Result<RevisionReport> {
     }
     Ok(RevisionReport {
         ok: unraised.is_empty(),
-        comparison: compared.review.comparison,
+        comparison: compared.review.comparison.clone(),
         unraised,
         confirmed,
     })

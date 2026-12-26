@@ -27,6 +27,8 @@
 .policy.rules.require_exemption_reason.strength string
 .policy.rules.require_passing_tests.origin string
 .policy.rules.require_passing_tests.strength string
+.policy.rules.require_removal_record.origin string
+.policy.rules.require_removal_record.strength string
 .policy.rules.require_resolved_dependencies.origin string
 .policy.rules.require_resolved_dependencies.strength string
 .policy.rules.require_revision_on_change.origin string
