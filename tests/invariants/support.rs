@@ -10,7 +10,7 @@ use crate::common::{Sandbox, field};
 
 /// Every command that prints JSON about a project with the requirement
 /// `cart/fr-001` and the base `main`.
-pub const COMMANDS: [&[&str]; 18] = [
+pub const COMMANDS: [&[&str]; 21] = [
     &["check", "--json"],
     &["lint", "--json"],
     &["trace", "--json"],
@@ -18,6 +18,9 @@ pub const COMMANDS: [&[&str]; 18] = [
     &["gate", "--json"],
     &["gate", "--json", "--base", "main"],
     &["matrix", "--json"],
+    &["status", "--base", "main", "--json"],
+    &["explain", "cart/fr-001", "--base", "main", "--json"],
+    &["revision", "check", "--base", "main", "--json"],
     &["query", "cart", "--upstream", "--json"],
     &["query", "lone", "--downstream", "--json"],
     &["impact", "--requirement", "lone/fr-001", "--json"],

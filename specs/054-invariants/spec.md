@@ -74,13 +74,14 @@ Needs: test, req:core/fr-026#*, req:gate/fr-008#*, req:query/fr-004#*
 
 #### FR-002: Integrity of evidence
 
-`req:invariants/fr-002#1`
+`req:invariants/fr-002#2`
 
-A result MUST NOT count if it is known to be about another state of the project, about a part of the tests, or about fewer projects of
-the runner than the scenario names. The same is true for a review after a change of what its tests assert, wherever that is
-written.
+A result MUST NOT count if it is about another content of the project, whatever the times of the files are, about a part of the tests,
+or about fewer projects of the runner than the scenario names. Without a record of what was tested, a policy that demands one MUST
+refuse the result. A review MUST NOT count after a change of what its tests assert, wherever that is written, and with a base, neither
+MUST the links and tests of a requirement whose text changed at the same revision, if the policy says so.
 
-Needs: test, req:verify/fr-006#*, req:reporters/fr-007#*, req:reporters/fr-010#*, req:reporters/fr-011#*, req:reporters/fr-019#*, req:scenarios/fr-005#*, req:gate/fr-004#*, req:gate/fr-010#*, req:review-inputs/fr-001#*
+Needs: test, req:verify/fr-006#*, req:fingerprint/fr-002#*, req:fingerprint/fr-006#*, req:revision/fr-001#*, req:revision/fr-003#*, req:reporters/fr-007#*, req:reporters/fr-010#*, req:reporters/fr-011#*, req:reporters/fr-019#*, req:scenarios/fr-005#*, req:gate/fr-004#*, req:gate/fr-010#*, req:review-inputs/fr-001#*
 
 #### FR-003: No silent degradation
 
@@ -152,6 +153,5 @@ Needs: test, req:reporters/fr-001#*, req:scenario-review/fr-009#*, req:baseline/
 
 - Nobody protects specknit from a person who can forge the results of CI.
 - These cases are known to give a wrong pass. Each gets its test in this feature with the pull request that repairs it, or right
-  after, and the requirement gets a new revision if its promise grows: a preserved modification time (issue 98), a new
-  text at the same revision (101), weaker settings and removed scenarios without a trusted base (105), and a missing project of a
-  runner that no scenario names (114).
+  after, and the requirement gets a new revision if its promise grows: weaker settings and removed scenarios without a trusted
+  base (issue 105), and a missing project of a runner that no scenario names (114).
