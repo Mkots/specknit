@@ -1,0 +1,32 @@
+== specs/001-greeting/spec.md
+#### FR-001: Greet by name
+
+`req:greeting/fr-001#2`
+
+The page MUST greet the visitor by name and by the time of day.
+
+Needs: impl, test
+== src/greeting.ts
+// [impl:greeting/fr-001#2]
+export function greeting(name: string, hour: number) {
+  return `Hello, ${name}!`;
+}
+== src/greeting.test.ts
+// [test:greeting/fr-001#2]
+test('greets by name', () => {
+  expect(greeting('Ada', 9)).toBe('Good morning, Ada!');
+});
+$ specknit trace
+  ok          3
+  defective   0
+
+ok
+$ specknit verify
+error: the test results in .specknit/results/unit.json are about another content of src/greeting.test.ts; run the tests again
+$ specknit gate
+FAIL  policy basic not satisfied
+Policy basic with require_current_review = true
+
+req:greeting/fr-001#2  trace=pass  tests=outdated  scenarios=open  edges=not_configured  review=stale
+  ✘ tests.outdated  test:greeting/fr-001#2 has only an outdated result  src/greeting.test.ts:4
+  ✘ review.stale  the review of "The visitor is greeted" is about something else than now  specs/001-greeting/scenarios.md:5

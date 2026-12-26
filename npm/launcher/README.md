@@ -1,7 +1,12 @@
 # specknit
 
-A single-binary take on [GitHub Spec Kit](https://github.com/github/spec-kit), with every requirement traceable to code
-and tests by [flashtrace](https://flashtrace.github.io/). Built for Claude Code, with no Python. See the
+**Verify what your AI agents actually built.**
+
+Trace requirements to implementation, validate test evidence, detect outdated work and enforce quality policies in CI.
+
+Requirements verification for AI-assisted development, in one executable without Python. It comes with skills for Claude Code, and the checks
+[work without them](https://mkots.github.io/specknit/docs/guides/without-the-skills/). The IDs are those of
+[flashtrace](https://flashtrace.github.io/). See the
 [documentation](https://mkots.github.io/specknit/docs/) and the
 [example](https://github.com/Mkots/specknit/tree/main/examples/turborepo).
 

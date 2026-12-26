@@ -6,11 +6,12 @@
 [![License: MIT](https://img.shields.io/github/license/Mkots/specknit)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Mkots/specknit)](https://github.com/Mkots/specknit/stargazers)
 
-**A single-binary take on [GitHub Spec Kit](https://github.com/github/spec-kit), written in Rust, where every requirement
-is traceable to code and tests.**
+**Verify what your AI agents actually built.**
 
-Change a requirement and immediately see which code and tests are now stale. One executable. No Python. Built for Claude
-Code.
+Trace requirements to implementation, validate test evidence, detect outdated work and enforce quality policies in CI.
+
+*Requirements verification for AI-assisted development.* One executable, with skills for Claude Code. The checks
+[work without them](docs/guides/without-the-skills.md), for requirements that you write by hand or with another tool.
 
 ```sh
 npm install -g specknit
@@ -45,6 +46,9 @@ Two commands compare them, without a model and with the same answer every time, 
 - `specknit trace` finds requirements without code or tests, and code and tests without a current requirement.
 - `specknit gate` adds the results of your tests, and gives [one verdict](docs/verification/gate.md). A pass means that your
   policy is satisfied. It does not prove that the tests are good, and shows [what is known](docs/verification/gate.md#what-a-pass-proves).
+
+Change a requirement and immediately see which code and tests are now stale. With
+[policies](docs/verification/policies.md), you say how much each requirement needs.
 
 The IDs are those of [flashtrace](https://flashtrace.github.io/), and an unmodified `flashtrace` can check the result.
 
@@ -102,14 +106,14 @@ from the top of this page. `git restore specs` undoes it.
 
 specknit keeps the workflow of Spec Kit: constitution, specify, clarify, plan, tasks, analyze, implement, converge.
 
-- **Take [Spec Kit](https://github.com/github/spec-kit)** if you need another agent than Claude Code, or extensions and
+- **Take [Spec Kit](https://github.com/github/spec-kit)** if you need skills for another agent than Claude Code, or extensions and
   presets. It has many of them, and a community.
 - **Take specknit** if you work with Claude Code, and want one executable without Python and a strict trace by revisions.
 
 | | specknit | Spec Kit |
 |---|---|---|
 | Runs on | One executable | Python 3.11 or newer, and uv |
-| Coding agents | Claude Code only | Many |
+| Coding agents | Skills for Claude Code only. The checks need no agent | Many |
 | Requirement IDs | With a revision, in the documents, the code and the tests | In the specification and other documents |
 | Finding stale code | A command compares revisions, also in CI | The agent compares the code with the documents |
 | Extensions and presets | None | Yes |

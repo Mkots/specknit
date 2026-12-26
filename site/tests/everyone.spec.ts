@@ -1,5 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { cutOff, violations } from './layout';
 
 // [test:site/fr-009#1]
 test('nothing is cut off or scrolls sideways', async ({ page }) => {
@@ -9,25 +9,7 @@ test('nothing is cut off or scrolls sideways', async ({ page }) => {
     await page.goto('./');
     for (const revision of ['1', '2']) {
       await page.locator(`label[for=revision-${revision}]`).click();
-      const wide = await page.evaluate(() => {
-        const limit = document.documentElement.clientWidth;
-        const found = [...document.querySelectorAll<HTMLElement>('body *')].filter((element) => {
-          if (element.closest('.unseen, svg') || !element.getClientRects().length) return false;
-          const box = element.getBoundingClientRect();
-          const { overflowX, overflowY, clipPath } = getComputedStyle(element);
-          // The heads of the table are for screen readers only where the table has no columns.
-          if (clipPath !== 'none' || element.closest('thead')?.clientWidth === 1) return false;
-          const clipped =
-            (overflowX !== 'visible' && element.scrollWidth > element.clientWidth) ||
-            (overflowY !== 'visible' && element.scrollHeight > element.clientHeight);
-          return box.right > limit + 0.5 || box.left < -0.5 || clipped;
-        });
-        return {
-          page: document.documentElement.scrollWidth - limit,
-          elements: found.map((element) => `${element.tagName}.${element.className}`),
-        };
-      });
-      expect(wide, `at ${width} pixels, revision ${revision}`).toEqual({ page: 0, elements: [] });
+      expect(await cutOff(page), `at ${width} pixels, revision ${revision}`).toEqual({ page: 0, elements: [] });
     }
   }
 });
@@ -42,10 +24,7 @@ test.describe('accessibility', () => {
       await page.goto('./');
       for (const revision of ['1', '2']) {
         await page.locator(`label[for=revision-${revision}]`).click();
-        const { violations } = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
-          .analyze();
-        expect(violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
+        expect(await violations(page)).toEqual([]);
       }
     }
   });

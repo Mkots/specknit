@@ -1,0 +1,37 @@
+== specs/001-greeting/spec.md
+#### FR-001: Greet by name
+
+`req:greeting/fr-001#2`
+
+The page MUST greet the visitor by name and by the time of day.
+
+Needs: impl, test
+== src/greeting.ts
+// [impl:greeting/fr-001#2]
+export function greeting(name: string, hour: number) {
+  const time = hour < 12 ? 'morning' : 'day';
+  return `Good ${time}, ${name}!`;
+}
+== src/greeting.test.ts
+// [test:greeting/fr-001#2]
+test('greets by name', () => {
+  expect(greeting('Ada', 9)).toBe('Good morning, Ada!');
+});
+$ specknit trace
+  ok          3
+  defective   0
+
+ok
+$ specknit verify
+  verified    1
+  unverified  0
+
+ok
+$ specknit gate
+FAIL  policy basic not satisfied
+Policy basic with require_current_review = true
+
+req:greeting/fr-001#2  trace=pass  tests=pass  scenarios=pass  edges=not_configured  review=stale
+  ✘ review.stale  the review of "The visitor is greeted" is about something else than now  specs/001-greeting/scenarios.md:5
+      the requirement was req:greeting/fr-001#1, now it is req:greeting/fr-001#2  specs/001-greeting/spec.md:5
+      the source of test:greeting/fr-001 changed  src/greeting.test.ts:5

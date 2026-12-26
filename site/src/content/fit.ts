@@ -8,12 +8,12 @@ export type Feature = {
   href: string;
 };
 
-// [impl:site/fr-007#2]
+// [impl:site/fr-007#3]
 export const features: Feature[] = [
   {
     picture: 'gate',
     title: 'Know whether your policy is satisfied',
-    text: 'Links, test results, scenarios, edge cases and reviews in a single answer. It names everything that is wrong. A pass does not prove that the tests are good: it shows which ones a person reviewed.',
+    text: 'Links, test results, scenarios, edge cases and reviews in a single answer. You set how much each requirement needs. A pass does not prove that the tests are good: it shows which ones a person reviewed.',
     command: 'specknit gate',
     href: docs('verification/gate'),
   },
@@ -58,7 +58,7 @@ export const comparison = {
   checked: { text: '25 December 2026', date: '2026-12-25' },
   rows: [
     { topic: 'Runs on', specknit: 'One executable, installed with npm or on its own', specKit: 'Python 3.11 or newer, and uv' },
-    { topic: 'Coding agents', specknit: 'Claude Code only', specKit: 'Many, through integrations' },
+    { topic: 'Coding agents', specknit: 'Skills for Claude Code only. The checks need no agent', specKit: 'Many, through integrations' },
     {
       topic: 'Requirement IDs',
       specknit: 'With a revision, in the documents, the code and the tests',

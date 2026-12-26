@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 const root = join(import.meta.dirname, '../..');
 const repository = 'https://github.com/Mkots/specknit';
 
-// [test:site/fr-007#2]
+// [test:site/fr-007#3]
 test('presents features, and compares with Spec Kit without hiding limits', async ({ page }) => {
   await page.goto('./');
   const features = page.locator('[data-feature]');
@@ -26,7 +26,8 @@ test('presents features, and compares with Spec Kit without hiding limits', asyn
   await expect(extensions.getByRole('cell').nth(1)).toContainText('Yes');
   await expect(section.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
   await expect(section).toContainText(/Checked on \d{1,2} \w+ \d{4}/);
-  await expect(section).toContainText('Claude Code is the only supported agent');
+  await expect(section).toContainText('Claude Code is the only agent with skills');
+  await expect(section.getByRole('link', { name: 'the checks need no agent' })).toHaveAttribute('href', /\/docs\/guides\/without-the-skills\/$/);
   await expect(section).toContainText('before version 1.0');
 });
 
