@@ -44,15 +44,15 @@ policy = "fail"
 [adoption]
 mode = "new"
 
-# What `specknit gate` demands, see issue 100 for what is missing for "standard".
+# What `specknit gate` demands: a passed test and a scenario for each requirement, and
+# more, see docs/verification/policies.md. For "strict", each requirement also needs an
+# edge case and a recorded review of its scenarios, see issue 100.
 [policy]
-level = "basic"
-require_passing_tests = true
-require_revision_on_change = true
+level = "standard"
 # An error as soon as a maintainer has a key in [approvals], see docs/security/weaker-checks.md.
 require_approved_policy = "warning"
+# More than "standard" demands.
 require_resolved_dependencies = true
-require_exemption_reason = true
 
 [[policy.exemptions]]
 requirement = "req:npm/fr-006"
@@ -60,9 +60,19 @@ check = "tests"
 reason = "Only a real release publishes, so no test can show the order"
 
 [[policy.exemptions]]
+requirement = "req:npm/fr-006"
+check = "scenarios"
+reason = "Without a test, no scenario can pass"
+
+[[policy.exemptions]]
 requirement = "req:npm/fr-007"
 check = "tests"
 reason = "A property of the release workflow and of the settings of npm"
+
+[[policy.exemptions]]
+requirement = "req:npm/fr-007"
+check = "scenarios"
+reason = "Without a test, no scenario can pass"
 
 [[policy.exemptions]]
 requirement = "req:npm/fr-008"
@@ -70,9 +80,19 @@ check = "tests"
 reason = "Only a real pre-release shows what npm selects"
 
 [[policy.exemptions]]
+requirement = "req:npm/fr-008"
+check = "scenarios"
+reason = "Without a test, no scenario can pass"
+
+[[policy.exemptions]]
 requirement = "req:npm/fr-009"
 check = "tests"
 reason = "A property of the workflows"
+
+[[policy.exemptions]]
+requirement = "req:npm/fr-009"
+check = "scenarios"
+reason = "Without a test, no scenario can pass"
 
 [[policy.exemptions]]
 requirement = "req:reporters/fr-018"
@@ -80,14 +100,29 @@ check = "tests"
 reason = "Only CI and a release show the publication"
 
 [[policy.exemptions]]
+requirement = "req:reporters/fr-018"
+check = "scenarios"
+reason = "Without a test, no scenario can pass"
+
+[[policy.exemptions]]
 requirement = "req:conformance/fr-007"
 check = "tests"
 reason = "Only CI and a release show the publication"
 
 [[policy.exemptions]]
+requirement = "req:conformance/fr-007"
+check = "scenarios"
+reason = "Without a test, no scenario can pass"
+
+[[policy.exemptions]]
 requirement = "req:site/fr-012"
 check = "tests"
 reason = "Only the workflow itself shows the publication"
+
+[[policy.exemptions]]
+requirement = "req:site/fr-012"
+check = "scenarios"
+reason = "Without a test, no scenario can pass"
 
 [[policy.exemptions]]
 requirement = "req:reporters/fr-001"

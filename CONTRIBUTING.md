@@ -5,6 +5,10 @@ principles. `.specify/memory/stack.md` has the technologies, and `.specify/memor
 code and the test with the ID of the requirement. Edit templates and skills in `assets/`, never the installed copies, and run
 `cargo run -- init --claude-md` afterwards. `cargo run -- init --diff` shows before what changes.
 
+This repository has the [policy](docs/verification/policies.md) `standard`. Each requirement needs a passed test and a line in the
+`scenarios.md` of its feature: what a user can observe, and the test that shows it. Leave **Reviewed** at `no`, unless you are a person
+who has read the test.
+
 ## Run the checks of CI
 
 [mise](https://mise.jdx.dev/getting-started.html) installs the tools and runs the checks. Its version, the versions of the

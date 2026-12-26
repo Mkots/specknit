@@ -1,6 +1,6 @@
 # ADR-0006 — Tell what a run tested with Git
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-26
 
