@@ -309,8 +309,18 @@ pub fn run_with(
             };
             let result = Config::load(&project, profile, runners).and_then(|config| {
                 let inputs = configured_inputs(&project, &config, runners)?;
-                let (feature, policy) = (args.feature.as_deref(), config.approvals.as_ref());
-                matrix::matrix(&project, cwd, feature, runners, &inputs, policy)
+                let request = gate::Request {
+                    project: &project,
+                    cwd,
+                    config: &config,
+                    runners,
+                    inputs: &inputs,
+                    execution: configured_evidence(&project, &config),
+                    trusted_base: None,
+                    base: None,
+                    revision_base: None,
+                };
+                matrix::matrix(&request, args.feature.as_deref())
             });
             publish(&destinations, printed(result, args.json))
         }

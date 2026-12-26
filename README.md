@@ -43,7 +43,8 @@ know what is still correct, and an agent that you ask twice may give you two ans
 Two commands compare them, without a model and with the same answer every time, for you and for CI:
 
 - `specknit trace` finds requirements without code or tests, and code and tests without a current requirement.
-- `specknit gate` adds the results of your tests, and gives [one verdict](docs/verification/gate.md).
+- `specknit gate` adds the results of your tests, and gives [one verdict](docs/verification/gate.md). A pass means that your
+  policy is satisfied. It does not prove that the tests are good, and shows [what is known](docs/verification/gate.md#what-a-pass-proves).
 
 The IDs are those of [flashtrace](https://flashtrace.github.io/), and an unmodified `flashtrace` can check the result.
 

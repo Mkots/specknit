@@ -7,6 +7,7 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use common::evidence::fixture;
 use common::example::edit;
 use common::report::Report;
 use common::review::approve;
@@ -136,7 +137,12 @@ mod the_verdict {
         assert_eq!(states(&report, "req:shop/fr-001#1")[1], "error:unknown");
         let text = project.run(&["gate"]);
         text.assert_code(2);
-        assert!(text.stdout().starts_with("ERROR  full  3 of 3"), "{text}");
+        assert!(
+            text.stdout().starts_with(
+                "ERROR  nobody knows whether the policy basic is satisfied\nfull  3 of 3"
+            ),
+            "{text}"
+        );
 
         // the settings themselves
         let project = shop();
@@ -519,7 +525,7 @@ mod a_document {
     }
 }
 
-// [test:gate/fr-008#1]
+// [test:gate/fr-008#2]
 mod the_report {
     use super::*;
 
@@ -542,8 +548,8 @@ mod the_report {
         assert_eq!(
             result.assert_code(1).stdout(),
             "\
-FAIL  full  3 of 3 requirements evaluated
-Policy basic
+FAIL  policy basic not satisfied
+full  3 of 3 requirements evaluated
 Changed texts were not looked for, because there is no --revision-base
 
 req:shop/fr-001#1  trace=pass  tests=skipped  scenarios=open  edges=covered  review=current
@@ -556,6 +562,12 @@ req:shop/fr-002#1  trace=pass  tests=pass  scenarios=pass  edges=covered  review
   ✘ review.stale  the review of \"The card is declined\" is about something else than now  specs/001-shop/scenarios.md:6
       Look at the changes, and renew the review if the tests still check the outcome.
       the source of test:shop/fr-002 changed  web/shop.test.ts:7
+
+Evidence
+  traced               3
+  tests passed         1, 1 not, 1 need none
+  execution confirmed  not measured
+  reviewed             1, 2 not
 
 Summary
   trace      3 pass
@@ -603,6 +615,103 @@ Summary
                 "notes": ["web/shop.test.ts pays: skipped"],
             })
         );
+    }
+}
+
+// [test:gate/fr-012#1]
+mod the_evidence {
+    use super::*;
+
+    fn of<'a>(report: &'a Value, id: &str) -> &'a Value {
+        let mut requirements = report["requirements"].as_array().unwrap().iter();
+        &requirements.find(|item| item["id"] == id).unwrap()["evidence"]
+    }
+
+    #[test]
+    fn of_a_test_that_proves_nothing_has_no_review() {
+        let project = shop();
+        edit(
+            &project,
+            TESTS,
+            "expect(1).toBe(1)",
+            "expect(true).toBe(true)",
+        );
+        for file in [SCENARIOS, EDGES, REVIEWS] {
+            std::fs::remove_file(project.path().join(file)).unwrap();
+        }
+        results(&project, "passed", "passed");
+        let report = gate(&project, 0);
+        assert_eq!(
+            of(&report, "req:shop/fr-001#1"),
+            &json!({"traced": "yes", "tested": "yes", "executed": "not_measured", "reviewed": "no"})
+        );
+        // it needs no test, which is no gap
+        assert_eq!(
+            of(&report, "req:shop/fr-003#1"),
+            &json!({"traced": "yes", "tested": "not_needed", "executed": "not_needed", "reviewed": "no"})
+        );
+    }
+
+    #[test]
+    fn is_the_same_in_every_output() {
+        let project = shop();
+        edit(
+            &project,
+            TESTS,
+            "expect(2).toBe(2)",
+            "expect(2).toBeTruthy()",
+        );
+        results(&project, "passed", "passed");
+        let report = gate(&project, 1);
+        assert_eq!(
+            report["summary"]["evidence"],
+            json!({
+                "traced": {"yes": 3},
+                "tested": {"yes": 2, "not_needed": 1},
+                "executed": {"not_needed": 1, "not_measured": 2},
+                "reviewed": {"yes": 1, "no": 2},
+            })
+        );
+        let lines = [
+            ("traced", "3"),
+            ("tests passed", "2, 1 need none"),
+            ("execution confirmed", "not measured"),
+            ("reviewed", "1, 2 not"),
+        ];
+        let args = ["gate", "--html-report", "gate.html", "--github-actions"];
+        let text = project.run_with_env(&args, &[("GITHUB_STEP_SUMMARY", "summary.md")]);
+        let summary = project.read("summary.md");
+        for (kind, counts) in lines {
+            let line = format!("\n  {kind:<21}{counts}\n");
+            assert!(text.stdout().contains(&line), "{text}");
+            assert!(summary.contains(&format!("{kind}: {counts}")), "{summary}");
+        }
+        let html = project.read("gate.html");
+        for row in [
+            "<td>Tests passed</td><td>2</td><td></td><td>1</td><td></td><td></td>",
+            "<td>Execution confirmed</td><td></td><td></td><td>1</td><td>2</td><td></td>",
+            "<td>Reviewed</td><td>1</td><td>2</td><td></td><td></td><td></td>",
+        ] {
+            assert!(html.contains(row), "{html}");
+        }
+    }
+
+    #[test]
+    fn does_not_depend_on_what_the_policy_demands() {
+        let project = shop();
+        let before = gate(&project, 0)["summary"]["evidence"].clone();
+        project.write(
+            "specknit.toml",
+            "[policy]\nrequire_passing_tests = true\nrequire_scenarios = true\n",
+        );
+        assert_eq!(gate(&project, 1)["summary"]["evidence"], before);
+    }
+
+    #[test]
+    fn of_the_execution_is_measured_or_not() {
+        let report = fixture("cases").run(&["gate", "--json"]).json();
+        let counts = &report["summary"]["evidence"]["executed"];
+        assert_eq!(counts, &json!({"yes": 3, "no": 1, "not_measured": 6}));
     }
 }
 

@@ -8,12 +8,12 @@ export type Feature = {
   href: string;
 };
 
-// [impl:site/fr-007#1]
+// [impl:site/fr-007#2]
 export const features: Feature[] = [
   {
     picture: 'gate',
-    title: 'Know whether it is ready to merge',
-    text: 'Links, test results, scenarios, edge cases and reviews in a single answer. It names everything that is wrong, not only the first thing.',
+    title: 'Know whether your policy is satisfied',
+    text: 'Links, test results, scenarios, edge cases and reviews in a single answer. It names everything that is wrong. A pass does not prove that the tests are good: it shows which ones a person reviewed.',
     command: 'specknit gate',
     href: docs('verification/gate'),
   },
