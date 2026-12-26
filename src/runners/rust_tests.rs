@@ -24,6 +24,8 @@ pub const SEPARATOR: &str = "::";
 
 pub struct RustTests {
     targets: Vec<Target>,
+    /// Of the Cargo workspace.
+    root: PathBuf,
     /// Where Cargo writes.
     target_directory: PathBuf,
     /// Files that Cargo reads, whether or not the trace sees them.
@@ -108,6 +110,7 @@ impl RustTests {
         }
         Ok(RustTests {
             targets,
+            root: real(&metadata.workspace_root),
             target_directory: metadata.target_directory,
             sources,
             lock_file: metadata.workspace_root.join("Cargo.lock"),
@@ -172,6 +175,10 @@ impl TestSources for RustTests {
         let source = self.files.file(file);
         let text = source.text().unwrap_or_default();
         declaration(text, parsed(&source)?, line).map_err(Unresolved::Here)
+    }
+
+    fn whole(&self) -> Option<&Path> {
+        Some(&self.root)
     }
 
     fn inputs(&self) -> &[PathBuf] {

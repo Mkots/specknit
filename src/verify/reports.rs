@@ -305,8 +305,51 @@ fn names<'a>(sources: impl Iterator<Item = &'a String>) -> String {
     names.into_iter().collect::<Vec<_>>().join(", ")
 }
 
+/// Refuse sources whose reports are not of one run. Reports that name their
+/// source all count together, and the others for each workspace: programs that
+/// know nothing of each other cannot share the ID of a run.
+pub fn belong_together(sources: &[Source]) -> Result<()> {
+    let with_origin = sources.iter().filter(|source| source.run.origin.is_some());
+    one_run(with_origin.map(|source| (source.results.as_path(), &*source.run)))?;
+    one_run_of_each(sources)
+}
+
+// [impl:runners/fr-011#1]
+/// Two runs of parts look like a whole one, and each part can be about other
+/// code.
+fn one_run_of_each(sources: &[Source]) -> Result<()> {
+    let mut wholes: BTreeMap<(&str, &Path), &Source> = BTreeMap::new();
+    for source in sources.iter().filter(|source| source.run.origin.is_none()) {
+        let Some(whole) = source.tests.whole() else {
+            continue;
+        };
+        let first = *wholes
+            .entry((source.runner.name(), whole))
+            .or_insert(source);
+        let is_same_run = first.run.id.is_some() && first.run.id == source.run.id;
+        if is_same_run || real(&first.results) == real(&source.results) {
+            continue;
+        }
+        let run = |source: &Source| match &source.run.id {
+            Some(id) => format!("from the run `{id}`"),
+            None => "from a run without an ID".to_string(),
+        };
+        return Err(Error::usage(format!(
+            "{} is {}, and {} is {}, but both are about the workspace {}; run all of its tests in \
+             one run of {}, and name only that report",
+            first.results.display(),
+            run(first),
+            source.results.display(),
+            run(source),
+            whole.display(),
+            source.runner.name()
+        )));
+    }
+    Ok(())
+}
+
 /// Refuse reports of different runs, which can be about different code.
-pub fn one_run<'a>(runs: impl Iterator<Item = (&'a Path, &'a TestRun)> + Clone) -> Result<()> {
+fn one_run<'a>(runs: impl Iterator<Item = (&'a Path, &'a TestRun)> + Clone) -> Result<()> {
     let mut others = runs.clone();
     let Some((first, run)) = others.next() else {
         return Ok(());

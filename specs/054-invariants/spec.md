@@ -84,7 +84,7 @@ result in each project that applies to it. Without a record of what was tested, 
 review MUST NOT count after a change of what its tests assert, wherever that is written, and with a base, neither MUST the links and
 tests of a requirement whose text changed at the same revision, if the policy says so.
 
-Needs: test, req:runners/fr-001#*, req:verify/fr-006#*, req:fingerprint/fr-002#*, req:fingerprint/fr-006#*, req:revision/fr-001#*, req:revision/fr-003#*, req:reporters/fr-007#*, req:reporters/fr-010#*, req:reporters/fr-011#*, req:reporters/fr-019#*, req:reporters/fr-020#*, req:reporters/fr-021#*, req:scenarios/fr-005#*, req:gate/fr-004#*, req:gate/fr-010#*, req:review-inputs/fr-001#*
+Needs: test, req:runners/fr-001#*, req:runners/fr-011#*, req:verify/fr-006#*, req:fingerprint/fr-002#*, req:fingerprint/fr-006#*, req:revision/fr-001#*, req:revision/fr-003#*, req:reporters/fr-007#*, req:reporters/fr-010#*, req:reporters/fr-011#*, req:reporters/fr-019#*, req:reporters/fr-020#*, req:reporters/fr-021#*, req:scenarios/fr-005#*, req:gate/fr-004#*, req:gate/fr-010#*, req:review-inputs/fr-001#*
 
 #### FR-003: No silent degradation
 
