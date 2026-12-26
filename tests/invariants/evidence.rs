@@ -74,6 +74,31 @@ fn a_run_that_proves_less_than_it_seems_does_not_count() {
     }
 }
 
+/// Issue 163: options that name the report are no way around the settings.
+#[test]
+fn an_option_drops_nothing_that_the_settings_demand() {
+    let project = workspace();
+    let config = project.read(CONFIG);
+    for demand in ["shards = 2", "projects = [\"desktop\"]"] {
+        let source = "source = \"cart\"";
+        project.write(
+            CONFIG,
+            config.replace(source, &format!("{source}\n{demand}")),
+        );
+        for options in [
+            &[][..],
+            &["--runner", "specknit"],
+            &["--source", "cart"],
+            &["--results", REPORT],
+            &["--root", "packages/cart"],
+            &["--runner", "specknit", "--results", REPORT],
+        ] {
+            let result = project.run(&[&["verify"], options].concat());
+            assert_eq!(result.code(), 2, "{demand}, {options:?}\n{result}");
+        }
+    }
+}
+
 /// Issue 98: caches, archives and copies keep the times of files.
 #[test]
 fn a_change_with_an_old_time_makes_the_result_outdated() {

@@ -17,13 +17,19 @@
 
 - [x] T005 [US2] Test that wrong executables are refused in tests/npm.rs (`req:npm/fr-005#1`)
 - [x] T006 [US2] Check the packages in npm/verify.mjs (`req:npm/fr-005#1`)
-- [x] T007 [US2] Build for glibc in scripts/package-gnu.sh and for macOS in .github/workflows/ci.yml (`req:npm/fr-009#1`)
+- [x] T007 [US2] Build for glibc in scripts/package-gnu.sh and for macOS in .github/workflows/ci.yml (`req:npm/fr-009#2`)
 - [x] T008 [US2] Publish in .github/workflows/release.yml (`req:npm/fr-006#1`, `req:npm/fr-007#1`, `req:npm/fr-008#1`)
 - [x] T009 [US2] Reserve the names and register the workflow in npm/bootstrap.sh (`req:npm/fr-007#1`)
 
 ## Phase 3: Polish
 
 - [x] T010 Describe the installation in README.md, and the setup and the release in CONTRIBUTING.md
+
+## Phase 4: The tests on macOS (issue 171)
+
+- [x] T011 Replace `script` and `setsid` in the tests with tests/common/terminal.rs, and use real paths in tests/common/mod.rs (`req:npm/fr-009#2`)
+- [x] T012 Run Clippy and the tests on macOS before a release in .github/workflows/ci.yml, and by hand with .github/workflows/release.yml (`req:npm/fr-009#2`)
+- [x] T013 Say in CONTRIBUTING.md on which systems the tests run
 
 ## Dependencies & Execution Order
 
