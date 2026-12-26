@@ -1,5 +1,7 @@
 # Changed texts
 
+*Since 0.4.0.*
+
 Code and tests are linked to a revision of a requirement. If the text changes from "at least 8 characters" to "at least 12 characters" and
 the ID stays `#1`, they still count for it, although nobody looked at them. `specknit trace` cannot see that, and `specknit gate` can:
 
@@ -8,13 +10,15 @@ specknit gate --revision-base origin/main
 ```
 
 ```text
-req:auth/fr-001#1  trace=text_changed  tests=pass  scenarios=not_configured  edges=not_configured  review=not_configured
-  ✘ revision.unchanged  the text changed, and the revision did not  specs/001-auth/spec.md:12
+FAIL  full  1 of 1 requirements evaluated
+
+req:auth/fr-001#1  trace=text_changed  tests=not_applicable  scenarios=not_configured  edges=not_configured  review=not_configured
+  ✘ revision.unchanged  the text changed, and the revision did not  specs/001-auth/spec.md:5
       - The password MUST have at least 8 characters.
       + The password MUST have at least 12 characters.
 ```
 
-This is a defect with the rule `require_revision_on_change` of the [policy](policies.md), and a warning in `basic`. The rule needs something to
+This is a defect with the rule `require_revision_on_change` of the [policy](../verification/policies.md), and a warning in `basic`. The rule needs something to
 compare with: `--revision-base`, or `--base`, which also limits what is evaluated. In a pull request that is its target branch, and on `main` the commit
 before (`HEAD^1`) or the last release. A demanded rule without a base is an error.
 
@@ -29,4 +33,4 @@ What counts is the title and the text, not whitespace. While nothing is linked t
 | `specknit revision confirm auth/fr-001` | **The meaning is the same**, as after a typo. Shows both texts and asks on the terminal, so an agent cannot do it by accident. `--preview` only shows them |
 
 A confirmation is recorded in `editorial.json` next to the document. Commit it with the change. It counts for exactly these two texts and ends
-with the next change. To accept only signed ones, protect the files with [approvals](../README.md#approvals), for example `specs/**/editorial.json`.
+with the next change. To accept only signed ones, protect the files with [approvals](../security/approvals.md), for example `specs/**/editorial.json`.

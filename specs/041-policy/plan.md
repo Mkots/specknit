@@ -66,7 +66,7 @@ src/config/policy.rs         # the settings, and how they combine
 src/gate/obligations.rs      # the rules held against the evaluation
 src/gate/report.rs, assets/reports/gate.html
 src/check.rs                 # the effective rules
-docs/policies.md
+docs/verification/policies.md
 tests/policy.rs
 ```
 

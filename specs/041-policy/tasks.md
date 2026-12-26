@@ -24,7 +24,7 @@
 
 ## Phase 4: Polish
 
-- [x] T008 Use a policy in specknit.toml, and describe it in docs/policies.md, README.md and CONTRIBUTING.md
+- [x] T008 Use a policy in specknit.toml, and describe it in docs/verification/policies.md and CONTRIBUTING.md
 
 ## Dependencies & Execution Order
 

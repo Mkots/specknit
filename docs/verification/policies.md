@@ -1,5 +1,7 @@
 # Policies
 
+*Since 0.4.0.*
+
 A policy says what `specknit gate` demands of each requirement. One word in `specknit.toml` selects it:
 
 ```toml
@@ -13,12 +15,12 @@ policy = "strict"
 |---|---|---|---|
 | Links, results of the tests that are needed, their age, recorded reviews | always | always | always |
 | `require_passing_tests`: at least one test | – | yes | yes |
-| `require_revision_on_change`: a [new revision for a changed text](revisions.md) | warning | yes | yes |
-| `require_scenarios`: at least one [scenario](../README.md#scenarios) that applies | – | yes | yes |
-| `require_edges`: at least one [edge case](../README.md#edge-cases) | – | – | yes |
-| `require_current_review`: a current [review](../README.md#reviews-of-scenarios) of each scenario that applies, and at least one | – | – | yes |
-| `require_resolved_dependencies`: it is known [what its tests rely on](../README.md#what-a-test-relies-on) | warning | warning | yes |
-| `require_execution_evidence`: [evidence](../README.md#execution-evidence) that a test ran its code. Only for tests in Rust | – | – | – |
+| `require_revision_on_change`: a [new revision for a changed text](../guides/revisions.md) | warning | yes | yes |
+| `require_scenarios`: at least one [scenario](scenarios.md) that applies | – | yes | yes |
+| `require_edges`: at least one [edge case](../guides/edge-cases.md) | – | – | yes |
+| `require_current_review`: a current [review](scenarios.md#reviews-of-scenarios) of each scenario that applies, and at least one | – | – | yes |
+| `require_resolved_dependencies`: it is known [what its tests rely on](scenarios.md#what-a-test-relies-on) | warning | warning | yes |
+| `require_execution_evidence`: [evidence](rust.md#execution-evidence) that a test ran its code. Only for tests in Rust | – | – | – |
 | `require_exemption_reason`: a reason in each exemption | warning | yes | yes |
 
 Without a setting, the policy is `basic`. It passes what the gate passed before there were policies, and can add warnings.

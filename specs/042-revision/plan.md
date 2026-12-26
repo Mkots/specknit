@@ -59,7 +59,7 @@ src/revision/mod.rs       # what counts
 src/revision/record.rs    # editorial.json
 src/revision/confirm.rs, bump.rs, report.rs
 src/gate/mod.rs           # the rule
-docs/revisions.md
+docs/guides/revisions.md
 tests/revision.rs
 ```
 

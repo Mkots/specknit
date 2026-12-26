@@ -20,7 +20,7 @@
 
 ## Phase 3: Polish
 
-- [x] T007 Use the rule in specknit.toml and scripts/tasks/dogfood.sh, and describe it in docs/revisions.md, README.md and the skills
+- [x] T007 Use the rule in specknit.toml and scripts/tasks/dogfood.sh, and describe it in docs/guides/revisions.md and the skills
 
 ## Dependencies & Execution Order
 

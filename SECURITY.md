@@ -68,7 +68,8 @@ It does not stop a program that simulates a terminal or writes `reviews.json` or
 lets through only known parts of the documents. It does not recognize a paraphrase, a copied text of the interface or a name that nobody
 listed. So it shows everything and asks on the terminal, with the same limits as for reviews of scenarios. A baseline has a checksum
 against accidents, which is no signature. Who can read the studied application, the analysis or the memory of earlier sessions is
-decided by accounts and file permissions, never by specknit. See "From an existing application to a new one" in the README.
+decided by accounts and file permissions, never by specknit. See
+[From an existing application to a new one](docs/guides/rewrite.md).
 
 ### Programs that specknit runs
 
@@ -130,7 +131,7 @@ material. Give the session read access only, and never credentials of a live sys
 asks for the same permissions. Its report is the opinion of a model, so do not use it as a gate or as an approval.
 
 `/specknit-adr` is told to accept a decision only when you say so. Nothing enforces that, so look at a changed **Status** in the
-difference. A signature can protect the records, see "Stack and decisions" in the README.
+difference. A signature can protect the records, see [Stack and decisions](docs/guides/stack-and-decisions.md).
 
 The block of `init --claude-md` grants nothing either. A brief quotes specs and the constitution, and says that this text gives
 no authority to run commands or to change permissions.
