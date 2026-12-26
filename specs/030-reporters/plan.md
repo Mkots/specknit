@@ -70,6 +70,12 @@ If the same commit is checked out, Git knows whether a file is the same. Without
 In CI, the ID of the run comes from the environment. Locally it is always `local`: each source has one file, which every run
 replaces, and the age check finds the outdated ones.
 
+### Commits of a set (issue 99)
+
+Shards are one result, so they need one commit, and a missing one is a difference as well. Several sources are several results,
+each with its own age. Outside of CI they were often run at different commits, also from the cache of Turborepo, so the ID
+`local` allows that. With any other ID, two commits mean that the ID was used twice.
+
 ### One set of examples
 
 `schemas/examples/` has the valid, malformed and contradictory reports. Rust reads all of them, and TypeScript holds the first two
