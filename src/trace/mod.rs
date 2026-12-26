@@ -33,6 +33,7 @@ use crate::output::{Printed, print_line, to_json};
 use crate::project::Project;
 use analysis::Analysis;
 use scope::Scope;
+pub use scope::in_group;
 use view::FeatureView;
 
 pub use analysis::{FLASHTRACE_VERSION, files};

@@ -3,8 +3,10 @@
 //! A trace compares revisions, so it is green when the text of a requirement
 //! changed and its revision did not. This command shows such changes together
 //! with the code and tests that may no longer fit. It decides nothing: whether
-//! a new wording has a new meaning is up to the reviewer.
+//! a new wording has a new meaning is up to the reviewer. `recorded` puts together
+//! what a person recorded as one change.
 
+mod recorded;
 mod report;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,13 +18,18 @@ use crate::git::{BaseTree, Comparison};
 use crate::project::Project;
 use crate::trace::{Graph, Link, Requirement, Requirements, can_be_traced, same_id};
 
+pub use recorded::Recorded;
 pub use report::{ChangedNeed, Evidence, Kind, RequirementChange, ReviewReport, State, Version};
 
 /// Compare the working tree with the merge base of `HEAD` and `base`.
 pub fn review(project: &Project, base: &str) -> Result<ReviewReport> {
     let comparison = Comparison::new(project, base)?;
     let after = Requirements::load(project)?;
-    Ok(compare(project, comparison, &after, can_be_traced)?.review)
+    let Compared {
+        mut review, base, ..
+    } = compare(project, comparison, &after, can_be_traced)?;
+    review.records = recorded::put_together(project, &base.project, &review.changes)?;
+    Ok(review)
 }
 
 /// The changes, and the links between the items of both sides.

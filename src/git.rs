@@ -310,6 +310,69 @@ pub fn visible(project: &Project) -> Result<BTreeSet<String>> {
     Ok(names.filter(|name| !name.is_empty()).collect())
 }
 
+/// What the history of `HEAD` has.
+#[derive(Debug)]
+pub struct History {
+    pub ids: BTreeSet<String>,
+    /// Why there can be more, if there can.
+    pub incomplete: Option<String>,
+}
+
+// [impl:lifecycle/fr-007#1]
+/// The IDs that Markdown files ever had alone on a line, as a definition has
+/// it, with one of the `keys`, which are IDs without a revision.
+pub fn defined_ever(project: &Project, keys: &[&str]) -> History {
+    let root = project.root();
+    let found = found_ever(root, keys);
+    let shallow = git(root, &["rev-parse", "--is-shallow-repository"]);
+    let is_shallow = shallow.is_ok_and(|answer| line(&answer) == "true");
+    let (ids, incomplete) = match found {
+        Err(error) => (BTreeSet::new(), Some(error.to_string())),
+        Ok(ids) if is_shallow => (
+            ids,
+            Some("this checkout is shallow; run `git fetch --unshallow`, or set `fetch-depth: 0` for actions/checkout".to_string()),
+        ),
+        Ok(ids) => (ids, None),
+    };
+    History { ids, incomplete }
+}
+
+fn found_ever(root: &Path, keys: &[&str]) -> Result<BTreeSet<String>> {
+    let mut ids = BTreeSet::new();
+    head_and(root, "HEAD").map_err(|error| error.within("there is no Git history"))?;
+    // The length of an argument is limited.
+    for keys in keys.chunks(1000) {
+        let keys = keys.join("|").replace('.', "[.]");
+        let pattern = format!("-G^[[:space:]]*`({keys})#");
+        let options = [
+            "log",
+            "--format=",
+            "--patch",
+            "--unified=0",
+            // What only a merge added counts, too.
+            "--diff-merges=first-parent",
+            "--no-renames",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-show-signature",
+            &pattern,
+            "HEAD",
+            "--",
+            ":(top,icase)*.md",
+            ":(top,icase)*.markdown",
+        ];
+        let patches = git(root, &options)?;
+        let patches = String::from_utf8_lossy(&patches);
+        let lines = patches.lines().filter_map(|line| {
+            let line = line.strip_prefix(['+', '-'])?.trim();
+            line.strip_prefix('`')?.strip_suffix('`')
+        });
+        ids.extend(lines.map(str::to_string));
+    }
+    Ok(ids)
+}
+
 /// A file of the project in a commit, or `None` if the commit has none.
 pub fn content_in(project: &Project, commit: &str, file: &str) -> Result<Option<Vec<u8>>> {
     let root = project.root();

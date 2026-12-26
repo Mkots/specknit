@@ -15,6 +15,7 @@ const TOOL_DIRS: [&str; 2] = [".specify", ".claude"];
 pub struct Item {
     /// 0-based.
     pub line: usize,
+    pub id: String,
     pub key: String,
     pub has_needs: bool,
 }
@@ -76,6 +77,7 @@ impl Document {
                 .into_iter()
                 .map(|item| Item {
                     line: item.location.line - 1,
+                    id: item.id,
                     key: item.key,
                     has_needs: !item.needs.is_empty(),
                 })

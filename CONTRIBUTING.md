@@ -82,7 +82,7 @@ no area.
 
 | Area | Modules in `src/` | Priority |
 |---|---|---|
-| **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `approval`, `config`, `check`, `status`, `scaffold` | Highest |
+| **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `lifecycle`, `approval`, `config`, `check`, `status`, `scaffold` | Highest |
 | **Delivery**: specify, plan and build with an agent | `feature`, `context`, `task_graph`, `auto`, `memory`, and the skills in `assets/` | High |
 | **Migration**: from an existing application to a new one | `extract`, `baseline`, `export`, `parity` | Maintained, without extensions |
 
@@ -121,9 +121,10 @@ directory is the entry point, and its submodules are private unless another modu
 | `check.rs` | `specknit check`, which asks the other modules |
 | `approval/` | who may approve what (`policy`), the protected files (`scan`), one signature (`signature`), `specknit approve` (`sign`), the comparison with a trusted base, findings (`report`) |
 | `memory/` | links and what they lead to (`links`), `stack.md` (`stack`), one decision (`adr`), all of them and `specknit adr` (`register`), what belongs to a piece of work (`relevant`) |
-| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) for the bindings (`bindings`) and for the stack and decisions (`memory`), findings (`report`) |
+| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) for the bindings (`bindings`), for the history of requirements (`changes`) and for the stack and decisions (`memory`), findings (`report`) |
 | `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
-| `review/` | requirements that changed since a revision, and how it is shown (`report`) |
+| `review/` | requirements that changed since a revision, which of them are one recorded change (`recorded`), and how it is shown (`report`) |
+| `lifecycle/` | what became of requirements that were split, merged, moved, replaced or withdrawn: the model that `baseline` shares, `changes.toml`, and the way through the records |
 | `revision/` | texts that changed while the revision stayed the same (`mod.rs`), a new revision in the document (`bump`), what a person confirms (`confirm`) and its file (`record`), and how it is shown (`report`) |
 | `bindings/` | `bindings.toml` of a feature: which files someone bound to a requirement. A claim and no evidence |
 | `affected/` | the requirements that a change affects, with the reasons (`mod.rs`), and the files that lead to them on both sides (`reach`). For `gate` and `tests` |
