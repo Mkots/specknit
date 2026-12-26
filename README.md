@@ -1461,6 +1461,19 @@ for the whole project.
 | A file outside of all packages changed that is no document, such as the lock file or a workflow | Nothing, it can affect everything |
 | The project is no pnpm workspace, and more than documents changed | Nothing. A Rust project is one unit, because its tests start programs that the source does not name |
 | The base cannot be compared | Fetch it, in CI with `fetch-depth: 0` |
+| A file of `impact.global_inputs` changed | Nothing |
+
+Markdown in a package counts like its code, because the application may show it or load it, except for names such as `README.md` and
+`CHANGELOG.md`. Markdown elsewhere is a document. Say it if that is wrong:
+
+```toml
+[impact]
+documentation = ["apps/web/notes/**"]     # affects nothing
+runtime_inputs = ["apps/web/public/**"]   # affects its package and what depends on it
+global_inputs = ["pnpm-lock.yaml"]        # affects everything
+```
+
+If several lists have a file, the lowest one here counts. The reasons in the output name the pattern.
 
 An import that cannot be resolved selects its requirement with every change that is not only one of documents. If a change affects
 nothing, such as a corrected README, the gate passes and says `no_impact`.
@@ -1514,6 +1527,7 @@ enabled = true
 | `scenarios.require_current_review` | `true` accepts only [recorded reviews](#reviews-of-scenarios) that are current, not the column Reviewed. The same in both profiles | `false` |
 | `scenarios.inputs` | A list of tables with `of` and `paths`: files that tests rely on although their source does not say so, see [What a test relies on](#what-a-test-relies-on). The same in both profiles | none |
 | `policy` | What `specknit gate` demands of each requirement: `"basic"`, `"standard"`, `"strict"`, or a table with single rules and exemptions, see [Policies](docs/policies.md) | `"basic"` |
+| `impact.documentation`, `impact.runtime_inputs`, `impact.global_inputs` | Lists of patterns that say what a change of a file means, see [Only what a change affects](#only-what-a-change-affects). The same in both profiles | none |
 | `gate.require_scenarios`, `gate.require_edges` | `true` makes `specknit gate` fail for a feature with requirements and without `scenarios.md` or `edges.md` | `false` |
 | `export.aliases` | Names of a studied application that no exported document may contain, see [Export](#export). The same in both profiles | none, which blocks the export of a project with a ledger |
 | `parity.baseline`, `parity.target` | The test projects that ran against each of two systems, see [Parity](#parity). The same in both profiles | none |

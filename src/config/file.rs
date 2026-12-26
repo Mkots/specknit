@@ -15,6 +15,7 @@ use super::policy::PolicyLayer;
 use crate::approval::{Pattern, Policy};
 use crate::codeowners::Format;
 use crate::error::{Error, Result};
+use crate::impact;
 use crate::inputs::Declared;
 use crate::lint::Severity;
 use crate::runners::{self, Registry};
@@ -34,6 +35,7 @@ pub struct ConfigFile {
     pub policy: PolicyLayer,
     pub approvals: Approvals,
     pub scenarios: Scenarios,
+    pub impact: Impact,
     pub export: Export,
     pub parity: Parity,
     pub profiles: Profiles,
@@ -55,6 +57,15 @@ pub struct Approvals {
 pub struct Scenarios {
     pub require_current_review: Option<bool>,
     pub inputs: Vec<InputRule>,
+}
+
+/// Not part of a [`Layer`]: a file means the same everywhere.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Impact {
+    pub documentation: Vec<String>,
+    pub runtime_inputs: Vec<String>,
+    pub global_inputs: Vec<String>,
 }
 
 /// Not part of a [`Layer`]: a handoff is the same everywhere.
@@ -120,6 +131,24 @@ impl Scenarios {
             })
         });
         declared.collect()
+    }
+}
+
+impl Impact {
+    // [impl:config/fr-008#1]
+    pub fn settings(&self, path: &Path) -> Result<impact::Settings> {
+        let patterns = |list: &[String], setting: &str| {
+            let list = list.iter().cloned();
+            let patterns = list.map(|pattern| Pattern::new(pattern, setting));
+            patterns
+                .collect::<std::result::Result<_, _>>()
+                .map_err(|message: String| Error::usage(format!("{}: {message}", path.display())))
+        };
+        Ok(impact::Settings {
+            documentation: patterns(&self.documentation, "impact.documentation")?,
+            runtime_inputs: patterns(&self.runtime_inputs, "impact.runtime_inputs")?,
+            global_inputs: patterns(&self.global_inputs, "impact.global_inputs")?,
+        })
     }
 }
 

@@ -9,13 +9,13 @@ mod report;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::affected;
+use crate::affected::{self, Sources};
 use crate::error::Result;
 use crate::git::{Change, Comparison};
-use crate::impact;
+use crate::impact::{self, FileKind, Settings};
 use crate::inputs::{Declared, Files};
 use crate::project::Project;
-use crate::review::{self, Compared, is_document};
+use crate::review::{self, Compared};
 use crate::runners::Registry;
 use crate::trace::{Requirements, is_test};
 use crate::verify::{Input, inspect};
@@ -43,21 +43,29 @@ pub fn plan(
     runners: &Registry,
     inputs: &[Input],
     declared: &[Declared],
+    settings: &Settings,
 ) -> Result<TestPlan> {
     let comparison = Comparison::new(project, base)?;
     let requirements = Requirements::load(project)?;
     let compared = affected::compare(project, comparison, &requirements)?;
     let files = Files::new(project, &requirements, declared);
-    let selection = affected::select(project, &requirements, &compared, &files, declared)?;
+    let selection = affected::select(
+        project,
+        &requirements,
+        &compared,
+        &files,
+        declared,
+        settings,
+    )?;
     let Compared { review, graph, .. } = compared;
     let effect = impact::of_review(&requirements, &review, &graph, None);
     let workspace = Workspace::load(project)?;
     let inspection = inspect(project, runners, inputs)?;
 
     let files = &review.comparison.changed_files;
-    let sources = files.keys().map(String::as_str);
-    let sources: BTreeSet<&str> = sources.filter(|file| !is_document(file)).collect();
-    let unlinked = review::unlinked_files(&review, &requirements);
+    let sources = &selection.sources;
+    let unlinked =
+        impact::unlinked_files(&review, &requirements, |file| !sources.contains_key(file));
 
     // Requirements whose text or code changed, and why tests are uncertain.
     let mut uncertain = selection.fallback;
@@ -112,7 +120,7 @@ pub fn plan(
     let needed = affected::test_files(project, &requirements, &ids)?;
     let packages = match &workspace {
         Some(workspace) => {
-            let mut packages = select(workspace, &sources, &tests, &mut uncertain);
+            let mut packages = select(workspace, sources, &tests, &mut uncertain);
             let is_needed = |file: &str| needed.contains(file);
             add_needed(
                 workspace,
@@ -129,9 +137,9 @@ pub fn plan(
             Vec::new()
         }
     };
-    let deleted = |file: &&str| files.get(*file) == Some(&Change::Deleted);
+    let deleted = |file: &&String| files.get(*file) == Some(&Change::Deleted);
     if let Some(manifest) = sources
-        .iter()
+        .keys()
         .find(|file| deleted(file) && file.ends_with("package.json"))
     {
         uncertain.push(format!(
@@ -161,18 +169,25 @@ pub fn plan(
 // [impl:test-plan/fr-002#3]
 fn select(
     workspace: &Workspace,
-    changed: &BTreeSet<&str>,
+    changed: &Sources,
     tests: &[LinkedTest],
     uncertain: &mut Vec<String>,
 ) -> Vec<SelectedPackage> {
     let mut files: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    for file in changed {
+    let mut declared: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
+    for (file, kind) in changed {
         match workspace.package_of(file) {
-            Some(package) => files
-                .entry(&package.name)
-                .or_default()
-                .push(file.to_string()),
-            None => uncertain.push(affected::in_no_package(file)),
+            Some(package) => {
+                let name = package.name.as_str();
+                files.entry(name).or_default().push(file.clone());
+                if let Some(declaration) = kind.declaration() {
+                    let declared = declared.entry(name).or_default();
+                    declared.insert(file.clone(), declaration);
+                }
+            }
+            // The selection has a reason for it already.
+            None if matches!(kind, FileKind::GlobalInput(_)) => {}
+            None => uncertain.push(affected::in_no_package(file, kind)),
         }
     }
     let mut links: BTreeMap<(&str, bool), Links> = BTreeMap::new();
@@ -217,7 +232,8 @@ fn select(
         let name = package.name.as_str();
         let mut reasons = Vec::new();
         if let Some(files) = files.remove(name) {
-            reasons.push(Reason::Changed { files });
+            let declared = declared.remove(name).unwrap_or_default();
+            reasons.push(Reason::Changed { files, declared });
         }
         let mut linked = |is_dependent| {
             let links = links.remove(&(name, is_dependent))?;

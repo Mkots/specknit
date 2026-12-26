@@ -54,6 +54,9 @@ pub enum Scope {
 pub enum Reason {
     Changed {
         files: Vec<String>,
+        /// The setting that makes a file count, by file.
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        declared: BTreeMap<String, String>,
     },
     Linked {
         requirements: Vec<String>,
@@ -168,7 +171,13 @@ impl TestPlan {
 impl Reason {
     fn text(&self) -> String {
         match self {
-            Self::Changed { files } => format!("changed: {}", files.join(", ")),
+            Self::Changed { files, declared } => {
+                let files = files.iter().map(|file| match declared.get(file) {
+                    Some(declared) => format!("{file} ({declared})"),
+                    None => file.clone(),
+                });
+                format!("changed: {}", files.collect::<Vec<_>>().join(", "))
+            }
             Self::Linked {
                 requirements,
                 tests,
