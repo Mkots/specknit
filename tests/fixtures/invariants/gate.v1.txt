@@ -99,3 +99,9 @@
 .warnings[].requirement string
 .work.files number
 .work.reports number
+.work.tests.expected_failure number
+.work.tests.failed number
+.work.tests.flaky number
+.work.tests.not_run number
+.work.tests.passed number
+.work.tests.skipped number
