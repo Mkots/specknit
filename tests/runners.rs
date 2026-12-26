@@ -246,6 +246,20 @@ mod options {
     }
 
     #[test]
+    fn know_the_default_place_of_nextest() {
+        let project = demanding("");
+        cargo_workspace(&project, "app", "app");
+        let configured = "\n[[verify.reports]]\nrunner = \"nextest\"\nroot = \"app\"\n";
+        let config = project.read("specknit.toml") + configured;
+        project.write("specknit.toml", config);
+        let place = "app/target/nextest/default/junit.xml";
+        run_of(&project, place, "app", None, &["a", "b"]);
+        let args = ["verify", "--json", "--results", place];
+        let report = project.run(&args).json();
+        assert_eq!(field(&report["sources"], "runner"), ["nextest"], "{report}");
+    }
+
+    #[test]
     fn describe_a_report_without_settings() {
         let project = demanding("");
         project.write("specknit.toml", "");
