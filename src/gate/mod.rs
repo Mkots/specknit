@@ -254,7 +254,12 @@ impl Gate<'_> {
                  with; name a protected revision with --trusted-base",
             );
             finding.kind = Kind::Error;
-            return self.results.demand(finding, own, "unknown");
+            // Only a check that others rely on has to be complete.
+            let strength = match config.profile {
+                Profile::Ci => own,
+                Profile::Local => own.min(Strength::Warning),
+            };
+            return self.results.demand(finding, strength, "unknown");
         };
         // The approvals have the finding if the revision itself is the problem.
         let Ok(base) = policy_diff::Base::load(project, cwd, revision) else {
