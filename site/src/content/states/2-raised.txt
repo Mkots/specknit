@@ -1,0 +1,38 @@
+== specs/001-greeting/spec.md
+#### FR-001: Greet by name
+
+`req:greeting/fr-001#2`
+
+The page MUST greet the visitor by name and by the time of day.
+
+Needs: impl, test
+== src/greeting.ts
+// [impl:greeting/fr-001#1]
+export function greeting(name: string) {
+  return `Hello, ${name}!`;
+}
+== src/greeting.test.ts
+// [test:greeting/fr-001#1]
+test('greets by name', () => {
+  expect(greeting('Ada')).toBe('Hello, Ada!');
+});
+$ specknit trace
+✘ test:greeting/fr-001#1  src/greeting.test.ts:4
+    • unwanted: no item needs test:greeting/fr-001#1
+
+✘ impl:greeting/fr-001#1  src/greeting.ts:1
+    • unwanted: no item needs impl:greeting/fr-001#1
+
+not ok
+$ specknit verify
+  trace       3 defects; run `specknit trace` to see them
+
+not ok
+$ specknit gate
+FAIL  policy basic not satisfied
+Policy basic with require_current_review = true
+
+req:greeting/fr-001#2  trace=fail  tests=pass  scenarios=open  edges=not_configured  review=stale
+  ✘ trace.unwanted-item  test:greeting/fr-001#1 is unwanted: no item needs test:greeting/fr-001#1  src/greeting.test.ts:4
+  ✘ trace.unwanted-item  impl:greeting/fr-001#1 is unwanted: no item needs impl:greeting/fr-001#1  src/greeting.ts:1
+  ✘ review.stale  the review of "The visitor is greeted" is about something else than now  specs/001-greeting/scenarios.md:5

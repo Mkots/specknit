@@ -69,6 +69,12 @@
 - [X] T035 Say in site/src/content/fit.ts and site/src/components/Comparison.astro what needs Claude Code (`req:site/fr-007#3` (tag))
 - [X] T036 Use the same words in README.md, npm/launcher/README.md, npm/build.mjs and Cargo.toml (`req:site/fr-021#1`)
 
+## Phase 10: The states of a feature (issue 122)
+
+- [X] T037 Record the states in site/src/content/states/, and compare them with specknit in tests/site.rs (`req:site/fr-022#1` (tag))
+- [X] T038 Test the steps, the keyboard, small screens and the page without JavaScript in site/tests/states.spec.ts (`req:site/fr-022#1` (tag))
+- [X] T039 Show the states with site/src/content/states.ts, site/src/components/States.astro and site/src/styles/states.css (`req:site/fr-022#1` (tag))
+
 ## Dependencies & Execution Order
 
 Phases run in order. User story 1 alone is a page that can be published. The outcomes on GitHub Pages are checked after the merge.

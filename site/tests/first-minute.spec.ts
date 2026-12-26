@@ -190,12 +190,17 @@ test.describe('without JavaScript', () => {
     await expect(scripted.locator('[data-copy]').first()).toBeVisible();
     // Without what only a script can do.
     await scripted.locator('[data-copy], [data-consent], [data-consent-change]').evaluateAll((all) => all.forEach((button) => button.remove()));
-    const words = async (of: Page) => (await of.locator('body').innerText()).split(/\s+/);
+    // The states of a feature are all there without a script, see states.spec.ts.
+    const words = async (of: Page) => {
+      await of.locator('.states').evaluate((states) => states.remove());
+      return (await of.locator('body').innerText()).split(/\s+/);
+    };
     const expected = await words(scripted);
     await scripted.close();
 
     await page.goto('./');
     expect(await words(page)).toEqual(expected);
+    await page.reload();
     await expect(page.getByRole('button')).toHaveCount(0);
     for (const text of await page.locator('main :is(h1, h2, h3), main p:not([role=status]):not(.space), td, li').all()) {
       await expect(text).toBeVisible();

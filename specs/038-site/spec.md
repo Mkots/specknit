@@ -270,6 +270,20 @@ the page, of the crate, which is the first line of `specknit --help`, and of the
 
 Needs: impl, test
 
+#### FR-022: The states of a feature
+
+`req:site/fr-022#1`
+
+The page MUST show one feature in six states: everything is current, the revision was raised, the tags were updated, a test failed, the test
+passed while the review is outdated, and the review was renewed. For each state, it MUST show the lines of the requirement, the code and the
+test, and what `specknit trace`, `specknit verify` and `specknit gate` print for them. Each line of output MUST be one that specknit prints;
+lines may be left out and paths shortened, and the page MUST say so. The page MUST name the rule of the policy that demands current reviews.
+
+The visitor MUST be able to go through the states with a pointer and with the keyboard. Without JavaScript, all states MUST be shown one after
+the other.
+
+Needs: impl, impl:site/fr-022-page, test, test:site/fr-022-page
+
 ### Key Entities
 
 - **Sample requirement**: the greeting of the example project in `examples/turborepo`, with its code and its test.
