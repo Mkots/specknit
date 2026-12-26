@@ -74,10 +74,17 @@
 - [x] T027 [US1] Read the policy in src/config/, and count and judge in src/verify/retries.rs (`req:verify/fr-010#1`, `req:verify/fr-011#1`, `req:verify/fr-012#1`, `req:verify/fr-013#1`)
 - [x] T028 [US1] Count the tests in src/verify/report.rs and src/gate/report.rs (`req:verify/fr-014#1`)
 
-## Phase 8: Results that Git tracks (issue 162)
+## Phase 8: What a test relies on (issue 165)
 
-- [x] T029 [US1] Test reports in Git, behind a link and without a repository in tests/verify.rs (`req:verify/fr-015#1`)
-- [x] T030 [US1] Refuse them in src/verify/freshness.rs with src/git.rs (`req:verify/fr-015#1`)
+- [x] T029 [US1] Compare all commands for each kind of input in tests/relying.rs (`req:verify/fr-015#1`, `req:verify/fr-016#1`)
+- [x] T030 [US1] Decide in one place, src/verify/relying.rs, for src/verify/mod.rs and src/verify/inspection.rs (`req:verify/fr-015#1`, `req:gate/fr-010#1`)
+- [x] T031 [US1] Name what is unknown in src/verify/report.rs (`req:verify/fr-016#1`)
+- [x] T032 Describe it in docs/verification/test-results.md and docs/migrations/0.5.md
+
+## Phase 9: Results that Git tracks (issue 162)
+
+- [x] T033 [US1] Test reports in Git, behind a link and without a repository in tests/verify.rs (`req:verify/fr-017#1`)
+- [x] T034 [US1] Refuse them in src/verify/freshness.rs with src/git.rs (`req:verify/fr-017#1`)
 
 ## Dependencies & Execution Order
 

@@ -67,6 +67,17 @@ be newer than the results.
 Times decide only for results without a fingerprint. With one, the contents are compared, as
 [the plan of the fingerprint](../039-fingerprint/plan.md) says.
 
+### What a single test relies on (issue 165)
+
+The gate knew that test data had changed, and `verify`, `matrix` and the scenarios inside the gate did not. Now `src/verify/relying.rs`
+answers for all of them, and the snapshot has what the settings declare, so no command can forget to pass it on.
+
+A changed source file leaves no verdict (exit code `2`), because the whole run was about other code. A changed input is about the tests that
+rely on it, and the others still count. So `verify` reports the tag, with exit code `1` as the gate.
+
+`verify` parses the tests for that. In the generated workspace `medium` (10,000 tests) it takes 0.12 s instead of 0.06 s, and the gate as
+long as before.
+
 ### Flaky tests (issue 103)
 
 `allow` stays the default. `fail` is about single requirements, so flaky tests without one do not matter. `threshold` is about the

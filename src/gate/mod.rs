@@ -9,12 +9,14 @@
 //! `evidence` says what is known about a requirement, whatever the policy demands,
 //! `scope` says which requirements count, `findings` translates, `obligations`
 //! holds the policy against the result, `adoption` excuses what is recorded,
-//! and `report` has the verdict.
+//! `removed` asks what became of requirements that are gone, and `report` has the
+//! verdict.
 
 mod adoption;
 mod evidence;
 mod findings;
 mod obligations;
+mod removed;
 mod report;
 mod scope;
 
@@ -27,7 +29,7 @@ use crate::config::{self, Config, Profile};
 use crate::edges;
 use crate::error::Result;
 use crate::feature::{self, FeatureReport};
-use crate::inputs::{Doubt, Inputs};
+use crate::lifecycle::Records;
 use crate::policy::{Rule, Strength};
 use crate::policy_diff;
 use crate::review;
@@ -43,6 +45,7 @@ pub use evidence::{Evidence as Known, Proof, Proven};
 use findings::Results;
 use obligations::Seen;
 pub(crate) use obligations::shown_as;
+pub use removed::Removed;
 pub use report::{Check, Checked, Compared, Evaluated, Finding, GateReport, Kind, State, Work};
 use scope::Part;
 pub use scope::Scope;
@@ -59,7 +62,7 @@ pub struct Request<'a> {
     pub trusted_base: Option<&'a str>,
     /// Set to evaluate only what changed since can affect.
     pub base: Option<&'a str>,
-    /// What the texts of the requirements are compared with. By default `base`.
+    /// What the requirements and their texts are compared with. By default `base`.
     pub revision_base: Option<&'a str>,
 }
 
@@ -134,7 +137,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     let ids = gate.ids.iter();
     let known = ids.map(|id| (id.clone(), Known::of(id, &gate.results, &gate.seen)));
     let mut evidence: BTreeMap<String, Known> = known.collect();
-    let compared = gate.revisions(part.compared);
+    let (compared, removed) = gate.compare(part.compared);
     let policy = &request.config.policy;
     let known: BTreeSet<String> = all.iter().map(|item| item.id.clone()).collect();
     let mode = request.config.adoption;
@@ -189,7 +192,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         findings,
     )
     .with_policy(policy, exemptions, warnings)
-    .comparing(compared))
+    .comparing(compared, removed))
 }
 
 /// Requirements by ID, because one can be defined twice.
@@ -329,35 +332,95 @@ impl Gate<'_> {
     }
 
     // [impl:revision/fr-003#1]
-    /// Whether texts changed without a revision. Returns the revision that they
-    /// were compared with, if the policy asks for that. `known` is the comparison
-    /// with the base of the request.
-    fn revisions(&mut self, known: Option<review::Compared>) -> Compared {
-        let rule = Rule::RequireRevisionOnChange;
-        let strength = self.request.config.policy.strength(rule);
-        if strength == Strength::Off {
-            return Compared::NotAsked;
+    // [impl:lifecycle/fr-010#1]
+    /// Compare the requirements with a base, as far as the policy asks for that.
+    /// Returns the revision, and what was removed since. `known` is the
+    /// comparison with the base of the request.
+    fn compare(&mut self, known: Option<review::Compared>) -> (Compared, Option<Vec<Removed>>) {
+        let Request {
+            config,
+            revision_base,
+            base,
+            ..
+        } = self.request;
+        let policy = &config.policy;
+        let texts = policy.strength(Rule::RequireRevisionOnChange);
+        let rule = Rule::RequireRemovalRecord;
+        // Only a check that others rely on has to be complete.
+        let removals = match config.profile {
+            Profile::Ci => policy.strength(rule),
+            Profile::Local => policy.strength(rule).min(Strength::Warning),
+        };
+        // A project that never chose the rule need not have a base.
+        let unknown = match policy.is_chosen(rule) {
+            true => removals,
+            false => removals.min(Strength::Warning),
+        };
+        if texts.max(removals) == Strength::Off {
+            return (Compared::NotAsked, None);
         }
-        let Some(base) = self.request.revision_base.or(self.request.base) else {
+        let Some(revision) = revision_base.or(*base) else {
             // The report says so in any case.
-            if strength == Strength::Error && self.request.config.profile == Profile::Ci {
-                let mut finding = Finding::new(
-                    "revision.no_base",
-                    Check::Trace,
-                    "the policy demands a new revision for a changed text, and there is nothing to \
-                     compare with; name a revision with --revision-base",
-                );
-                finding.kind = Kind::Error;
-                self.results.add(finding, None);
+            if config.profile == Profile::Ci {
+                self.without_base(texts, unknown);
             }
-            return Compared::WithoutBase;
+            return (Compared::WithoutBase, None);
         };
-        let known = known.filter(|_| self.request.base == Some(base));
-        let report = match known {
-            Some(compared) => revision::of(self.snapshot, compared),
-            None => revision::check(self.snapshot, base),
+        let with = Compared::With(revision.to_string());
+        let compared = match known.filter(|_| *base == Some(revision)) {
+            Some(compared) => Ok(compared),
+            None => revision::compare(self.snapshot, revision),
         };
-        match report {
+        let compared = match compared {
+            Ok(compared) => compared,
+            Err(error) => {
+                // One finding is enough, unless the other rule demands more.
+                let unusable = |code: &str| Finding::error(code, Check::Trace, &error);
+                let finding = unusable("revision.unusable");
+                self.results.demand(finding, texts, "unknown");
+                if unknown > texts {
+                    let finding = unusable("removed.unusable");
+                    self.results.demand(finding, unknown, "unknown");
+                }
+                return (with, None);
+            }
+        };
+        if texts != Strength::Off {
+            self.changed_texts(&compared, texts);
+        }
+        let removed = match removals {
+            Strength::Off => None,
+            _ => self.removed(&compared, removals),
+        };
+        (with, removed)
+    }
+
+    /// A demanded rule cannot be checked without a base.
+    fn without_base(&mut self, texts: Strength, removals: Strength) {
+        let (code, rule) = if texts == Strength::Error {
+            (
+                "revision.no_base",
+                "the policy demands a new revision for a changed text",
+            )
+        } else if removals == Strength::Error {
+            (
+                "removed.no_base",
+                "the policy demands a record for a removed requirement",
+            )
+        } else {
+            return;
+        };
+        let message = format!(
+            "{rule}, and there is nothing to compare with; name a revision with --revision-base"
+        );
+        let mut finding = Finding::new(code, Check::Trace, message);
+        finding.kind = Kind::Error;
+        self.results.add(finding, None);
+    }
+
+    /// Texts that changed without a new revision.
+    fn changed_texts(&mut self, compared: &review::Compared, strength: Strength) {
+        match revision::of(self.snapshot, compared) {
             Ok(report) => {
                 for change in report.unraised {
                     let mut finding = Finding::new(
@@ -374,13 +437,34 @@ impl Gate<'_> {
             }
             Err(error) => {
                 let finding = Finding::error("revision.unusable", Check::Trace, &error);
-                match strength {
-                    Strength::Error => self.results.add(finding, None),
-                    _ => self.results.demand(finding, strength, "unknown"),
-                }
+                self.results.demand(finding, strength, "unknown");
             }
         }
-        Compared::With(base.to_string())
+    }
+
+    /// Requirements that are gone, or `None` if nobody knows. A file with records
+    /// that cannot be read is an error in any case.
+    fn removed(&mut self, compared: &review::Compared, strength: Strength) -> Option<Vec<Removed>> {
+        let sides = compared.before.requirements();
+        let sides = sides.and_then(|before| Ok((before, self.snapshot.requirements()?)));
+        let found = sides.and_then(|(before, now)| {
+            let removed = removed::since(&before.items, &now.items);
+            Ok((removed, &now.items, Records::load(&self.snapshot.project)?))
+        });
+        let (mut removed, now, records) = match found {
+            Ok(found) => found,
+            Err(error) => {
+                let finding = Finding::error("removed.unusable", Check::Trace, &error);
+                self.results.add(finding, None);
+                return None;
+            }
+        };
+        for item in &mut removed {
+            if let Some(finding) = item.explain(&records, now) {
+                self.results.demand(finding, strength, "removed");
+            }
+        }
+        Some(removed)
     }
 
     /// The number of reports that were read.
@@ -467,120 +551,31 @@ impl Gate<'_> {
             none || unusable.iter().any(|report| file.starts_with(&report.root))
         };
         let is_old = |found: &InspectedTag| {
+            // The tag knows more if only this test is outdated.
+            if found.state != verify::TestState::Outdated || found.reason.is_some() {
+                return None;
+            }
             let file = Path::new(&found.tag.file);
             let mut reports = inspection.reports.iter();
             let report = reports.find(|report| {
                 report.state == ReportState::Outdated && file.starts_with(&report.root)
             });
-            report
-                .filter(|_| found.state == verify::TestState::Outdated)
-                .and_then(|report| report.reason.clone())
+            report.and_then(|report| report.reason.clone())
         };
-        let linked = selected.iter().flat_map(|(_, tags)| tags.iter().copied());
-        let relied_on = self.relied_on(linked.clone())?;
         for (item, tags) in &selected {
-            let places = tags
-                .iter()
-                .map(|found| (found.tag.file.as_str(), found.tag.line));
-            let doubts = places.flat_map(|place| relied_on[&place].doubts.iter().map(Doubt::text));
+            let doubts = tags.iter().flat_map(|found| found.doubts.iter().cloned());
             let doubts: BTreeSet<String> = doubts.collect();
             if !doubts.is_empty() {
                 self.seen.doubts.insert(item.id.clone(), doubts);
             }
         }
-        let passed = linked.filter(|found| found.state == verify::TestState::Passed);
-        let too_old = self.older_than_inputs(passed, &relied_on)?;
         for (item, tags) in &selected {
-            self.results.tests(item, tags, is_lost, |found| {
-                let place = (found.tag.file.as_str(), found.tag.line);
-                is_old(found).or_else(|| too_old.get(&place).cloned())
-            });
+            self.results.tests(item, tags, is_lost, is_old);
         }
         self.execution(selected.iter().flat_map(|(_, tags)| tags.iter().copied()));
         let read = inspection.reports.iter();
         let read = read.filter(|report| report.state != ReportState::Unusable);
         Ok(read.count())
-    }
-
-    /// What each test relies on, by the place of its tag.
-    fn relied_on<'t>(
-        &self,
-        tags: impl Iterator<Item = &'t InspectedTag>,
-    ) -> Result<BTreeMap<(&'t str, usize), Inputs>> {
-        let files = self.snapshot.files(&self.request.config.scenarios.inputs)?;
-        let declarations = self.snapshot.declarations()?;
-        let mut found = BTreeMap::new();
-        for InspectedTag { tag, .. } in tags {
-            found
-                .entry((tag.file.as_str(), tag.line))
-                .or_insert_with(|| {
-                    let path = self.snapshot.project.root().join(&tag.file);
-                    match declarations.at(&path, tag.line) {
-                        Ok(declaration) => files.of_test(&tag.file, declaration.first_line),
-                        Err(reason) => Inputs {
-                            list: Vec::new(),
-                            doubts: vec![Doubt {
-                                file: tag.file.clone(),
-                                line: tag.line,
-                                message: format!("its source is not certain, because {reason}"),
-                            }],
-                        },
-                    }
-                });
-        }
-        Ok(found)
-    }
-
-    // [impl:gate/fr-010#1]
-    /// The tests, by the place of their tags, that rely on something newer than
-    /// their results, such as test data that has no part in the trace.
-    fn older_than_inputs<'t>(
-        &self,
-        tags: impl Iterator<Item = &'t InspectedTag>,
-        relied_on: &BTreeMap<(&'t str, usize), Inputs>,
-    ) -> Result<BTreeMap<(&'t str, usize), String>> {
-        let project = &self.snapshot.project;
-        let inspection = self.snapshot.inspection()?;
-        let mut reports = inspection.reports.clone();
-        // by report
-        let mut known: Vec<BTreeMap<String, Option<String>>> = vec![BTreeMap::new(); reports.len()];
-        let mut found = BTreeMap::new();
-        let mut wanted = Vec::new();
-        for InspectedTag { tag, results, .. } in tags {
-            let place = (tag.file.as_str(), tag.line);
-            let inputs = relied_on[&place].list.iter();
-            let inputs: BTreeSet<&String> = inputs.flat_map(|input| &input.file).collect();
-            wanted.push((place, results, inputs));
-        }
-        let all = wanted.iter().flat_map(|(.., inputs)| inputs);
-        let all: BTreeSet<String> = all.map(|file| (*file).clone()).collect();
-        inspection.read(project, &all)?;
-        let mut by_results: HashMap<String, Vec<usize>> = HashMap::new();
-        for (index, report) in reports.iter().enumerate() {
-            if let Some(results) = &report.results {
-                by_results.entry(results.clone()).or_default().push(index);
-            }
-        }
-        for (place, results, inputs) in &wanted {
-            if found.contains_key(place) {
-                continue;
-            }
-            let about = results.iter().filter_map(|path| by_results.get(path));
-            let about: BTreeSet<usize> = about.flatten().copied().collect();
-            for index in about {
-                let (report, known) = (&mut reports[index], &mut known[index]);
-                for &file in inputs {
-                    if !known.contains_key(file) {
-                        let reason = report.is_older_than(project, file)?;
-                        known.insert(file.clone(), reason);
-                    }
-                    if let Some(reason) = &known[file] {
-                        found.entry(*place).or_insert_with(|| reason.clone());
-                    }
-                }
-            }
-        }
-        Ok(found)
     }
 
     /// Whether enough of the tests ran the code that is linked to them.
@@ -600,6 +595,7 @@ impl Gate<'_> {
                 tests: found.tests.clone(),
                 reason: found.reason.clone(),
                 not_applicable: found.not_applicable.clone(),
+                unknown_inputs: found.doubts.clone(),
                 ownership: None,
             });
         }
@@ -691,7 +687,6 @@ impl Gate<'_> {
         let mut settings = Settings {
             require_current_review: config.scenarios.require_current_review,
             policy: config.approvals.as_ref(),
-            declared: &config.scenarios.inputs,
             only: Some(&self.ids),
             ignore_records: false,
         };

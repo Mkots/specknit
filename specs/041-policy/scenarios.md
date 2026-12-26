@@ -16,6 +16,6 @@ this repository demands at least one scenario for each requirement.
 | Exempt a requirement that does not exist, or that needs no exemption: both are defects | validation | yes | FR-007 | | test:policy/fr-007 | | no |
 | Read the report of the gate: it names the policy and the exemptions with their reasons | success | yes | FR-008 | | test:policy/fr-008 | | no |
 | Run `specknit check`: each rule comes with the setting that it is from | success | yes | FR-009 | | test:policy/fr-009 | | no |
-| Run the gate without a policy: nothing more is demanded than before | empty | yes | FR-010 | | test:policy/fr-010 | | no |
+| Run the gate without a policy: nothing more is demanded of a requirement than before | empty | yes | FR-010 | | test:policy/fr-010 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

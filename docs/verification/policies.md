@@ -16,6 +16,7 @@ policy = "strict"
 | Links, results of the tests that are needed, their age, recorded reviews | always | always | always |
 | `require_passing_tests`: at least one test | – | yes | yes |
 | `require_revision_on_change`: a [new revision for a changed text](../guides/revisions.md) | warning | yes | yes |
+| `require_removal_record`: a [record for a removed requirement](../guides/history.md#the-gate-demands-a-record). On your computer a warning at most. *Since 0.5.0* | yes | yes | yes |
 | `require_approved_policy`: a trusted person agreed to [weaker checks](../security/weaker-checks.md) | – | warning | yes |
 | `require_scenarios`: at least one [scenario](scenarios.md) that applies | – | yes | yes |
 | `require_edges`: at least one [edge case](../guides/edge-cases.md) | – | – | yes |
@@ -25,6 +26,7 @@ policy = "strict"
 | `require_exemption_reason`: a reason in each exemption | warning | yes | yes |
 
 Without a setting, the policy is `basic`. It passes what the gate passed before there were policies, and can add warnings.
+The exception is a requirement that was removed without a record, which fails with the profile `ci`.
 
 Each rule counts for each requirement. A `scenarios.md` with scenarios for other requirements is not enough, and neither is a scenario
 that does not apply.
