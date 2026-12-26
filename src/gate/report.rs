@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::scope::{Extent, Scope};
+use super::{Known, Proven};
 use crate::affected::Reason;
 use crate::config::Profile;
 use crate::error::{Error, Outcome};
@@ -84,6 +85,8 @@ pub struct Summary {
     pub warnings: usize,
     /// How many evaluated requirements have each state of each check.
     pub checks: BTreeMap<Check, BTreeMap<State, usize>>,
+    /// What is known about the evaluated requirements.
+    pub evidence: Proven,
 }
 
 /// How much was read for the verdict.
@@ -135,6 +138,7 @@ pub struct Evaluated {
     pub title: Option<String>,
     pub file: String,
     pub line: usize,
+    pub evidence: Known,
     pub checks: BTreeMap<Check, Checked>,
     /// Why it is evaluated. Empty if everything is.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -370,6 +374,7 @@ impl GateReport {
                 errors,
                 warnings: 0,
                 checks,
+                evidence: Proven::count(requirements.iter().map(|item| &item.evidence)),
             },
             work,
             requirements,
@@ -401,6 +406,27 @@ impl GateReport {
         self
     }
 
+    /// What the verdict says, and no more: a policy is satisfied, which does not
+    /// mean that everything is done.
+    fn claim(&self) -> String {
+        let level = self
+            .policy
+            .as_ref()
+            .map_or("", |policy| policy.level.as_str());
+        if let Some(label) = Publish::label(self) {
+            let label = label.to_uppercase();
+            return format!("{label}  nothing was held against the policy {level}");
+        }
+        let verdict = self.verdict.as_str();
+        match self.verdict {
+            Verdict::Pass => format!("{verdict}  policy {level} satisfied"),
+            Verdict::Fail => format!("{verdict}  policy {level} not satisfied"),
+            Verdict::Error => {
+                format!("{verdict}  nobody knows whether the policy {level} is satisfied")
+            }
+        }
+    }
+
     fn of(&self, id: Option<&str>) -> impl Iterator<Item = &Finding> {
         let findings = self.findings.iter();
         findings.filter(move |finding| finding.requirement.as_deref() == id)
@@ -408,7 +434,7 @@ impl GateReport {
 }
 
 impl Report for GateReport {
-    // [impl:gate/fr-008#1]
+    // [impl:gate/fr-008#2]
     fn text(&self) -> String {
         let Summary {
             requirements: total,
@@ -418,18 +444,15 @@ impl Report for GateReport {
             errors,
             ..
         } = self.summary;
-        let label = Publish::label(self).map(str::to_uppercase);
-        let verdict = label.as_deref().unwrap_or(self.verdict.as_str());
         let extent = self.scope.effective.as_str();
-        let mut lines = vec![format!(
-            "{verdict}  {extent}  {evaluated} of {total} requirements evaluated"
-        )];
+        let mut lines = vec![
+            self.claim(),
+            format!("{extent}  {evaluated} of {total} requirements evaluated"),
+        ];
         lines.extend(self.scope.lines());
-        lines.extend(
-            self.policy
-                .iter()
-                .map(|policy| format!("Policy {}", policy.name())),
-        );
+        let policies = self.policy.iter();
+        let changed = policies.filter(|policy| policy.name() != policy.level.as_str());
+        lines.extend(changed.map(|policy| format!("Policy {}", policy.name())));
         if self.revision_base == Compared::WithoutBase {
             let line = "Changed texts were not looked for, because there is no --revision-base";
             lines.push(line.to_string());
@@ -498,6 +521,12 @@ impl Report for GateReport {
                 lines.push(format!("  {id}  {check}: {reason}"));
             }
         }
+        if evaluated > 0 {
+            lines.extend([String::new(), "Evidence".to_string()]);
+            for (kind, counts) in self.summary.evidence.lines() {
+                lines.push(format!("  {kind:<21}{counts}"));
+            }
+        }
         lines.extend([String::new(), "Summary".to_string()]);
         for (check, states) in &self.summary.checks {
             let counts = states.iter().rev();
@@ -541,6 +570,16 @@ impl Publish for GateReport {
 
     fn outputs(&self) -> Vec<(&'static str, &'static str)> {
         vec![("evaluation", self.evaluation.as_str())]
+    }
+
+    fn details(&self) -> Vec<String> {
+        if self.requirements.is_empty() {
+            return Vec::new();
+        }
+        let kinds = self.summary.evidence.lines().into_iter();
+        kinds
+            .map(|(kind, counts)| format!("{kind}: {counts}"))
+            .collect()
     }
 
     fn counts(&self) -> Vec<(&'static str, usize)> {

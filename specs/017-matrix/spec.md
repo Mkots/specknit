@@ -79,6 +79,14 @@ exits with `0` if it could be made.
 
 Needs: impl, test
 
+#### FR-006: Kinds of evidence
+
+`req:matrix/fr-006#1`
+
+Each row MUST show the kinds of evidence of `req:gate/fr-012` as the gate has them, also if they are absent or were not measured.
+
+Needs: impl, test, req:gate/fr-012#*
+
 ### Key Entities
 
 - **Gap**: something that is missing, outdated, failed or unknown for a requirement.

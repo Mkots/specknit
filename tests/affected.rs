@@ -68,7 +68,9 @@ fn a_change_since_the_base_has_a_scope() {
     let text = project.run(&["gate", "--base", "main"]);
     let text = text.assert_code(0).stdout();
     assert!(
-        text.starts_with("PASS  affected  3 of 4 requirements evaluated\nChanges from "),
+        text.starts_with(
+            "PASS  policy basic satisfied\naffected  3 of 4 requirements evaluated\nChanges from "
+        ),
         "{text}"
     );
     assert!(text.contains("  left out   1"), "{text}");
@@ -535,7 +537,7 @@ fn a_change_without_impact_passes() {
     let text = project.run(&["gate", "--base", "main"]);
     let text = text.assert_code(0).stdout();
     assert!(
-        text.starts_with("NO IMPACT  affected  0 of 4 requirements evaluated\n"),
+        text.starts_with("NO IMPACT  nothing was held against the policy basic\naffected  0 of 4 requirements evaluated\n"),
         "{text}"
     );
     assert!(text.contains("no_impact"), "{text}");
@@ -593,7 +595,9 @@ fn every_report_tells_an_empty_evaluation_from_a_pass() {
     );
     let text = project.run(&["gate"]);
     assert!(
-        text.stdout().starts_with("NO REQUIREMENTS  full  0 of 0 "),
+        text.stdout().starts_with(
+            "NO REQUIREMENTS  nothing was held against the policy basic\nfull  0 of 0 "
+        ),
         "{text}"
     );
     project.write("specknit.toml", "[");
@@ -631,7 +635,8 @@ fn chosen_files_need_an_evaluation() {
     );
     let text = project.run(&["--profile", "ci", "gate", "--base", "main"]);
     assert!(
-        text.stdout().starts_with("FAIL  affected  0 of 4 "),
+        text.stdout()
+            .starts_with("FAIL  policy basic not satisfied\naffected  0 of 4 "),
         "{text}"
     );
 

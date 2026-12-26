@@ -68,6 +68,10 @@ pub fn summary<R: Publish>(result: &Result<R>, failures: &[Error]) -> String {
             text += &format!("| {} |\n", names.join(" | "));
             text += &format!("|{}\n", " ---: |".repeat(names.len()));
             text += &format!("| {} |\n", numbers.join(" | "));
+            let details = report.details();
+            if !details.is_empty() {
+                text += &format!("\n{}\n", prose(&details.join("; ")));
+            }
             text += &entry_list(&report.entries());
         }
     }

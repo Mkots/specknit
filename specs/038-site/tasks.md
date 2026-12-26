@@ -23,9 +23,9 @@
 
 ## Phase 3: User Story 2 - Decide whether it fits (P2)
 
-- [X] T010 [US2] Test the features, the comparison and the links in site/tests/decide.spec.ts (`req:site/fr-007#1` (tag), `req:site/fr-008#2` (tag))
+- [X] T010 [US2] Test the features, the comparison and the links in site/tests/decide.spec.ts (`req:site/fr-007#2` (tag), `req:site/fr-008#2` (tag))
 - [X] T011 [US2] Test small screens, accessibility and foreign requests in site/tests/everyone.spec.ts (`req:site/fr-009#1` (tag), `req:site/fr-010#1` (tag), `req:site/fr-011#2` (tag))
-- [X] T012 [US2] Write the features and the comparison in site/src/content/fit.ts (`req:site/fr-007#1` (tag))
+- [X] T012 [US2] Write the features and the comparison in site/src/content/fit.ts (`req:site/fr-007#2` (tag))
 - [X] T013 [US2] Collect the links in site/src/content/links.ts (`req:site/fr-008#2` (tag))
 - [X] T014 [US2] Adapt the layout to small screens and the keyboard in site/src/styles/layout.css and site/src/styles/base.css, with fonts of our own in site/src/styles/fonts.css (`req:site/fr-009#1` (tag), `req:site/fr-010#1` (tag), `req:site/fr-011#2` (tag))
 
@@ -60,7 +60,7 @@
 - [X] T029 Show the run before the change from site/src/content/trace-linked.txt in site/src/content/terminal.ts and site/src/components/Terminal.astro (`req:site/fr-003#2` (tag), `req:site/fr-004#1`)
 - [X] T030 Name the problems and the answers in site/src/content/problems.ts and site/src/components/Problems.astro (`req:site/fr-018#1` (tag))
 - [X] T031 Move the way to the first trace up, with the example and the barrier, in site/src/content/start.ts and site/src/components/Start.astro (`req:site/fr-019#1` (tag), `req:site/fr-020#1` (tag))
-- [X] T032 Word the features by what they are good for in site/src/content/fit.ts (`req:site/fr-007#1`)
+- [X] T032 Word the features by what they are good for in site/src/content/fit.ts (`req:site/fr-007#2`)
 
 ## Dependencies & Execution Order
 
