@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use flashtrace::report_json::ReportDocument;
 use serde::Serialize;
 
-use super::analysis::{self, Analysis};
-use crate::error::Result;
+use super::analysis::Analysis;
+use super::shown;
 use crate::project::Project;
 
 /// What `specknit verify` holds against the results of a test run.
@@ -23,16 +23,29 @@ pub struct Evidence {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct TestTag {
     pub id: String,
-    /// Relative to the working directory, as in the trace.
+    /// From the root of the project, or from the working directory in a report
+    /// for the user.
     pub file: String,
     pub line: usize,
     /// The requirements and design items that need this test.
     pub wanted_by: Vec<String>,
 }
 
-pub fn evidence(project: &Project, cwd: &Path) -> Result<Evidence> {
-    let traced = analysis::run(project)?;
-    Ok(of(&traced, &traced.document(cwd)))
+impl TestTag {
+    /// The same for someone in `cwd`, if this one starts at the root of the
+    /// project.
+    pub fn seen_from(&self, cwd: &Path, project: &Project) -> Self {
+        Self {
+            file: shown(cwd, &project.root().join(&self.file)),
+            ..self.clone()
+        }
+    }
+}
+
+impl Evidence {
+    pub fn new(traced: &Analysis, project: &Project) -> Self {
+        of(traced, &traced.document(project.root()))
+    }
 }
 
 pub(super) fn of(traced: &Analysis, document: &ReportDocument) -> Evidence {

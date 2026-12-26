@@ -10,33 +10,26 @@ use std::path::Path;
 use crate::approval::{self, Policy};
 use crate::error::Result;
 use crate::gate::{self, Known};
-use crate::project::Project;
-use crate::runners::Registry;
-use crate::trace::{Link, Requirement, Requirements, Resolution};
-use crate::verify::{Input, InspectedReport, Inspection, TestState, inspect};
+use crate::snapshot::Snapshot;
+use crate::trace::{Link, Requirement, Resolution};
+use crate::verify::{InspectedReport, Inspection, TestState};
 
 pub use report::{Approval, Code, Column, Gap, MatrixReport, Results, Row, TaggedTest};
 
 // [impl:matrix/fr-001#1]
 /// The evidence is that of the gate with the same request.
 pub fn matrix(request: &gate::Request, feature: Option<&str>) -> Result<MatrixReport> {
-    let gate::Request {
-        project,
-        cwd,
-        runners,
-        inputs,
-        ..
-    } = *request;
+    let gate::Request { snapshot, cwd, .. } = *request;
     let policy = request.config.approvals.as_ref();
-    let requirements = Requirements::load(project)?;
+    let requirements = snapshot.requirements()?;
     let (group, found) = match feature {
         Some(feature) => {
-            let (group, found) = requirements.of_feature(project, feature)?;
+            let (group, found) = requirements.of_feature(&snapshot.project, feature)?;
             (Some(group), found)
         }
         None => (None, (0..requirements.items.len()).collect()),
     };
-    let (mut rows, reports) = rows(project, cwd, &requirements, found, runners, inputs, policy)?;
+    let (mut rows, reports) = rows(snapshot, cwd, found, policy)?;
     // [impl:matrix/fr-006#1]
     let evaluated = gate::gate(request).requirements;
     let evidence: BTreeMap<String, Known> = evaluated
@@ -51,16 +44,13 @@ pub fn matrix(request: &gate::Request, feature: Option<&str>) -> Result<MatrixRe
 
 /// The rows of the items `found`, and the test results behind them.
 pub fn rows(
-    project: &Project,
+    snapshot: &Snapshot,
     cwd: &Path,
-    requirements: &Requirements,
     found: Vec<usize>,
-    runners: &Registry,
-    inputs: &[Input],
     policy: Option<&Policy>,
 ) -> Result<(Vec<Row>, Vec<InspectedReport>)> {
-    let inspection = inspect(project, runners, inputs)?;
-    let approvals = approval::check(project, cwd, policy, None)?;
+    let (requirements, inspection) = (snapshot.requirements()?, snapshot.inspection()?);
+    let approvals = approval::check(&snapshot.project, cwd, policy, None)?;
     let rows = found
         .into_iter()
         // It is in the row of the requirement that it belongs to.
@@ -68,9 +58,9 @@ pub fn rows(
         .map(|index| {
             let item = &requirements.items[index];
             let approval = approvals.as_ref().map(|report| approval_of(report, item));
-            row(item, &inspection, approval)
+            row(item, inspection, approval)
         });
-    Ok((rows.collect(), inspection.reports))
+    Ok((rows.collect(), inspection.reports.clone()))
 }
 
 // [impl:matrix/fr-002#1]

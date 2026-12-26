@@ -1,10 +1,12 @@
 //! cargo-nextest: Rust tests, reported as JUnit XML.
 
 use std::path::Path;
+use std::rc::Rc;
 
 use super::rust_tests::{self, RustTests};
 use super::{Runner, Suite, TestCase, TestRun, TestSources, junit};
 use crate::error::Result;
+use crate::sources::Sources;
 
 pub struct Nextest;
 
@@ -30,8 +32,13 @@ impl Runner for Nextest {
         rust_tests::SEPARATOR
     }
 
-    fn sources(&self, _project: &Path, root: &Path) -> Result<Box<dyn TestSources>> {
-        Ok(Box::new(RustTests::load(root)?))
+    fn sources(
+        &self,
+        files: &Rc<Sources>,
+        _project: &Path,
+        root: &Path,
+    ) -> Result<Box<dyn TestSources>> {
+        Ok(Box::new(RustTests::load(files, root)?))
     }
 
     /// A suite is a test binary, and a case is the module path of a test.

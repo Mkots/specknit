@@ -107,6 +107,9 @@ A command goes through the same steps: `cli` parses the arguments, finds the `pr
 command computes a report. `output` prints it, and `publish` writes it to the other destinations. The `mod.rs` of a
 directory is the entry point, and its submodules are private unless another module needs them.
 
+A command that evaluates requirements, code or tests makes one `Snapshot` and gives it to the evaluators. They ask it for all facts and load nothing
+themselves, see [ADR-0009](.specify/memory/adr/0009-ask-one-snapshot-for-everything-about-a-project.md).
+
 | Module in `src/` | Responsibility |
 |---|---|
 | `cli/` | arguments (`args`), the areas of the commands (`areas`), options that override settings (`overrides`), dispatch and exit codes |
@@ -117,6 +120,8 @@ directory is the entry point, and its submodules are private unless another modu
 | `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the modes with their skills and policy (`setup`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
 | `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
+| `snapshot.rs` | one state of the project for all evaluators: its trace, the results, the tests and what they rely on, each loaded on first use |
+| `sources/` | the source files as they are parsed, each once: Rust (`rust`), JavaScript and TypeScript with their tests, modules and the configurations of runners (`javascript/`), and what was parsed, for a test (`observe`) |
 | `workspace.rs` | the packages of a pnpm workspace |
 | `ident.rs` | the grammar of IDs and group names |
 | `check.rs` | `specknit check`, which asks the other modules |
@@ -143,7 +148,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `export/` | what can be handed over (`collect`), without its history (`clean`) and with new numbers (`rewrite`), the search for private names (`private`), what a document may consist of (`form`), the check without other sources (`check`), and how it is shown (`report`) |
 | `parity/` | the results of two environments held against a baseline and the target, and how they are shown (`report`) |
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
-| `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what one leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
+| `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what a parsed file leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
 | `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), what is known about each requirement (`evidence`), and how it is shown (`report`) |
 | `adoption/` | what an existing project has recorded as not covered: the file and what it excuses (`record`), the numbers (`report`). `gate/adoption.rs` makes findings of the rest |
 | `status/` | what `gate`, `matrix`, `review` and `query` say, in one place: the numbers (`mod.rs`), the problems and the next steps (`problems`), one requirement with the reasons for its state (`explain`), and how both are shown (`report`) |
@@ -164,6 +169,7 @@ Where a change goes:
   in `scenarios/record.rs`, because they become stale otherwise.
 - **A check of the gate**: a finding in `gate/findings.rs`, from the evaluator that has the rule. The gate decides nothing by itself.
 - **A rule of the policies**: a variant of `Rule` in `policy/`, its key in `config/policy.rs`, and what is absent in `gate/obligations.rs`.
+- **A fact that several commands need**: a part of `Snapshot`. An evaluator takes the snapshot and never loads the project by itself.
 - **A test runner**: an adapter in `runners/`, as described in the next section.
 - **A report destination**: a module in `publish/`, a field of `Destinations`, a call in `publish()`, and the option in
   `cli/args.rs`. The commands do not change: they describe their findings with `Publish`.

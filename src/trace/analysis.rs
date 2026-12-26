@@ -14,6 +14,7 @@ use flashtrace::report_json::{ReportDocument, build_report_document};
 
 use crate::error::{Error, Result};
 use crate::project::Project;
+use crate::sources::observe;
 
 /// Version of the linked crate, which it does not export. The JSON report
 /// carries it; a test holds it against Cargo.lock.
@@ -49,26 +50,29 @@ fn collect(project: &Project) -> Result<Vec<String>> {
     collect_files(&[root]).map_err(|error| Error::usage(error.to_string()))
 }
 
-/// The main flow of the flashtrace CLI, which the crate keeps private.
-pub fn run(project: &Project) -> Result<Analysis> {
-    let files = collect(project)?;
-    let mut items = Vec::new();
-    let mut forwards = Vec::new();
-    let mut problems = Vec::new();
-    for file in &files {
-        let bytes = std::fs::read(file).map_err(Error::io("read", Path::new(file)))?;
-        let text = String::from_utf8_lossy(&bytes);
-        let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-        let parse = spec_parser_for(&extension_of(file)).unwrap_or(parse_code);
-        items.extend(parse(file, text, &mut problems, &mut forwards));
+impl Analysis {
+    /// The main flow of the flashtrace CLI, which the crate keeps private.
+    pub fn new(project: &Project) -> Result<Self> {
+        observe::parsed("flashtrace", project.root());
+        let files = collect(project)?;
+        let mut items = Vec::new();
+        let mut forwards = Vec::new();
+        let mut problems = Vec::new();
+        for file in &files {
+            let bytes = std::fs::read(file).map_err(Error::io("read", Path::new(file)))?;
+            let text = String::from_utf8_lossy(&bytes);
+            let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+            let parse = spec_parser_for(&extension_of(file)).unwrap_or(parse_code);
+            items.extend(parse(file, text, &mut problems, &mut forwards));
+        }
+        analyze(&mut items, &mut forwards, &mut problems);
+        Ok(Self {
+            files,
+            items,
+            forwards,
+            problems,
+        })
     }
-    analyze(&mut items, &mut forwards, &mut problems);
-    Ok(Analysis {
-        files,
-        items,
-        forwards,
-        problems,
-    })
 }
 
 #[cfg(test)]

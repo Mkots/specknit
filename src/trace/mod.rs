@@ -7,8 +7,9 @@
 //! would turn other features' code into `unwanted` items.
 //!
 //! [`trace`] computes the result, and [`Trace`] prints it or turns it into a
-//! report. [`evidence`] and [`Requirements`] are what other commands need from the
-//! trace, [`Traced`] has both and the defects, and [`Graph`] the links between
+//! report. [`Evidence`] and [`Requirements`] are what other commands need from the
+//! trace, and [`Traced`] has both and the defects. They get it from a
+//! [`Snapshot`], which traces once. [`Graph`] the links between
 //! requirements.
 
 mod analysis;
@@ -22,6 +23,7 @@ mod scope;
 mod view;
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use flashtrace::paths::display_relative;
 use flashtrace::report::report;
@@ -30,15 +32,15 @@ use flashtrace::report_json::serialize_report_document;
 use crate::codeowners::Codeowners;
 use crate::error::Result;
 use crate::output::{Printed, print_line, to_json};
-use crate::project::Project;
-use analysis::Analysis;
+use crate::snapshot::Snapshot;
 use scope::Scope;
 pub use scope::in_group;
 use view::FeatureView;
 
+pub(crate) use analysis::Analysis;
 pub use analysis::{FLASHTRACE_VERSION, files};
 pub use defects::{Defect, Traced};
-pub use evidence::{Evidence, TestTag, evidence};
+pub use evidence::{Evidence, TestTag};
 pub use graph::{
     Direction, Edge, Graph, Node, Reached, Relation, Resolution, Traversal, feature_of,
 };
@@ -55,12 +57,12 @@ pub struct Options {
 
 /// Trace the project, print the report and return it.
 pub fn run(
-    project: &Project,
+    snapshot: &Snapshot,
     cwd: &Path,
     options: &Options,
     owners: Option<&Codeowners>,
 ) -> Result<Printed<TraceReport>> {
-    let trace = trace(project, cwd, options.feature.as_deref())?;
+    let trace = trace(snapshot, cwd, options.feature.as_deref())?;
     let written = trace.print(options.verbose, options.json);
     Ok(Printed {
         report: trace.into_report(owners),
@@ -70,7 +72,7 @@ pub fn run(
 
 /// The finished analysis of a project, not shown yet.
 pub struct Trace {
-    analysis: Analysis,
+    analysis: Rc<Analysis>,
     /// Set when the trace is limited to one feature.
     view: Option<FeatureView>,
     cwd: PathBuf,
@@ -84,12 +86,12 @@ pub fn shown(cwd: &Path, file: &Path) -> String {
 // [impl:core/fr-001#1]
 /// Trace the project. Reported paths are relative to `cwd`, as flashtrace does
 /// it. With `feature`, the result is limited to that one.
-pub fn trace(project: &Project, cwd: &Path, feature: Option<&str>) -> Result<Trace> {
-    let analysis = analysis::run(project)?;
+pub fn trace(snapshot: &Snapshot, cwd: &Path, feature: Option<&str>) -> Result<Trace> {
+    let analysis = snapshot.analysis()?;
     let view = match feature {
         Some(feature) => {
             let document = analysis.document(cwd);
-            let scope = Scope::resolve(project, cwd, feature, &document)?;
+            let scope = Scope::resolve(&snapshot.project, cwd, feature, &document)?;
             Some(FeatureView::new(document, scope))
         }
         None => None,
@@ -116,7 +118,7 @@ impl Trace {
             None => {
                 let Analysis {
                     items, problems, ..
-                } = &self.analysis;
+                } = &*self.analysis;
                 report(items, problems, &self.cwd, verbose);
                 Ok(())
             }

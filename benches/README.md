@@ -24,28 +24,28 @@ scenario, one package in four uses a shared helper, and some requirements rely o
 
 ## Results
 
-From 2026-12-26, with the changes of issue 108 on top of a7b702a (0.3.0 and later changes), on a virtual machine with 4 cores of an Intel Xeon at
+From 2026-12-26, with the changes of issue 109 on top of 0.3.0 and later changes, on a virtual machine with 4 cores of an Intel Xeon at
 2.3 GHz and 16 GB.
 
 | Size | Run | Requirements | Reports | Files parsed | Read | Allocations | Heap | Memory | Cold | Warm |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `small` | everything | 100 | 5 | 22 | 0.6 MB | 0.5 million | 1 MB | 15 MB | 0.12 s | 0.05 s |
-| | one package changed | 20 | 1 | 42 | 3.9 MB | 0.4 million | 1 MB | 15 MB | 0.64 s | 0.57 s |
-| | shared helper changed | 20 | 1 | 42 | 3.2 MB | 0.4 million | 1 MB | 15 MB | 0.61 s | 0.56 s |
-| `workspace` | everything | 200 | 40 | 42 | 2.0 MB | 1.1 million | 2 MB | 17 MB | 0.16 s | 0.10 s |
-| | one package changed | 5 | 1 | 82 | 5.3 MB | 0.8 million | 2 MB | 17 MB | 0.73 s | 0.61 s |
-| | shared helper changed | 50 | 10 | 82 | 5.5 MB | 1.0 million | 2 MB | 17 MB | 0.78 s | 0.62 s |
-| `medium` | everything | 1,000 | 50 | 202 | 9.4 MB | 5.3 million | 8 MB | 24 MB | 0.54 s | 0.46 s |
-| | one package changed | 20 | 1 | 402 | 14 MB | 3.3 million | 8 MB | 24 MB | 1.0 s | 0.88 s |
-| | shared helper changed | 240 | 12 | 402 | 12 MB | 4.5 million | 9 MB | 24 MB | 1.1 s | 0.96 s |
-| `large` | everything | 10,000 | 200 | 2,002 | 92 MB | 53 million | 78 MB | 108 MB | 5.1 s | 4.7 s |
-| | one package changed | 50 | 1 | 4,002 | 73 MB | 32 million | 84 MB | 115 MB | 5.2 s | 4.6 s |
-| | shared helper changed | 2,500 | 50 | 4,002 | 89 MB | 44 million | 92 MB | 119 MB | 6.6 s | 5.5 s |
-| `stress` | everything | 50,000 | 500 | 10,002 | 455 MB | 264 million | 376 MB | 468 MB | 36 s | 28 s |
-| | one package changed | 100 | 1 | 20,002 | 394 MB | 158 million | 382 MB | 503 MB | 23 s | 22 s |
-| | shared helper changed | 12,500 | 125 | 20,002 | 478 MB | 222 million | 418 MB | 521 MB | 30 s | 33 s |
+| `small` | everything | 100 | 5 | 22 | 0.4 MB | 0.1 million | 1.4 MB | 16 MB | 0.08 s | 0.02 s |
+| | one package changed | 20 | 1 | 42 | 2.4 MB | 0.2 million | 1.4 MB | 16 MB | 0.45 s | 0.37 s |
+| | shared helper changed | 20 | 1 | 42 | 2.0 MB | 0.2 million | 1.4 MB | 16 MB | 0.53 s | 0.40 s |
+| `workspace` | everything | 200 | 40 | 42 | 1.1 MB | 0.3 million | 3.5 MB | 18 MB | 0.10 s | 0.04 s |
+| | one package changed | 5 | 1 | 82 | 4.3 MB | 0.4 million | 4.1 MB | 19 MB | 0.59 s | 0.47 s |
+| | shared helper changed | 50 | 10 | 82 | 3.6 MB | 0.5 million | 4.1 MB | 19 MB | 0.60 s | 0.45 s |
+| `medium` | everything | 1,000 | 50 | 202 | 4.3 MB | 1.3 million | 15 MB | 31 MB | 0.22 s | 0.15 s |
+| | one package changed | 20 | 1 | 402 | 9.7 MB | 1.3 million | 17 MB | 32 MB | 0.80 s | 0.58 s |
+| | shared helper changed | 240 | 12 | 402 | 8.0 MB | 1.5 million | 17 MB | 33 MB | 0.76 s | 0.57 s |
+| `large` | everything | 10,000 | 200 | 2,002 | 40 MB | 13 million | 142 MB | 172 MB | 1.9 s | 1.4 s |
+| | one package changed | 50 | 1 | 4,002 | 53 MB | 12 million | 171 MB | 196 MB | 3.4 s | 2.5 s |
+| | shared helper changed | 2,500 | 50 | 4,002 | 58 MB | 15 million | 172 MB | 198 MB | 3.4 s | 3.2 s |
+| `stress` | everything | 50,000 | 500 | 10,002 | 197 MB | 65 million | 688 MB | 789 MB | 13 s | 11 s |
+| | one package changed | 100 | 1 | 20,002 | 277 MB | 61 million | 789 MB | 903 MB | 17 s | 14 s |
+| | shared helper changed | 12,500 | 125 | 20,002 | 301 MB | 72 million | 798 MB | 913 MB | 17 s | 16 s |
 | Turborepo example | everything | 3 | 3 | 6 | 0.5 MB | 0.05 million | 1 MB | 14 MB | 0.20 s | 0.17 s |
-| this repository | everything | 437 | 3 | 345 | 41 MB | 39 million | 56 MB | 74 MB | 4.0 s | 3.4 s |
+| this repository | everything | 476 | 3 | 300 | 15 MB | 12 million | 123 MB | 153 MB | 1.9 s | 1.5 s |
 
 **The columns.** "Everything" is `specknit gate`, the others `specknit gate --base main`. Files parsed are those that tests rely on, on both sides if there is a
 base. Read, allocations and heap are counted for one evaluation and do not depend on the computer. Memory is that of the process. Cold is a
@@ -65,23 +65,28 @@ runs that changed the most:
 | | one package changed | 280 MB | 139 million | 42 s |
 | | shared helper changed | 6,538 MB | 722 million | 195 s |
 
-A run with a base also compares the texts of the requirements with that base since then, so the small sizes take longer than before.
+Issue 109 gave all commands one view of the project, in which each file is parsed once. The time of the size `large` went from 4.7 s to 1.5 s, and
+with a base from 4.6 s to 2.5 s. The parsed files stay in memory until the end, which is why it needs 172 MB instead of 108 MB, and with a base
+196 MB instead of 115 MB. The row of the Turborepo example is from before that change.
+
+The other commands were measured on `medium`: `matrix`, `status` and `explain` take 0.15 s instead of 0.55 s, because they traced the project several
+times. For `verify`, the same work costs 9 % more instructions, a few milliseconds, because it notes the names and imports in each test file, which it does not
+need itself. The rest is as fast as before.
 
 ## Where the time goes
 
-Callgrind counted the instructions of a full gate of `medium`, 4.4 billion of them:
+Callgrind counted the instructions of a full gate of `medium`, 1.2 billion of them. Before issue 109 it was 4.4 billion:
 
 | Step | Share |
 |---|---|
-| **What tests rely on**, `inputs::Files::of_test` | **69 %** |
-| of that, the search for configurations of Vitest and Playwright, `configs` | 32 % |
-| Scenarios and reviews, `scenarios::of_feature` | 14 % |
-| Source of the test behind each tag, `Declarations::at` | 13 % |
-| Reading and parsing the specifications and tags, with the links, `Traced::load` | 9 % |
-| Reports, their age, and the results behind each tag, `inspect_traced` | 5 %, before 79 % |
+| Reading and parsing the specifications and tags, with the links, `Snapshot::traced` | 33 % |
+| What tests rely on, `inputs::Files::of_test` | 25 %, before 69 % |
+| Reports, their age, and the results behind each tag, `Inspection::load` | 21 % |
+| Scenarios and reviews, `scenarios::of_feature` | 8 % |
+| Parsing the test files, `Script::parse` | 7 % |
 
-The steps contain each other in part. All of them grow with the project and not with its square: `large` has ten times the requirements of `medium` and
-takes ten times as long. The next step to improve is what tests rely on, which looks for the same configurations again for each file.
+The steps contain each other in part: the test files are parsed by the first step that asks for them. All of them grow with the project and not with
+its square. No step stands out any more, so the next improvement would have to be one of flashtrace or of the reports.
 
 ## The budget
 

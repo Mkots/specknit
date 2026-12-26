@@ -10,6 +10,7 @@ mod walk;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use crate::artifacts::is_html_report;
 use crate::error::{Error, Result};
@@ -17,6 +18,7 @@ use crate::files::normalize;
 use crate::git::{Change, Comparison};
 use crate::impact::has_form_of_document;
 use crate::project::{CONFIG_FILE, Project};
+use crate::snapshot::Snapshot;
 use crate::trace::{Link, Requirements, can_be_traced};
 
 use exclude::Exclusions;
@@ -36,11 +38,12 @@ pub struct Options {
     pub show_ignored: bool,
 }
 
-pub fn untraced(project: &Project, cwd: &Path, options: &Options) -> Result<UntracedReport> {
+pub fn untraced(snapshot: &Snapshot, cwd: &Path, options: &Options) -> Result<UntracedReport> {
+    let project = &snapshot.project;
     let exclusions = Exclusions::load(project)?;
     let scope = Scope::new(project, cwd, &options.paths)?;
     let tree = Tree::walk(project)?;
-    let requirements = Requirements::load(project)?;
+    let requirements = snapshot.requirements()?;
     let is_generated = |file: &str| is_html_report(&project.root().join(file));
 
     let files = requirements.files.iter().map(String::as_str);
@@ -48,7 +51,7 @@ pub fn untraced(project: &Project, cwd: &Path, options: &Options) -> Result<Untr
     let files = files.filter(|file| *file != CONFIG_FILE);
     let files = files.filter(|file| exclusions.pattern(file, false).is_none());
     let files: BTreeSet<&str> = files.filter(|file| !is_generated(file)).collect();
-    let mut gaps = gaps(&requirements, &files);
+    let mut gaps = gaps(requirements, &files);
     let linked = files.len() - gaps.len();
 
     let mut comparison = None;
@@ -56,7 +59,7 @@ pub fn untraced(project: &Project, cwd: &Path, options: &Options) -> Result<Untr
     if let Some(base) = &options.base {
         let compared = Comparison::new(project, base)?;
         let all = gaps.len();
-        keep_added(project, &compared, &mut gaps)?;
+        keep_added(snapshot, &compared, &mut gaps)?;
         already_untraced = Some(all - gaps.len());
         comparison = Some(compared);
     }
@@ -137,9 +140,10 @@ fn gaps(requirements: &Requirements, files: &BTreeSet<&str>) -> Vec<Gap> {
 // [impl:untraced/fr-004#1]
 /// Drop the gaps that the merge base has as well, and say how the others came
 /// to be.
-fn keep_added(project: &Project, comparison: &Comparison, gaps: &mut Vec<Gap>) -> Result<()> {
-    let tree = comparison.base_tree(project, can_be_traced)?;
-    let before = Requirements::load(&tree.project)?;
+fn keep_added(snapshot: &Snapshot, comparison: &Comparison, gaps: &mut Vec<Gap>) -> Result<()> {
+    let tree = comparison.base_tree(&snapshot.project, can_be_traced)?;
+    let before = snapshot.beside(&Rc::new(tree));
+    let before = before.requirements()?;
     let linked = before.linked_tags();
     let linked: BTreeSet<&str> = linked.into_iter().map(|(_, file, _)| file).collect();
     gaps.retain_mut(|gap| {

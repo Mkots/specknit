@@ -83,16 +83,14 @@ pub(super) struct Tree {
 }
 
 impl Source {
-    pub fn parse(text: &str) -> Result<Self, String> {
-        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-        let file = syn::parse_file(text).map_err(|error| error.to_string())?;
+    pub fn new(file: &syn::File) -> Self {
         let mut source = Self {
             items: Vec::new(),
             modules: Vec::new(),
             source: source_of(file.to_token_stream()),
         };
         source.add(&file.items, &[]);
-        Ok(source)
+        source
     }
 
     fn add(&mut self, items: &[Item], inside: &[String]) {
@@ -356,8 +354,10 @@ impl Files {
             .collect();
         if tests.is_empty() {
             // the tag is at a module: every test in it
-            let text = self.text(file).unwrap_or_default();
-            let inside = module_at(&text, line).unwrap_or_default();
+            let file = self.source(file);
+            let inside = file.rust().ok();
+            let inside = inside.and_then(|rust| module_at(&rust.tree.items, line));
+            let inside = inside.unwrap_or_default();
             let parts = source.items.iter();
             tests = parts
                 .filter(|part| part.inside.starts_with(&inside))
@@ -736,21 +736,18 @@ fn dependencies(manifest: &toml::Table) -> BTreeSet<String> {
 }
 
 /// The module with a body that starts at the line or is the next one after it.
-fn module_at(text: &str, line: usize) -> Option<Path> {
-    fn find(items: &[Item], line: usize) -> Option<Path> {
-        let item = items.iter().find(|item| item.span().end().line >= line)?;
-        let Item::Mod(module) = item else {
-            return None;
-        };
-        let name = vec![module.ident.to_string()];
-        match &module.content {
-            Some((brace, items)) if line > brace.span.open().start().line => {
-                Some([name, find(items, line)?].concat())
-            }
-            _ => Some(name),
+fn module_at(items: &[Item], line: usize) -> Option<Path> {
+    let item = items.iter().find(|item| item.span().end().line >= line)?;
+    let Item::Mod(module) = item else {
+        return None;
+    };
+    let name = vec![module.ident.to_string()];
+    match &module.content {
+        Some((brace, items)) if line > brace.span.open().start().line => {
+            Some([name, module_at(items, line)?].concat())
         }
+        _ => Some(name),
     }
-    find(&syn::parse_file(text).ok()?.items, line)
 }
 
 pub(super) type Trees = HashMap<usize, Rc<Tree>>;

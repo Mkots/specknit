@@ -16,6 +16,7 @@ use crate::memory::links::links;
 use crate::memory::{Adr, Status, adr};
 use crate::project::Project;
 use crate::scenarios::{requirement, table as scenarios};
+use crate::snapshot::Snapshot;
 use crate::trace::{Requirements, Resolution};
 
 use super::clean::CHECKED;
@@ -103,7 +104,8 @@ pub fn fill_in(documents: &mut [Document]) -> Result<()> {
         return Ok(());
     }
     let restored = restored(documents)?;
-    let requirements = Requirements::load(&restored.project)?;
+    let snapshot = Snapshot::of(&restored.project);
+    let requirements = snapshot.requirements()?;
     for document in documents
         .iter_mut()
         .filter(|d| d.path.ends_with("/edges.md"))
@@ -115,7 +117,7 @@ pub fn fill_in(documents: &mut [Document]) -> Result<()> {
         let entries = edges::parse(&document.text).unwrap_or_default();
         let lines = document.text.lines().enumerate().map(|(index, line)| {
             let entry = entries.iter().find(|entry| entry.line == index + 1);
-            let item = entry.and_then(|e| requirement(&requirements, &group, &e.requirement));
+            let item = entry.and_then(|e| requirement(requirements, &group, &e.requirement));
             line.replace(CHECKED, &item.map(fingerprint).unwrap_or_default())
         });
         document.text = lines.collect::<Vec<_>>().join("\n") + "\n";
@@ -148,15 +150,14 @@ pub fn check(documents: &[Document]) -> Result<Checked> {
             line: found.line,
             message: found.message.clone(),
         }));
-    let requirements = Requirements::load(project)?;
-    checked
-        .findings
-        .extend(unresolved(documents, &requirements));
+    let snapshot = Snapshot::of(project);
+    let requirements = snapshot.requirements()?;
+    checked.findings.extend(unresolved(documents, requirements));
     for document in documents {
         let Some(group) = group(&document.path) else {
             continue;
         };
-        let find = |name: &str| requirement(&requirements, &group, name).is_some();
+        let find = |name: &str| requirement(requirements, &group, name).is_some();
         let findings = match document.path.rsplit('/').next() {
             Some("scenarios.md") => of_scenarios(project, document, &find),
             Some("edges.md") => of_edges(document, &find),
@@ -175,7 +176,7 @@ pub fn check(documents: &[Document]) -> Result<Checked> {
     }
     for dir in dirs {
         let path = format!("specs/{dir}/spec.md");
-        let count = of_features(&requirements)
+        let count = of_features(requirements)
             .filter(|item| item.file == path)
             .count();
         if count == 0 {

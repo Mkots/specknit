@@ -1,24 +1,25 @@
 //! The source of tagged tests. Whether there are results does not matter.
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use super::matching::Workspaces;
-use super::source::Input;
 use crate::error::Result;
-use crate::project::Project;
-use crate::runners::{Declaration, Registry, TestSources, Unresolved, real};
+use crate::runners::{Declaration, TestSources, Unresolved, real};
+use crate::snapshot::Snapshot;
 
 pub struct Declarations {
-    sources: Vec<Box<dyn TestSources>>,
+    sources: Vec<Rc<dyn TestSources>>,
     workspaces: Workspaces,
     /// Workspaces that cannot be used, and why.
     unusable: Vec<(PathBuf, String)>,
 }
 
 impl Declarations {
-    /// Prepare the workspaces that `inputs` name. One that cannot be used is
+    /// Prepare the workspaces that the inputs of a snapshot name. One that cannot be used is
     /// only a problem for the tests in it.
-    pub fn load(project: &Project, runners: &Registry, inputs: &[Input]) -> Result<Self> {
+    pub fn load(snapshot: &Snapshot) -> Result<Self> {
+        let (runners, inputs) = (snapshot.runners, &snapshot.inputs);
         let mut known = Vec::new();
         let mut declarations = Self {
             sources: Vec::new(),
@@ -28,7 +29,7 @@ impl Declarations {
         if inputs.is_empty() {
             // the reports that are looked for without settings, before a run
             for runner in runners.iter().filter(|runner| runner.directory().is_some()) {
-                let sources = runner.sources(project.root(), project.root())?;
+                let sources = snapshot.tests(*runner, snapshot.project.root())?;
                 declarations.sources.push(sources);
             }
         }
@@ -39,7 +40,7 @@ impl Declarations {
                 continue;
             }
             known.push((runner.name(), &input.root));
-            match runner.sources(project.root(), &input.root) {
+            match snapshot.tests(runner, &input.root) {
                 Ok(sources) => declarations.sources.push(sources),
                 Err(error) => {
                     let unusable = (input.root.clone(), error.to_string());

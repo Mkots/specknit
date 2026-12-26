@@ -6,19 +6,25 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, ArrowFunctionBody, ArrowFunctionExpression, CallExpression, ChainElement, Comment,
     Declaration, Directive, Expression, Function, FunctionBody, ImportDeclarationSpecifier,
     MethodDefinition, ObjectMethodProperty, Program, Statement, VariableDeclaration,
 };
 use oxc_ast_visit::{Visit, walk};
-use oxc_span::{GetSpan, SourceType, Span};
+use oxc_span::{GetSpan, Span};
 use oxc_syntax::scope::ScopeFlags;
 
 use super::Dialect;
-use super::syntax::{END, Lines, Tokens, constant, is_function, parse, range};
-use crate::runners::Place;
+use super::syntax::{Lines, constant, is_function, range};
+
+/// A point in a source file. Lines and columns start at 1, and columns count
+/// UTF-16 units, as JavaScript does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Place {
+    pub line: usize,
+    pub column: usize,
+}
 
 /// A statement, reduced to the tests it declares.
 pub struct Entry {
@@ -58,10 +64,15 @@ pub enum What {
     Other,
 }
 
+impl Entry {
+    /// Whether it declares a test, as far as the source tells.
+    pub fn is_test(&self) -> bool {
+        !matches!(self.what, What::Other | What::Unknown(_))
+    }
+}
+
 /// The declarations of a file, statement by statement.
-pub fn read(text: &str, language: SourceType, dialect: &Dialect) -> Result<Vec<Entry>, String> {
-    let allocator = Allocator::default();
-    let program = parse(&allocator, text, language)?.program;
+pub fn read(text: &str, program: &Program, dialect: &Dialect) -> Vec<Entry> {
     let mut reader = Reader {
         text,
         lines: Lines::new(text),
@@ -69,25 +80,8 @@ pub fn read(text: &str, language: SourceType, dialect: &Dialect) -> Result<Vec<E
         dialect,
         aliases: HashMap::new(),
     };
-    reader.find_aliases(&program);
-    Ok(reader.entries(&program.directives, &program.body))
-}
-
-/// The tokens of the statement at `bytes`, without comments. The end of a
-/// statement is a token too, because it need not be visible.
-pub fn tokens(
-    text: &str,
-    language: SourceType,
-    bytes: &Range<usize>,
-) -> Result<Vec<String>, String> {
-    let allocator = Allocator::default();
-    let parsed = parse(&allocator, text, language)?;
-    let mut tokens = Tokens::new(text, &parsed).within(bytes);
-    // Without a semicolon, a statement is no more than the call in it.
-    if !text[bytes.clone()].ends_with(';') {
-        tokens.pop_if(|token| *token == END);
-    }
-    Ok(tokens.into_iter().map(str::to_string).collect())
+    reader.find_aliases(program);
+    reader.entries(&program.directives, &program.body)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

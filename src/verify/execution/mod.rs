@@ -20,6 +20,7 @@ use super::report::{Attempt, TagReport, TestReport};
 use crate::error::Result;
 use crate::project::Project;
 use crate::runners::real;
+use crate::snapshot::Snapshot;
 use crate::trace::{Link, Requirement, Requirements};
 use evidence::{Coverage, Evidence};
 use function::Function;
@@ -39,19 +40,19 @@ pub struct Settings {
 /// Compare the tests behind `tags`, whose files are relative to `cwd`, with
 /// the evidence. An error means that it cannot be used.
 pub fn measure(
-    project: &Project,
+    snapshot: &Snapshot,
     cwd: &Path,
     tags: &[TagReport],
     settings: Settings,
 ) -> Result<Execution> {
-    let requirements = Requirements::load(project)?;
-    let found = pairs(project, cwd, tags, &requirements);
+    let project = &snapshot.project;
+    let found = pairs(project, cwd, tags, snapshot.requirements()?);
 
     let mut code = HashMap::new();
     for (requirement, _) in &found {
         for link in targets(requirement) {
             code.entry(key(link))
-                .or_insert_with(|| Code::find(project, link));
+                .or_insert_with(|| Code::find(snapshot, link));
         }
     }
     let files = code.values().map(|code| code.file.clone()).collect();
@@ -210,15 +211,15 @@ struct Code {
 }
 
 impl Code {
-    fn find(project: &Project, link: &Link) -> Self {
-        let file = project.root().join(&link.file);
+    fn find(snapshot: &Snapshot, link: &Link) -> Self {
+        let file = snapshot.project.root().join(&link.file);
         let function = if link.outdated {
             Err("the tag is for another revision of the requirement".into())
         } else if file.extension() != Some("rs".as_ref()) {
             Err("only functions in Rust can be measured".into())
         } else {
-            let text = std::fs::read_to_string(&file).map_err(|error| error.to_string());
-            text.and_then(|text| function::at(&text, link.line))
+            let source = snapshot.sources.file(&file);
+            function::at(&source, link.line)
         };
         Self {
             file: real(&file),

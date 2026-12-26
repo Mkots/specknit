@@ -15,6 +15,7 @@ use crate::error::{Error, Result};
 use crate::files;
 use crate::project::Project;
 use crate::scenarios::NamedRequirement;
+use crate::snapshot::Snapshot;
 use crate::templates::{self, Template};
 use crate::trace::{Requirement, Requirements};
 
@@ -50,7 +51,8 @@ pub(crate) fn of_features(requirements: &Requirements) -> impl Iterator<Item = &
 /// Compare the documents with the requirements. An error means that one of
 /// them is missing or has no readable table.
 pub fn extract(project: &Project) -> Result<ExtractReport> {
-    let requirements = Requirements::load(project)?;
+    let snapshot = Snapshot::of(project);
+    let requirements = snapshot.requirements()?;
     let missing = |file: &str| {
         Error::usage(format!(
             "{file} does not exist; create it with `specknit extract setup`"
@@ -62,10 +64,10 @@ pub fn extract(project: &Project) -> Result<ExtractReport> {
     let entries = ledger::entries(&text);
     let entries = entries.map_err(|reason| Error::usage(format!("{INVENTORY}: {reason}")))?;
 
-    let (extracted, problems) = states(&requirements, candidates);
+    let (extracted, problems) = states(requirements, candidates);
     let entries = entries
         .into_iter()
-        .map(|entry| covered(&requirements, entry));
+        .map(|entry| covered(requirements, entry));
     Ok(ExtractReport::new(extracted, entries.collect(), problems))
 }
 

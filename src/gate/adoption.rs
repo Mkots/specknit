@@ -7,7 +7,7 @@ use super::report::{Check, Finding};
 use crate::adoption::{Files, Mode, RECORD, Record};
 use crate::error::{Error, Result};
 use crate::policy::{Exempt, Policy, Strength};
-use crate::project::Project;
+use crate::snapshot::Snapshot;
 
 /// The record, and which of its checks were needed.
 #[derive(Default)]
@@ -30,14 +30,14 @@ impl Recorded {
     /// Read the record and find the files that it does not excuse. The second
     /// part are the recorded files that need no excuse.
     pub fn load(
-        project: &Project,
+        snapshot: &Snapshot,
         mode: Option<Mode>,
         results: &mut Results,
     ) -> (Self, Vec<String>) {
         let Some(mode) = mode else {
             return Default::default();
         };
-        match Self::read(project, mode, results) {
+        match Self::read(snapshot, mode, results) {
             Ok(found) => found,
             Err(error) => {
                 let finding = Finding::error("adoption.unusable", Check::Trace, &error);
@@ -48,13 +48,13 @@ impl Recorded {
     }
 
     // [impl:adoption/fr-003#1]
-    fn read(project: &Project, mode: Mode, results: &mut Results) -> Result<(Self, Vec<String>)> {
-        let record = Record::load(project)?.ok_or_else(|| {
+    fn read(snapshot: &Snapshot, mode: Mode, results: &mut Results) -> Result<(Self, Vec<String>)> {
+        let record = Record::load(&snapshot.project)?.ok_or_else(|| {
             Error::usage(format!(
                 "{RECORD} does not exist; `specknit adoption record` creates it"
             ))
         })?;
-        let files = Files::compare(project, &record, mode)?;
+        let files = Files::compare(snapshot, &record, mode)?;
         for file in files.unrecorded {
             let mut finding = Finding::new("adoption.untraced", Check::Trace, file.message());
             finding.notes = file.tags;

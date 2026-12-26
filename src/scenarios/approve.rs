@@ -16,8 +16,7 @@ use crate::feature;
 use crate::inputs::{Input as Dependency, Kind};
 use crate::output::Report;
 use crate::project::Project;
-use crate::runners::Registry;
-use crate::verify::{Input, Shared, TestState};
+use crate::verify::TestState;
 
 /// What a person has to look at before they confirm it.
 #[derive(Debug, Serialize)]
@@ -78,16 +77,13 @@ pub struct Recorded {
 /// Collect what a review of one scenario would be about. It is an error if the
 /// scenario cannot be reviewed.
 pub fn preview(
-    project: &Project,
+    now: &crate::snapshot::Snapshot,
     feature: Option<&str>,
     selector: &str,
-    runners: &Registry,
-    inputs: &[Input],
     settings: Settings,
 ) -> Result<Preview> {
-    let status = feature::status(project, feature)?;
-    let shared = Shared::new(project, runners, inputs);
-    let context = Context::load(&shared, &status, settings)?.ok_or_else(|| missing(&status))?;
+    let status = feature::status(&now.project, feature)?;
+    let context = Context::load(now, &status, settings)?.ok_or_else(|| missing(&status))?;
     let row = select(&context.rows, selector)
         .map_err(|reason| Error::usage(format!("{}: {reason}", context.file)))?;
     let refused = |reason: &str| {

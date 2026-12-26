@@ -32,6 +32,7 @@ use crate::output::{Printed, Report, emit, print, print_line, print_message};
 use crate::project::Project;
 use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
+use crate::snapshot::Snapshot;
 use crate::verify::fingerprint;
 use crate::{
     adoption, approval, baseline, check, context, edges, export, extract, feature, gate, impact,
@@ -69,7 +70,8 @@ pub fn run_with(
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config, runners)?;
             let base = args.base.as_deref();
-            let request = status_request(&project, cwd, &config, runners, &inputs, base);
+            let snapshot = Snapshot::new(&project, runners, &inputs);
+            let request = status_request(&snapshot, cwd, &config, base);
             emit(&status::status(&request)?, args.json)
         }
         Command::Explain(args) => {
@@ -77,7 +79,8 @@ pub fn run_with(
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config, runners)?;
             let base = args.base.as_deref();
-            let request = status_request(&project, cwd, &config, runners, &inputs, base);
+            let snapshot = Snapshot::new(&project, runners, &inputs);
+            let request = status_request(&snapshot, cwd, &config, base);
             emit(&status::explain(&request, &args.id)?, args.json)
         }
         Command::Init(args) => {
@@ -215,7 +218,7 @@ pub fn run_with(
             let config = Config::load(&project, profile, runners);
             args.publish.publish(cwd, config, |config| {
                 let owners = codeowners(&project, config);
-                trace::run(&project, cwd, &options, owners.as_ref())
+                trace::run(&Snapshot::of(&project), cwd, &options, owners.as_ref())
             })
         }
         Command::Context(args) => {
@@ -233,11 +236,9 @@ pub fn run_with(
                 };
                 let policy = config.approvals.as_ref();
                 let brief = brief::brief(
-                    &project,
+                    &Snapshot::new(&project, runners, &inputs),
                     &subject,
                     options.depth,
-                    runners,
-                    &inputs,
                     policy,
                     &config.impact,
                 )?;
@@ -252,7 +253,7 @@ pub fn run_with(
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners)?;
             let owners = codeowners(&project, &config);
-            let report = review::review(&project, &args.base)?;
+            let report = review::review(&Snapshot::of(&project), &args.base)?;
             emit(&report.with_owners(&project, owners.as_ref()), args.json)
         }
         Command::Policy(PolicyCommand::Diff(args)) => {
@@ -262,15 +263,17 @@ pub fn run_with(
         Command::Revision(command) => {
             let project = Project::find_or_at(cwd);
             match command {
-                RevisionCommand::Check(args) => {
-                    emit(&revision::check(&project, &args.base)?, args.json)
-                }
+                RevisionCommand::Check(args) => emit(
+                    &revision::check(&Snapshot::of(&project), &args.base)?,
+                    args.json,
+                ),
                 RevisionCommand::Bump(args) => {
                     emit(&revision::bump(&project, &args.id)?, args.json.json)
                 }
                 RevisionCommand::Confirm(args) => {
                     let json = args.base.json;
-                    let preview = revision::preview(&project, &args.base.base, &args.id)?;
+                    let preview =
+                        revision::preview(&Snapshot::of(&project), &args.base.base, &args.id)?;
                     if args.preview {
                         return emit(&preview, json);
                     }
@@ -284,10 +287,8 @@ pub fn run_with(
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config, runners)?;
             let report = test_plan::plan(
-                &project,
+                &Snapshot::new(&project, runners, &inputs),
                 &args.base,
-                runners,
-                &inputs,
                 &config.scenarios.inputs,
                 &config.impact,
             )?;
@@ -300,7 +301,7 @@ pub fn run_with(
                 downstream: args.downstream,
                 depth: args.depth,
             };
-            let report = query::query(&project, cwd, &args.target(), options)?;
+            let report = query::query(&Snapshot::of(&project), cwd, &args.target(), options)?;
             if args.mermaid {
                 print_line(&query::diagram(&report))?;
                 return Ok(Outcome::Clean);
@@ -316,7 +317,13 @@ pub fn run_with(
                 None => impact::Change::Files(args.files),
             };
             emit(
-                &impact::impact(&project, cwd, &change, args.depth, &config.impact)?,
+                &impact::impact(
+                    &Snapshot::of(&project),
+                    cwd,
+                    &change,
+                    args.depth,
+                    &config.impact,
+                )?,
                 args.json,
             )
         }
@@ -329,11 +336,9 @@ pub fn run_with(
             let result = Config::load(&project, profile, runners).and_then(|config| {
                 let inputs = configured_inputs(&project, &config, runners)?;
                 let request = gate::Request {
-                    project: &project,
+                    snapshot: &Snapshot::new(&project, runners, &inputs),
                     cwd,
                     config: &config,
-                    runners,
-                    inputs: &inputs,
                     execution: configured_evidence(&project, &config),
                     trusted_base: None,
                     base: None,
@@ -356,10 +361,8 @@ pub fn run_with(
                 None => edges::Selection::Feature(args.view.feature),
             };
             let report = edges::edges(
-                &project,
+                &Snapshot::new(&project, runners, &inputs),
                 &selection,
-                runners,
-                &inputs,
                 review_settings(&config),
             )?;
             emit(&report, args.view.json)
@@ -369,11 +372,9 @@ pub fn run_with(
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config, runners)?;
             let request = adoption::Request {
-                project: &project,
+                snapshot: &Snapshot::new(&project, runners, &inputs),
                 cwd,
                 config: &config,
-                runners,
-                inputs: &inputs,
                 execution: configured_evidence(&project, &config),
             };
             match args.command {
@@ -394,7 +395,10 @@ pub fn run_with(
                     include_unsupported: args.include_unsupported,
                     show_ignored: args.show_ignored,
                 };
-                printed(untraced::untraced(&project, cwd, &options), args.json)
+                printed(
+                    untraced::untraced(&Snapshot::of(&project), cwd, &options),
+                    args.json,
+                )
             })
         }
         Command::Scenarios(args) => {
@@ -406,11 +410,11 @@ pub fn run_with(
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config, runners)?;
             let settings = review_settings(&config);
+            let snapshot = Snapshot::new(&project, runners, &inputs);
             if let Some(ScenariosCommand::Approve(args)) = args.command {
                 let (feature, json) = (args.feature.feature.as_deref(), args.feature.json);
                 let name = &args.scenario;
-                let preview =
-                    scenarios::preview(&project, feature, name, runners, &inputs, settings)?;
+                let preview = scenarios::preview(&snapshot, feature, name, settings)?;
                 if args.preview {
                     return emit(&preview, json);
                 }
@@ -418,7 +422,7 @@ pub fn run_with(
                 return emit(&scenarios::record(&project, &preview)?, json);
             }
             let feature = args.view.feature.as_deref();
-            let report = scenarios::scenarios(&project, feature, runners, &inputs, settings)?;
+            let report = scenarios::scenarios(&snapshot, feature, settings)?;
             emit(&report, args.view.json)
         }
         Command::Extract(args) => {
@@ -464,8 +468,11 @@ pub fn run_with(
             let project = Project::require(cwd)?;
             let config = Config::load(&project, profile, runners)?;
             let inputs = configured_inputs(&project, &config, runners)?;
-            let report =
-                parity::parity(&project, &args.baseline, &config.parity, runners, &inputs)?;
+            let report = parity::parity(
+                &Snapshot::new(&project, runners, &inputs),
+                &args.baseline,
+                &config.parity,
+            )?;
             emit(&report, args.json)
         }
         Command::Gate(args) => {
@@ -476,11 +483,9 @@ pub fn run_with(
                 let inputs = configured_inputs(&project, config, runners);
                 let inputs = inputs.map_err(|error| error.to_string())?;
                 Ok(gate::gate(&gate::Request {
-                    project: &project,
+                    snapshot: &Snapshot::new(&project, runners, &inputs),
                     cwd,
                     config,
-                    runners,
-                    inputs: &inputs,
                     execution: configured_evidence(&project, config),
                     trusted_base: args.approvals.trusted_base.as_deref(),
                     base: args.base.as_deref(),
@@ -522,12 +527,13 @@ pub fn run_with(
                 let base = args.approvals.trusted_base.as_deref();
                 let policy = config.approvals.as_ref();
                 let result = approval::check(&project, cwd, policy, base);
+                let snapshot = Snapshot::new(&project, runners, &inputs);
                 let result = result.and_then(|approvals| {
-                    let report = verify::verify(&project, cwd, runners, &inputs)?;
+                    let report = verify::verify(&snapshot, cwd)?;
                     let report = report.with_approvals(approvals);
                     let evidence = args.evidence(&project, cwd, config)?;
                     let execution = evidence.map(|settings| {
-                        verify::execution::measure(&project, cwd, &report.tags, settings)
+                        verify::execution::measure(&snapshot, cwd, &report.tags, settings)
                     });
                     let report = report.with_execution(execution.transpose()?);
                     Ok(report.with_owners(cwd, owners.as_ref()))
@@ -539,20 +545,16 @@ pub fn run_with(
 }
 
 fn status_request<'a>(
-    project: &'a Project,
+    snapshot: &'a Snapshot<'a>,
     cwd: &'a Path,
     config: &'a Config,
-    runners: &'a Registry,
-    inputs: &'a [verify::Input],
     base: Option<&'a str>,
 ) -> status::Request<'a> {
     status::Request {
-        project,
+        snapshot,
         cwd,
         config,
-        runners,
-        inputs,
-        execution: configured_evidence(project, config),
+        execution: configured_evidence(&snapshot.project, config),
         base,
     }
 }

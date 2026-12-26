@@ -1,24 +1,25 @@
 //! A file as declarations, statements and imports.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
+use std::rc::Rc;
 
-use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, BindingIdentifier, BindingPattern, BindingProperty,
     CallExpression, Class, Declaration, ExportDefaultDeclaration, ExportDefaultDeclarationKind,
     ExportSpecifier, Expression, IdentifierName, IdentifierReference, ImportDeclaration,
-    ImportDeclarationSpecifier, ImportExpression, ModuleExportName, Program, Statement,
-    StringLiteral, TSImportEqualsDeclaration, TSImportType, TSInterfaceDeclaration,
-    TSModuleReference, TSTypeAliasDeclaration, TSTypeAnnotation, TSTypeParameterDeclaration,
+    ImportDeclarationSpecifier, ImportExpression, ModuleExportName, Statement, StringLiteral,
+    TSImportEqualsDeclaration, TSImportType, TSInterfaceDeclaration, TSModuleReference,
+    TSTypeAliasDeclaration, TSTypeAnnotation, TSTypeParameterDeclaration,
     TSTypeParameterInstantiation, TSTypeReference, TemplateLiteral,
 };
 use oxc_ast_visit::{Visit, walk};
-use oxc_span::{GetSpan, SourceType, Span};
+use oxc_parser::ParserReturn;
+use oxc_span::{GetSpan, Span};
 
-use super::super::files::fingerprint;
-use crate::runners::js_tests::surroundings;
-use crate::runners::js_tests::syntax::{Lines, Tokens, constant, constant_template, parse, range};
+use super::syntax::{Lines, Tokens, constant, constant_template, range};
+use crate::sources::fingerprint;
 
 /// Longer strings are texts, not paths.
 const LONGEST_PATH: usize = 200;
@@ -26,12 +27,12 @@ const LONGEST_PATH: usize = 200;
 /// Specifier, name in the other module or `None` for all of it, and line.
 type Import = (String, Option<String>, usize);
 
-#[derive(Debug, Default)]
 pub struct Module {
-    declarations: Vec<(Vec<String>, Part)>,
-    /// What runs when the file is loaded, besides declarations and tests.
-    pub statements: Part,
-    pub whole: Part,
+    text: Rc<str>,
+    pieces: Pieces,
+    declarations: Vec<(Vec<String>, Lazy)>,
+    statements: Lazy,
+    whole: Lazy,
     /// By the name in this file.
     pub imports: BTreeMap<String, Import>,
     /// Imports without a name.
@@ -62,6 +63,23 @@ pub struct Part {
     is_empty: bool,
 }
 
+/// A part that is taken from the file when somebody asks for it. Whoever only
+/// looks for the tests in a file needs none.
+#[derive(Default)]
+struct Lazy {
+    places: Vec<Range<usize>>,
+    part: OnceCell<Part>,
+}
+
+impl Lazy {
+    fn at(places: Vec<Range<usize>>) -> Self {
+        Self {
+            places,
+            part: OnceCell::new(),
+        }
+    }
+}
+
 /// Something that is loaded without an import statement.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Load {
@@ -77,37 +95,64 @@ pub enum Load {
 }
 
 impl Module {
-    pub fn parse(text: &str, language: SourceType) -> Result<Self, String> {
-        let allocator = Allocator::default();
-        let parsed = parse(&allocator, text, language)?;
+    /// `tests` are the statements with tests, which are no part of it.
+    pub fn new(text: &Rc<str>, parsed: &ParserReturn, tests: &[Range<usize>]) -> Self {
         let program = &parsed.program;
-        let source = Source::new(text, Tokens::new(text, &parsed), program);
-        let tests = surroundings(text, language, None)?.tests;
         let mut module = Self {
-            whole: source.part(std::slice::from_ref(&(0..text.len()))),
-            ..Self::default()
+            text: text.clone(),
+            pieces: Pieces::new(text, parsed),
+            declarations: Vec::new(),
+            statements: Lazy::default(),
+            whole: Lazy::at(std::iter::once(0..text.len()).collect()),
+            imports: BTreeMap::new(),
+            effects: Vec::new(),
+            exports: BTreeMap::new(),
+            stars: Vec::new(),
         };
         // such as 'use client'
         let directives = program.directives.iter().map(|it| range(it.span));
         let mut statements: Vec<Range<usize>> = directives.collect();
         for statement in &program.body {
             if !tests.contains(&range(statement.span())) {
-                module.add(&source, statement, &mut statements);
+                module.add(statement, &mut statements);
             }
         }
-        module.statements = source.part(&statements);
-        Ok(module)
+        module.statements = Lazy::at(statements);
+        module
+    }
+
+    fn part<'a>(&'a self, lazy: &'a Lazy) -> &'a Part {
+        lazy.part.get_or_init(|| self.part_at(&lazy.places))
+    }
+
+    /// What is at these places of the file.
+    pub fn part_at(&self, places: &[Range<usize>]) -> Part {
+        self.pieces.part(&self.text, places)
+    }
+
+    pub fn tokens(&self, place: &Range<usize>) -> Vec<&str> {
+        self.pieces.tokens.within(&self.text, place)
+    }
+
+    pub fn whole(&self) -> &Part {
+        self.part(&self.whole)
+    }
+
+    /// What runs when the file is loaded, besides declarations and tests.
+    pub fn statements(&self) -> &Part {
+        self.part(&self.statements)
     }
 
     /// Whether the name is one at the top level.
     pub fn has(&self, name: &str) -> bool {
-        self.imports.contains_key(name) || self.declared(name).next().is_some()
+        let mut declared = self.declarations.iter().flat_map(|(names, _)| names);
+        self.imports.contains_key(name) || declared.any(|declared| declared == name)
     }
 
     pub fn declared<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Part> {
         let declarations = self.declarations.iter();
         let declarations = declarations.filter(move |(names, _)| names.iter().any(|n| n == name));
-        declarations.map(|(_, part)| part)
+        declarations.map(|(_, part)| self.part(part))
     }
 
     /// Every import and every export of something from elsewhere.
@@ -123,9 +168,9 @@ impl Module {
         imports.chain(exports).chain(others)
     }
 
-    fn add(&mut self, source: &Source, statement: &Statement, statements: &mut Vec<Range<usize>>) {
+    fn add(&mut self, statement: &Statement, statements: &mut Vec<Range<usize>>) {
         let place = with_decorators(statement);
-        let line = source.lines.at(place.start);
+        let line = self.pieces.lines.at(place.start);
         match statement {
             // these are gone at run time
             Statement::TSInterfaceDeclaration(_)
@@ -152,9 +197,9 @@ impl Module {
                     let local = Export::Local(name.clone());
                     self.exports.insert(name.clone(), local);
                 }
-                self.declarations.push((names, source.part(&[place])));
+                self.declarations.push((names, Lazy::at(vec![place])));
             }
-            Statement::ExportDefaultDeclaration(export) => self.add_default(source, export, place),
+            Statement::ExportDefaultDeclaration(export) => self.add_default(export, place),
             Statement::ExportNamedDeclaration(export) if !export.export_kind.is_type() => {
                 self.add_specifiers(&export.specifiers, None);
             }
@@ -183,7 +228,7 @@ impl Module {
                     if names.is_empty() {
                         statements.push(place);
                     } else {
-                        self.declarations.push((names, source.part(&[place])));
+                        self.declarations.push((names, Lazy::at(vec![place])));
                     }
                 }
                 None => statements.push(place),
@@ -220,12 +265,7 @@ impl Module {
         }
     }
 
-    fn add_default(
-        &mut self,
-        source: &Source,
-        export: &ExportDefaultDeclaration,
-        place: Range<usize>,
-    ) {
+    fn add_default(&mut self, export: &ExportDefaultDeclaration, place: Range<usize>) {
         let name = match &export.declaration {
             ExportDefaultDeclarationKind::TSInterfaceDeclaration(_) => return,
             ExportDefaultDeclarationKind::FunctionDeclaration(function) => function.id.as_ref(),
@@ -239,7 +279,7 @@ impl Module {
         };
         let local = Export::Local(name.clone());
         self.exports.insert("default".to_string(), local);
-        self.declarations.push((vec![name], source.part(&[place])));
+        self.declarations.push((vec![name], Lazy::at(vec![place])));
     }
 
     fn add_specifiers(&mut self, specifiers: &[ExportSpecifier], from: Option<String>) {
@@ -254,42 +294,39 @@ impl Module {
     }
 }
 
-/// A file, from which parts can be taken.
-pub struct Source<'t> {
+/// What is where in a file, so that parts can be taken from it.
+struct Pieces {
     lines: Lines,
-    tokens: Tokens<'t>,
-    facts: Vec<(Range<usize>, Fact)>,
+    tokens: Tokens,
+    facts: Box<[(Span, Fact)]>,
 }
 
 /// Something that a [`Part`] has to know about its source.
 enum Fact {
-    Name(String),
+    /// The name is the source itself.
+    Name,
+    /// One that is written in another way, such as with an escape.
+    Escaped(Box<str>),
     Snapshot,
     Load(Load),
 }
 
-impl<'t> Source<'t> {
-    pub fn parse(text: &'t str, language: SourceType) -> Result<Self, String> {
-        let allocator = Allocator::default();
-        let parsed = parse(&allocator, text, language)?;
-        Ok(Self::new(text, Tokens::new(text, &parsed), &parsed.program))
-    }
-
-    fn new(text: &'t str, tokens: Tokens<'t>, program: &Program) -> Self {
+impl Pieces {
+    fn new(text: &str, parsed: &ParserReturn) -> Self {
         let mut scan = Scan {
             text,
             facts: Vec::new(),
         };
-        scan.visit_program(program);
+        scan.visit_program(&parsed.program);
         Self {
             lines: Lines::new(text),
-            tokens,
-            facts: scan.facts,
+            tokens: Tokens::new(text, parsed),
+            facts: scan.facts.into(),
         }
     }
 
-    /// What is at these places.
-    pub fn part(&self, places: &[Range<usize>]) -> Part {
+    /// What is at these places of the file, which has this text.
+    fn part(&self, text: &str, places: &[Range<usize>]) -> Part {
         let first = places.first().map_or(0, |place| place.start);
         let mut part = Part {
             is_empty: true,
@@ -298,16 +335,23 @@ impl<'t> Source<'t> {
         };
         let mut tokens = Vec::new();
         for place in places {
-            tokens.extend(self.tokens.within(place));
-            let is_inside =
-                |inner: &Range<usize>| place.start <= inner.start && inner.end <= place.end;
+            tokens.extend(self.tokens.within(text, place));
+            let is_inside = |inner: &Span| {
+                let inner = range(*inner);
+                place.start <= inner.start && inner.end <= place.end
+            };
             for (at, fact) in self.facts.iter().filter(|(at, _)| is_inside(at)) {
                 match fact {
-                    Fact::Name(name) => {
-                        part.names.insert(name.clone());
+                    Fact::Name => {
+                        part.names.insert(text[range(*at)].to_string());
+                    }
+                    Fact::Escaped(name) => {
+                        part.names.insert(name.to_string());
                     }
                     Fact::Snapshot => part.has_snapshots = true,
-                    Fact::Load(load) => part.loads.push((load.clone(), self.lines.at(at.start))),
+                    Fact::Load(load) => part
+                        .loads
+                        .push((load.clone(), self.lines.at(at.start as usize))),
                 }
             }
         }
@@ -326,12 +370,21 @@ impl Part {
 /// Collects the facts about everything that has a value at run time.
 struct Scan<'t> {
     text: &'t str,
-    facts: Vec<(Range<usize>, Fact)>,
+    facts: Vec<(Span, Fact)>,
 }
 
 impl Scan<'_> {
     fn add(&mut self, span: Span, fact: Fact) {
-        self.facts.push((range(span), fact));
+        self.facts.push((span, fact));
+    }
+
+    /// The source of a name with a type or a mark is longer than the name.
+    fn add_name(&mut self, span: Span, name: &str) {
+        let fact = match self.text[range(span)] == *name {
+            true => Fact::Name,
+            false => Fact::Escaped(name.into()),
+        };
+        self.add(span, fact);
     }
 
     fn add_path(&mut self, span: Span, value: Option<String>) {
@@ -353,7 +406,15 @@ impl Scan<'_> {
 
     // [impl:review-inputs/fr-011#1]
     fn add_call(&mut self, call: &CallExpression) {
-        let callee = self.text[range(call.callee.span())].split_whitespace();
+        let callee = &self.text[range(call.callee.span())];
+        // Most calls are none of these, and need no closer look.
+        if !["require", "import", "vi", "jest"]
+            .iter()
+            .any(|start| callee.starts_with(start))
+        {
+            return;
+        }
+        let callee = callee.split_whitespace();
         let Some(first) = call.arguments.first() else {
             if callee.collect::<String>() == "import.meta.glob" {
                 self.add(call.span, Fact::Load(Load::Glob(Vec::new())));
@@ -421,11 +482,11 @@ impl<'a> Visit<'a> for Scan<'_> {
     }
 
     fn visit_identifier_reference(&mut self, name: &IdentifierReference<'a>) {
-        self.add(name.span, Fact::Name(name.name.to_string()));
+        self.add_name(name.span, name.name.as_str());
     }
 
     fn visit_binding_identifier(&mut self, name: &BindingIdentifier<'a>) {
-        self.add(name.span, Fact::Name(name.name.to_string()));
+        self.add_name(name.span, name.name.as_str());
     }
 
     /// `{ a }` and `{ a = b }` say what they declare, not what they use.
@@ -450,7 +511,9 @@ impl<'a> Visit<'a> for Scan<'_> {
     }
 
     fn visit_string_literal(&mut self, string: &StringLiteral<'a>) {
-        self.add_path(string.span, value(string));
+        if string.value.as_str().is_some_and(is_path) {
+            self.add_path(string.span, value(string));
+        }
     }
 
     fn visit_template_literal(&mut self, template: &TemplateLiteral<'a>) {

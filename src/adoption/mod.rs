@@ -17,9 +17,8 @@ use crate::config::Config;
 use crate::error::{Error, Result};
 use crate::gate::{self, Check, Finding, GateReport, Kind};
 use crate::policy::{Exempt, Strength};
-use crate::project::Project;
-use crate::runners::Registry;
-use crate::verify::{Input, execution};
+use crate::snapshot::Snapshot;
+use crate::verify::execution;
 
 pub use record::{Files, RECORD, Record, Unrecorded};
 pub use report::{AdoptionReport, Gaps, RecordReport, Share};
@@ -45,11 +44,10 @@ impl Mode {
 }
 
 pub struct Request<'a> {
-    pub project: &'a Project,
+    /// The project with the results of its tests.
+    pub snapshot: &'a Snapshot<'a>,
     pub cwd: &'a Path,
     pub config: &'a Config,
-    pub runners: &'a Registry,
-    pub inputs: &'a [Input],
     /// Set if what the tests executed counts as well.
     pub execution: Option<execution::Settings>,
 }
@@ -61,11 +59,9 @@ impl Request<'_> {
             ..self.config.clone()
         };
         let report = gate::gate(&gate::Request {
-            project: self.project,
+            snapshot: self.snapshot,
             cwd: self.cwd,
             config: &config,
-            runners: self.runners,
-            inputs: self.inputs,
             execution: self.execution.clone(),
             trusted_base: None,
             base: None,
@@ -115,10 +111,10 @@ fn missing(findings: &[Finding]) -> BTreeMap<String, BTreeSet<Exempt>> {
 /// The numbers of the project. The gate gives the verdict.
 pub fn adoption(request: &Request) -> Result<AdoptionReport> {
     let mode = request.mode();
-    let record = Record::load(request.project)?;
+    let record = Record::load(&request.snapshot.project)?;
     let gate = request.gate(record.as_ref().map(|_| mode))?;
     let recorded = record.clone().unwrap_or_default();
-    let files = Files::compare(request.project, &recorded, mode)?;
+    let files = Files::compare(request.snapshot, &recorded, mode)?;
     let unrecorded = match record {
         Some(_) => Gaps {
             files: files.unrecorded.into_iter().map(|file| file.file).collect(),
@@ -144,10 +140,10 @@ pub fn adoption(request: &Request) -> Result<AdoptionReport> {
 /// unless `accept_new` is set.
 pub fn record(request: &Request, accept_new: bool) -> Result<RecordReport> {
     let mode = request.mode();
-    let old = Record::load(request.project)?;
+    let old = Record::load(&request.snapshot.project)?;
     let gate = request.gate(None)?;
     let before = old.clone().unwrap_or_default();
-    let files = Files::compare(request.project, &before, mode)?;
+    let files = Files::compare(request.snapshot, &before, mode)?;
     let mut requirements = missing(&gate.findings);
     let warned = missing(&gate.warnings);
     // The policy of another profile can demand more than this one.
@@ -203,7 +199,7 @@ pub fn record(request: &Request, accept_new: bool) -> Result<RecordReport> {
         }
     }
     if old.as_ref() != Some(&now) {
-        now.write(request.project)?;
+        now.write(&request.snapshot.project)?;
     }
     let closed_files = before.files.keys();
     let closed_files = closed_files.filter(|file| !now.files.contains_key(*file));
