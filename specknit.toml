@@ -1,4 +1,4 @@
-# See "Configuration" in README.md. CI runs specknit with `--profile ci`.
+# See docs/reference/configuration.md. CI runs specknit with `--profile ci`.
 
 [[verify.reports]]
 runner = "nextest"

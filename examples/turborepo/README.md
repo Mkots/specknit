@@ -120,4 +120,4 @@ A requirement needs several tests here. FR-001 names the test in the app explici
 - If the change has no bounds, for example because the lock file changed, both steps take everything and say why.
 - Keep the full run. It finds what no source says, such as a test that needs another package without a dependency on it.
 - If the tests run in several jobs, collect `.specknit/results/` as in
-  [Several reports](https://github.com/Mkots/specknit#several-reports), and run the gate in the last one.
+  [Jobs and shards](https://mkots.github.io/specknit/docs/integrations/ci/#jobs-and-shards), and run the gate in the last one.

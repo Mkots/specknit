@@ -36,7 +36,7 @@ copy the command that installs it.
 
 The developer knows GitHub Spec Kit and wants to know what is different, what specknit cannot do, and where to read more.
 
-**Why this priority**: Without it, a visitor who is interested has to search the README.
+**Why this priority**: Without it, a visitor who is interested has to search the documentation.
 
 **Independent Test**: Read the features and the comparison, and follow each link.
 
@@ -69,7 +69,7 @@ The maintainer changes the page in a pull request. After the merge it is online 
 - The output of specknit changes in a later version: a test names the lines that are no longer true (`req:site/fr-003`).
 - The browser refuses access to its storage: the answer to the banner counts for this visit, and the page asks again on the next one
   (`req:site/fr-014`).
-- A section is renamed in the README that the page links to: a test names the link (`req:site/fr-008`).
+- A section is renamed in the documentation that the page links to: a test names the link (`req:site/fr-008`).
 
 ## Requirements *(mandatory)*
 
@@ -145,9 +145,9 @@ Needs: impl, test
 
 #### FR-008: Links that work
 
-`req:site/fr-008#1`
+`req:site/fr-008#2`
 
-The page MUST link to the wiki, the package on npm, the releases and the repository. Links inside the site MUST work below the path
+The page MUST link to the documentation, the package on npm, the releases and the repository. Links inside the site MUST work below the path
 `/specknit/`. A link to a file or a section in this repository MUST lead to one that exists.
 
 Needs: impl, test
@@ -276,10 +276,10 @@ Needs: impl, test
 ## Assumptions
 
 - The page is in English, like the README.
-- It is one page. The documentation stays in the README and the wiki.
+- It is one page. The documentation has pages of its own, see [its specification](../049-documentation/spec.md).
 - It has a dark appearance only, as the design that it follows by default.
 - The accent color `#FA2F31` and the icon, a ball of yarn, were chosen by the owner.
 - The owner chose Google Analytics. How long Google keeps the data is a setting there, and no requirement of the page.
 - There are no logos of users, testimonials or sponsors, as there are none to show.
-- Links to other websites, the wiki included, are checked by hand, because a test that depends on them would fail for reasons of its own.
+- Links to other websites are checked by hand, because a test that depends on them would fail for reasons of its own.
 - The edge cases above were decided by the author of this specification and not one by one with the owner, so there is no `edges.md`.
