@@ -8,6 +8,7 @@ use crate::error::{Error, Result};
 use crate::output::Report;
 use crate::project::Project;
 use crate::scenarios::ask;
+use crate::snapshot::Snapshot;
 
 /// What a person has to read before they confirm it.
 #[derive(Debug, Serialize)]
@@ -29,12 +30,12 @@ pub struct Confirmed {
 }
 
 /// The change of a requirement, named with or without its revision.
-pub fn preview(project: &Project, base: &str, id: &str) -> Result<Preview> {
+pub fn preview(snapshot: &Snapshot, base: &str, id: &str) -> Result<Preview> {
     let RevisionReport {
         unraised,
         confirmed,
         ..
-    } = super::check(project, base)?;
+    } = super::check(snapshot, base)?;
     let id = super::bump::full_id(id);
     let is_it = |change: &&Unraised| {
         change.id == id || change.id.split_once('#').is_some_and(|(key, _)| key == id)

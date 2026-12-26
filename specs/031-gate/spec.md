@@ -156,10 +156,10 @@ Needs: impl, test, req:review-inputs/fr-001#*
 
 #### FR-011: One evaluation
 
-`req:gate/fr-011#1`
+`req:gate/fr-011#2`
 
-The gate MUST come to the same result for a test, a scenario, an edge case and a review as the command for each of them, because
-both use the same evaluation. What several features need is read once.
+All commands MUST come to the same result for a test, a scenario, an edge case and a review, because they use the same evaluation of the same view
+of the project. This holds for the gate, for the command for each of them, and for `matrix`, `status` and `explain`.
 
 Needs: impl, test
 

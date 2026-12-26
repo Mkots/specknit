@@ -2,11 +2,10 @@
 
 use std::ops::Range;
 
-use oxc_span::SourceType;
-
-use super::declarations::{self, Entry, What};
-use super::{Dialect, SEPARATOR};
+use super::SEPARATOR;
 use crate::runners::{Declaration, ExpectedTest, Names};
+use crate::sources::javascript::Script;
+use crate::sources::javascript::declarations::{Entry, What};
 
 /// What belongs to a tag, for the results of a run.
 #[derive(Debug, PartialEq, Eq)]
@@ -67,13 +66,9 @@ pub fn select(entries: &[Entry], line: usize) -> Result<Selected, String> {
 }
 
 /// The source of what [`select`] finds, if it does not depend on a run.
-/// `entries` are those of `text`.
-pub fn declaration(
-    text: &str,
-    language: SourceType,
-    entries: &[Entry],
-    line: usize,
-) -> Result<Declaration, String> {
+/// `script` is what is in `text`.
+pub fn declaration(text: &str, script: &Script, line: usize) -> Result<Declaration, String> {
+    let entries = script.entries.as_slice();
     let found = locate(entries, line, &[])?;
     let entry = found.entry;
     let constant: Option<Vec<String>> = found.titles.into_iter().collect();
@@ -90,7 +85,7 @@ pub fn declaration(
         path,
         first_line: entry.first_line,
         text: text[entry.bytes.clone()].to_string(),
-        tokens: declarations::tokens(text, language, &entry.bytes)?,
+        tokens: script.tokens(text, &entry.bytes),
     })
 }
 
@@ -101,8 +96,6 @@ pub struct Surroundings {
     pub test: Range<usize>,
     /// The suites and blocks that enclose it, from the outermost.
     pub enclosing: Vec<Enclosing>,
-    /// Top-level statements with tests.
-    pub tests: Vec<Range<usize>>,
 }
 
 /// A suite, or a block such as `for`, around a test.
@@ -115,26 +108,13 @@ pub struct Enclosing {
     pub others: Vec<Range<usize>>,
 }
 
-/// The surroundings of what [`select`] finds at `line`, or only the tests of
-/// the file if there is no line.
-pub fn surroundings(
-    text: &str,
-    language: SourceType,
-    dialect: &Dialect,
-    line: Option<usize>,
-) -> Result<Surroundings, String> {
-    let entries = declarations::read(text, language, dialect)?;
-    let is_test = |entry: &&Entry| !matches!(entry.what, What::Other | What::Unknown(_));
-    let tests = entries.iter().filter(is_test);
+/// The surroundings of what [`select`] finds at `line`.
+pub fn surroundings(entries: &[Entry], line: usize) -> Result<Surroundings, String> {
     let mut found = Surroundings {
-        tests: tests.map(|entry| entry.bytes.clone()).collect(),
-        ..Surroundings::default()
+        test: locate(entries, line, &[])?.entry.bytes.clone(),
+        enclosing: Vec::new(),
     };
-    let Some(line) = line else {
-        return Ok(found);
-    };
-    found.test = locate(&entries, line, &[])?.entry.bytes.clone();
-    let mut inside: &[Entry] = &entries;
+    let mut inside = entries;
     while let Some(entry) = inside.iter().find(|entry| {
         entry.bytes.start <= found.test.start
             && entry.bytes.end >= found.test.end
@@ -359,12 +339,14 @@ impl Outline {
 mod tests {
     use super::*;
     use crate::runners::Place;
-    use crate::runners::js_tests::DIALECT;
+
+    fn script(source: &str) -> Result<Script, String> {
+        Script::parse("a.tsx".as_ref(), &source.into())
+    }
 
     /// The titles at a line, or the reason.
     fn at(source: &str, line: usize) -> Result<String, String> {
-        let language = SourceType::tsx();
-        let entries = declarations::read(source, language, &DIALECT)?;
+        let entries = script(source)?.entries;
         let found = locate(&entries, line, &[])?;
         let path = shown(&found.titles, found.entry.first_line).join(SEPARATOR);
         Ok(match found.entry.what {
@@ -418,9 +400,7 @@ test.describe.skip('other', () => it('third', () => {}))
     }
 
     fn source_at(source: &str, line: usize) -> Result<Declaration, String> {
-        let language = SourceType::tsx();
-        let entries = declarations::read(source, language, &DIALECT)?;
-        declaration(source, language, &entries, line)
+        declaration(source, &script(source)?, line)
     }
 
     #[test]
@@ -527,8 +507,7 @@ test.describe.skip('other', () => it('third', () => {}))
     }
 
     fn selected(source: &str, line: usize) -> Result<Selected, String> {
-        let language = SourceType::tsx();
-        select(&declarations::read(source, language, &DIALECT)?, line)
+        select(&script(source)?.entries, line)
     }
 
     #[test]

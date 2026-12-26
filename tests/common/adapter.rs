@@ -2,6 +2,7 @@
 //! with an [`Example`] and call [`Example::check`].
 
 use std::path::Path;
+use std::rc::Rc;
 
 use specknit::runners::{Runner, Selection, Status, TestCase, TestSources, Unresolved};
 
@@ -31,7 +32,7 @@ impl Example<'_> {
         let name = self.runner.name();
         assert!(!self.runner.hint().is_empty(), "{name}: no hint");
         let root = self.project.path();
-        let sources = match self.runner.sources(root, root) {
+        let sources = match self.runner.sources(&Rc::default(), root, root) {
             Ok(sources) => sources,
             Err(error) => panic!("{name}: {error}"),
         };

@@ -19,7 +19,6 @@
     "src/lint/document.rs": "f4a4e618b7615357e4696abde94035f14bf394c1d5aa5e2b2273a0cf726cfdf8",
     "src/lint/mod.rs": "10491bc1357c04a1bc6097d700a449870eecacc5e048713b185828be0bf03f5e",
     "src/project/features.rs": "192331436954f1782dbd645e705a80f1a31c1d76f7ddf48fbb948cc63fd21b69",
-    "src/runners/js_tests/declarations.rs": "d20bdd46a2e273b1cafb7fe5714552f681681eabf497eeb83905101fffa52010",
     "src/runners/nextest.rs": "477c6f93930d74f5a39de42d9f521678b2a902b3f69d2f27b6025ab397c76854",
     "src/trace/analysis.rs": "1e860366a1ba49aeb1a8cbcf6fd79ce1bd063b9e4a5574f1f7596161267a3b37",
     "src/trace/evidence.rs": "59bed164a8c0def6dc701c300c9464910206e225c94adc5b4dca883f48fb5b00",

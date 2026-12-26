@@ -22,10 +22,11 @@ use crate::feature;
 use crate::files::read_text_optional;
 use crate::git::Comparison;
 use crate::impact::{self, FileKind, Settings};
-use crate::inputs::{Declared, Files};
+use crate::inputs::Declared;
 use crate::project::Project;
 use crate::review::{self, Compared, Kind};
 use crate::scenarios;
+use crate::snapshot::Snapshot;
 use crate::trace::{Direction, Graph, Link, Requirements};
 use crate::workspace::Workspace;
 use reach::Reach;
@@ -118,31 +119,25 @@ impl Reason {
 }
 
 /// Compare with everything that the selection needs of the base.
-pub fn compare(
-    project: &Project,
-    comparison: Comparison,
-    requirements: &Requirements,
-) -> Result<Compared> {
+pub fn compare(snapshot: &Snapshot, comparison: Comparison) -> Result<Compared> {
     let is_wanted = |file: &Path| {
         let extension = file.extension().unwrap_or_default().to_string_lossy();
         !MEDIA.contains(&extension.to_ascii_lowercase().as_str())
     };
-    review::compare(project, comparison, requirements, is_wanted)
+    review::compare(snapshot, comparison, is_wanted)
 }
 
-/// What the change of `compared` can affect. `files` are those of the project,
-/// `declared` is what the settings say about their inputs, and `settings` what a
+/// What the change of `compared` can affect. `declared` is what the settings say about their inputs, and `settings` what a
 /// change of them means.
 pub fn select(
-    project: &Project,
-    requirements: &Requirements,
+    snapshot: &Snapshot,
     compared: &Compared,
-    files: &Files,
     declared: &[Declared],
     settings: &Settings,
 ) -> Result<Selection> {
     let changed = &compared.review.comparison.changed_files;
-    let packages = Packages::load(project, &compared.base.project)
+    let (project, requirements) = (&snapshot.project, snapshot.requirements()?);
+    let packages = Packages::load(snapshot, &compared.before)
         .map_err(|error| compared.base.describe(error))?;
     let sources = changed.keys().filter_map(|file| {
         let kind = settings.kind(file, || packages.of(file).is_some());
@@ -169,10 +164,11 @@ pub fn select(
     seeds.add_documents(requirements, compared, &linked);
 
     // [impl:affected/fr-002#2]
-    let base = Files::new(&compared.base.project, &compared.before, declared);
+    let files = snapshot.files(declared)?;
+    let base = compared.before.files(declared)?;
     let starts = linked.values().flat_map(|linked| linked.files.keys());
     let starts: BTreeSet<&str> = starts.map(String::as_str).collect();
-    let reach = Reach::new(files, &base, &starts);
+    let reach = Reach::new(files, base, &starts);
     let to_change = reach.ways(changed.keys().map(String::as_str));
     let to_doubt = reach.ways(reach.doubtful());
     let affected = packages.affected(sources);
@@ -321,11 +317,8 @@ fn linked_files(project: &Project, requirements: &Requirements) -> Result<BTreeM
 
 /// The tests that count for a requirement, by file: its own, and those that
 /// its scenarios name.
-pub fn test_files(
-    project: &Project,
-    requirements: &Requirements,
-    ids: &BTreeSet<String>,
-) -> Result<BTreeSet<String>> {
+pub fn test_files(snapshot: &Snapshot, ids: &BTreeSet<String>) -> Result<BTreeSet<String>> {
+    let (project, requirements) = (&snapshot.project, snapshot.requirements()?);
     let linked = linked_files(project, requirements)?.into_iter();
     let linked = linked.filter(|(index, _)| ids.contains(&requirements.items[*index].id));
     let files = linked.flat_map(|(_, linked)| linked.files);
@@ -451,24 +444,24 @@ impl Seeds {
 }
 
 /// The packages of both sides.
-struct Packages {
-    now: Option<Workspace>,
-    before: Option<Workspace>,
+struct Packages<'a> {
+    now: Option<&'a Workspace>,
+    before: Option<&'a Workspace>,
 }
 
 /// A way that ends at a changed package, and a file that changed there.
 type Cause = (Vec<String>, String);
 
-impl Packages {
-    fn load(project: &Project, base: &Project) -> Result<Self> {
+impl<'a> Packages<'a> {
+    fn load(snapshot: &'a Snapshot, base: &'a Snapshot) -> Result<Self> {
         Ok(Self {
-            now: Workspace::load(project)?,
-            before: Workspace::load(base)?,
+            now: snapshot.workspace()?,
+            before: base.workspace()?,
         })
     }
 
-    fn sides(&self) -> impl Iterator<Item = &Workspace> {
-        self.now.iter().chain(&self.before)
+    fn sides(&self) -> impl Iterator<Item = &'a Workspace> {
+        self.now.into_iter().chain(self.before)
     }
 
     fn is_empty(&self) -> bool {

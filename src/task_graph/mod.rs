@@ -15,8 +15,8 @@ use crate::error::{Error, Result};
 use crate::feature;
 use crate::files;
 use crate::project::Project;
+use crate::snapshot::Snapshot;
 use crate::templates;
-use crate::trace::Requirements;
 
 use order::Order;
 
@@ -44,7 +44,8 @@ pub fn load(project: &Project, feature: Option<&str>) -> Result<Plan> {
     })?;
     let tasks = tasks::parse(&text, &status.group, project.root());
     let order = Order::new(&tasks);
-    let requirements = Requirements::load(project)?;
+    let snapshot = Snapshot::of(project);
+    let requirements = snapshot.requirements()?;
 
     let template = templates::resolve(project, templates::TASKS)?;
     let template = templates::render(&template, &[("<group>", &status.group)]);
@@ -53,7 +54,7 @@ pub fn load(project: &Project, feature: Option<&str>) -> Result<Plan> {
         templates::has_placeholders(&template, &task.text)
             && samples.iter().any(|sample| sample.text == task.text)
     });
-    let review = problems::review(&text, &tasks, &order, &requirements);
+    let review = problems::review(&text, &tasks, &order, requirements);
     let head = Head {
         feature: status.feature,
         group: status.group,

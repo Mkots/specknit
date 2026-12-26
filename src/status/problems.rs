@@ -368,7 +368,7 @@ pub(super) fn next_steps(
     gate: &GateReport,
     problems: &[Problem],
 ) -> Vec<String> {
-    if !request.project.specify_dir().is_dir() {
+    if !request.snapshot.project.specify_dir().is_dir() {
         return vec![request.command("init")];
     }
     if gate.summary.requirements == 0 {

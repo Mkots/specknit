@@ -16,8 +16,9 @@ use specknit::config::{Config, Profile};
 use specknit::gate::{self, GateReport};
 use specknit::project::Project;
 use specknit::runners::RUNNERS;
+use specknit::snapshot::Snapshot;
 use specknit::trace::Direction;
-use specknit::verify::{Input, Shared};
+use specknit::verify::Input;
 
 /// Counts for the whole process. A program that measures declares it as its
 /// `#[global_allocator]`.
@@ -103,11 +104,9 @@ fn inputs(project: &Project, config: &Config) -> Vec<Input> {
 fn evaluate(project: &Project, base: Option<&str>) -> GateReport {
     let config = Config::load(project, Profile::Local, RUNNERS).expect("the settings are right");
     gate::gate(&gate::Request {
-        project,
+        snapshot: &Snapshot::new(project, RUNNERS, &inputs(project, &config)),
         cwd: project.root(),
         config: &config,
-        runners: RUNNERS,
-        inputs: &inputs(project, &config),
         execution: configured_evidence(project, &config),
         trusted_base: None,
         base,
@@ -158,9 +157,9 @@ pub fn steps(root: &Path) -> Steps {
     let project = Project::at(root);
     let config = Config::load(&project, Profile::Local, RUNNERS).expect("the settings are right");
     let inputs = inputs(&project, &config);
-    let shared = Shared::new(&project, RUNNERS, &inputs);
-    let (requirements, trace) = timed(|| shared.requirements().expect("it can be traced"));
-    let (_, results) = timed(|| shared.inspection().map(|_| ()).expect("it has reports"));
+    let snapshot = Snapshot::new(&project, RUNNERS, &inputs);
+    let (requirements, trace) = timed(|| snapshot.requirements().expect("it can be traced"));
+    let (_, results) = timed(|| snapshot.inspection().map(|_| ()).expect("it has reports"));
     let all: Vec<usize> = (0..requirements.items.len()).collect();
     let (_, graph) = timed(|| {
         requirements

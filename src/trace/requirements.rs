@@ -13,9 +13,8 @@ use flashtrace::paths::{display_relative, extension_of};
 use regex::Regex;
 use serde::Serialize;
 
-use super::analysis::{self, Analysis};
+use super::analysis::Analysis;
 use super::graph::{Edge, Graph};
-use crate::error::Result;
 use crate::project::Project;
 
 /// Whether flashtrace reads files with this name, unless they are ignored.
@@ -110,11 +109,7 @@ pub struct Requirements {
 
 impl Requirements {
     // [impl:review/fr-003#2]
-    pub fn load(project: &Project) -> Result<Self> {
-        Ok(Self::of(&analysis::run(project)?, project))
-    }
-
-    pub(super) fn of(traced: &Analysis, project: &Project) -> Self {
+    pub(crate) fn of(traced: &Analysis, project: &Project) -> Self {
         let root = project.root();
         let index = Index::new(traced, root);
         let documents = traced.items.iter().filter(|i| i.origin == Origin::Spec);

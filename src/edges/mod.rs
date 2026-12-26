@@ -13,13 +13,11 @@ use crate::context::tasks::{self, Task};
 use crate::error::{Error, Result};
 use crate::feature::{self, FeatureReport};
 use crate::files;
-use crate::project::Project;
-use crate::runners::Registry;
 use crate::scaffold::manifest;
 use crate::scenarios::table::target;
 use crate::scenarios::{self, Evidence, NamedRequirement, Scenario, Settings};
+use crate::snapshot::Snapshot;
 use crate::trace::{Requirement, Requirements};
-use crate::verify::{Input, Shared};
 
 pub use report::{Case, CaseTask, CheckedRequirement, EdgesReport, State};
 use table::Entry;
@@ -35,14 +33,11 @@ pub enum Selection {
 
 /// Read the edge cases of a feature or of one requirement.
 pub fn edges(
-    project: &Project,
+    snapshot: &Snapshot,
     selection: &Selection,
-    runners: &Registry,
-    inputs: &[Input],
     settings: Settings,
 ) -> Result<EdgesReport> {
-    let shared = Shared::new(project, runners, inputs);
-    let requirements = shared.requirements()?;
+    let (project, requirements) = (&snapshot.project, snapshot.requirements()?);
     // [impl:edges/fr-007#1]
     let (status, only) = match selection {
         Selection::Feature(feature) => (feature::status(project, feature.as_deref())?, None),
@@ -57,21 +52,21 @@ pub fn edges(
             (status, Some(item.key.as_str()))
         }
     };
-    let scenarios = scenarios::of_feature(&shared, &status, settings)?;
+    let scenarios = scenarios::of_feature(snapshot, &status, settings)?;
     let scenarios = scenarios.map_or_else(Vec::new, |report| report.scenarios);
-    of_feature(&shared, status, only, scenarios)
+    of_feature(snapshot, status, only, scenarios)
 }
 
 /// The edge cases of a feature, or of the requirement with the key `only`,
 /// with what is loaded already and its
 /// scenarios.
 pub(crate) fn of_feature(
-    shared: &Shared,
+    snapshot: &Snapshot,
     status: FeatureReport,
     only: Option<&str>,
     scenarios: Vec<Scenario>,
 ) -> Result<EdgesReport> {
-    let (project, requirements) = (shared.project, shared.requirements()?);
+    let (project, requirements) = (&snapshot.project, snapshot.requirements()?);
     let path = |name: &str| format!("{}/{name}", status.feature_directory);
     let read = |file: &str| files::read_text_optional(&project.root().join(file));
 

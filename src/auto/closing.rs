@@ -16,11 +16,11 @@ use crate::error::{Error, Outcome, Result};
 use crate::feature;
 use crate::lint;
 use crate::output::Report;
-use crate::project::Project;
 use crate::publish::Publish;
 use crate::scenarios;
+use crate::snapshot::Snapshot;
 use crate::trace;
-use crate::verify::{self, Shared};
+use crate::verify;
 
 /// What a round of convergence brought.
 #[derive(Debug, Serialize)]
@@ -63,10 +63,10 @@ impl Check {
 }
 
 /// The defects of the whole project, without line numbers, since lines move.
-pub fn defects(project: &Project) -> Result<Vec<String>> {
+pub fn defects(snapshot: &Snapshot) -> Result<Vec<String>> {
     static LINE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r":\d+").expect("the pattern is a valid constant"));
-    let trace = trace::trace(project, project.root(), None)?;
+    let trace = trace::trace(snapshot, snapshot.project.root(), None)?;
     let entries = trace.into_report(None).entries().into_iter();
     Ok(entries
         .map(|entry| LINE.replace_all(&entry, "").into_owned())
@@ -223,7 +223,7 @@ impl Session<'_> {
         };
         checks.push(Check::new("lint", &findings, "clean"));
 
-        let own = trace::trace(project, project.root(), Some(&self.run.feature))?;
+        let own = trace::trace(&self.snapshot, project.root(), Some(&self.run.feature))?;
         let own = own.into_report(None);
         let own = if own.outcome() == Outcome::Clean {
             Vec::new()
@@ -231,7 +231,7 @@ impl Session<'_> {
             own.entries()
         };
         checks.push(Check::new("trace of the feature", &own, "clean"));
-        let (known, new): (Vec<_>, Vec<_>) = defects(project)?
+        let (known, new): (Vec<_>, Vec<_>) = defects(&self.snapshot)?
             .into_iter()
             .partition(|defect| self.run.known_defects.contains(defect));
         let new = if own.is_empty() { new } else { Vec::new() };
@@ -244,11 +244,12 @@ impl Session<'_> {
         }
 
         let inputs = configured_inputs(project, &env.config, env.runners)?;
+        let snapshot = self.snapshot.with_results(env.runners, &inputs);
         if inputs.is_empty() {
             let detail = "not checked, since specknit.toml names no test report";
             checks.push(Check::new("verify", &[], detail));
         } else {
-            let problems = match verify::verify(project, project.root(), env.runners, &inputs) {
+            let problems = match verify::verify(&snapshot, project.root()) {
                 Ok(report) => {
                     let unverified = report.tags.iter().filter(|tag| !tag.verified);
                     let ids: BTreeSet<_> = unverified.map(|tag| tag.tag.id.clone()).collect();
@@ -261,9 +262,8 @@ impl Session<'_> {
         }
 
         let status = feature::status(project, Some(&self.run.feature))?;
-        let shared = Shared::new(project, env.runners, &inputs);
         let settings = review_settings(&env.config);
-        let scenarios = scenarios::of_feature(&shared, &status, settings)?;
+        let scenarios = scenarios::of_feature(&snapshot, &status, settings)?;
         if let Some(report) = scenarios {
             let open = report.scenarios.iter().filter(|scenario| {
                 use scenarios::Evidence;

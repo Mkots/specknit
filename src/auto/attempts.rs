@@ -126,7 +126,7 @@ impl Session<'_> {
     fn begun(&self, id: &str) -> Result<BegunTask> {
         let attempt = self.running_attempt(id)?;
         let keys = attempt.requirements.keys();
-        let current = keys.filter_map(|key| self.requirements.find(key));
+        let current = keys.filter_map(|key| self.requirements().find(key));
         let in_scope = |path: &&String| attempt.scope().any(|entry| overlap(entry, path));
         let user_files = self.run.user_files.iter();
         Ok(BegunTask {

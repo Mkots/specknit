@@ -9,6 +9,7 @@ use crate::error::{Error, Result};
 use crate::files;
 use crate::output::Report;
 use crate::project::Project;
+use crate::snapshot::Snapshot;
 use crate::trace::{Edge, Link, Requirement, Requirements, Resolution};
 
 #[derive(Debug, Serialize)]
@@ -44,7 +45,8 @@ pub fn full_id(id: &str) -> String {
 /// line that defines it.
 pub fn bump(project: &Project, id: &str) -> Result<Bumped> {
     let id = full_id(id);
-    let requirements = Requirements::load(project)?;
+    let snapshot = Snapshot::of(project);
+    let requirements = snapshot.requirements()?;
     let key = id.split_once('#').map_or(id.as_str(), |(key, _)| key);
     let found: Vec<&Requirement> = requirements
         .items
@@ -80,7 +82,8 @@ pub fn bump(project: &Project, id: &str) -> Result<Bumped> {
     *line = &changed;
     files::replace(project.root(), &path, lines.concat())?;
 
-    let now = Requirements::load(project)?;
+    let now = Snapshot::of(project);
+    let now = now.requirements()?;
     let raised = now.items.iter().find(|item| item.id == after);
     let links = raised.map_or(&[][..], |item| &item.links);
     let dependents = now.items.iter().flat_map(|item| {
@@ -97,7 +100,7 @@ pub fn bump(project: &Project, id: &str) -> Result<Bumped> {
     Ok(Bumped {
         outdated: links.iter().filter(|link| link.outdated).cloned().collect(),
         references,
-        mentions: mentions(project, &now, &item.id),
+        mentions: mentions(project, now, &item.id),
         file: item.file.clone(),
         line: item.line,
         before: item.id.clone(),

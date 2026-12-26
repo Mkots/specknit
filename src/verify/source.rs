@@ -6,11 +6,13 @@ use std::rc::Rc;
 
 use super::fingerprint;
 use super::projects::{Coverage, FeatureProjects};
-use super::reports::{self, Reports};
+use super::reports;
 use super::retries::Retries;
 use crate::error::{Error, Result};
 use crate::project::Project;
 use crate::runners::{self, Names, Registry, Runner, Suite, TestCase, TestRun, TestSources};
+use crate::snapshot::Snapshot;
+use crate::sources::observe;
 
 /// A report to check against, before it is read.
 #[derive(Debug, Clone, Default)]
@@ -69,7 +71,7 @@ pub struct Source {
     pub results: PathBuf,
     pub files: Vec<PathBuf>,
     pub root: PathBuf,
-    pub tests: Box<dyn TestSources>,
+    pub tests: Rc<dyn TestSources>,
     pub run: Rc<TestRun>,
     /// Those of the run, by suite.
     pub cases: Cases,
@@ -82,19 +84,15 @@ pub struct Source {
 }
 
 impl Source {
-    /// Everything that `input` stands for, as far as it is about the files that
-    /// `reports` are wanted for.
-    pub fn load(
-        project: &Project,
-        runners: &Registry,
-        input: &Input,
-        reports: &mut Reports,
-    ) -> Result<Vec<Self>> {
-        let runner = input.runner(runners)?;
+    /// Everything that `input` stands for, as far as it is about files that
+    /// matter for the snapshot.
+    pub fn load(snapshot: &Snapshot, input: &Input) -> Result<Vec<Self>> {
+        let project = &snapshot.project;
+        let runner = input.runner(snapshot.runners)?;
         if let Some(directory) = runner.directory() {
-            return reports::load(reports, runner, input, directory);
+            return reports::load(snapshot, runner, input, directory);
         }
-        let tests = runner.sources(project.root(), &input.root)?;
+        let tests = snapshot.tests(runner, &input.root)?;
         let results = input.results.clone().or_else(|| tests.default_report());
         let results = results.ok_or_else(|| {
             Error::usage(format!(
@@ -165,6 +163,7 @@ impl Cases {
 }
 
 fn read(runner: &dyn Runner, results: &Path, root: &Path) -> Result<TestRun> {
+    observe::parsed("report", results);
     let text = std::fs::read_to_string(results).map_err(|error| error.to_string());
     text.and_then(|text| runner.read(&text, root))
         .map_err(|reason| unusable(runner, results, &reason))

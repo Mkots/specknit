@@ -63,8 +63,9 @@ pub fn create(project: &Project, name: &str) -> Result<Created> {
             extract::EVIDENCE
         ));
     }
-    let requirements = Requirements::load(project)?;
-    let count = extract::of_features(&requirements).count();
+    let snapshot = crate::snapshot::Snapshot::of(project);
+    let requirements = snapshot.requirements()?;
+    let count = extract::of_features(requirements).count();
     if count == 0 {
         return Err(Error::usage("specs/ has no requirements to store"));
     }
@@ -121,28 +122,30 @@ pub(crate) fn documents(project: &Project) -> Result<BTreeMap<String, String>> {
 pub fn diff(project: &Project, name: &str) -> Result<BaselineDiff> {
     let snapshot = Snapshot::load(project, name)?;
     let restored = snapshot.restore()?;
-    let before = Requirements::load(&restored.project)?;
-    let after = Requirements::load(project)?;
+    let before = crate::snapshot::Snapshot::of(&restored.project);
+    let before = before.requirements()?;
+    let after = crate::snapshot::Snapshot::of(project);
+    let after = after.requirements()?;
     let (decisions, mut problems) = decisions::load(project, name)?;
     let mut compared = Vec::new();
     let mut reached: BTreeSet<&str> = BTreeSet::new();
-    let target = |key: &str| extract::of_features(&after).find(|item| item.key == key);
+    let target = |key: &str| extract::of_features(after).find(|item| item.key == key);
     let whole = |key: &str| {
         let mut decisions = decisions.iter();
         decisions.find(|d| d.requirement() == key && d.scenario.is_empty())
     };
-    for old in extract::of_features(&before) {
+    for old in extract::of_features(before) {
         let item = classify(old, whole(&old.key), &target, &mut problems);
         reached.extend(item.1.iter().map(|new| new.key.as_str()));
         compared.push(item.0);
     }
-    for new in extract::of_features(&after) {
+    for new in extract::of_features(after) {
         if !reached.contains(new.key.as_str()) {
             compared.push(Compared::added(new));
         }
     }
     for decision in &decisions {
-        if !extract::of_features(&before).any(|item| item.key == decision.requirement()) {
+        if !extract::of_features(before).any(|item| item.key == decision.requirement()) {
             let (file, line, id) = (decisions::file(name), decision.line, decision.requirement());
             problems.push(format!("{file}:{line}: the baseline has no {id}"));
         }
@@ -150,7 +153,7 @@ pub fn diff(project: &Project, name: &str) -> Result<BaselineDiff> {
     let lost = lost_scenarios(
         &restored.project,
         project,
-        (&before, &after),
+        (before, after),
         &compared,
         &decisions,
     )?;

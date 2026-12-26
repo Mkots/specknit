@@ -12,6 +12,7 @@ use crate::init::hash;
 use crate::output::to_json;
 use crate::policy::Exempt;
 use crate::project::Project;
+use crate::snapshot::Snapshot;
 use crate::untraced::{self, Kind, UntracedReport};
 
 pub const RECORD: &str = ".specify/adoption.json";
@@ -92,8 +93,12 @@ pub struct Files {
 
 impl Files {
     // [impl:adoption/fr-002#1]
-    pub fn compare(project: &Project, record: &Record, mode: Mode) -> Result<Self> {
-        let report = untraced::untraced(project, project.root(), &untraced::Options::default())?;
+    pub fn compare(snapshot: &Snapshot, record: &Record, mode: Mode) -> Result<Self> {
+        let report = untraced::untraced(
+            snapshot,
+            snapshot.project.root(),
+            &untraced::Options::default(),
+        )?;
         let UntracedReport {
             inspected,
             linked,
@@ -103,7 +108,7 @@ impl Files {
         let mut gaps = BTreeMap::new();
         let mut unrecorded = Vec::new();
         for gap in untraced {
-            let path = project.root().join(&gap.file);
+            let path = snapshot.project.root().join(&gap.file);
             let text = std::fs::read(&path).map_err(Error::io("read", &path))?;
             let now = hash(&text);
             let known = record.files.get(&gap.file);

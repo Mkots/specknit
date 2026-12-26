@@ -44,6 +44,8 @@ pub mod revision;
 pub mod runners;
 pub mod scaffold;
 pub mod scenarios;
+pub mod snapshot;
+pub mod sources;
 pub mod status;
 pub mod task_graph;
 pub mod test_plan;

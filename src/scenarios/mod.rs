@@ -25,9 +25,9 @@ use crate::feature::{self, FeatureReport};
 use crate::files;
 use crate::inputs::{Declared, Files};
 use crate::project::Project;
-use crate::runners::Registry;
+use crate::snapshot::Snapshot;
 use crate::trace::{Requirement, Requirements};
-use crate::verify::{Declarations, Input, InspectedTag, Inspection, Shared, TestReport, TestState};
+use crate::verify::{Declarations, InspectedTag, Inspection, TestReport, TestState};
 
 pub(crate) use approve::ask;
 pub use approve::{Preview, PreviewedTest, Recorded, confirm, preview, record};
@@ -67,17 +67,14 @@ fn reviews_file(status: &FeatureReport) -> String {
 }
 
 /// Read the scenarios of a feature, by default the active one, and the results
-/// that `inputs` name.
+/// that the snapshot has.
 pub fn scenarios(
-    project: &Project,
+    snapshot: &Snapshot,
     feature: Option<&str>,
-    runners: &Registry,
-    inputs: &[Input],
     settings: Settings,
 ) -> Result<ScenariosReport> {
-    let status = feature::status(project, feature)?;
-    let shared = Shared::new(project, runners, inputs);
-    let report = of_feature(&shared, &status, settings)?;
+    let status = feature::status(&snapshot.project, feature)?;
+    let report = of_feature(snapshot, &status, settings)?;
     report.ok_or_else(|| missing(&status))
 }
 
@@ -91,11 +88,11 @@ fn missing(status: &FeatureReport) -> Error {
 /// The same with what is loaded already, or `None` if the feature has no
 /// `scenarios.md`.
 pub(crate) fn of_feature(
-    shared: &Shared,
+    snapshot: &Snapshot,
     status: &FeatureReport,
     settings: Settings,
 ) -> Result<Option<ScenariosReport>> {
-    let context = Context::load(shared, status, settings)?;
+    let context = Context::load(snapshot, status, settings)?;
     let Some(context) = context else {
         return Ok(None);
     };
@@ -154,11 +151,11 @@ struct Context<'a> {
 impl<'a> Context<'a> {
     /// `None` if there is no `scenarios.md`.
     fn load(
-        shared: &'a Shared,
+        snapshot: &'a Snapshot,
         status: &'a FeatureReport,
         settings: Settings,
     ) -> Result<Option<Self>> {
-        let project = shared.project;
+        let project = &snapshot.project;
         let file = format!("{}/scenarios.md", status.feature_directory);
         let Some(text) = files::read_text_optional(&project.root().join(&file))? else {
             return Ok(None);
@@ -179,10 +176,10 @@ impl<'a> Context<'a> {
         };
         Ok(Some(Self {
             dir: project.root().join(&status.feature_directory),
-            requirements: shared.requirements()?,
-            inspection: shared.inspection()?,
-            declarations: shared.declarations()?,
-            sources: shared.files(settings.declared)?,
+            requirements: snapshot.requirements()?,
+            inspection: snapshot.inspection()?,
+            declarations: snapshot.declarations()?,
+            sources: snapshot.files(settings.declared)?,
             root: project.root().to_path_buf(),
             require_current_review: settings.require_current_review,
             status,

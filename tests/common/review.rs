@@ -4,6 +4,7 @@ use specknit::config::{Config, Profile};
 use specknit::project::Project;
 use specknit::runners::RUNNERS;
 use specknit::scenarios::{Preview, Settings, preview, record};
+use specknit::snapshot::Snapshot;
 use specknit::verify::Input;
 
 use super::Sandbox;
@@ -41,11 +42,9 @@ pub fn show(
                 ..Settings::default()
             };
             preview(
-                &project,
+                &Snapshot::new(&project, RUNNERS, &inputs),
                 Some(feature),
                 scenario,
-                RUNNERS,
-                &inputs,
                 settings,
             )
         })

@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -14,6 +15,7 @@ use super::{
     TestSources, real,
 };
 use crate::error::Result;
+use crate::sources::Sources;
 
 pub struct Specknit;
 
@@ -157,8 +159,13 @@ impl Runner for Specknit {
         js_tests::SEPARATOR
     }
 
-    fn sources(&self, project: &Path, root: &Path) -> Result<Box<dyn TestSources>> {
-        Ok(Box::new(JsTests::new(project, root)))
+    fn sources(
+        &self,
+        files: &Rc<Sources>,
+        project: &Path,
+        root: &Path,
+    ) -> Result<Box<dyn TestSources>> {
+        Ok(Box::new(JsTests::new(files, project, root)))
     }
 
     // [impl:reporters/fr-002#1]

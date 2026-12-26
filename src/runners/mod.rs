@@ -18,12 +18,15 @@ mod tested;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::error::Result;
+use crate::sources::Sources;
 
+pub use crate::sources::javascript::declarations::Place;
 pub use nextest::Nextest;
 pub use specknit::Specknit;
 pub use tested::{Fingerprint, WorkingTree};
@@ -84,7 +87,13 @@ pub trait Runner: Sync {
 
     /// Prepare to find tests in the workspace at `root`, which is `project`
     /// or a directory in it. An error means that there is no such workspace.
-    fn sources(&self, project: &Path, root: &Path) -> Result<Box<dyn TestSources>>;
+    /// Files with tests are read from `files`.
+    fn sources(
+        &self,
+        files: &Rc<Sources>,
+        project: &Path,
+        root: &Path,
+    ) -> Result<Box<dyn TestSources>>;
 
     /// Read a report. Relative paths in it start at `root`. An error says
     /// what is wrong with the report, for example that it does not say when
@@ -229,14 +238,6 @@ pub struct RunError {
     pub context: Option<String>,
     /// The suite whose hook failed, with those around it.
     pub suites: Vec<Enclosing>,
-}
-
-/// A point in a source file. Lines and columns start at 1, and columns count
-/// UTF-16 units, as JavaScript does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Place {
-    pub line: usize,
-    pub column: usize,
 }
 
 /// A suite around a case.

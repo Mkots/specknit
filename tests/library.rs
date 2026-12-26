@@ -14,6 +14,7 @@ use specknit::files;
 use specknit::output::{Report, emit, to_json};
 use specknit::project::Project;
 use specknit::runners::RUNNERS;
+use specknit::snapshot::Snapshot;
 use specknit::verify::{Input, verify};
 
 #[test]
@@ -29,7 +30,7 @@ fn an_empty_registry_is_an_error() {
             root: sandbox.path().into(),
             ..Input::default()
         };
-        let error = verify(&project, sandbox.path(), &[], &[input]).unwrap_err();
+        let error = verify(&Snapshot::new(&project, &[], &[input]), sandbox.path()).unwrap_err();
         assert!(matches!(error, Error::Usage(_)), "{error:?}");
         assert!(error.to_string().contains(message), "{error}");
     }

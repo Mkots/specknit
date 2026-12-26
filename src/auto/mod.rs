@@ -36,6 +36,7 @@ use crate::init::hash;
 use crate::output::Report;
 use crate::project::Project;
 use crate::runners::Registry;
+use crate::snapshot::Snapshot;
 use crate::task_graph::{self, Plan};
 use crate::trace::Requirements;
 
@@ -62,7 +63,8 @@ pub struct Session<'a> {
     store: Store,
     run: Run,
     plan: Plan,
-    requirements: Requirements,
+    /// As it was when the session began.
+    snapshot: Snapshot<'static>,
     /// Held by whoever changes the run.
     _lock: Option<File>,
 }
@@ -127,20 +129,36 @@ pub fn start<'a>(
     run.tasks_text = opened(&read_tasks(project, &plan)?);
     let done = plan.tasks.iter().filter(|task| task.done);
     run.done_before = done.map(|task| task.id.clone()).collect();
-    run.known_defects = closing::defects(project)?.into_iter().collect();
+    run.known_defects = closing::defects(&Snapshot::of(project))?
+        .into_iter()
+        .collect();
     store.save(&run)?;
     let session = Session {
         env,
         store,
         run,
         plan,
-        requirements: Requirements::load(project)?,
+        snapshot: traced(project)?,
         _lock: Some(lock),
     };
     Ok(Started::Ready(Box::new(session.status()?)))
 }
 
+/// The project as it is now, whatever is written later.
+fn traced(project: &Project) -> Result<Snapshot<'static>> {
+    let snapshot = Snapshot::of(project);
+    // The final checks need both.
+    snapshot.analysis()?;
+    snapshot.traced()?;
+    Ok(snapshot)
+}
+
 impl<'a> Session<'a> {
+    fn requirements(&self) -> &Requirements {
+        let requirements = self.snapshot.requirements();
+        requirements.expect("they were loaded when the session began")
+    }
+
     /// Look at a run without changing it.
     pub fn open(env: &'a Environment<'a>, feature: Option<&str>) -> Result<Self> {
         let status = feature::status(&env.project, feature)?;
@@ -183,7 +201,7 @@ impl<'a> Session<'a> {
             store,
             run,
             plan: task_graph::load(&env.project, Some(feature))?,
-            requirements: Requirements::load(&env.project)?,
+            snapshot: traced(&env.project)?,
             _lock: lock,
         })
     }
@@ -219,7 +237,7 @@ impl<'a> Session<'a> {
         &self,
         references: impl Iterator<Item = &'r str>,
     ) -> BTreeMap<String, String> {
-        let known = references.filter_map(|key| self.requirements.find(key));
+        let known = references.filter_map(|key| self.requirements().find(key));
         let known = known.map(|item| {
             let text = format!("{}\n{}\n{:?}", item.id, item.statement, item.needs);
             (item.key.clone(), hash(text.as_bytes()))

@@ -846,7 +846,7 @@ fn a_result_is_older_than_the_data_of_its_test() {
     gate(&project, 0);
 }
 
-// [test:gate/fr-011#1]
+// [test:gate/fr-011#2]
 #[test]
 fn it_agrees_with_the_other_commands() {
     let project = shop();
@@ -878,4 +878,26 @@ fn it_agrees_with_the_other_commands() {
     let mut findings = report["findings"].as_array().unwrap().iter();
     let stale = findings.find(|finding| finding["code"] == "review.stale");
     assert_eq!(stale.unwrap()["changes"], *changes);
+
+    // Each command says the same about each requirement.
+    let all = |command: &str| project.run(&[command, "--json"]).json();
+    let (verified, matrix, status) = (all("verify"), all("matrix"), all("status"));
+    let mut proven = 0;
+    for (id, works) in [("fr-001", true), ("fr-002", false)] {
+        let id = format!("req:shop/{id}#1");
+        let state = if works { "pass" } else { "fail" };
+        assert!(states(&report, &id)[1].starts_with(state), "{id}");
+        let mut tags = verified["tags"].as_array().unwrap().iter();
+        let tag = tags.find(|tag| tag["wanted_by"][0] == *id).unwrap();
+        assert_eq!(tag["verified"], works, "{tag:#}");
+        let mut rows = matrix["rows"].as_array().unwrap().iter();
+        let row = rows.find(|row| row["id"] == *id).unwrap();
+        assert_eq!(row["results"] == "passed", works, "{row:#}");
+        let explained = project.run(&["explain", &id, "--json"]).json();
+        let mut checks = explained["checks"].as_array().unwrap().iter();
+        let tests = checks.find(|check| check["check"] == "tests").unwrap();
+        assert_eq!(tests["state"] == "pass", works, "{tests:#}");
+        proven += u64::from(works);
+    }
+    assert_eq!(status["verified"]["done"], proven, "{status:#}");
 }

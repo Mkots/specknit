@@ -18,15 +18,15 @@ use crate::error::Result;
 use crate::feature;
 use crate::files;
 use crate::git;
-use crate::impact::{Basis, Change, Reason, Settings, impact_on};
+use crate::impact::{Basis, Change, Reason, Settings, impact};
 use crate::init::CONSTITUTION;
 use crate::matrix::{self, Approval, Gap, Row};
 use crate::memory::{self, Decision as Record, Overview, StackEntry};
 use crate::project::Project;
-use crate::runners::Registry;
+use crate::snapshot::Snapshot;
 use crate::templates;
 use crate::trace::{Direction, Edge, Node, Relation, Requirements};
-use crate::verify::{Input, ReportState, TestState};
+use crate::verify::{ReportState, TestState};
 
 /// What the brief is asked for.
 #[derive(Debug, Clone)]
@@ -223,17 +223,15 @@ pub struct Omitted {
 /// Collect everything about the subject, see [`Brief::within`] for the size.
 /// `policy` is that of the project, if approvals are enabled.
 pub fn brief(
-    project: &Project,
+    snapshot: &Snapshot,
     about: &About,
     depth: Option<usize>,
-    runners: &Registry,
-    inputs: &[Input],
     policy: Option<&Policy>,
     settings: &Settings,
 ) -> Result<Brief> {
     // Paths must not depend on where the command runs.
+    let (project, requirements) = (&snapshot.project, snapshot.requirements()?);
     let cwd = project.root();
-    let requirements = Requirements::load(project)?;
     let (group, change) = match about {
         About::Feature(name) => {
             let name = match name {
@@ -247,7 +245,7 @@ pub fn brief(
         About::Requirements(names) => (None, Change::Requirements(names.clone())),
         About::Since(base) => (None, Change::Since(base.clone())),
     };
-    let mut impact = impact_on(project, cwd, &requirements, &change, depth, settings)?;
+    let mut impact = impact(snapshot, cwd, &change, depth, settings)?;
     // What is certain stays longer than what is only possible.
     impact.changed.sort_by_key(|changed| changed.basis);
     impact.affected.sort_by_key(|affected| affected.basis);
@@ -333,15 +331,7 @@ pub fn brief(
     unique(&mut found);
 
     // [impl:brief/fr-004#1]
-    let (rows, reports) = matrix::rows(
-        project,
-        cwd,
-        &requirements,
-        found.clone(),
-        runners,
-        inputs,
-        policy,
-    )?;
+    let (rows, reports) = matrix::rows(snapshot, cwd, found.clone(), policy)?;
     let mut code: BTreeMap<_, Evidence> = BTreeMap::new();
     let mut tests: BTreeMap<_, Evidence> = BTreeMap::new();
     // Tests that a removed requirement left behind are only known here.
@@ -451,7 +441,7 @@ pub fn brief(
         unusable_results: unusable.map(str::to_string).collect(),
         tests: tests.into_values().collect(),
         code: code.into_values().collect(),
-        bindings: bound_files(project, &requirements, &own)?,
+        bindings: bound_files(project, requirements, &own)?,
         links,
         changed_files: changed_files
             .map(|(file, change)| ChangedFile {

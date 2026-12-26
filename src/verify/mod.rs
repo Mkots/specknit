@@ -8,7 +8,7 @@
 //! `matching` finds the results behind a tag, `projects` knows where it has to have some, `evaluation` decides about
 //! it, `retries` counts the flaky ones, and `report` holds the verdict. `inspection` looks at the same results
 //! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
-//! linked to their requirements. `shared` keeps what is needed several times.
+//! linked to their requirements.
 
 mod declarations;
 mod evaluation;
@@ -21,50 +21,42 @@ pub mod projects;
 mod report;
 pub(crate) mod reports;
 pub mod retries;
-mod shared;
 mod source;
 
 use std::path::Path;
 
 use crate::error::Result;
-use crate::project::Project;
-use crate::runners::{Registry, real};
-use crate::trace;
+use crate::runners::real;
+use crate::snapshot::Snapshot;
+use crate::trace::TestTag;
 use evaluation::check_tag;
 use freshness::refuse_outdated;
 use matching::Sources;
 use projects::Exceptions;
-use reports::Reports;
 use source::Source;
 
 pub use declarations::Declarations;
-pub use inspection::{InspectedReport, InspectedTag, Inspection, ReportState, TestState, inspect};
+pub use inspection::{InspectedReport, InspectedTag, Inspection, ReportState, TestState};
 pub use projects::{Coverage, FeatureProjects, NotApplicable};
 pub use report::{Attempt, SourceReport, Summary, TagReport, TestCounts, TestReport, VerifyReport};
+pub(crate) use reports::Reports;
 pub use retries::{Flakiness, Retries, RetryPolicy};
-pub use shared::Shared;
 pub use source::Input;
 
-/// Check the project against the results that `inputs` name.
+/// Check the project against the results that a snapshot has.
 ///
 /// A requirement without a passed test is a finding of the report. An error
 /// means that there is no verdict: a runner is unknown or `runners` is empty,
 /// results are missing, unreadable or older than the code, or the age of a
 /// file cannot be determined.
-pub fn verify(
-    project: &Project,
-    cwd: &Path,
-    runners: &Registry,
-    inputs: &[Input],
-) -> Result<VerifyReport> {
-    let evidence = trace::evidence(project, cwd)?;
+pub fn verify(snapshot: &Snapshot, cwd: &Path) -> Result<VerifyReport> {
+    let evidence = snapshot.evidence()?;
+    let (project, inputs) = (&snapshot.project, &snapshot.inputs);
     let exceptions = Exceptions::load(project, inputs)?;
-    let mut read = Reports::new(project, None);
     let sources = inputs
         .iter()
-        .map(|input| Source::load(project, runners, input, &mut read))
+        .map(|input| Source::load(snapshot, input))
         .collect::<Result<Vec<_>>>()?;
-    drop(read);
     let sources: Vec<Source> = sources.into_iter().flatten().collect();
     let with_origin = sources.iter().filter(|source| source.run.origin.is_some());
     reports::one_run(with_origin.map(|source| (source.results.as_path(), &*source.run)))?;
@@ -72,7 +64,14 @@ pub fn verify(
 
     let root = real(project.root());
     let index = Sources::new(&sources);
-    let tags = evidence.test_tags.into_iter().map(|tag| {
+    let mut tags: Vec<TestTag> = evidence
+        .test_tags
+        .iter()
+        .map(|tag| tag.seen_from(cwd, project))
+        .collect();
+    // The order of the paths that the report shows, as in the trace.
+    tags.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+    let tags = tags.into_iter().map(|tag| {
         let selected = index.select(&cwd.join(&tag.file), tag.line);
         check_tag(
             tag,
