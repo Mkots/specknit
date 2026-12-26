@@ -51,6 +51,9 @@ tempfile = "3"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 similar = "3"
 
+[dev-dependencies]
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+
 # Beyond the default groups of Clippy. CONTRIBUTING.md says how to add one.
 [lints.clippy]
 cast_possible_truncation = "warn"
