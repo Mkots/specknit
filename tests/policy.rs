@@ -324,6 +324,14 @@ mod each_requirement {
         assert!(codes(&report).contains(&"policy.execution"), "{report:#}");
         let own = about(&report, "findings", hit["requirement"].as_str().unwrap());
         assert!(!own.contains(&"policy.execution"), "{own:?}");
+
+        // one without a test has no evidence either
+        let spec = "specs/001-app/spec.md";
+        let more = "\n## FR-011: without a test\n\n`req:app/fr-011#1`\n\nNo test.\n";
+        project.write(spec, project.read(spec) + more);
+        let report = project.run(&["gate", "--json"]).json();
+        let own = about(&report, "findings", "req:app/fr-011#1");
+        assert_eq!(own, ["policy.execution"]);
     }
 }
 
