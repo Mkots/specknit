@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
+use specknit::cli::{configured_evidence, configured_inputs};
 use specknit::config::{Config, Profile};
 use specknit::gate::{self, GateReport};
 use specknit::project::Project;
@@ -94,21 +95,9 @@ pub struct Steps {
     pub graph: Duration,
 }
 
+/// What the command looks at without options.
 fn inputs(project: &Project, config: &Config) -> Vec<Input> {
-    let root = project.root();
-    let reports = config.verify.reports.iter().map(|report| Input {
-        runner: Some(report.runner.clone()),
-        results: report.results.as_ref().map(|path| root.join(path)),
-        root: report
-            .root
-            .as_ref()
-            .map_or(root.to_path_buf(), |path| root.join(path)),
-        source: report.source.clone(),
-        projects: report.projects.clone(),
-        shards: report.shards,
-        require_fingerprint: config.verify.require_fingerprint,
-    });
-    reports.collect()
+    configured_inputs(project, config, RUNNERS).expect("it is clear which reports count")
 }
 
 fn evaluate(project: &Project, base: Option<&str>) -> GateReport {
@@ -119,7 +108,7 @@ fn evaluate(project: &Project, base: Option<&str>) -> GateReport {
         config: &config,
         runners: RUNNERS,
         inputs: &inputs(project, &config),
-        execution: None,
+        execution: configured_evidence(project, &config),
         trusted_base: None,
         base,
         revision_base: None,

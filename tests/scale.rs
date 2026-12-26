@@ -125,6 +125,33 @@ fn the_same_project_gives_the_same_counts() {
     }
 }
 
+// [test:scale/fr-006#1]
+#[test]
+fn the_work_grows_no_faster_than_the_project() {
+    let _alone = alone();
+    let count = |packages| {
+        let project = workspace(&Shape::new("tiny", packages, 1, 10));
+        // As above, the first evaluation is not counted.
+        measure::counts(project.path(), None);
+        measure::counts(project.path(), None).1
+    };
+    let (few, many) = (count(4), count(16));
+    assert_eq!(many.reports, 4 * few.reports);
+    for (name, few, many) in [
+        ("bytes read", few.read, many.read),
+        ("allocations", Some(few.allocations), Some(many.allocations)),
+        ("heap", Some(few.heap), Some(many.heap)),
+    ] {
+        let (Some(few), Some(many)) = (few, many) else {
+            continue;
+        };
+        assert!(
+            many * 10 <= few * 44,
+            "{name}: {few}, and {many} for four times as many packages"
+        );
+    }
+}
+
 /// Raise a value only together with the reason, here and in the pull request.
 /// The bytes are 2 percent above what was measured, and the others 5 percent,
 /// because versions of Rust differ a little.

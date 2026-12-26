@@ -5,7 +5,7 @@
 //!
 //! `source` loads the reports, `reports` joins those that belong together, `freshness` refuses outdated ones
 //! with the content in `fingerprint`,
-//! `matching` finds the results behind a tag, `evaluation` decides about
+//! `matching` finds the results behind a tag among the sources that `workspaces` names, `evaluation` decides about
 //! it, and `report` holds the verdict. `inspection` looks at the same results
 //! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
 //! linked to their requirements. `shared` keeps what is needed several times.
@@ -21,6 +21,7 @@ mod report;
 mod reports;
 mod shared;
 mod source;
+mod workspaces;
 
 use std::path::Path;
 
@@ -30,6 +31,8 @@ use crate::runners::{Registry, real};
 use crate::trace;
 use evaluation::check_tag;
 use freshness::refuse_outdated;
+use matching::Sources;
+use reports::Reports;
 use source::Source;
 
 pub use declarations::Declarations;
@@ -51,20 +54,23 @@ pub fn verify(
     inputs: &[Input],
 ) -> Result<VerifyReport> {
     let evidence = trace::evidence(project, cwd)?;
+    let mut read = Reports::new(project, None);
     let sources = inputs
         .iter()
-        .map(|input| Source::load(project, runners, input, None))
+        .map(|input| Source::load(project, runners, input, &mut read))
         .collect::<Result<Vec<_>>>()?;
+    drop(read);
     let sources: Vec<Source> = sources.into_iter().flatten().collect();
     let with_origin = sources.iter().filter(|source| source.run.origin.is_some());
-    reports::one_run(with_origin.map(|source| (source.results.as_path(), &source.run)))?;
+    reports::one_run(with_origin.map(|source| (source.results.as_path(), &*source.run)))?;
     let ages = refuse_outdated(project, &sources, &evidence.files)?;
 
     let root = real(project.root());
-    let tags = evidence
-        .test_tags
-        .into_iter()
-        .map(|tag| check_tag(tag, &root, cwd, &sources))
-        .collect();
+    let index = Sources::new(&sources);
+    let tags = evidence.test_tags.into_iter().map(|tag| {
+        let selected = index.select(&cwd.join(&tag.file), tag.line);
+        check_tag(tag, &root, selected.as_deref().map_err(Clone::clone))
+    });
+    let tags = tags.collect();
     Ok(VerifyReport::new(&sources, ages, tags, evidence.defects))
 }

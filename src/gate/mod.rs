@@ -14,7 +14,7 @@ mod obligations;
 mod report;
 mod scope;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use crate::affected;
@@ -179,9 +179,13 @@ fn distinct(all: &[&Requirement]) -> usize {
 
 /// In the order of the requirements, and those of the project last.
 fn sort(findings: &mut [Finding], all: &[&Requirement]) {
+    // The first one counts if an ID is defined twice.
+    let positions = all.iter().enumerate().rev();
+    let positions: HashMap<&str, usize> =
+        positions.map(|(at, item)| (item.id.as_str(), at)).collect();
     findings.sort_by_cached_key(|finding| {
         let id = finding.requirement.as_ref();
-        let position = id.and_then(|id| all.iter().position(|item| item.id == *id));
+        let position = id.and_then(|id| positions.get(id.as_str()).copied());
         (
             position.unwrap_or(all.len()),
             finding.check,
@@ -285,14 +289,7 @@ impl Gate<'_> {
         let inspection = self.shared.inspection()?;
         let tags_of = |item: &Requirement| -> Vec<&InspectedTag> {
             let links = item.links.iter().filter(|link| link.is_test());
-            let found = links.filter_map(|link| {
-                let mut tags = inspection.tags.iter();
-                tags.find(|found| {
-                    let tag = &found.tag;
-                    (tag.id.as_str(), tag.file.as_str(), tag.line) == link.place()
-                })
-            });
-            found.collect()
+            links.filter_map(|link| inspection.of_link(link)).collect()
         };
         let selected: Vec<_> = self
             .selected
@@ -303,11 +300,9 @@ impl Gate<'_> {
             .iter()
             .flat_map(|(_, tags)| tags.iter().map(|found| found.tag.file.as_str()))
             .collect();
-        let is_about = |report: &&InspectedReport| {
-            files
-                .iter()
-                .any(|file| Path::new(file).starts_with(&report.root))
-        };
+        let around = files.iter().flat_map(|file| Path::new(file).ancestors());
+        let around: HashSet<&Path> = around.collect();
+        let is_about = |report: &&InspectedReport| around.contains(Path::new(&report.root));
         let unusable: Vec<&InspectedReport> = inspection
             .reports
             .iter()
@@ -438,7 +433,8 @@ impl Gate<'_> {
         relied_on: &BTreeMap<(&'t str, usize), Inputs>,
     ) -> Result<BTreeMap<(&'t str, usize), String>> {
         let project = self.request.project;
-        let mut reports = self.shared.inspection()?.reports.clone();
+        let inspection = self.shared.inspection()?;
+        let mut reports = inspection.reports.clone();
         // by report
         let mut known: Vec<BTreeMap<String, Option<String>>> = vec![BTreeMap::new(); reports.len()];
         let mut found = BTreeMap::new();
@@ -451,18 +447,21 @@ impl Gate<'_> {
         }
         let all = wanted.iter().flat_map(|(.., inputs)| inputs);
         let all: BTreeSet<String> = all.map(|file| (*file).clone()).collect();
-        for report in &reports {
-            report.read(project, &all)?;
+        inspection.read(project, &all)?;
+        let mut by_results: HashMap<String, Vec<usize>> = HashMap::new();
+        for (index, report) in reports.iter().enumerate() {
+            if let Some(results) = &report.results {
+                by_results.entry(results.clone()).or_default().push(index);
+            }
         }
         for (place, results, inputs) in &wanted {
             if found.contains_key(place) {
                 continue;
             }
-            for (report, known) in reports.iter_mut().zip(&mut known) {
-                let is_about = |path: &String| results.contains(path);
-                if !report.results.as_ref().is_some_and(is_about) {
-                    continue;
-                }
+            let about = results.iter().filter_map(|path| by_results.get(path));
+            let about: BTreeSet<usize> = about.flatten().copied().collect();
+            for index in about {
+                let (report, known) = (&mut reports[index], &mut known[index]);
                 for &file in inputs {
                     if !known.contains_key(file) {
                         let reason = report.is_older_than(project, file)?;
@@ -483,8 +482,9 @@ impl Gate<'_> {
             return;
         };
         let mut reports: Vec<TagReport> = Vec::new();
+        let mut known = HashSet::new();
         for found in tags {
-            if reports.iter().any(|report| report.tag == found.tag) {
+            if !known.insert(&found.tag) {
                 continue;
             }
             reports.push(TagReport {

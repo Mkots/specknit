@@ -26,6 +26,15 @@
 - [x] T007 Update README.md and CONTRIBUTING.md
 - [x] T008 Run the tests, `specknit lint` and `specknit trace`
 
+## Phase 5: User Story 3 - A verdict in a large repository (P1)
+
+- [x] T009 [US3] Test how the counts grow in tests/scale.rs, and several tags in tests/gate.rs (`req:scale/fr-006#1`, `req:scale/fr-007#1`)
+- [x] T010 [US3] Read each report once in src/verify/reports.rs and src/runners/specknit.rs (`req:scale/fr-006#1`)
+- [x] T011 [US3] Find out once what became of a file in src/verify/freshness.rs (`req:scale/fr-006#1`)
+- [x] T012 [US3] Ask only the sources around a file, and keep the last parsed file, in src/verify/matching.rs and src/runners/ (`req:scale/fr-006#1`)
+- [x] T013 [US3] Look up tags by ID in src/verify/inspection.rs, src/gate/mod.rs, src/scenarios/ and src/affected/mod.rs (`req:scale/fr-007#1`)
+- [x] T014 [US3] Compare the output of both versions, lower the budget in tests/scale.rs, and publish the new results in benches/README.md
+
 ## Dependencies & Execution Order
 
 Phases run in order.

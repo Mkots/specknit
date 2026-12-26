@@ -5,44 +5,77 @@ use std::path::Path;
 
 use super::report::{Attempt, TestReport};
 use super::source::Source;
+use super::workspaces::Workspaces;
 use crate::runners::{RunError, Selection, Status, Suite, TestCase, Unresolved, real};
 
-type Selected<'a> = (&'a Source, Vec<Selection>);
+/// A source, and what a tag stands for in it.
+pub type Selected<'a> = (&'a Source, Vec<Selection>);
 
-// [impl:runners/fr-007#1]
-/// The tests behind a tag, with each report that is about them, or the reason
-/// why there are none.
-pub fn select<'a>(
-    file: &Path,
-    line: usize,
-    sources: &'a [Source],
-) -> std::result::Result<Vec<Selected<'a>>, String> {
-    let mut elsewhere = Vec::new();
-    let mut found = Vec::new();
-    for source in sources {
-        match source.tests.select(file, line) {
-            Ok(selections) => found.push((source, Ok(selections))),
-            Err(Unresolved::Here(reason)) => found.push((source, Err(reason))),
-            Err(Unresolved::Elsewhere(reason)) => elsewhere.push(reason),
+/// Sources, and which of them can know a file.
+pub struct Sources<'a> {
+    all: &'a [Source],
+    workspaces: Workspaces,
+}
+
+impl<'a> Sources<'a> {
+    pub fn new(all: &'a [Source]) -> Self {
+        Self {
+            all,
+            workspaces: Workspaces::of(all.iter().map(|source| &*source.tests)),
         }
     }
-    // Several runners can understand a file. Those that ran it count, and if
-    // none did, those that find a test in it.
-    let suite = Suite::File(real(file));
-    let ran = |source: &Source| source.run.cases.iter().any(|case| case.suite == suite);
-    if found.iter().any(|(source, _)| ran(source)) {
-        found.retain(|(source, _)| ran(source));
-    } else if found.iter().any(|(_, selections)| selections.is_ok()) {
-        found.retain(|(_, selections)| selections.is_ok());
+
+    // [impl:runners/fr-007#1]
+    /// The tests behind a tag, with each report that is about them, or the
+    /// reason why there are none.
+    pub fn select(
+        &self,
+        file: &Path,
+        line: usize,
+    ) -> std::result::Result<Vec<Selected<'a>>, String> {
+        let real_file = real(file);
+        let mut found = Vec::new();
+        for index in self.workspaces.around(&real_file) {
+            let source = &self.all[index];
+            match source.tests.select(file, line) {
+                Ok(selections) => found.push((source, Ok(selections))),
+                Err(Unresolved::Here(reason)) => found.push((source, Err(reason))),
+                Err(Unresolved::Elsewhere(_)) => {}
+            }
+        }
+        if found.is_empty() {
+            return Err(self.elsewhere(file, line));
+        }
+        // Several runners can understand a file. Those that ran it count, and if
+        // none did, those that find a test in it.
+        let suite = Suite::File(real_file);
+        let ran = |source: &Source| source.in_suite(&suite).next().is_some();
+        if found.iter().any(|(source, _)| ran(source)) {
+            found.retain(|(source, _)| ran(source));
+        } else if found.iter().any(|(_, selections)| selections.is_ok()) {
+            found.retain(|(_, selections)| selections.is_ok());
+        }
+        found
+            .into_iter()
+            .map(|(source, selections)| Ok((source, selections?)))
+            .collect()
     }
-    if found.is_empty() {
-        elsewhere.dedup();
-        return Err(elsewhere.join("; "));
+
+    /// Why no source knows a file.
+    fn elsewhere(&self, file: &Path, line: usize) -> String {
+        let answers = self
+            .all
+            .iter()
+            .map(|source| source.tests.select(file, line));
+        let mut reasons: Vec<String> = answers
+            .filter_map(|answer| match answer {
+                Err(Unresolved::Elsewhere(reason)) => Some(reason),
+                _ => None,
+            })
+            .collect();
+        reasons.dedup();
+        reasons.join("; ")
     }
-    found
-        .into_iter()
-        .map(|(source, selections)| Ok((source, selections?)))
-        .collect()
 }
 
 // [impl:reporters/fr-006#1]
@@ -65,10 +98,7 @@ pub fn unproven(selected: &[Selected]) -> Option<String> {
                 .cases(&selection.suite, &selection.names)
                 .next()
                 .is_some();
-            let in_file = source.run.cases.iter();
-            let mut in_file = in_file
-                .filter(|case| case.suite == selection.suite)
-                .peekable();
+            let mut in_file = source.in_suite(&selection.suite).peekable();
             // Rust tests are found by name
             let has_places = source.run.origin.is_none() || in_file.peek().is_none();
             if !has_places && in_file.all(|case| case.place.is_none()) {

@@ -2,20 +2,23 @@
 
 use std::path::Path;
 
-use super::matching;
+use super::matching::{self, Selected};
 use super::report::{TagReport, TestReport};
-use super::source::Source;
 use crate::trace::TestTag;
 
 // [impl:verify/fr-001#1]
-pub fn check_tag(tag: TestTag, root: &Path, cwd: &Path, sources: &[Source]) -> TagReport {
-    let file = cwd.join(&tag.file);
-    let (tests, reason) = match matching::select(&file, tag.line, sources) {
+/// `selected` is what the tag stands for, see [`matching::Sources::select`].
+pub fn check_tag(
+    tag: TestTag,
+    root: &Path,
+    selected: std::result::Result<&[Selected], String>,
+) -> TagReport {
+    let (tests, reason) = match selected {
         Ok(selected) => {
-            let tests = matching::results(&selected, root);
+            let tests = matching::results(selected, root);
             let nothing = tests.is_empty();
             let nothing = nothing.then(|| "there is no test at the tag".into());
-            let reason = nothing.or_else(|| matching::unproven(&selected));
+            let reason = nothing.or_else(|| matching::unproven(selected));
             (tests, reason)
         }
         Err(reason) => (Vec::new(), Some(reason)),

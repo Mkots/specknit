@@ -3,22 +3,22 @@
 //! [`super::verify`] gives a verdict on the whole project or none. This keeps
 //! going when a report is missing or outdated, and says so for each test.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
 use super::evaluation::check_tag;
 use super::fingerprint::Current;
-use super::freshness::{Ran, age, read_all};
-use super::matching;
+use super::freshness::{Checked, Ran};
+use super::matching::{Selected, Sources};
 use super::report::{TagReport, TestReport};
-use super::reports;
+use super::reports::{Reports, one_run};
 use super::source::{Input, Source};
 use crate::error::Result;
 use crate::project::Project;
 use crate::runners::{Registry, Status, real};
-use crate::trace::{self, TestTag};
+use crate::trace::{self, Link, TestTag};
 
 #[derive(Debug, Serialize)]
 pub struct Inspection {
@@ -27,6 +27,9 @@ pub struct Inspection {
     /// Why the reports do not belong together, if they do not.
     #[serde(skip)]
     pub mixed: Option<String>,
+    /// The places in `tags`, by ID without a revision.
+    #[serde(skip)]
+    by_key: HashMap<String, Vec<usize>>,
 }
 
 /// A report of a test run. Paths start at the root of the project.
@@ -60,10 +63,30 @@ impl InspectedReport {
         let results = self.results.as_deref().unwrap_or_default();
         Ok(changed.map(|changed| changed.message(&results, &file)))
     }
+}
 
-    /// Prepare for [`is_older_than`](Self::is_older_than) with many files.
+impl Inspection {
+    // [impl:scale/fr-007#1]
+    /// Every tag with this ID, in whatever revision.
+    pub fn with_key(&self, key: &str) -> impl Iterator<Item = &InspectedTag> {
+        let places = self.by_key.get(key).into_iter().flatten();
+        places.map(|&at| &self.tags[at])
+    }
+
+    /// What is known about the tag of a link. The same tag twice in a line means
+    /// the same tests.
+    pub fn of_link(&self, link: &Link) -> Option<&InspectedTag> {
+        self.with_key(link.key()).find(|found| {
+            let tag = &found.tag;
+            (tag.id.as_str(), tag.file.as_str(), tag.line) == link.place()
+        })
+    }
+
+    /// Prepare for [`InspectedReport::is_older_than`] with many files.
     pub fn read(&self, project: &Project, files: &BTreeSet<String>) -> Result<()> {
-        let Some(ran) = &self.ran else {
+        // They all read through the same memory.
+        let runs = self.reports.iter().filter_map(|report| report.ran.as_ref());
+        let Some(ran) = runs.into_iter().find(|ran| ran.is_known()) else {
             return Ok(());
         };
         let files: Vec<PathBuf> = files.iter().map(|file| project.root().join(file)).collect();
@@ -157,6 +180,7 @@ pub(super) fn inspect_traced(
         files.map(|file| real(&file)).collect()
     });
     let wanted = wanted.as_deref();
+    let mut reports = Reports::new(project, wanted);
     let mut loaded = Vec::new();
     let mut found = Vec::new();
     let mut unusable: Vec<PathBuf> = Vec::new();
@@ -164,7 +188,7 @@ pub(super) fn inspect_traced(
         if !is_about(&real(&input.root), wanted) {
             continue;
         }
-        match Source::load(project, runners, input, wanted) {
+        match Source::load(project, runners, input, &mut reports) {
             Ok(sources) => loaded.extend(sources),
             Err(error) => {
                 unusable.push(input.root.clone());
@@ -181,15 +205,17 @@ pub(super) fn inspect_traced(
             }
         }
     }
+    drop(reports);
     let with_origin = loaded.iter().filter(|source| source.run.origin.is_some());
-    let runs = with_origin.map(|source| (source.results.as_path(), &source.run));
-    let mixed = reports::one_run(runs).err();
+    let runs = with_origin.map(|source| (source.results.as_path(), &*source.run));
+    let mixed = one_run(runs).err();
     let current = Current::new(project);
-    read_all(project, &loaded, &evidence.files, &current)?;
+    let checked = Checked::new(project, &loaded, &evidence.files);
+    checked.read(&current)?;
     let mut ages = Vec::new();
     for source in &loaded {
         let mut ran = Ran::of(source, &current);
-        let age = age(project, source, &loaded, &evidence.files, &mut ran)?;
+        let age = checked.age(source, &mut ran)?;
         let state = match (&age.outdated, &age.unproven) {
             (_, Some(_)) => ReportState::Unusable,
             (Some(_), None) => ReportState::Outdated,
@@ -219,20 +245,27 @@ pub(super) fn inspect_traced(
         }
     }
 
-    let root = project.root();
+    let evaluation = Evaluation {
+        project,
+        root: real(project.root()),
+        current: Sources::new(&current),
+        old: Sources::new(&old),
+        old_roots: old.iter().map(|source| source.root.as_path()).collect(),
+        unusable,
+    };
     let tags = evidence.test_tags.iter();
     let tags = tags.filter(|tag| only.is_none_or(|only| only.contains(&tag.file)));
-    let tags = tags.cloned();
-    let tags = tags.map(|tag| {
-        let mut found = inspect_tag(tag, root, &current, &old, &unusable);
-        let file = root.join(&found.tag.file);
-        let about = matching::select(&file, found.tag.line, &current).unwrap_or_default();
-        let results = about.iter().map(|(source, _)| &source.results);
-        found.results = results.map(|path| project.relative(path)).collect();
-        found
-    });
+    let tags = tags.map(|tag| evaluation.inspect(tag));
+    let tags: Vec<InspectedTag> = tags.collect();
+    let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
+    for (at, found) in tags.iter().enumerate() {
+        if let Some((key, _)) = found.tag.id.split_once('#') {
+            by_key.entry(key.to_string()).or_default().push(at);
+        }
+    }
     Ok(Inspection {
-        tags: tags.collect(),
+        tags,
+        by_key,
         reports: found,
         mixed: mixed.map(|error| error.to_string()),
     })
@@ -243,40 +276,56 @@ pub(super) fn is_about(root: &Path, wanted: Option<&[PathBuf]>) -> bool {
     wanted.is_none_or(|files| files.iter().any(|file| file.starts_with(root)))
 }
 
-fn inspect_tag(
-    tag: TestTag,
-    root: &Path,
-    current: &[Source],
-    old: &[Source],
-    unusable: &[PathBuf],
-) -> InspectedTag {
-    let file: PathBuf = root.join(&tag.file);
-    let real_root = real(root);
-    let checked = check_tag(tag.clone(), &real_root, root, current);
-    let not_run = |report: &TagReport| report.tests.iter().all(|t| t.status == Status::NotRun);
-    let mut state = TestState::of(&checked.tests);
-    let (mut tests, mut reason) = (checked.tests.clone(), checked.reason.clone());
-    // Without a result in the current reports, another one may say why.
-    if not_run(&checked) {
-        let earlier = check_tag(tag.clone(), &real_root, root, old);
-        if !not_run(&earlier) {
-            state = TestState::Outdated;
-            tests = earlier.tests;
-            reason = None;
-        } else if unusable.iter().any(|dir| file.starts_with(dir)) || old_has(old, &file) {
-            state = TestState::NoResult;
-            reason = None;
-        }
-    }
-    InspectedTag {
-        tag,
-        state,
-        tests,
-        reason,
-        results: BTreeSet::new(),
-    }
+/// What the tests behind tags are held against.
+struct Evaluation<'a> {
+    project: &'a Project,
+    /// The root of the project, see [`real`].
+    root: PathBuf,
+    current: Sources<'a>,
+    old: Sources<'a>,
+    old_roots: BTreeSet<&'a Path>,
+    unusable: Vec<PathBuf>,
 }
 
-fn old_has(old: &[Source], file: &Path) -> bool {
-    old.iter().any(|source| file.starts_with(&source.root))
+impl Evaluation<'_> {
+    fn inspect(&self, tag: &TestTag) -> InspectedTag {
+        let file: PathBuf = self.project.root().join(&tag.file);
+        let selected = self.current.select(&file, tag.line);
+        let about = selected.iter().flatten();
+        let results = about.map(|(source, _)| self.project.relative(&source.results));
+        let results = results.collect();
+        let check = |selected: std::result::Result<Vec<Selected>, String>| {
+            check_tag(
+                tag.clone(),
+                &self.root,
+                selected.as_deref().map_err(Clone::clone),
+            )
+        };
+        let checked = check(selected);
+        let not_run = |report: &TagReport| report.tests.iter().all(|t| t.status == Status::NotRun);
+        let is_not_run = not_run(&checked);
+        let mut state = TestState::of(&checked.tests);
+        let (mut tests, mut reason) = (checked.tests, checked.reason);
+        // Without a result in the current reports, another one may say why.
+        if is_not_run {
+            let earlier = check(self.old.select(&file, tag.line));
+            if !not_run(&earlier) {
+                state = TestState::Outdated;
+                tests = earlier.tests;
+                reason = None;
+            } else if self.unusable.iter().any(|dir| file.starts_with(dir))
+                || file.ancestors().any(|dir| self.old_roots.contains(dir))
+            {
+                state = TestState::NoResult;
+                reason = None;
+            }
+        }
+        InspectedTag {
+            tag: tag.clone(),
+            state,
+            tests,
+            reason,
+            results,
+        }
+    }
 }

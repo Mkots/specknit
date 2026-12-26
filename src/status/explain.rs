@@ -173,12 +173,7 @@ impl<'a> Collected<'a> {
         let inspection = shared.inspection()?;
         let tests = item.links.iter().filter(|link| link.is_test());
         let tests = tests.filter_map(|link| {
-            let place = link.place();
-            let mut tags = inspection.tags.iter();
-            let found = tags.find(|found| {
-                let tag = &found.tag;
-                (tag.id.as_str(), tag.file.as_str(), tag.line) == place
-            })?;
+            let found = inspection.of_link(link)?;
             let state = match found.state {
                 TestState::NoResult => "has no result",
                 TestState::Unresolved => "leads to no result",

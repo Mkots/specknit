@@ -3,12 +3,14 @@
 use std::path::{Path, PathBuf};
 
 use super::source::Input;
+use super::workspaces::Workspaces;
 use crate::error::Result;
 use crate::project::Project;
-use crate::runners::{Declaration, Registry, TestSources, Unresolved};
+use crate::runners::{Declaration, Registry, TestSources, Unresolved, real};
 
 pub struct Declarations {
     sources: Vec<Box<dyn TestSources>>,
+    workspaces: Workspaces,
     /// Workspaces that cannot be used, and why.
     unusable: Vec<(PathBuf, String)>,
 }
@@ -20,6 +22,7 @@ impl Declarations {
         let mut known = Vec::new();
         let mut declarations = Self {
             sources: Vec::new(),
+            workspaces: Workspaces::default(),
             unusable: Vec::new(),
         };
         if inputs.is_empty() {
@@ -44,6 +47,8 @@ impl Declarations {
                 }
             }
         }
+        let sources = declarations.sources.iter().map(|sources| &**sources);
+        declarations.workspaces = Workspaces::of(sources);
         Ok(declarations)
     }
 
@@ -51,12 +56,12 @@ impl Declarations {
     /// The source of the test at a tag, or the reason why it is uncertain.
     pub fn at(&self, file: &Path, line: usize) -> std::result::Result<Declaration, String> {
         let mut found: Vec<Declaration> = Vec::new();
-        let (mut here, mut elsewhere) = (Vec::new(), Vec::new());
-        for source in &self.sources {
-            match source.declaration(file, line) {
+        let mut here = Vec::new();
+        for index in self.workspaces.around(&real(file)) {
+            match self.sources[index].declaration(file, line) {
                 Ok(declaration) => found.push(declaration),
                 Err(Unresolved::Here(reason)) => here.push(reason),
-                Err(Unresolved::Elsewhere(reason)) => elsewhere.push(reason),
+                Err(Unresolved::Elsewhere(_)) => {}
             }
         }
         // Several runners can understand a file, but not all of its tests.
@@ -73,7 +78,15 @@ impl Declarations {
                 .filter(|(root, _)| file.starts_with(root))
                 .map(|(_, reason)| reason.clone()),
         );
-        let mut reasons = if here.is_empty() { elsewhere } else { here };
+        let mut reasons = here;
+        if reasons.is_empty() {
+            let answers = self.sources.iter();
+            let answers = answers.map(|source| source.declaration(file, line));
+            reasons.extend(answers.filter_map(|answer| match answer {
+                Err(Unresolved::Elsewhere(reason)) => Some(reason),
+                _ => None,
+            }));
+        }
         reasons.dedup();
         if reasons.is_empty() {
             reasons.push("no test runner is configured for it".to_string());

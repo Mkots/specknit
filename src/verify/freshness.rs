@@ -1,6 +1,8 @@
 //! Whether results still say something about the code.
 
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashSet};
+use std::ffi::OsStr;
 use std::fmt::Display;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -35,16 +37,11 @@ pub fn refuse_outdated(
     traced: &[PathBuf],
 ) -> Result<Vec<Age>> {
     let current = Current::new(project);
-    read_all(project, sources, traced, &current)?;
+    let checked = Checked::new(project, sources, traced);
+    checked.read(&current)?;
     let mut ages = Vec::new();
     for source in sources {
-        let age = age(
-            project,
-            source,
-            sources,
-            traced,
-            &mut Ran::of(source, &current),
-        )?;
+        let age = checked.age(source, &mut Ran::of(source, &current))?;
         if let Some(reason) = age.outdated.or(age.unproven) {
             return Err(Error::usage(reason));
         }
@@ -56,121 +53,200 @@ pub fn refuse_outdated(
     Ok(ages)
 }
 
-/// Read what [`age`] will ask for, for all sources at once.
-pub fn read_all(
-    project: &Project,
-    sources: &[Source],
-    traced: &[PathBuf],
-    current: &Current,
-) -> Result<()> {
-    let is_known = |source: &Source| {
-        let tested = source.run.tested.as_ref();
-        tested.is_some_and(|tested| current.commit(&tested.commit).is_some())
-    };
-    if !sources.iter().any(is_known) {
-        return Ok(());
-    }
-    let own = sources.iter().flat_map(|source| {
-        let inputs = source.tests.inputs().iter();
-        inputs.chain(source.tests.optional_inputs())
-    });
-    let files = traced.iter().chain(own);
-    let files = files.filter(|file| !is_document(project, file));
-    current.read(files.filter_map(|file| name_in(project, file)))
-}
-
 /// Documents that change while the work is tracked, not what is tested.
 fn is_document(project: &Project, file: &Path) -> bool {
-    ["specs", ".specify", ".claude"]
-        .iter()
-        .any(|dir| file.starts_with(project.root().join(dir)))
+    let inside = file.strip_prefix(project.root());
+    inside.is_ok_and(|inside| {
+        ["specs", ".specify", ".claude"]
+            .iter()
+            .any(|dir| inside.starts_with(dir))
+    })
 }
 
-// [impl:verify/fr-006#2]
-// [impl:runners/fr-008#2]
-/// Hold the report of `source` against the files. `sources` are all reports of
-/// the project, which can be among the traced files themselves.
-pub fn age(
-    project: &Project,
-    source: &Source,
-    sources: &[Source],
-    traced: &[PathBuf],
-    ran: &mut Ran,
-) -> Result<Age> {
-    let is_output = |file: &Path| {
-        sources.iter().any(|source| {
-            let directory = source.tests.output_directory();
-            source.files.iter().any(|report| report == file)
-                || directory.is_some_and(|dir| file.starts_with(dir))
-        })
-    };
-    let is_tested = |file: &Path| !is_document(project, file) && !is_output(file);
-    let traced = traced.iter().filter(|file| !is_output(file));
-    let required = traced.chain(source.tests.inputs());
-    let required = required.map(|file| (file, true));
-    let optional = source.tests.optional_inputs().iter();
-    let files = required.chain(optional.map(|file| (file, false)));
-    let files: Vec<(&PathBuf, bool)> = files
-        .filter(|(file, _)| !is_document(project, file))
-        .collect();
+// [impl:scale/fr-006#1]
+/// The files that all reports of a project are held against. What does not
+/// depend on a single report is found out once.
+pub struct Checked<'a> {
+    project: &'a Project,
+    sources: &'a [Source],
+    outputs: Outputs<'a>,
+    /// The traced files that count.
+    traced: Vec<&'a Path>,
+    kinds: BTreeSet<&'a OsStr>,
+    /// What became of the traced files since a run of certain content.
+    states: RefCell<Vec<(Option<Tested>, States)>>,
+}
 
-    let results = source.results.display().to_string();
-    let mut age = Age::default();
-    let required = source.require_fingerprint;
-    match ran.doubt() {
-        Some(doubt) if required => {
-            age.unproven = Some(format!(
-                "{results} does not prove what was tested, as `verify.require_fingerprint` \
+type States = Rc<Vec<(usize, State)>>;
+
+/// What the runs wrote, which can be among the traced files.
+struct Outputs<'a> {
+    reports: HashSet<&'a Path>,
+    directories: BTreeSet<&'a Path>,
+}
+
+impl Outputs<'_> {
+    fn contain(&self, file: &Path) -> bool {
+        self.reports.contains(file) || self.directories.iter().any(|dir| file.starts_with(dir))
+    }
+}
+
+impl<'a> Checked<'a> {
+    pub fn new(project: &'a Project, sources: &'a [Source], traced: &'a [PathBuf]) -> Self {
+        let reports = sources.iter().flat_map(|source| &source.files);
+        let directories = sources.iter().map(|source| source.tests.output_directory());
+        let outputs = Outputs {
+            reports: reports.map(PathBuf::as_path).collect(),
+            directories: directories.flatten().collect(),
+        };
+        let traced = traced.iter().map(PathBuf::as_path);
+        let traced = traced.filter(|file| !outputs.contain(file) && !is_document(project, file));
+        let traced: Vec<&Path> = traced.collect();
+        Self {
+            project,
+            sources,
+            kinds: traced.iter().filter_map(|file| file.extension()).collect(),
+            outputs,
+            traced,
+            states: RefCell::default(),
+        }
+    }
+
+    /// Read what [`age`](Self::age) will ask for, for all sources at once.
+    pub fn read(&self, current: &Current) -> Result<()> {
+        let is_known = |source: &Source| {
+            let tested = source.run.tested.as_ref();
+            tested.is_some_and(|tested| current.commit(&tested.commit).is_some())
+        };
+        if !self.sources.iter().any(is_known) {
+            return Ok(());
+        }
+        let own = self.sources.iter().flat_map(|source| {
+            let inputs = source.tests.inputs().iter();
+            inputs.chain(source.tests.optional_inputs())
+        });
+        let own: BTreeSet<&Path> = own.map(PathBuf::as_path).collect();
+        let own = own
+            .into_iter()
+            .filter(|file| !is_document(self.project, file));
+        let files = self.traced.iter().copied().chain(own);
+        current.read(files.filter_map(|file| name_in(self.project, file)))
+    }
+
+    /// The traced files that are not certainly the same as in this run, by
+    /// their place in the list. Runs that tested the same content share this.
+    fn states(&self, ran: &Ran) -> States {
+        let tested = ran.tested.as_ref().ok().map(|(tested, _)| tested);
+        let known = self.states.borrow();
+        if let Some((_, states)) = known.iter().find(|(other, _)| other.as_ref() == tested) {
+            return states.clone();
+        }
+        drop(known);
+        let states = self.traced.iter().enumerate();
+        let states = states.filter_map(|(index, file)| {
+            let state = ran.state(self.project, file, true);
+            let state = state.unwrap_or(State::Inaccessible);
+            (state != State::Same).then_some((index, state))
+        });
+        let states = Rc::new(states.collect());
+        let mut known = self.states.borrow_mut();
+        known.push((tested.cloned(), Rc::clone(&states)));
+        states
+    }
+
+    /// The first file that is something else than when the run started.
+    fn first_change(
+        &self,
+        source: &'a Source,
+        ran: &mut Ran,
+    ) -> Result<Option<(&'a Path, Changed)>> {
+        for (index, state) in self.states(ran).iter() {
+            let file = self.traced[*index];
+            let change = match state {
+                // which says why
+                State::Inaccessible => ran.change(self.project, file, true)?,
+                state => ran.since(state),
+            };
+            if let Some(change) = change.filter(|_| !is_html_report(file)) {
+                return Ok(Some((file, change)));
+            }
+        }
+        for (file, is_required) in self.own(source) {
+            let change = ran.change(self.project, file, is_required)?;
+            if let Some(change) = change.filter(|_| !is_html_report(file)) {
+                return Ok(Some((file, change)));
+            }
+        }
+        Ok(None)
+    }
+
+    // [impl:verify/fr-006#2]
+    // [impl:runners/fr-008#2]
+    /// Hold the report of `source`, which is one of all, against the files.
+    pub fn age(&self, source: &'a Source, ran: &mut Ran) -> Result<Age> {
+        let results = source.results.display().to_string();
+        let mut age = Age::default();
+        let required = source.require_fingerprint;
+        match ran.doubt() {
+            Some(doubt) if required => {
+                age.unproven = Some(format!(
+                    "{results} does not prove what was tested, as `verify.require_fingerprint` \
                  demands: {doubt}"
-            ));
-            return Ok(age);
-        }
-        // The rest says how to change that in detail.
-        Some(doubt) => {
-            let doubt = doubt.lines().next().unwrap_or_default();
-            age.warning = Some(format!(
-                "only the times of the files say that the results are current: {doubt}"
-            ));
-        }
-        None => {}
-    }
-    // [impl:fingerprint/fr-006#1]
-    if let Some(reason) = required.then(|| ran.other_commit()).flatten() {
-        age.unproven = Some(format!("{results} {reason}; run the tests again"));
-        return Ok(age);
-    }
-    for (file, is_required) in &files {
-        match ran.change(project, file, *is_required)? {
-            Some(_) if is_html_report(file) => {}
-            Some(change) => {
-                age.outdated = Some(change.message(&results, &file.display()));
+                ));
                 return Ok(age);
+            }
+            // The rest says how to change that in detail.
+            Some(doubt) => {
+                let doubt = doubt.lines().next().unwrap_or_default();
+                age.warning = Some(format!(
+                    "only the times of the files say that the results are current: {doubt}"
+                ));
             }
             None => {}
         }
-    }
-    // [impl:fingerprint/fr-007#1]
-    if let Some(file) = ran.unseen.first() {
-        let doubt = format!("{file} is ignored by Git or outside of the project");
-        if required {
-            age.unproven = Some(format!("{results} does not prove what was tested: {doubt}"));
-        } else {
-            age.warning = Some(format!(
-                "only its time says that a file is what was tested: {doubt}"
-            ));
+        // [impl:fingerprint/fr-006#1]
+        if let Some(reason) = required.then(|| ran.other_commit()).flatten() {
+            age.unproven = Some(format!("{results} {reason}; run the tests again"));
+            return Ok(age);
         }
+        if let Some((file, change)) = self.first_change(source, ran)? {
+            age.outdated = Some(change.message(&results, &file.display()));
+            return Ok(age);
+        }
+        // [impl:fingerprint/fr-007#1]
+        if let Some(file) = ran.unseen.first() {
+            let doubt = format!("{file} is ignored by Git or outside of the project");
+            if required {
+                age.unproven = Some(format!("{results} does not prove what was tested: {doubt}"));
+            } else {
+                age.warning = Some(format!(
+                    "only its time says that a file is what was tested: {doubt}"
+                ));
+            }
+        }
+        // A file of a kind that is not looked at would not have counted before.
+        let is_known = |kind: &OsStr| {
+            let mut own = self.own(source);
+            self.kinds.contains(kind) || own.any(|(file, _)| file.extension() == Some(kind))
+        };
+        let deleted = ran.deleted()?.into_iter().find(|file| {
+            let path = self.project.root().join(file);
+            let is_tested = !is_document(self.project, &path) && !self.outputs.contain(&path);
+            is_tested && path.extension().is_some_and(is_known)
+        });
+        age.outdated = deleted.map(|file| Changed::Content.message(&results, &file));
+        Ok(age)
     }
-    // A file of a kind that is not looked at would not have counted before.
-    let kinds: BTreeSet<_> = files
-        .iter()
-        .filter_map(|(file, _)| file.extension())
-        .collect();
-    let deleted = ran.deleted()?.into_iter().find(|file| {
-        let path = project.root().join(file);
-        is_tested(&path) && path.extension().is_some_and(|kind| kinds.contains(kind))
-    });
-    age.outdated = deleted.map(|file| Changed::Content.message(&results, &file));
-    Ok(age)
+
+    /// What the runner of a source reads besides, and whether it has to exist.
+    fn own(&self, source: &'a Source) -> impl Iterator<Item = (&'a Path, bool)> {
+        let required = source.tests.inputs().iter().map(|file| (file, true));
+        let optional = source.tests.optional_inputs().iter();
+        let files = required.chain(optional.map(|file| (file, false)));
+        let files = files.map(|(file, is_required)| (file.as_path(), is_required));
+        let project = self.project;
+        files.filter(move |(file, _)| !is_document(project, file))
+    }
 }
 
 /// What became of a file after a run.
@@ -194,6 +270,22 @@ impl Changed {
             }
         }
     }
+}
+
+/// What is known about a file, whenever the run started.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum State {
+    /// It has the content that the run had.
+    Same,
+    /// It has another one.
+    Content,
+    /// Only its time is known, or not even that if it does not exist.
+    Time {
+        modified: Option<Timestamp>,
+        /// Its name, if the content of the others is known.
+        unseen: Option<String>,
+    },
+    Inaccessible,
 }
 
 /// When a run was, and what it was about.
@@ -243,6 +335,11 @@ impl Ran {
         differs.then(|| format!("is about the commit {commit}, and {head} is checked out"))
     }
 
+    /// Whether the content of the files that it tested is known.
+    pub fn is_known(&self) -> bool {
+        self.tested.is_ok()
+    }
+
     /// Prepare for questions about many files.
     pub fn read<'a>(&self, project: &Project, files: impl Iterator<Item = &'a Path>) -> Result<()> {
         if self.tested.is_err() {
@@ -252,8 +349,6 @@ impl Ran {
         self.current.read(names)
     }
 
-    // [impl:fingerprint/fr-002#1]
-    // [impl:reporters/fr-013#2]
     /// Whether the file is something else than when the run started.
     pub fn change(
         &mut self,
@@ -261,23 +356,42 @@ impl Ran {
         file: &Path,
         required: bool,
     ) -> Result<Option<Changed>> {
-        let by_time = || -> Result<Option<Changed>> {
+        let state = self.state(project, file, required)?;
+        Ok(self.since(&state))
+    }
+
+    /// What a state means for a run that started when this one did.
+    fn since(&mut self, state: &State) -> Option<Changed> {
+        match state {
+            State::Same | State::Inaccessible => None,
+            State::Content => Some(Changed::Content),
+            State::Time { modified, unseen } => {
+                self.unseen.extend(unseen.clone());
+                let is_newer = modified.is_some_and(|modified| modified > self.started);
+                is_newer.then_some(Changed::Time)
+            }
+        }
+    }
+
+    // [impl:fingerprint/fr-002#1]
+    // [impl:reporters/fr-013#2]
+    /// Compare a file with what the run tested.
+    fn state(&self, project: &Project, file: &Path, required: bool) -> Result<State> {
+        let by_time = |unseen: Option<String>| -> Result<State> {
             let modified = std::fs::metadata(file).and_then(|data| data.modified());
             let modified = change_time(file, modified, required)?;
-            let is_newer = modified.is_some_and(|modified| modified > self.started);
-            Ok(is_newer.then_some(Changed::Time))
+            Ok(State::Time { modified, unseen })
         };
         let Ok((tested, commit)) = &self.tested else {
-            return by_time();
+            return by_time(None);
         };
         let Some(name) = name_in(project, file) else {
-            self.unseen.insert(file.display().to_string());
-            return by_time();
+            return by_time(Some(file.display().to_string()));
         };
         let now = self.current.id(&name)?;
         if required && now.is_none() {
             // which says why
-            by_time()?;
+            by_time(None)?;
         }
         let differed = tested.files.as_ref().and_then(|files| files.get(&name));
         let then = match differed {
@@ -285,11 +399,10 @@ impl Ran {
             None => commit.ids.get(&name),
         };
         if then.is_none() && now.is_some() && !self.current.is_visible(&name)? {
-            self.unseen.insert(name);
-            return by_time();
+            return by_time(Some(name));
         }
         if then != now.as_ref() {
-            return Ok(Some(Changed::Content));
+            return Ok(State::Content);
         }
         // Git knows where a link leads. What is there has a content of its own.
         if file.is_symlink()
@@ -298,9 +411,9 @@ impl Ran {
             && let Ok(target) = target.strip_prefix(root)
             && target.is_dir() == file.is_dir()
         {
-            return self.change(project, &project.root().join(target), required);
+            return self.state(project, &project.root().join(target), required);
         }
-        Ok(None)
+        Ok(State::Same)
     }
 
     /// Files that the run had and that are gone.
