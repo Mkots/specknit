@@ -100,19 +100,22 @@ describe('a report file', () => {
         .sort()
         .map((name) => [name, readFileSync(join(outside, name), 'utf8')]);
 
-    test.for([
-      ['.specknit', undefined],
-      ['.specknit/results', undefined],
-      ['out', 'out'],
-      ['out', 'out/results/cart.json'],
-      ['out', 'out/new/deeper'],
-    ] as const)('at %s and the output %s touches nothing there', ([link, output]) => {
-      mkdirSync(join(root, link, '..'), { recursive: true });
-      symlinkSync(outside, join(root, link));
-      const before = content();
-      expect(() => new ReportFile({ sourceId: 'cart', output }, start())).toThrow(`leads out of the project to ${outside}`);
-      expect(content()).toEqual(before);
-      if (link !== '.specknit') expect(existsSync(join(root, '.specknit/.gitignore'))).toBe(false);
+    test('touches nothing there', () => {
+      const refused = (link: string, output?: string) => {
+        mkdirSync(join(root, link, '..'), { recursive: true });
+        symlinkSync(outside, join(root, link));
+        const before = content();
+        const open = () => new ReportFile({ sourceId: 'cart', output }, start());
+        expect(open, link).toThrow(`leads out of the project to ${outside}`);
+        expect(content(), link).toEqual(before);
+        rmSync(join(root, link));
+      };
+      refused('.specknit');
+      refused('.specknit/results');
+      refused('out', 'out');
+      refused('out', 'out/results/cart.json');
+      refused('out', 'out/new/deeper');
+      expect(readdirSync(join(root, '.specknit'))).toEqual([]);
     });
 
     test('that comes back into the project is refused too', () => {
