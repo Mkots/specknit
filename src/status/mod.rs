@@ -47,7 +47,7 @@ pub struct Request<'a> {
 impl Request<'_> {
     /// The report of the gate for the whole project.
     fn gate(&self) -> Result<GateReport> {
-        let report = gate::gate(&gate::Request {
+        let mut report = gate::gate(&gate::Request {
             project: self.project,
             cwd: self.cwd,
             config: self.config,
@@ -56,7 +56,11 @@ impl Request<'_> {
             execution: self.execution.clone(),
             trusted_base: None,
             base: None,
+            revision_base: None,
         });
+        // `changes` compares the texts, whatever the policy demands.
+        let findings = &mut report.findings;
+        findings.retain(|finding| finding.code != "revision.no_base");
         let mut findings = report.findings.iter();
         match findings.find(|finding| finding.code == "project.unusable") {
             Some(finding) => {

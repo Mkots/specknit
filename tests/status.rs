@@ -627,5 +627,9 @@ mod the_policy {
         ] {
             assert_eq!(problem(&now, code)["message"], message);
         }
+        // Changed texts have their own line, also without the base.
+        let problems = now["problems"].as_array().unwrap();
+        let codes = problems.iter().map(|problem| problem["code"].as_str());
+        assert!(!codes.flatten().any(|code| code.starts_with("revision.")));
     }
 }

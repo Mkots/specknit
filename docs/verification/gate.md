@@ -7,6 +7,7 @@ thing. It runs no tests, records nothing and changes no file.
 ```text
 FAIL  full  2 of 2 requirements evaluated
 Policy basic
+Changed texts were not looked for, because there is no --revision-base
 
 req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  review=stale
   ✘ tests.failed  test:checkout/fr-002#1 failed  test/pay.test.ts:4
