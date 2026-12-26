@@ -1,6 +1,6 @@
 # ADR-0009 — Ask one snapshot for everything about a project
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-26
 
