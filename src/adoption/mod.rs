@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
 use crate::error::{Error, Result};
-use crate::gate::{self, Check, GateReport, Kind};
+use crate::gate::{self, Check, Finding, GateReport, Kind};
 use crate::policy::{Exempt, Strength};
 use crate::project::Project;
 use crate::runners::Registry;
@@ -94,11 +94,11 @@ impl Request<'_> {
     }
 }
 
-/// What the policy misses now. Whether a test ran its code depends on the
+/// What the policy misses among these findings. Whether a test ran its code depends on the
 /// machine, so that is never recorded.
-fn missing(gate: &GateReport) -> BTreeMap<String, BTreeSet<Exempt>> {
+fn missing(findings: &[Finding]) -> BTreeMap<String, BTreeSet<Exempt>> {
     let mut missing: BTreeMap<String, BTreeSet<Exempt>> = BTreeMap::new();
-    for finding in &gate.findings {
+    for finding in findings {
         let check = finding.code.strip_prefix("policy.");
         let mut checks = Exempt::ALL.into_iter();
         let check = checks.find(|known| check == Some(known.as_str()));
@@ -122,7 +122,7 @@ pub fn adoption(request: &Request) -> Result<AdoptionReport> {
     let unrecorded = match record {
         Some(_) => Gaps {
             files: files.unrecorded.into_iter().map(|file| file.file).collect(),
-            requirements: missing(&gate),
+            requirements: missing(&gate.findings),
         },
         None => Gaps::default(),
     };
@@ -148,12 +148,18 @@ pub fn record(request: &Request, accept_new: bool) -> Result<RecordReport> {
     let gate = request.gate(None)?;
     let before = old.clone().unwrap_or_default();
     let files = Files::compare(request.project, &before, mode)?;
-    let mut requirements = missing(&gate);
+    let mut requirements = missing(&gate.findings);
+    let warned = missing(&gate.warnings);
     // The policy of another profile can demand more than this one.
     for (id, checks) in &before.requirements {
         let exists = gate.requirements.iter().any(|item| item.id == *id);
         let checks = checks.iter().copied().filter(|check| {
-            exists && request.config.policy.strength(check.rule()) != Strength::Error
+            exists
+                && match request.config.policy.strength(check.rule()) {
+                    Strength::Off => true,
+                    Strength::Warning => warned.get(id).is_some_and(|w| w.contains(check)),
+                    Strength::Error => false,
+                }
         });
         let checks: BTreeSet<Exempt> = checks.collect();
         if !checks.is_empty() {

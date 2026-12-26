@@ -272,6 +272,22 @@ mod the_record {
         assert_eq!(recorded(&project), before);
         assert_eq!(findings(&project, &[]), BTreeSet::new());
         project.run(&["--profile", "ci", "gate"]).assert_code(0);
+
+        // A rule that only warns knows whether its gap is closed.
+        let settings = fs::read_to_string(project.path().join(CONFIG)).unwrap();
+        let warns = "[profiles.local.policy]\nrequire_scenarios = \"warning\"\n";
+        project.write(CONFIG, settings + warns);
+        record(&project, &[]).assert_code(0);
+        assert_eq!(recorded(&project), before);
+        project.write(
+            "specs/001-shop/scenarios.md",
+            "# Scenarios\n\n\
+             | Scenario | Kind | Applies | Requirement | Contract | Tests | Projects | Reviewed |\n\
+             |---|---|---|---|---|---|---|---|\n\
+             | It is paid | success | yes | FR-001 | | test:shop/fr-001 | | no |\n",
+        );
+        record(&project, &[]).assert_code(0);
+        assert_eq!(recorded(&project)["requirements"], json!({}));
     }
 }
 
