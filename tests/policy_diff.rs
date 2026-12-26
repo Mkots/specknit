@@ -486,8 +486,11 @@ mod the_rule {
     #[test]
     fn needs_a_trusted_base() {
         let project = committed(RULE);
-        let report = project.run(&["gate", "--json"]).assert_code(2).json();
+        let result = project.run(&["--profile", "ci", "gate", "--json"]);
+        let report = result.assert_code(2).json();
         assert_eq!(field(&report["findings"], "code"), ["policy.no_base"]);
+        let report = project.run(&["gate", "--json"]).assert_code(0).json();
+        assert_eq!(field(&report["warnings"], "code"), ["policy.no_base"]);
     }
 }
 

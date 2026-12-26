@@ -9,9 +9,11 @@ use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Component, Path, PathBuf};
 
+use ignore::WalkBuilder;
 use tempfile::NamedTempFile;
 
 use crate::error::{Error, Result};
+use crate::project::Project;
 
 /// Starts the names of temporary files and directories. An interrupted command
 /// can leave one behind; nothing reads it.
@@ -177,4 +179,23 @@ fn mode(mode: u32) -> fs::Permissions {
 
 fn parent(path: &Path) -> io::Result<&Path> {
     path.parent().ok_or_else(|| ErrorKind::InvalidInput.into())
+}
+
+/// Every file below `root` that Git does not ignore, with paths from there,
+/// sorted.
+pub fn list_files(root: &Path) -> Vec<String> {
+    let project = Project::at(root);
+    let walker = WalkBuilder::new(root)
+        .hidden(false)
+        .require_git(false)
+        .filter_entry(|entry| entry.file_name() != ".git" && entry.file_name() != "node_modules")
+        .build();
+    let files = walker.filter_map(|entry| {
+        let entry = entry.ok()?;
+        let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
+        is_file.then(|| project.relative(entry.path()))
+    });
+    let mut files: Vec<String> = files.collect();
+    files.sort();
+    files
 }

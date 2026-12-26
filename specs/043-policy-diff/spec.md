@@ -105,7 +105,7 @@ Needs: impl, test
 
 With the rule `require_approved_policy`, each weakening since the trusted base MUST be a finding of `specknit gate`. The rule counts as it is in
 the trusted base or in the working tree, whichever demands more, so that a change cannot switch it off. A demanded rule without
-`--trusted-base` is an error.
+`--trusted-base` is an error with the profile `ci`, and a warning otherwise.
 
 Needs: impl, test, req:policy/fr-002#*, req:approval/fr-007#*
 

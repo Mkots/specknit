@@ -70,6 +70,7 @@ impl Brief {
             + self.tests.len()
             + self.dependencies.len()
             + self.code.len()
+            + self.bindings.len()
             + self.links.len()
             + self.changed_files.len()
     }
@@ -110,6 +111,7 @@ impl Brief {
         left += own_texts;
         keep!(requirements);
         keep!(code);
+        keep!(bindings);
         keep!(links);
         keep!(changed_files);
         let _ = left;

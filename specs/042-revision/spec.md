@@ -75,8 +75,8 @@ Needs: impl, test, req:review/fr-001#*
 `req:revision/fr-003#1`
 
 With the rule `require_revision_on_change`, each of these requirements MUST be a finding of `specknit gate`, with the old and the new
-lines. The gate compares with `--revision-base`, or else with `--base`. The former does not limit what is evaluated. A demanded rule without
-a base, or with one that cannot be compared, is an error. If the rule only warns and there is no base, the report says that texts were not
+lines. The gate compares with `--revision-base`, or else with `--base`. The former does not limit what is evaluated. Without a
+base, the report says that texts were not compared, and with the profile `ci` a demanded rule is an error. So is a base that cannot be
 compared.
 
 Needs: impl, test, req:policy/fr-002#*, req:affected/fr-001#*

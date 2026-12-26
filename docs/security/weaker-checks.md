@@ -37,8 +37,10 @@ require_approved_policy = true
 ```
 
 ```sh
-specknit gate --trusted-base "refs/remotes/origin/$GITHUB_BASE_REF"
+specknit --profile ci gate --trusted-base "refs/remotes/origin/$GITHUB_BASE_REF"
 ```
+
+Without a trusted base, the gate cannot know that. It fails with `--profile ci`, and warns on your computer.
 
 The rule counts if the trusted base or the change has it, so a change cannot switch it off. A weakening is accepted when the base protects its
 file with [approvals](approvals.md) and an allowed person has signed the present content. Protect at least `specknit.toml`, and

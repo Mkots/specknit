@@ -1,0 +1,9 @@
+# The reporters in TypeScript and the reader in Rust are held against the same contract.
+[[bindings]]
+requirements = ["FR-001"]
+implementation = ["schemas/README.md", "schemas/test-report.v1.schema.json"]
+inputs = ["schemas/examples/**"]
+
+[[bindings]]
+requirements = ["FR-002"]
+inputs = ["schemas/**"]
