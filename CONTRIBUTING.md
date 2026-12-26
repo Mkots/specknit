@@ -82,7 +82,7 @@ no area.
 
 | Area | Modules in `src/` | Priority |
 |---|---|---|
-| **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `approval`, `config`, `check`, `scaffold` | Highest |
+| **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `approval`, `config`, `check`, `status`, `scaffold` | Highest |
 | **Delivery**: specify, plan and build with an agent | `feature`, `context`, `task_graph`, `auto`, `memory`, and the skills in `assets/` | High |
 | **Migration**: from an existing application to a new one | `extract`, `baseline`, `export`, `parity` | Maintained, without extensions |
 

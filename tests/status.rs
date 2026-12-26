@@ -417,8 +417,11 @@ fn both_commands_only_inform() {
     }
 
     let help = project.run(&["--help"]);
-    let commands = help.stdout().split_once("Commands:\n").unwrap().1;
-    assert!(commands.trim_start().starts_with("status "), "{help}");
+    let commands = help.stdout().split_once("Core:").unwrap().1;
+    assert!(
+        commands.lines().nth(1).unwrap().starts_with("  status "),
+        "{help}"
+    );
 }
 
 // [test:status/fr-007#1]
