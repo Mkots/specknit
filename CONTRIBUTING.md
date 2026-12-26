@@ -41,6 +41,11 @@ that publish have theirs in `release.yml`, because they check out no code.
 
 `mise run dogfood` needs results that are newer than the sources, so run `reporters`, `site` and `test` again after each change.
 
+The tests in Rust run on Linux and macOS, and need no other system. CI uses Linux, and runs `lint` and `test` on macOS only
+[before a release](#release), because the code has few parts that depend on the system. A test that needs a terminal, or must not have one, uses
+`run_with_terminal` or `run_without_terminal` of `Sandbox`: the programs `script` and `setsid` are not the same on macOS. If a test can only run
+on Linux, leave it out with `#[cfg(target_os = "linux")]` and say why in a comment.
+
 mise is only for the development. `cargo build` and `cargo test --locked` work without it, with the minimum Rust version or a
 newer one. The job `minimum Rust version` checks that.
 
@@ -356,8 +361,9 @@ not. The Rust library is internal and has no stable interface: only `src/lib.rs`
    If users have to look at something, write a guide in `docs/migrations/`. Merge this as a pull request.
 2. Optional dry run: start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by
    hand on `main`. It builds, packages and tests everything for Linux and publishes nothing. The archives are attached to the
-   run. A pull request does the same in its `package` jobs if it can change the executables. The binaries for macOS are only built for a tag. To try
-   those, release a version such as `0.2.0-rc.1`.
+   run. A pull request does the same in its `package` jobs if it can change the executables. With the
+   option for macOS, it also runs `lint` and the tests there and builds the binaries for it. Do so before the tag, because the release
+   stops if they fail. To try the packages from npm, release a version such as `0.2.0-rc.1`.
 3. Tag the merged commit and push the tag:
 
    ```sh
@@ -367,7 +373,7 @@ not. The Rust library is internal and has no stable interface: only `src/lib.rs`
 
    Do not create the release on the website of GitHub: the workflow does that, and fails if there is one.
 
-   The workflow checks that the tag fits `Cargo.toml` and is on `main`, repeats all checks of CI, builds for macOS,
+   The workflow checks that the tag fits `Cargo.toml` and is on `main`, repeats all checks of CI, tests on macOS and builds for it,
    and publishes the archives with checksums, release notes and provenance attestations. Then it publishes the
    reporters and the same executables to npm, with `specknit` after all that it needs, and the SDK for reporters at the end. A version such as `0.2.0-rc.1` becomes a pre-release, and
    gets the tag `next` on npm instead of `latest`.
