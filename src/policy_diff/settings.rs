@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::report::{Change, Direction};
 use crate::adoption::Mode;
-use crate::approval::{Pattern, Policy as Approvals};
+use crate::approval::{self, Pattern, Policy as Approvals};
 use crate::config::{Config, Evidence, TestReport};
 use crate::error::{Error, Result};
 use crate::lint::Severity;
@@ -463,7 +463,7 @@ impl Found<'_> {
         );
     }
 
-    // [impl:policy-diff/fr-001-approvals#5]
+    // [impl:policy-diff/fr-001-approvals#6]
     fn approvals(&mut self, before: Option<&Approvals>, after: Option<&Approvals>) {
         let code = "approvals.enabled";
         let (old, new) = match (before, after) {
@@ -479,33 +479,7 @@ impl Found<'_> {
                 return self.add(direction, code, code, before, after);
             }
         };
-        let code = "approvals.rules";
-        let signers = |policy: &Approvals| -> BTreeMap<String, BTreeSet<String>> {
-            let mut signers: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
-            for rule in &policy.rules {
-                for path in &rule.paths {
-                    let names = signers.entry(path.as_str().to_string()).or_default();
-                    names.extend(
-                        rule.signers
-                            .iter()
-                            .map(|name| format!("the signer `{name}`")),
-                    );
-                }
-            }
-            signers
-        };
-        let (old_rules, new_rules) = (signers(old), signers(new));
-        let paths =
-            [&old_rules, &new_rules].map(|rules| rules.keys().map(|p| format!("`{p}`")).collect());
-        self.list(code, code, paths, Weakened, Strengthened);
-        for (path, before) in old_rules {
-            if let Some(after) = new_rules.get(&path) {
-                let subject = format!("{code}: `{path}`");
-                let code = "approvals.signers";
-                let sides = [before, after.clone()];
-                self.list(code, &subject, sides, Strengthened, Weakened);
-            }
-        }
+        self.rules([old, new]);
         let code = "approvals.keys";
         let names: BTreeSet<&String> = old.keys.keys().chain(new.keys.keys()).collect();
         for name in names {
@@ -524,6 +498,56 @@ impl Found<'_> {
             let (before, after) = (Some(old.project.clone()), Some(new.project.clone()));
             let code = "approvals.project";
             self.add(Changed, code, code, before, after);
+        }
+    }
+
+    /// Rules overlap, and everybody counts whose rule fits a path. So what counts
+    /// is who may approve which paths, and not how the rules are written.
+    fn rules(&mut self, sides: [&Approvals; 2]) {
+        let [old, new] = sides;
+        let signers = |policy: &Approvals, name: &str| -> Vec<Pattern> {
+            let rules = policy.rules.iter();
+            let rules = rules.filter(|rule| rule.signers.iter().any(|signer| signer == name));
+            rules.flat_map(|rule| rule.paths.clone()).collect()
+        };
+        for (this, other, loses, gains) in [
+            (old, new, Weakened, Strengthened),
+            (new, old, Strengthened, Weakened),
+        ] {
+            // What only one side has: a path less, or a signer less.
+            let sides = |entry: String| match loses {
+                Weakened => [Some(entry), None],
+                _ => [None, Some(entry)],
+            };
+            let protected: Vec<&Pattern> = other.patterns().collect();
+            let mut known = BTreeSet::new();
+            for pattern in this.patterns() {
+                if known.insert(pattern.as_str())
+                    && approval::has_path(pattern, &[pattern], &protected)
+                {
+                    let [before, after] = sides(format!("`{}`", pattern.as_str()));
+                    let code = "approvals.rules";
+                    self.add(loses, code, code, before, after);
+                }
+            }
+            let names: BTreeSet<&String> =
+                this.rules.iter().flat_map(|rule| &rule.signers).collect();
+            for name in names {
+                let elsewhere = signers(other, name);
+                let elsewhere: Vec<&Pattern> = elsewhere.iter().collect();
+                let own: BTreeMap<String, Pattern> = signers(this, name)
+                    .into_iter()
+                    .map(|pattern| (pattern.as_str().to_string(), pattern))
+                    .collect();
+                for (text, pattern) in own {
+                    // Without a rule on the other side, the path is all that is new.
+                    if approval::has_path(&pattern, &protected, &elsewhere) {
+                        let [before, after] = sides(format!("the signer `{name}`"));
+                        let subject = format!("approvals.rules: `{text}`");
+                        self.add(gains, "approvals.signers", &subject, before, after);
+                    }
+                }
+            }
         }
     }
 
