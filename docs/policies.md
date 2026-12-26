@@ -13,6 +13,7 @@ policy = "strict"
 |---|---|---|---|
 | Links, results of the tests that are needed, their age, recorded reviews | always | always | always |
 | `require_passing_tests`: at least one test | – | yes | yes |
+| `require_revision_on_change`: a [new revision for a changed text](revisions.md) | warning | yes | yes |
 | `require_scenarios`: at least one [scenario](../README.md#scenarios) that applies | – | yes | yes |
 | `require_edges`: at least one [edge case](../README.md#edge-cases) | – | – | yes |
 | `require_current_review`: a current [review](../README.md#reviews-of-scenarios) of each scenario that applies, and at least one | – | – | yes |

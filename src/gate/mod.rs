@@ -24,17 +24,19 @@ use crate::edges;
 use crate::error::Result;
 use crate::feature::{self, FeatureReport};
 use crate::inputs::{Doubt, Inputs};
+use crate::policy::{Rule, Strength};
 use crate::project::Project;
+use crate::revision;
 use crate::runners::Registry;
 use crate::scenarios::{self, Evidence, Settings};
-use crate::trace::Requirement;
+use crate::trace::{Requirement, Requirements};
 use crate::verify::{
     self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, execution,
 };
 use findings::Results;
 use obligations::Seen;
 pub use report::{
-    Check, Checked, Evaluated, Finding, GateReport, Kind, State, Summary, Verdict, Work,
+    Check, Checked, Compared, Evaluated, Finding, GateReport, Kind, State, Summary, Verdict, Work,
 };
 pub use scope::{Base, Extent, Scope};
 
@@ -51,6 +53,8 @@ pub struct Request<'a> {
     pub trusted_base: Option<&'a str>,
     /// Set to evaluate only what changed since can affect.
     pub base: Option<&'a str>,
+    /// What the texts of the requirements are compared with. By default `base`.
+    pub revision_base: Option<&'a str>,
 }
 
 // [impl:gate/fr-001#1]
@@ -104,6 +108,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     gate.approvals();
     let reports = gate.tests()?;
     gate.features()?;
+    let compared = gate.revisions(requirements);
     let policy = &request.config.policy;
     let known: BTreeSet<String> = all.iter().map(|item| item.id.clone()).collect();
     let exemptions = obligations::apply(
@@ -148,7 +153,8 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         evaluated,
         findings,
     )
-    .with_policy(policy, exemptions, warnings))
+    .with_policy(policy, exemptions, warnings)
+    .comparing(compared))
 }
 
 /// Requirements by ID, because one can be defined twice.
@@ -209,6 +215,54 @@ impl Gate<'_> {
                 self.results.add(finding, None);
             }
         }
+    }
+
+    // [impl:revision/fr-003#1]
+    /// Whether texts changed without a revision. Returns the revision that they
+    /// were compared with, if the policy asks for that.
+    fn revisions(&mut self, requirements: &Requirements) -> Compared {
+        let rule = Rule::RequireRevisionOnChange;
+        let strength = self.request.config.policy.strength(rule);
+        if strength == Strength::Off {
+            return Compared::NotAsked;
+        }
+        let Some(base) = self.request.revision_base.or(self.request.base) else {
+            if strength == Strength::Error {
+                let mut finding = Finding::new(
+                    "revision.no_base",
+                    Check::Trace,
+                    "the policy demands a new revision for a changed text, and there is nothing to \
+                     compare with; name a revision with --revision-base",
+                );
+                finding.kind = Kind::Error;
+                self.results.add(finding, None);
+            }
+            return Compared::WithoutBase;
+        };
+        match revision::since(self.request.project, base, requirements) {
+            Ok(report) => {
+                for change in report.unraised {
+                    let mut finding = Finding::new(
+                        "revision.unchanged",
+                        Check::Trace,
+                        "the text changed, and the revision did not",
+                    )
+                    .at(&change.file, Some(change.line))
+                    .about(Some(&change.id));
+                    finding.notes = change.diff;
+                    finding.notes.push(revision::ADVICE.to_string());
+                    self.results.demand(finding, strength, "text_changed");
+                }
+            }
+            Err(error) => {
+                let finding = Finding::error("revision.unusable", Check::Trace, &error);
+                match strength {
+                    Strength::Error => self.results.add(finding, None),
+                    _ => self.results.demand(finding, strength, "unknown"),
+                }
+            }
+        }
+        Compared::With(base.to_string())
     }
 
     /// The number of reports that were read.

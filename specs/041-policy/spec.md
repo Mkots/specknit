@@ -56,7 +56,7 @@ Some requirements cannot have a test. The maintainer writes down which one, whic
 
 #### FR-001: Three policies
 
-`req:policy/fr-001#1`
+`req:policy/fr-001#2`
 
 `policy` in `specknit.toml` MUST select `"basic"`, `"standard"` or `"strict"`, and with it what `specknit gate` demands of each
 evaluated requirement:
@@ -65,6 +65,7 @@ evaluated requirement:
 |---|---|---|---|
 | Links, results of the tests that are needed, their age, recorded reviews | always | always | always |
 | `require_passing_tests`: at least one test | no | yes | yes |
+| `require_revision_on_change`: a new revision for a changed text, see `req:revision/fr-003` | warning | yes | yes |
 | `require_scenarios`: at least one scenario that applies | no | yes | yes |
 | `require_edges`: at least one edge case | no | no | yes |
 | `require_current_review`: a current review of each scenario that applies, and at least one | no | no | yes |

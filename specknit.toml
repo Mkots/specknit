@@ -26,6 +26,7 @@ strict = true
 [policy]
 level = "basic"
 require_passing_tests = true
+require_revision_on_change = true
 require_resolved_dependencies = true
 require_exemption_reason = true
 

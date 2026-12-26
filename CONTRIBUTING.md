@@ -124,6 +124,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) and for its stack and decisions (`memory`), findings (`report`) |
 | `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
 | `review/` | requirements that changed since a revision, and how it is shown (`report`) |
+| `revision/` | texts that changed while the revision stayed the same (`mod.rs`), a new revision in the document (`bump`), what a person confirms (`confirm`) and its file (`record`), and how it is shown (`report`) |
 | `affected/` | the requirements that a change affects, with the reasons (`mod.rs`), and the files that lead to them on both sides (`reach`). For `gate` and `tests` |
 | `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
 | `impact/` | what follows from a change, and how it is shown (`report`) |

@@ -236,6 +236,7 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
 | `specknit gate [--base origin/main]` | One verdict from links, test results, scenarios, edge cases and reviews, for everything or for what a change affects, see [One gate](#one-gate) |
 | `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](#review-a-change) |
+| `specknit revision check`, `bump`, `confirm` | Find texts that changed without a new revision, and raise or confirm them, see [Changed texts](docs/revisions.md) |
 | `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](#before-and-after-a-change) |
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](#focused-test-runs) |
 | `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](#dependencies-between-features) |
@@ -1401,6 +1402,7 @@ thing. It runs no tests, records nothing and changes no file.
 ```text
 FAIL  full  1 of 1 requirements evaluated
 Policy basic
+Changed texts were not looked for, because there is no --revision-base
 
 req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  review=stale
   ✘ tests.failed  test:checkout/fr-002#1 failed  test/pay.test.ts:5

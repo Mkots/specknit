@@ -18,7 +18,7 @@ use clap::FromArgMatches;
 pub use args::Cli;
 use args::{
     AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand, FeatureCommand,
-    ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
+    RevisionCommand, ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
 };
 use overrides::configured_evidence;
 pub(crate) use overrides::configured_inputs;
@@ -33,8 +33,8 @@ use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
     approval, baseline, check, context, edges, export, extract, feature, gate, impact, init, lint,
-    matrix, memory, parity, query, review, scenarios, task_graph, test_plan, trace, untraced,
-    verify,
+    matrix, memory, parity, query, review, revision, scenarios, task_graph, test_plan, trace,
+    untraced, verify,
 };
 
 /// Run the command of this process.
@@ -229,6 +229,26 @@ pub fn run_with(
             let report = review::review(&project, &args.base)?;
             emit(&report.with_owners(&project, owners.as_ref()), args.json)
         }
+        Command::Revision(command) => {
+            let project = Project::find_or_at(cwd);
+            match command {
+                RevisionCommand::Check(args) => {
+                    emit(&revision::check(&project, &args.base)?, args.json)
+                }
+                RevisionCommand::Bump(args) => {
+                    emit(&revision::bump(&project, &args.id)?, args.json.json)
+                }
+                RevisionCommand::Confirm(args) => {
+                    let json = args.base.json;
+                    let preview = revision::preview(&project, &args.base.base, &args.id)?;
+                    if args.preview {
+                        return emit(&preview, json);
+                    }
+                    revision::confirm(&preview)?;
+                    emit(&revision::record(&project, &preview)?, json)
+                }
+            }
+        }
         Command::Tests(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners)?;
@@ -403,6 +423,7 @@ pub fn run_with(
                     execution: configured_evidence(&project, config),
                     trusted_base: args.approvals.trusted_base.as_deref(),
                     base: args.base.as_deref(),
+                    revision_base: args.revision_base.as_deref(),
                 }))
             });
             let report = result.unwrap_or_else(|message| {

@@ -11,7 +11,8 @@ specknit --profile ci lint
 specknit --profile ci trace
 specknit --profile ci verify
 # The same results once more, together with scenarios, edge cases and reviews.
-specknit --profile ci gate
+# A text that changed since main needs a new revision, see docs/revisions.md.
+specknit --profile ci gate --revision-base "origin/${GITHUB_BASE_REF:-main}"
 flashtrace
 # No new files without a requirement. The old ones are listed by `specknit untraced`.
 specknit --profile ci untraced --base "origin/${GITHUB_BASE_REF:-main}"
