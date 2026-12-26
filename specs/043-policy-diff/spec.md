@@ -82,7 +82,7 @@ one of them is the default.
 Rules of `approvals` are compared by the paths that their patterns can fit, not by their text and not only for the files of today: a narrower, a wider
 or an overlapping pattern counts for the paths that both sides have. If this cannot be decided, it is a weakening.
 
-Needs: impl, impl:policy-diff/fr-001-approvals, test, req:config/fr-003#*
+Needs: impl, impl:policy-diff/fr-001-approvals, impl:policy-diff/fr-001-paths, test, req:config/fr-003#*
 
 #### FR-002: Documents
 
