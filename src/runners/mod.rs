@@ -113,6 +113,12 @@ pub trait TestSources {
         None
     }
 
+    /// What one run is about as a whole, if the reports do not say from which
+    /// source they are. Several reports about it have to be of the same run.
+    fn whole(&self) -> Option<&Path> {
+        None
+    }
+
     /// The source of what [`select`](Self::select) finds at a tag, for comparing
     /// it with an earlier one. An error says why it is not certain which source
     /// that is.
