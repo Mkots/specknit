@@ -7,7 +7,7 @@
 mod report;
 pub(crate) mod table;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use crate::context::tasks::{self, Task};
@@ -359,8 +359,8 @@ impl Context<'_> {
                 false => Some(format!("{test} is not linked to {}", requirement.id)),
             }
         };
-        let tests = scenario.tests.iter();
-        tests.filter_map(|test| reason(&test.id)).collect()
+        let tests: BTreeSet<&str> = scenario.tests.iter().map(|test| test.id.as_str()).collect();
+        tests.into_iter().filter_map(reason).collect()
     }
 
     // [impl:edges/fr-008#1]
