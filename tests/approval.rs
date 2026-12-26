@@ -286,15 +286,10 @@ mod approving {
         let project = protected();
         project.write(OTHER, TEXT);
         let key = ADA.key();
-        // `setsid` takes the terminal away, if the tests have one
-        let binary = env!("CARGO_BIN_EXE_specknit");
         let key = key.to_str().unwrap();
-        let args = ["--wait", binary, "approve", OTHER, "--secret-key", key];
-        if cfg!(target_os = "linux") {
-            let result = project.run_program("setsid", &args);
-            let stderr = result.assert_code(2).stderr();
-            assert!(stderr.contains("cannot ask for the password"), "{result}");
-        }
+        let result = project.run_without_terminal(&["approve", OTHER, "--secret-key", key]);
+        let stderr = result.assert_code(2).stderr();
+        assert!(stderr.contains("cannot ask for the password"), "{result}");
         assert!(!project.path().join(signature(OTHER)).exists());
     }
 
