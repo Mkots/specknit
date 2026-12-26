@@ -62,6 +62,14 @@ The list `verify.reports` belongs to the layers of `004-config`, and a profile r
 have no names by which they could be merged. The registry is passed to the configuration and the command line, so that
 tests can use one of their own.
 
+### Options choose a configured report
+
+An option that replaced the settings also dropped `projects`, `shards`, `coverage` and the matrix, so `verify` passed where it fails
+without the option (issue 163). Now an entry has to fit `--runner`, `--source` and `--root`. `--results` is compared with the place of
+each entry first, and is a new place only if one entry is left. The report itself then has to be from the source and the workspace of
+the entry, as always. Nothing is chosen by reading the reports, because the answer would depend on files that a run left behind.
+`--source` is new: without it, nothing tells two sources in the default directory apart.
+
 ### JSON output
 
 `results` stays when there is one report. `sources` lists all reports, and a test can have a `context`, the project.

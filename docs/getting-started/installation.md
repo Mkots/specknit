@@ -40,7 +40,7 @@ install -m 755 "$name/specknit" ~/.local/bin/specknit
 On Apple Silicon, `uname -m` prints `arm64`, but the name of the archive has `aarch64`.
 
 The Linux binaries are tested on the platform they are for. Those for macOS are built there, and only their format is
-checked.
+checked. The tests of the code run on macOS before each release, on Apple Silicon.
 
 ## From source
 
