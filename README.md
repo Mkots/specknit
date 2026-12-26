@@ -111,8 +111,7 @@ specknit keeps the workflow of Spec Kit: constitution, specify, clarify, plan, t
 | Finding stale code | A command compares revisions, also in CI | The agent compares the code with the documents |
 | Extensions and presets | None | Yes |
 
-Checked on 25 December 2026. specknit is made for personal use and is before 1.0, see
-[Versions](CONTRIBUTING.md#versions).
+Checked on 25 December 2026. specknit is before 1.0, see [Versions](CONTRIBUTING.md#versions).
 
 ## The whole workflow
 

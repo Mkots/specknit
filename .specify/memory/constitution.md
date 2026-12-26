@@ -28,10 +28,12 @@ No command may overwrite text a person wrote unless they ask for it explicitly. 
 Everything a project needs MUST be embedded in the binary and work offline. Skills call `specknit` commands, never
 shell or Python scripts.
 
-### VI. Small and Personal
+### VI. Focused and Simple
 
-specknit serves one person. Features outside the current specs SHOULD wait until they are needed, and the simplest
-solution that meets the requirement SHOULD win.
+specknit serves one developer as well as several teams that share a repository. What a team needs MUST NOT be a burden for a
+single developer: it is optional, and the way to a first trace stays short. The core, which checks requirements, code and
+tests, comes before the parts that help to plan, build or migrate, and MUST work without them. Features outside the current
+specs SHOULD wait until somebody needs them, and the simplest solution that meets the requirement SHOULD win.
 
 ### VII. Scope of Responsibility
 
@@ -58,4 +60,4 @@ This constitution takes precedence over other project documents. An amendment is
 version: MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording. Each
 plan checks its feature against the principles, and records any exception with its reason.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-22 | **Last Amended**: 2026-12-24
+**Version**: 2.0.0 | **Ratified**: 2026-12-22 | **Last Amended**: 2026-12-26

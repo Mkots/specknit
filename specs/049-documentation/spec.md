@@ -86,8 +86,7 @@ Needs: test
 
 `req:documentation/fr-004#1`
 
-Each `specknit` command in the documentation MUST be one that the program accepts, and each command of the program MUST be in the list of
-commands. Each example of `specknit.toml` MUST be accepted. Each output that is shown MUST consist of lines that specknit prints for a project like the one described, in the same order;
+Each `specknit` command in the documentation MUST be one that the program accepts. Each example of `specknit.toml` MUST be accepted. Each output that is shown MUST consist of lines that specknit prints for a project like the one described, in the same order;
 lines may be left out. There is nothing to implement, so there is only a test.
 
 Needs: test

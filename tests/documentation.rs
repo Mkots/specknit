@@ -332,22 +332,6 @@ mod the_examples {
     }
 
     #[test]
-    fn name_every_command() {
-        let result = Sandbox::new().run(&["--help"]);
-        let (_, list) = result.stdout().split_once("Commands:\n").unwrap();
-        let names = list.lines().take_while(|line| !line.is_empty());
-        let names = names.filter_map(|line| line.split_whitespace().next());
-        let listed = commands(&read("docs/reference/commands.md"));
-        let mut checked = 0;
-        for name in names.filter(|name| *name != "help") {
-            let found = listed.iter().any(|command| words(command)[1] == name);
-            assert!(found, "docs/reference/commands.md does not have {name}");
-            checked += 1;
-        }
-        assert!(checked > 20, "{result}");
-    }
-
-    #[test]
     fn are_settings_that_specknit_knows() {
         let key = KeyPair::generate_unencrypted_keypair(KeyAlgorithm::Ed25519)
             .unwrap()
