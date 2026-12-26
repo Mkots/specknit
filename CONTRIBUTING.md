@@ -120,9 +120,10 @@ directory is the entry point, and its submodules are private unless another modu
 | `check.rs` | `specknit check`, which asks the other modules |
 | `approval/` | who may approve what (`policy`), the protected files (`scan`), one signature (`signature`), `specknit approve` (`sign`), the comparison with a trusted base, findings (`report`) |
 | `memory/` | links and what they lead to (`links`), `stack.md` (`stack`), one decision (`adr`), all of them and `specknit adr` (`register`), what belongs to a piece of work (`relevant`) |
-| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) and for its stack and decisions (`memory`), findings (`report`) |
+| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) for the bindings (`bindings`) and for the stack and decisions (`memory`), findings (`report`) |
 | `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
 | `review/` | requirements that changed since a revision, and how it is shown (`report`) |
+| `bindings/` | `bindings.toml` of a feature: which files someone bound to a requirement. A claim and no evidence |
 | `affected/` | the requirements that a change affects, with the reasons (`mod.rs`), and the files that lead to them on both sides (`reach`). For `gate` and `tests` |
 | `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
 | `impact/` | what follows from a change, what a change of a file means (`settings`), and how it is shown (`report`) |

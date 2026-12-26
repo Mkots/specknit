@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use serde::Serialize;
 
 use crate::approval::Policy;
+use crate::bindings;
 use crate::error::Result;
 use crate::feature;
 use crate::files;
@@ -69,6 +70,9 @@ pub struct Brief {
     /// Of the focus and the affected requirements, like `code`.
     pub tests: Vec<Evidence>,
     pub code: Vec<Evidence>,
+    /// Files that belong to the focus because someone says so. No evidence.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bindings: Vec<BoundFiles>,
     /// The references behind the paths, and those that lead to nothing.
     pub links: Vec<Edge>,
     pub changed_files: Vec<ChangedFile>,
@@ -157,6 +161,15 @@ pub struct Gaps {
     /// Set if the project requires an approval that the document lacks.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_approved: Option<String>,
+}
+
+/// The patterns of one relation of a requirement.
+#[derive(Debug, Clone, Serialize)]
+pub struct BoundFiles {
+    pub id: String,
+    pub relation: bindings::Relation,
+    pub patterns: Vec<String>,
+    pub declared_in: String,
 }
 
 /// A tag in code.
@@ -438,6 +451,7 @@ pub fn brief(
         unusable_results: unusable.map(str::to_string).collect(),
         tests: tests.into_values().collect(),
         code: code.into_values().collect(),
+        bindings: bound_files(project, &requirements, &own)?,
         links,
         changed_files: changed_files
             .map(|(file, change)| ChangedFile {
@@ -454,6 +468,38 @@ pub fn brief(
         },
         omitted: Vec::new(),
     })
+}
+
+// [impl:bindings/fr-005#1]
+/// The bindings of the items at `own`.
+fn bound_files(
+    project: &Project,
+    requirements: &Requirements,
+    own: &[usize],
+) -> Result<Vec<BoundFiles>> {
+    let bindings = bindings::Bindings::load(project)?;
+    let mut found = Vec::new();
+    for item in own.iter().map(|&index| &requirements.items[index]) {
+        for binding in bindings.for_requirement(&item.key) {
+            for relation in [
+                bindings::Relation::Ownership,
+                bindings::Relation::Dependency,
+            ] {
+                let patterns = binding.files.iter().filter(|(of, ..)| *of == relation);
+                let patterns = patterns.map(|(_, pattern, _)| pattern.as_str().to_string());
+                let patterns: Vec<String> = patterns.collect();
+                if !patterns.is_empty() {
+                    found.push(BoundFiles {
+                        id: item.id.clone(),
+                        relation,
+                        patterns,
+                        declared_in: binding.declared_in.clone(),
+                    });
+                }
+            }
+        }
+    }
+    Ok(found)
 }
 
 fn gaps(row: &Row) -> Option<Gaps> {

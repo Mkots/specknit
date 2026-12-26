@@ -1,0 +1,4 @@
+# CI carries out the plan in the example, and then the gate needs no other report.
+[[bindings]]
+requirements = ["FR-007", "FR-008"]
+inputs = ["scripts/ci/example-affected.sh"]

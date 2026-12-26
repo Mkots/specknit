@@ -10,6 +10,7 @@ mod settings;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use crate::bindings::Bindings;
 use crate::error::Result;
 use crate::git::Comparison;
 use crate::project::Project;
@@ -75,8 +76,18 @@ pub fn impact_on(
                     reasons.insert(Reason::Document { file });
                 }
             }
+            let bindings = Bindings::load(project)?;
+            for file in &files {
+                for (key, bound) in bindings.of(file) {
+                    for index in with_key(requirements, key) {
+                        let reasons = changed.entry(index).or_default();
+                        reasons.insert(Reason::Bound(bound.clone()));
+                    }
+                }
+            }
             let is_untraced = |file: &&String| {
-                !requirements.tags.iter().any(|tag| tag.file == **file)
+                bindings.of(file).next().is_none()
+                    && !requirements.tags.iter().any(|tag| tag.file == **file)
                     && !requirements.items.iter().any(|item| item.file == **file)
             };
             let untraced = files.iter().filter(is_untraced).cloned().collect();
@@ -97,7 +108,8 @@ pub fn impact_on(
                 })
             };
             let untraced = unlinked_files(review, requirements, |file| {
-                settings.kind(file, || is_in_package(file)) == FileKind::Document
+                let is_bound = review.bound.values().flatten().any(|b| b.file == file);
+                is_bound || settings.kind(file, || is_in_package(file)) == FileKind::Document
             });
             Ok(effect.report(Some(review), untraced))
         }
@@ -142,6 +154,13 @@ fn linked_to(requirements: &Requirements, is_changed: impl Fn(&str) -> bool) -> 
     seeds
 }
 
+/// The items with an ID, whatever their revision.
+fn with_key(requirements: &Requirements, key: &str) -> impl Iterator<Item = usize> {
+    let items = requirements.items.iter().enumerate();
+    let items = items.filter(move |(_, item)| item.key == key);
+    items.map(|(index, _)| index)
+}
+
 /// The effect of what `review` found. `graph` is that of both sides.
 pub fn of_review<'a>(
     requirements: &'a Requirements,
@@ -173,6 +192,12 @@ pub fn of_review<'a>(
             id: evidence.id.clone(),
             file: evidence.file.clone(),
         }));
+    }
+    for (key, bound) in &review.bound {
+        for index in with_key(requirements, key) {
+            let reasons = changed.entry(index).or_default();
+            reasons.extend(bound.iter().cloned().map(Reason::Bound));
+        }
     }
     let mut effect = Effect::new(requirements, graph, changed, depth);
     // Tests that a removed requirement or need left behind.

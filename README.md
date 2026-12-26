@@ -1470,6 +1470,27 @@ global_inputs = ["pnpm-lock.yaml"]        # affects everything
 
 If several lists have a file, the lowest one here counts. The reasons in the output name the pattern.
 
+**Files that belong to a requirement** although no tag and no import says so, such as a schema or the texts of a CMS, go into
+`bindings.toml` next to its `spec.md`:
+
+```toml
+[[bindings]]
+requirements = ["FR-001"]                               # or a whole ID, without a revision
+implementation = ["apps/web/src/registration/**"]       # a part of it
+inputs = ["schemas/bootstrap.json"]                     # it relies on this
+```
+
+A change of such a file selects the requirement in `gate --base` and `tests`, and counts in `impact`, `review` and `context --brief`. It is a claim
+and no evidence: the requirement still needs its tags. `specknit lint` finds bindings that lead nowhere. The kind of a reason in the
+JSON says how sure it is:
+
+| Relation | `kind` in the gate |
+|---|---|
+| Link of the trace | `definition`, `removed_link`, `file` with a single step, `relies` |
+| Ownership, a claim | `bound` with the relation `ownership` |
+| Dependency | `file` with a longer way, `package`, `unresolved`, and `bound` with the relation `dependency` |
+| What was executed | never a reason, see [Execution evidence](#execution-evidence) |
+
 An import that cannot be resolved selects its requirement with every change that is not only one of documents. If a change affects
 nothing, such as a corrected README, the gate passes, but it begins with `NO IMPACT` instead of `PASS`. In the JSON and the step outputs,
 `evaluation` is then `no_impact` and not `evaluated`. Set `gate.require_evaluation` to refuse that for files that always need a requirement.
