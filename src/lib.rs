@@ -31,6 +31,7 @@ pub mod matrix;
 pub mod memory;
 pub mod output;
 pub mod parity;
+pub mod policy;
 pub mod project;
 pub mod publish;
 pub mod query;
