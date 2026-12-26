@@ -21,8 +21,8 @@ use args::{
     FeatureCommand, PolicyCommand, ReporterCommand, RevisionCommand, ScenariosCommand,
     SetupCommand, StackCommand, TasksCommand,
 };
-use overrides::configured_evidence;
-pub(crate) use overrides::configured_inputs;
+
+pub use overrides::{configured_evidence, configured_inputs};
 
 use crate::codeowners::Codeowners;
 use crate::config::Config;

@@ -26,7 +26,7 @@ use crate::inputs::{Declared, Files};
 use crate::project::Project;
 use crate::review::{self, Compared, Kind};
 use crate::scenarios;
-use crate::trace::{Direction, Graph, Requirements};
+use crate::trace::{Direction, Graph, Link, Requirements};
 use crate::workspace::Workspace;
 use reach::Reach;
 
@@ -277,6 +277,10 @@ fn linked_files(project: &Project, requirements: &Requirements) -> Result<BTreeM
             add(index, &link.id, &link.file, link.is_test());
         }
     }
+    let mut tags: HashMap<&str, Vec<&Link>> = HashMap::new();
+    for tag in &requirements.tags {
+        tags.entry(tag.key()).or_default().push(tag);
+    }
     let mut named = Vec::new();
     for feature in project.features()? {
         let dir = project.relative(&feature.dir);
@@ -287,16 +291,13 @@ fn linked_files(project: &Project, requirements: &Requirements) -> Result<BTreeM
         // A broken table is a finding of the gate.
         let rows = text.and_then(|text| scenarios::table::parse(&text).ok());
         for row in rows.into_iter().flatten() {
-            let item = scenarios::requirement(requirements, &status.group, &row.requirement);
-            let same = |index: &usize| {
-                item.is_some_and(|item| std::ptr::eq(item, &requirements.items[*index]))
-            };
-            let Some(index) = (0..requirements.items.len()).find(same) else {
+            let index = scenarios::position(requirements, &status.group, &row.requirement);
+            let Some(index) = index else {
                 continue;
             };
             for id in &row.tests {
                 let key = id.split_once('#').map_or(id.as_str(), |(key, _)| key);
-                for tag in requirements.tags.iter().filter(|tag| tag.key() == key) {
+                for tag in tags.get(key).into_iter().flatten() {
                     add(index, &tag.id, &tag.file, true);
                 }
             }

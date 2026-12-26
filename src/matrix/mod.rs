@@ -13,7 +13,7 @@ use crate::gate::{self, Known};
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::trace::{Link, Requirement, Requirements, Resolution};
-use crate::verify::{Input, InspectedReport, InspectedTag, TestState, inspect};
+use crate::verify::{Input, InspectedReport, Inspection, TestState, inspect};
 
 pub use report::{Approval, Code, Column, Gap, MatrixReport, Results, Row, TaggedTest};
 
@@ -68,13 +68,13 @@ pub fn rows(
         .map(|index| {
             let item = &requirements.items[index];
             let approval = approvals.as_ref().map(|report| approval_of(report, item));
-            row(item, &inspection.tags, approval)
+            row(item, &inspection, approval)
         });
     Ok((rows.collect(), inspection.reports))
 }
 
 // [impl:matrix/fr-002#1]
-fn row(item: &Requirement, results: &[InspectedTag], approval: Option<Approval>) -> Row {
+fn row(item: &Requirement, inspection: &Inspection, approval: Option<Approval>) -> Row {
     let is_test = |id: &str| id.starts_with("test:");
     let is_design = |id: &str| id.starts_with("dsn:");
     let missing = |wanted: &dyn Fn(&str) -> bool| -> Vec<String> {
@@ -105,11 +105,7 @@ fn row(item: &Requirement, results: &[InspectedTag], approval: Option<Approval>)
     );
     let tests: Vec<TaggedTest> = links(item, true)
         .map(|link| {
-            let is_it = |found: &&InspectedTag| {
-                let tag = &found.tag;
-                (&tag.id, &tag.file, tag.line) == (&link.id, &link.file, link.line)
-            };
-            let found = results.iter().find(is_it);
+            let found = inspection.of_link(link);
             TaggedTest {
                 code: Code::new(link),
                 result: found.map_or(TestState::NoResult, |found| found.state),

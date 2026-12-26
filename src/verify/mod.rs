@@ -32,7 +32,9 @@ use crate::runners::{Registry, real};
 use crate::trace;
 use evaluation::check_tag;
 use freshness::refuse_outdated;
+use matching::Sources;
 use projects::Exceptions;
+use reports::Reports;
 use source::Source;
 
 pub use declarations::Declarations;
@@ -57,20 +59,28 @@ pub fn verify(
 ) -> Result<VerifyReport> {
     let evidence = trace::evidence(project, cwd)?;
     let exceptions = Exceptions::load(project, inputs)?;
+    let mut read = Reports::new(project, None);
     let sources = inputs
         .iter()
-        .map(|input| Source::load(project, runners, input, None))
+        .map(|input| Source::load(project, runners, input, &mut read))
         .collect::<Result<Vec<_>>>()?;
+    drop(read);
     let sources: Vec<Source> = sources.into_iter().flatten().collect();
     let with_origin = sources.iter().filter(|source| source.run.origin.is_some());
-    reports::one_run(with_origin.map(|source| (source.results.as_path(), &source.run)))?;
+    reports::one_run(with_origin.map(|source| (source.results.as_path(), &*source.run)))?;
     let ages = refuse_outdated(project, &sources, &evidence.files)?;
 
     let root = real(project.root());
-    let tags = evidence
-        .test_tags
-        .into_iter()
-        .map(|tag| check_tag(tag, &root, cwd, &sources, &exceptions))
-        .collect();
+    let index = Sources::new(&sources);
+    let tags = evidence.test_tags.into_iter().map(|tag| {
+        let selected = index.select(&cwd.join(&tag.file), tag.line);
+        check_tag(
+            tag,
+            &root,
+            selected.as_deref().map_err(Clone::clone),
+            &exceptions,
+        )
+    });
+    let tags = tags.collect();
     Ok(VerifyReport::new(&sources, ages, tags, evidence.defects))
 }

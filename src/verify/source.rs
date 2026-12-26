@@ -1,10 +1,13 @@
 //! Loading the reports of test runs, each with the declarations it is about.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
+use super::fingerprint;
 use super::projects::{Coverage, FeatureProjects};
+use super::reports::{self, Reports};
 use super::retries::Retries;
-use super::{fingerprint, reports};
 use crate::error::{Error, Result};
 use crate::project::Project;
 use crate::runners::{self, Names, Registry, Runner, Suite, TestCase, TestRun, TestSources};
@@ -67,7 +70,9 @@ pub struct Source {
     pub files: Vec<PathBuf>,
     pub root: PathBuf,
     pub tests: Box<dyn TestSources>,
-    pub run: TestRun,
+    pub run: Rc<TestRun>,
+    /// Those of the run, by suite.
+    pub cases: Cases,
     /// As in [`Input`], like what follows.
     pub projects: Vec<String>,
     pub coverage: Coverage,
@@ -77,17 +82,17 @@ pub struct Source {
 }
 
 impl Source {
-    /// Everything that `input` stands for, as far as it is about the files in
-    /// `wanted`, if that is set.
+    /// Everything that `input` stands for, as far as it is about the files that
+    /// `reports` are wanted for.
     pub fn load(
         project: &Project,
         runners: &Registry,
         input: &Input,
-        wanted: Option<&[PathBuf]>,
+        reports: &mut Reports,
     ) -> Result<Vec<Self>> {
         let runner = input.runner(runners)?;
         if let Some(directory) = runner.directory() {
-            return reports::load(project, runner, input, directory, wanted);
+            return reports::load(reports, runner, input, directory);
         }
         let tests = runner.sources(project.root(), &input.root)?;
         let results = input.results.clone().or_else(|| tests.default_report());
@@ -98,7 +103,7 @@ impl Source {
                 runner.hint()
             ))
         })?;
-        let (_, mut run) = read(runner, &results, &input.root)?;
+        let mut run = read(runner, &results, &input.root)?;
         if let (None, Some(id)) = (&run.tested, &run.id) {
             let tested = fingerprint::recorded(project, id);
             run.tested = tested.map_err(|reason| unusable(runner, &results, &reason))?;
@@ -109,7 +114,8 @@ impl Source {
             results,
             root: input.root.clone(),
             tests,
-            run,
+            cases: Cases::of(&run),
+            run: Rc::new(run),
             projects: input.projects.clone(),
             coverage: input.coverage,
             matrix: input.matrix.clone(),
@@ -130,15 +136,37 @@ impl Source {
         suite: &'a Suite,
         names: &'a Names,
     ) -> impl Iterator<Item = &'a TestCase> {
-        let cases = self.run.cases.iter();
-        cases.filter(move |case| case.suite == *suite && names.contain(case))
+        self.in_suite(suite).filter(|case| names.contain(case))
+    }
+
+    /// The cases of a suite, in the order of the report.
+    pub fn in_suite(&self, suite: &Suite) -> impl Iterator<Item = &TestCase> {
+        let places = self.cases.0.get(suite).into_iter().flatten();
+        places.map(|&index| &self.run.cases[index])
     }
 }
 
-/// The text of a report and what it says.
-pub fn read(runner: &dyn Runner, results: &Path, root: &Path) -> Result<(String, TestRun)> {
+/// Where the cases of each suite are in a run.
+pub struct Cases(HashMap<Suite, Vec<usize>>);
+
+impl Cases {
+    pub fn of(run: &TestRun) -> Self {
+        let mut found: HashMap<Suite, Vec<usize>> = HashMap::new();
+        for (index, case) in run.cases.iter().enumerate() {
+            match found.get_mut(&case.suite) {
+                Some(places) => places.push(index),
+                None => {
+                    found.insert(case.suite.clone(), vec![index]);
+                }
+            }
+        }
+        Self(found)
+    }
+}
+
+fn read(runner: &dyn Runner, results: &Path, root: &Path) -> Result<TestRun> {
     let text = std::fs::read_to_string(results).map_err(|error| error.to_string());
-    text.and_then(|text| runner.read(&text, root).map(|run| (text, run)))
+    text.and_then(|text| runner.read(&text, root))
         .map_err(|reason| unusable(runner, results, &reason))
 }
 

@@ -328,7 +328,7 @@ impl Context<'_> {
                     .push(format!("{key} was made for another revision"));
             }
         }
-        let found = self.inspection.tags.iter().find(|tag| is_key(&tag.tag.id));
+        let found = self.inspection.with_key(key).next();
         let result = found.map(|found| Counted::of(found, projects));
         match (found, &result) {
             (Some(found), Some(result)) if result.state != TestState::Passed => {
@@ -352,14 +352,9 @@ impl Context<'_> {
     // [impl:scenarios/fr-005#3]
     /// The results in each project that the row asks for, or else the settings.
     fn projects(&self, row: &Row, notes: &mut Notes) -> Vec<ProjectResult> {
-        let is_named = |id: &str| {
-            let key = id.split_once('#').map_or(id, |(key, _)| key);
-            row.tests
-                .iter()
-                .any(|test| test.split('#').next() == Some(key))
-        };
-        let tags = self.inspection.tags.iter();
-        let tags = tags.filter(|tag| is_named(&tag.tag.id) && tag.state != TestState::Outdated);
+        let named = row.tests.iter().filter_map(|test| test.split('#').next());
+        let tags = named.flat_map(|key| self.inspection.with_key(key));
+        let tags = tags.filter(|tag| tag.state != TestState::Outdated);
         let tags: Vec<_> = tags.collect();
         let demanded: BTreeSet<&String> = tags.iter().flat_map(|tag| &tag.demanded).collect();
         let left_out: Vec<&str> = demanded
@@ -424,10 +419,15 @@ pub(crate) fn requirement<'a>(
     group: &str,
     name: &str,
 ) -> Option<&'a Requirement> {
+    position(requirements, group, name).map(|at| &requirements.items[at])
+}
+
+/// Its place in the list of requirements.
+pub(crate) fn position(requirements: &Requirements, group: &str, name: &str) -> Option<usize> {
     if name.contains(':') {
-        return requirements.find(name);
+        return requirements.position(name);
     }
-    requirements.find(&format!("req:{group}/{}", name.to_ascii_lowercase()))
+    requirements.position(&format!("req:{group}/{}", name.to_ascii_lowercase()))
 }
 
 /// What the results of a test say, as far as they count for a scenario.

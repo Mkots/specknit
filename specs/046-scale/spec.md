@@ -6,7 +6,7 @@
 
 **Status**: Implemented
 
-**Input**: User description: "Benchmark specknit on large repositories" (issue 107)
+**Input**: User description: "Benchmark specknit on large repositories" (issue 107), and "Remove quadratic lookups in the gate" (issue 108)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -39,8 +39,26 @@ A contributor changes how files are read. CI should tell them if the gate now do
 1. **Given** a change that makes the gate read more, **When** CI runs, **Then** a test fails and names the count, its value and the budget.
 2. **Given** a slow computer, **When** CI runs, **Then** the test passes, because no time is part of the budget.
 
+---
+
+### User Story 3 - A verdict in a large repository (Priority: P1)
+
+A team has a package with its own report for each of its 200 services. The gate should take seconds, not minutes.
+
+**Why this priority**: A check that takes minutes is not run before each commit.
+
+**Independent Test**: Measure a workspace and one with four times as many packages, and compare the counts.
+
+**Acceptance Scenarios**:
+
+1. **Given** a workspace with an entry for the report of each package, **When** the number of packages grows by four, **Then** the work grows by
+   about four.
+2. **Given** the same project, **When** it is evaluated by this version and by the one before, **Then** the verdict and the findings are the same.
+
 ### Edge Cases
 
+- One ID tags tests at several places, or one place has the tags of several requirements.
+- Several entries of the settings lead to the same report, and it is broken.
 - The size has no such name, and is no project either.
 - The system does not say how much a process read, or how much memory it had.
 - Files cannot be dropped from the memory of the system, so there is no cold start.
@@ -105,6 +123,25 @@ command ends without a report.
 
 Needs: impl, test
 
+#### FR-006: Work in proportion
+
+`req:scale/fr-006#1`
+
+An evaluation MUST read and parse each report once, however many entries of the settings lead to its directory. The work for a report, for a tagged test
+and for a traced file MUST NOT grow with the number of the others, so a project of four times the size needs about four times the bytes and
+allocations.
+
+Needs: impl, test
+
+#### FR-007: Every place counts
+
+`req:scale/fr-007#1`
+
+If one ID tags tests at several places, each of these tests MUST count for its requirement, and a finding names the place that it is about. If
+one place has the tags of several requirements, the test MUST count for each of them.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Size**: the number of packages, and of requirements and tests in each.
@@ -124,3 +161,4 @@ Needs: impl, test
 - Time is measured, published and not checked, because the computers of CI differ.
 - A generated workspace is uniform. Real projects have fewer, larger and stranger files, which is why two of them are measured as well.
 - Comparisons in memory are not counted, because that needs a counter in each search. The profile in `benches/README.md` shows them.
+- What is read is kept only until the end of the command. Keeping it for the next one is a question of its own (issue 110).
