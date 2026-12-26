@@ -6,12 +6,13 @@ use super::{
     Codeowners, Config, Evidence, Export, Gate, GithubActions, Lint, Parity, Profile, Reports,
     Scenarios, TestReport, Untraced, Verify,
 };
+use crate::impact;
 use crate::lint::Severity;
 
 impl Config {
     // [impl:config/fr-003#1]
-    /// The settings that depend on the profile. The caller adds the approvals
-    /// and the declared inputs.
+    /// The settings that depend on the profile. The caller adds the approvals,
+    /// the declared inputs and the kinds of files.
     pub(super) fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
         let selected = match profile {
             Profile::Local => &file.profiles.local,
@@ -24,6 +25,9 @@ impl Config {
         let (own, shared) = (&selected.gate, &file.gate);
         let require_scenarios = own.require_scenarios.or(shared.require_scenarios);
         let require_edges = own.require_edges.or(shared.require_edges);
+        let own_paths = own.require_evaluation.as_ref();
+        let require_evaluation = own_paths.or(shared.require_evaluation.as_ref());
+        let require_evaluation = require_evaluation.into_iter().flatten();
         // [impl:codeowners/fr-001#1]
         let (own, shared) = (&selected.reports.codeowners, &file.reports.codeowners);
         let codeowners = Codeowners {
@@ -80,6 +84,7 @@ impl Config {
                 require_current_review: file.scenarios.require_current_review,
                 inputs: Vec::new(),
             },
+            impact: impact::Settings::default(),
             // [impl:untraced/fr-005#1]
             untraced: Untraced {
                 strict: strict.unwrap_or(false),
@@ -87,6 +92,7 @@ impl Config {
             gate: Gate {
                 require_scenarios: require_scenarios.unwrap_or(false),
                 require_edges: require_edges.unwrap_or(false),
+                require_evaluation: require_evaluation.map(|path| path.0.clone()).collect(),
             },
             export: Export {
                 aliases: file.export.aliases.clone(),

@@ -15,8 +15,8 @@ use crate::artifacts::is_html_report;
 use crate::error::{Error, Result};
 use crate::files::normalize;
 use crate::git::{Change, Comparison};
+use crate::impact::has_form_of_document;
 use crate::project::Project;
-use crate::review::is_document;
 use crate::trace::{Link, Requirements, can_be_traced};
 
 use exclude::Exclusions;
@@ -44,7 +44,7 @@ pub fn untraced(project: &Project, cwd: &Path, options: &Options) -> Result<Untr
     let is_generated = |file: &str| is_html_report(&project.root().join(file));
 
     let files = requirements.files.iter().map(String::as_str);
-    let files = files.filter(|file| scope.has(file) && !is_document(file));
+    let files = files.filter(|file| scope.has(file) && !has_form_of_document(file));
     let files = files.filter(|file| exclusions.pattern(file, false).is_none());
     let files: BTreeSet<&str> = files.filter(|file| !is_generated(file)).collect();
     let mut gaps = gaps(&requirements, &files);
@@ -60,7 +60,8 @@ pub fn untraced(project: &Project, cwd: &Path, options: &Options) -> Result<Untr
         comparison = Some(compared);
     }
 
-    let in_scope = |left_out: &LeftOut| scope.has(&left_out.path) && !is_document(&left_out.path);
+    let in_scope =
+        |left_out: &LeftOut| scope.has(&left_out.path) && !has_form_of_document(&left_out.path);
     let pattern = |path: &str| exclusions.pattern(path.trim_end_matches('/'), path.ends_with('/'));
     let unsupported = options.include_unsupported.then(|| {
         let files = tree.unsupported().filter(in_scope);

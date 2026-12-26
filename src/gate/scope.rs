@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::Request;
+use super::{Check, Finding, Request};
 use crate::affected::{self, Reason};
+use crate::approval::Pattern;
 use crate::error::Result;
 use crate::git::{self, Comparison};
 use crate::verify::Shared;
@@ -46,6 +47,15 @@ pub struct Base {
 
 /// The requirements to evaluate by ID, with the reasons.
 type Selected = BTreeMap<String, Vec<Reason>>;
+
+/// What to evaluate since a base.
+pub(super) struct Part {
+    pub scope: Scope,
+    /// `None` if the change has no bounds.
+    pub selected: Option<Selected>,
+    /// Empty if the base cannot be compared.
+    pub changed_files: Vec<String>,
+}
 
 impl Extent {
     pub fn as_str(self) -> &'static str {
@@ -107,18 +117,14 @@ impl Scope {
 }
 
 // [impl:affected/fr-001#1]
-/// What changes since the merge base with `base` can affect, or `None` if that
-/// has no bounds. An error means that the project cannot be traced.
-pub(super) fn since(
-    request: &Request,
-    shared: &Shared,
-    base: &str,
-) -> Result<(Scope, Option<Selected>)> {
+/// What changes since the merge base with `base` can affect. An error means that the project cannot be traced.
+pub(super) fn since(request: &Request, shared: &Shared, base: &str) -> Result<Part> {
     let project = request.project;
     let requirements = shared.requirements()?;
     let declared = &request.config.scenarios.inputs;
     let files = shared.files(declared)?;
     let mut scope = Scope::unknown(Some(base));
+    let mut changed_files = Vec::new();
     let mut select = || {
         let comparison = Comparison::new(project, base)?;
         let head = git::head(project)?;
@@ -129,8 +135,16 @@ pub(super) fn since(
             changed_files: comparison.changed_files.len(),
             head,
         });
+        changed_files = comparison.changed_files.keys().cloned().collect();
         let compared = affected::compare(project, comparison, requirements)?;
-        affected::select(project, requirements, &compared, files, declared)
+        affected::select(
+            project,
+            requirements,
+            &compared,
+            files,
+            declared,
+            &request.config.impact,
+        )
     };
     let selection = select().unwrap_or_else(|error| affected::Selection {
         fallback: vec![format!("the base cannot be compared: {error}")],
@@ -138,10 +152,36 @@ pub(super) fn since(
     });
     if !selection.fallback.is_empty() {
         scope.fallback = selection.fallback;
-        return Ok((scope, None));
+        return Ok(Part {
+            scope,
+            selected: None,
+            changed_files,
+        });
     }
     scope.effective = Extent::Affected;
-    // [impl:affected/fr-006#1]
     scope.no_impact = selection.requirements.is_empty();
-    Ok((scope, Some(selection.requirements)))
+    Ok(Part {
+        scope,
+        selected: Some(selection.requirements),
+        changed_files,
+    })
+}
+
+// [impl:affected/fr-010#1]
+/// The changed files that must not lead to an empty evaluation, as a defect.
+pub(super) fn refuse_empty(changed_files: &[String], required: &[Pattern]) -> Option<Finding> {
+    let found = changed_files.iter().filter_map(|file| {
+        let pattern = required.iter().find(|pattern| pattern.matches(file))?;
+        Some((file, pattern.as_str()))
+    });
+    let found: Vec<(&String, &str)> = found.collect();
+    let (first, _) = found.first()?;
+    let message =
+        "no requirement was evaluated, although gate.require_evaluation has changed files";
+    let mut finding = Finding::new("scope.nothing_evaluated", Check::Trace, message);
+    finding.notes = found
+        .iter()
+        .map(|(file, pattern)| format!("{file} (`{pattern}`)"))
+        .collect();
+    Some(finding.at(first, None))
 }

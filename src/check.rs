@@ -215,6 +215,16 @@ fn settings(config: &Config) -> Check {
         0 => {}
         count => tests += &format!(", {count} of [[scenarios.inputs]]"),
     }
+    let impact = &config.impact;
+    for (name, count) in [
+        ("documentation", impact.documentation.len()),
+        ("runtime_inputs", impact.runtime_inputs.len()),
+        ("global_inputs", impact.global_inputs.len()),
+    ] {
+        if count > 0 {
+            tests += &format!(", {count} of impact.{name}");
+        }
+    }
     if config.untraced.strict {
         tests += ", untraced.strict = true";
     }
@@ -223,6 +233,10 @@ fn settings(config: &Config) -> Check {
     }
     if config.gate.require_edges {
         tests += ", gate.require_edges = true";
+    }
+    match config.gate.require_evaluation.len() {
+        0 => {}
+        count => tests += &format!(", {count} of gate.require_evaluation"),
     }
     passed(
         "config",

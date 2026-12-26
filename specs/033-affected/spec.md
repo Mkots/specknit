@@ -25,7 +25,8 @@ requirements and check these requirements in full, without the reports of the ot
    stale, and the third package needs no report.
 2. **Given** the plan of `specknit tests --base main`, **When** its commands have run, **Then** the gate has every report that it
    needs.
-3. **Given** a corrected sentence in a README, **When** the gate runs, **Then** it passes and says that nothing is affected.
+3. **Given** a corrected sentence in a README, **When** the gate runs, **Then** it passes and its first word says that nothing is
+   affected.
 
 ---
 
@@ -64,13 +65,13 @@ Needs: impl, test, req:review/fr-001#*
 
 #### FR-002: Where the selection starts
 
-`req:affected/fr-002#1`
+`req:affected/fr-002#2`
 
 A requirement MUST be selected if one of these differs between the base and now: its definition, its links, a file of the package
-that holds its code or tests, a file that its code or tests rely on, the contract of one of its scenarios, or the scenarios, edge
+that holds its code or tests and that is no document (`req:impact-inputs/fr-001`), a file that its code or tests rely on, the contract of one of its scenarios, or the scenarios, edge
 cases or reviews of its feature. Files that only the base has count like changed ones.
 
-Needs: impl, test, req:review-inputs/fr-001#*
+Needs: impl, test, req:review-inputs/fr-001#*, req:impact-inputs/fr-001#*
 
 #### FR-003: What relies on it
 
@@ -93,22 +94,26 @@ Needs: impl, test, req:gate/fr-003#*
 
 #### FR-005: In doubt more
 
-`req:affected/fr-005#1`
+`req:affected/fr-005#2`
 
 A requirement whose code or tests have an import that cannot be resolved MUST be selected with every change that is not only one of
-documents. The gate MUST evaluate the whole project if a file outside of all packages changed that is no document, if the project has
-no packages and such a file changed, or if the base cannot be compared. The reasons are part of the report.
+documents. The gate MUST evaluate the whole project if a file outside of all packages changed that is no document, if a declared global
+input changed, if the project has no packages and a file changed that is no document, or if the base cannot be compared. The reasons are
+part of the report.
 
-Needs: impl, test
+Needs: impl, test, req:impact-inputs/fr-002#*, req:impact-inputs/fr-003#*
 
 #### FR-006: Nothing affected
 
-`req:affected/fr-006#1`
+`req:affected/fr-006#2`
 
-If the change affects no requirement and the links are sound, the gate MUST pass with the reason `no_impact`, which differs from
-every reason to evaluate more.
+If the change affects no requirement and the links are sound, the gate MUST pass and exit with `0`, and every form of the report MUST
+tell this from a pass with evaluated requirements: the first line begins with `NO IMPACT` instead of `PASS`, and the HTML file and the
+run summary say "no impact" instead of "clean". The JSON and the step outputs have the field `evaluation` with `evaluated`, `no_impact`,
+`no_requirements` for a project without any, or `not_started`. The verdict keeps its three values. No impact differs from every reason
+to evaluate more.
 
-Needs: impl, test
+Needs: impl, test, req:gate/fr-009#*
 
 #### FR-007: One selection for plan and gate
 
@@ -136,6 +141,16 @@ Imports MUST be followed from the code and the tests of all requirements, in the
 deleted, renamed or replaced still leads to what relied on it. Each file is read at most once on each side.
 
 Needs: impl, test
+
+#### FR-010: No empty evaluation for chosen files
+
+`req:affected/fr-010#1`
+
+If a file that `gate.require_evaluation` names changed since the base and no requirement was evaluated, the gate MUST fail with the finding
+`scope.nothing_evaluated`, which names each such file and its pattern. The setting is a list of patterns, shared or in a profile, and
+is empty by default. Other changes and an evaluation of at least one requirement are not concerned.
+
+Needs: impl, test, req:config/fr-003#*
 
 ### Key Entities
 

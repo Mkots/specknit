@@ -12,10 +12,11 @@ use std::path::Path;
 use clap::ValueEnum;
 use serde::Serialize;
 
-use crate::approval::Policy;
+use crate::approval::{Pattern, Policy};
 pub use crate::codeowners::Settings as Codeowners;
 use crate::error::{Error, Result};
 use crate::files;
+use crate::impact;
 use crate::inputs::Declared;
 use crate::lint::Severity;
 use crate::project::Project;
@@ -35,6 +36,9 @@ pub struct Config {
     /// Left out unless something is set. The same in both profiles.
     #[serde(skip_serializing_if = "Scenarios::is_default")]
     pub scenarios: Scenarios,
+    /// Left out unless something is set. The same in both profiles.
+    #[serde(skip_serializing_if = "impact::Settings::is_default")]
+    pub impact: impact::Settings,
     pub untraced: Untraced,
     /// Left out unless something is set.
     #[serde(skip_serializing_if = "Gate::is_default")]
@@ -144,12 +148,15 @@ pub struct Untraced {
 }
 
 /// What `specknit gate` demands.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Gate {
     /// Whether every feature with requirements needs a `scenarios.md`.
     pub require_scenarios: bool,
     /// The same for `edges.md`.
     pub require_edges: bool,
+    /// Files whose change must not lead to an empty evaluation.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub require_evaluation: Vec<Pattern>,
 }
 
 impl Gate {
@@ -193,6 +200,7 @@ impl Config {
         };
         let approvals = file.approvals.policy(&path)?;
         let inputs = file.scenarios.inputs(&path)?;
+        let impact = file.impact.settings(&path)?;
         let path = text.map(|_| path.display().to_string());
         // a mistake in the other profile counts as well
         for profile in [Profile::Local, Profile::Ci] {
@@ -222,6 +230,7 @@ impl Config {
         let mut config = Self::resolve(path, &file, profile);
         config.approvals = approvals;
         config.scenarios.inputs = inputs;
+        config.impact = impact;
         Ok(config)
     }
 }
