@@ -50,7 +50,7 @@ const SCENARIOS_RULE: &str = "policy.scenarios";
 const EDGES_RULE: &str = "policy.edges";
 const REVIEW_RULE: &str = "policy.review";
 
-// [test:policy/fr-001#2]
+// [test:policy/fr-001#3]
 mod a_level {
     use super::*;
 
@@ -73,6 +73,7 @@ mod a_level {
                 "require_edges",
                 "require_current_review",
                 "require_resolved_dependencies",
+                "require_approved_policy",
             ],
         ]
         .concat();
@@ -89,7 +90,7 @@ mod a_level {
             (
                 "standard",
                 error(&standard),
-                error(&["require_resolved_dependencies"]),
+                error(&["require_resolved_dependencies", "require_approved_policy"]),
             ),
             ("strict", error(&strict), error(&[])),
         ] {
@@ -107,7 +108,7 @@ mod a_level {
             };
             assert_eq!(with("error"), errors, "{level}");
             assert_eq!(with("warning"), warnings, "{level}");
-            assert_eq!(policy["rules"].as_object().unwrap().len(), 8);
+            assert_eq!(policy["rules"].as_object().unwrap().len(), 9);
         }
         let message = refused("policy = \"lax\"\n");
         assert!(message.contains(":1:10: "), "{message}");
@@ -132,7 +133,7 @@ mod a_level {
             ),
         ] {
             let project = without_documents(&format!(
-                "[profiles.ci.policy]\nlevel = \"{level}\"\nrequire_revision_on_change = \"warning\"\n"
+                "[profiles.ci.policy]\nlevel = \"{level}\"\nrequire_revision_on_change = \"warning\"\nrequire_approved_policy = false\n"
             ));
             gate(&project, 0);
             let result = project.run(&["gate", "--profile", "ci", "--json"]);
@@ -159,7 +160,7 @@ mod a_level {
 #[test]
 fn a_single_rule_counts_instead_of_the_level() {
     let project = with(
-        "[policy]\nlevel = \"strict\"\nrequire_revision_on_change = false\nrequire_passing_tests = false\n\
+        "[policy]\nlevel = \"strict\"\nrequire_revision_on_change = false\nrequire_approved_policy = false\nrequire_passing_tests = false\n\
          require_scenarios = false\nrequire_edges = \"warning\"\nrequire_current_review = false\n",
     );
     let report = gate(&project, 0);
@@ -229,7 +230,9 @@ mod each_requirement {
     #[test]
     fn counts_and_not_the_documents_of_its_feature() {
         // the documents are there, and have nothing for the help
-        let project = with("[policy]\nlevel = \"strict\"\nrequire_revision_on_change = false\n");
+        let project = with(
+            "[policy]\nlevel = \"strict\"\nrequire_revision_on_change = false\nrequire_approved_policy = false\n",
+        );
         let report = gate(&project, 1);
         assert_eq!(about(&report, "findings", PAY), Vec::<&str>::new());
         let all = [TESTS_RULE, SCENARIOS_RULE, EDGES_RULE, REVIEW_RULE];
@@ -368,7 +371,7 @@ fn an_exemption_lifts_one_rule_for_what_is_absent() {
     assert!(codes(&gate(&project, 1)).contains(&TESTS_RULE));
 
     // what is there and wrong stays wrong
-    let config = "[policy]\nlevel = \"strict\"\nrequire_revision_on_change = false\n".to_string();
+    let config = "[policy]\nlevel = \"strict\"\nrequire_revision_on_change = false\nrequire_approved_policy = false\n".to_string();
     let checks = ["tests", "scenarios", "edges", "review"];
     let exemptions: String = checks
         .iter()

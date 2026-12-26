@@ -68,6 +68,9 @@ pub enum Command {
     /// Show which requirements changed since a Git revision, and what is
     /// linked to them
     Review(BaseArgs),
+    /// Show how a change weakens or strengthens what is checked
+    #[command(subcommand)]
+    Policy(PolicyCommand),
     /// Find texts that changed without a new revision, and raise or confirm them
     #[command(subcommand)]
     Revision(RevisionCommand),
@@ -319,6 +322,13 @@ pub enum ScenariosCommand {
     /// Record that you read the tests of a scenario and that they check its
     /// outcome. Shows them and asks on the terminal. For people, not for agents
     Approve(ReviewArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PolicyCommand {
+    /// Compare the effective settings, the scenarios and the edge cases with
+    /// those of a Git revision
+    Diff(BaseArgs),
 }
 
 #[derive(Debug, Subcommand)]

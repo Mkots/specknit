@@ -18,6 +18,7 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](../verification/test-results.md). `--evidence DIR` adds [what they executed](../verification/rust.md#execution-evidence) |
 | `specknit gate [--base origin/main]` | One verdict from links, test results, scenarios, edge cases and reviews, for everything or for what a change affects, see [One gate](../verification/gate.md) |
+| `specknit policy diff [--base origin/main]` | *Since 0.4.0.* Show how a change weakens or strengthens the checks themselves, see [Weaker checks](../security/weaker-checks.md) |
 | `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](../guides/changes.md#review-a-change) |
 | `specknit revision check`, `bump`, `confirm` | *Since 0.4.0.* Find texts that changed without a new revision, and raise or confirm them, see [Changed texts](../guides/revisions.md) |
 | `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](../guides/changes.md) |

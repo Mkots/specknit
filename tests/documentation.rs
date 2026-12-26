@@ -381,6 +381,7 @@ mod the_examples {
             ),
             ("docs/guides/revisions.md", "FAIL  full", changed_text),
             ("docs/guides/stack-and-decisions.md", "Platform", stack),
+            ("docs/security/weaker-checks.md", "POLICY WEAKENED", less),
             ("docs/verification/gate.md", "FAIL  full", declined),
             ("docs/verification/matrix.md", "Requirement  ", matrix),
             ("docs/verification/rust.md", "app/fr-001#1", evidence),
@@ -466,6 +467,23 @@ fn changed_text() -> CliResult {
     commit(&project);
     edit(&project, SPEC, "8 characters", "12 characters");
     project.run(&["gate", "--revision-base", "main"])
+}
+
+/// Settings that ask for less than those of `main`.
+fn less() -> CliResult {
+    let report = |source: &str, projects: &str| {
+        format!(
+            "[[verify.reports]]\nrunner = \"specknit\"\nsource = \"{source}\"\nprojects = [{projects}]\n"
+        )
+    };
+    let project = Sandbox::initialized();
+    let strict = "gate.require_scenarios = true\nscenarios.require_current_review = true\n";
+    let both = report("e2e", "") + &report("web-e2e", "\"desktop\", \"phone\"");
+    project.write("specknit.toml", strict.to_string() + &both);
+    git(&project, &["init", "--quiet", "--initial-branch=main"]);
+    commit(&project);
+    project.write("specknit.toml", report("web-e2e", "\"desktop\""));
+    project.run(&["policy", "diff", "--base", "main"])
 }
 
 fn receipts() -> CliResult {

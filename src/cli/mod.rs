@@ -18,7 +18,7 @@ use clap::FromArgMatches;
 pub use args::Cli;
 use args::{
     AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand, FeatureCommand,
-    RevisionCommand, ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
+    PolicyCommand, RevisionCommand, ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
 };
 use overrides::configured_evidence;
 pub(crate) use overrides::configured_inputs;
@@ -33,8 +33,8 @@ use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
     approval, baseline, check, context, edges, export, extract, feature, gate, impact, init, lint,
-    matrix, memory, parity, query, review, revision, scenarios, task_graph, test_plan, trace,
-    untraced, verify,
+    matrix, memory, parity, policy_diff, query, review, revision, scenarios, task_graph, test_plan,
+    trace, untraced, verify,
 };
 
 /// Run the command of this process.
@@ -235,6 +235,10 @@ pub fn run_with(
             let owners = codeowners(&project, &config);
             let report = review::review(&project, &args.base)?;
             emit(&report.with_owners(&project, owners.as_ref()), args.json)
+        }
+        Command::Policy(PolicyCommand::Diff(args)) => {
+            let project = Project::find_or_at(cwd);
+            emit(&policy_diff::diff(&project, cwd, &args.base)?, args.json)
         }
         Command::Revision(command) => {
             let project = Project::find_or_at(cwd);
