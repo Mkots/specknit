@@ -82,7 +82,7 @@ fn weaker(strict: &str, weak: &str, code: &str) {
     );
 }
 
-// [test:policy-diff/fr-001#2]
+// [test:policy-diff/fr-001#3]
 mod a_setting {
     use super::*;
 
@@ -193,6 +193,12 @@ mod a_setting {
             REPORTS,
             "verify.reports.shards",
         );
+        let projects = format!("{REPORTS}projects = [\"desktop\", \"phone\"]\n");
+        weaker(
+            &format!("{projects}coverage = \"all-applicable-projects\"\n"),
+            &projects,
+            "verify.reports.coverage",
+        );
         assert_eq!(
             between(REPORTS, "")[0],
             ["verify.reports: the source `web` → -"]
@@ -218,6 +224,32 @@ mod a_setting {
                 vec!["verify.reports.place: a.xml → c.xml".to_string()]
             ]
         );
+    }
+
+    #[test]
+    fn can_be_the_projects_of_a_feature() {
+        let reports = format!("{REPORTS}projects = [\"desktop\", \"phone\"]\n");
+        let every = format!("{reports}coverage = \"all-applicable-projects\"\n");
+        let entry = |projects: &str, reason: &str| {
+            format!(
+                "[[verify.matrix]]\nfeatures = [\"shop\"]\nprojects = [{projects}]\nreason = \"{reason}\"\n"
+            )
+        };
+        let desktop = entry("\"desktop\"", "No page for phones");
+        let both = entry("\"desktop\", \"phone\"", "No page for phones");
+        // where every test needs all projects, an entry takes some away
+        weaker(&every, &format!("{every}{desktop}"), "verify.matrix");
+        // and elsewhere it is the only demand
+        weaker(&format!("{reports}{desktop}"), &reports, "verify.matrix");
+        weaker(
+            &format!("{reports}{both}"),
+            &format!("{reports}{desktop}"),
+            "verify.matrix",
+        );
+        let other = entry("\"desktop\"", "Too slow");
+        let changes = between(&format!("{reports}{desktop}"), &format!("{reports}{other}"));
+        let reason = "verify.matrix.reason: No page for phones → Too slow".to_string();
+        assert_eq!(changes, [vec![], vec![], vec![reason]]);
     }
 
     #[test]

@@ -56,7 +56,7 @@ A team wants a trusted person to agree before a check becomes weaker. The change
 
 #### FR-001: Settings
 
-`req:policy-diff/fr-001#2`
+`req:policy-diff/fr-001#3`
 
 The comparison MUST take the effective settings of both profiles in the merge base and in the working tree, and tell apart what became weaker, what
 became stricter, and what only changed. A setting without a known order MUST be listed as changed. Weaker is:
@@ -66,7 +66,8 @@ became stricter, and what only changed. A setting without a known order MUST be 
 | `lint.fail_on`, `untraced.strict`, `gate.require_scenarios`, `gate.require_edges`, `scenarios.require_current_review`, `verify.require_fingerprint`, rules of `policy` | It demands less |
 | `gate.require_evaluation`, `scenarios.inputs`, `impact.global_inputs`, `export.aliases` | An entry less |
 | `policy.exemptions`, `impact.documentation` | An entry more |
-| `verify.reports` | A report, a project or shards less |
+| `verify.reports` | A report, a project, shards or `coverage` less |
+| `verify.matrix` | A project less for a feature, also compared with what `coverage` demands without an entry |
 | `verify.evidence` | It is gone, or the minimum is lower |
 | `verify.retries` | From `fail` to `threshold` to `allow`, or a higher `max_flaky_percent` |
 | `approvals` | Not enabled, a protected path less, one more signer for a path, another key for a signer |
