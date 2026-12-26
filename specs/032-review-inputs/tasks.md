@@ -28,6 +28,11 @@
 - [x] T009 Raise the rules for the record in specs/024-scenario-review/spec.md (`req:scenario-review/fr-003#2`, `req:scenario-review/fr-009#2`)
 - [x] T010 Describe inputs, limits and the renewal of old reviews in README.md, CONTRIBUTING.md and assets/skills/
 
+## Phase 5: Paths out of the project (issue 168)
+
+- [x] T011 [US2] Test each field of the manifests in tests/review_inputs.rs, and attack a review in tests/invariants/evidence.rs (`req:review-inputs/fr-009#2`, `req:invariants/fr-002#3`)
+- [x] T012 [US2] Keep the paths of manifests inside in src/inputs/javascript/resolve.rs, src/inputs/rust.rs and src/inputs/files.rs (`req:review-inputs/fr-009#2`)
+
 ## Dependencies & Execution Order
 
 Phases run in order.

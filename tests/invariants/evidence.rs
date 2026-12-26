@@ -330,6 +330,28 @@ fn a_project_of_playwright_that_did_not_run_is_missed() {
     }
 }
 
+/// Issue 168: the assertions are somewhere else now, and nobody looks there.
+#[test]
+fn a_package_that_leads_out_of_the_project_makes_every_review_stale() {
+    let project = workspace();
+    let outside = Sandbox::new();
+    outside.write("secret.ts", "export * from './behind';\n");
+    let name = outside.path().file_name().unwrap().to_str().unwrap();
+    for field in ["main", "exports"] {
+        let manifest =
+            json!({ "name": "@x/testing", field: format!("./../../../{name}/secret.ts") });
+        project.write("packages/testing/package.json", manifest.to_string());
+        for package in PACKAGES {
+            result(&project, package, "passed");
+        }
+        let report = gate(&project, &[]);
+        assert_ne!(report["verdict"], "pass", "{field}");
+        assert_eq!(codes(&report), ["review.stale"; 2], "{field}");
+        let findings = report["findings"].to_string();
+        assert!(!findings.contains("secret"), "{findings}");
+    }
+}
+
 /// Issue 114: no scenario names the projects, and each of them has a result.
 #[test]
 fn a_test_without_a_result_in_one_project_is_missed() {
