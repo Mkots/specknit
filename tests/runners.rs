@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use common::adapter::Example;
+use common::nextest::{RUNS, cargo_workspace, entry, run_of};
 use common::report::Report;
 use common::workspace::workspace;
 use common::{CliResult, Sandbox, field};
@@ -537,6 +538,77 @@ mod the_age {
             project.write(&file, text);
             assert_refused(&verify(&project), &[&file, "startedAt", "Add the reporter"]);
         }
+    }
+}
+
+// [test:runners/fr-011#1]
+mod reports_about_one_cargo_workspace {
+    use super::*;
+
+    /// Two reports about the package `app`, each with one of its two tests.
+    fn halves(ids: [Option<&str>; 2]) -> Sandbox {
+        let project = Sandbox::initialized();
+        cargo_workspace(&project, ".", "app");
+        run_of(&project, "out/1.xml", "app", ids[0], &["a"]);
+        run_of(&project, "out/2.xml", "app", ids[1], &["b"]);
+        let config = ["out/1.xml", "out/2.xml"].map(|file| entry(file, "."));
+        project.write("specknit.toml", config.concat());
+        project
+    }
+
+    #[test]
+    fn are_of_one_run() {
+        let [one, two] = RUNS.map(Some);
+        for (ids, parts) in [
+            ([one, two], RUNS),
+            ([one, None], [RUNS[0], "without an ID"]),
+            ([None, two], [RUNS[1], "without an ID"]),
+            ([None, None], ["without an ID", "nextest"]),
+        ] {
+            let project = halves(ids);
+            let refused = project.run(&["verify"]);
+            assert_refused(&refused, &["out/1.xml", "out/2.xml", parts[0], parts[1]]);
+            let report = project.run(&["gate", "--json"]).assert_code(2).json();
+            assert_eq!(report["verdict"], "error");
+            let codes = field(&report["findings"], "code");
+            assert!(codes.contains(&"reports.mixed_runs"), "{codes:?}");
+            // one of them proves nothing more than before
+            let half = project.run(&["verify", "--results", "out/1.xml"]);
+            half.assert_code(1);
+        }
+        halves([one, one]).run(&["verify"]).assert_code(0);
+    }
+
+    #[test]
+    fn are_recognized_from_each_package() {
+        let project = Sandbox::initialized();
+        cargo_workspace(&project, ".", "app");
+        let manifest = project.read("Cargo.toml") + "members = [\"part\"]\n";
+        project.write("Cargo.toml", manifest);
+        let part = "[package]\nname = \"part\"\nedition = \"2024\"\n";
+        project.write("part/Cargo.toml", part);
+        project.write("part/src/lib.rs", "");
+        run_of(&project, "out/1.xml", "app", Some(RUNS[0]), &["a", "b"]);
+        run_of(&project, "out/2.xml", "app", Some(RUNS[1]), &["a", "b"]);
+        let config = entry("out/1.xml", ".") + &entry("out/2.xml", "part");
+        project.write("specknit.toml", config);
+        assert_refused(&project.run(&["verify"]), &RUNS);
+    }
+
+    #[test]
+    fn have_nothing_to_do_with_other_reports() {
+        let project = workspace();
+        let mut config = project.read("specknit.toml") + "\n";
+        for (name, id) in ["app", "tool"].into_iter().zip(RUNS) {
+            let (dir, file) = (format!("crates/{name}"), format!("out/{name}.xml"));
+            cargo_workspace(&project, &dir, name);
+            run_of(&project, &file, name, Some(id), &["a", "b"]);
+            config += &entry(&file, &dir);
+        }
+        project.write("specknit.toml", config);
+        let report = project.run(&["verify", "--json"]).assert_code(0).json();
+        assert_eq!(report["sources"].as_array().unwrap().len(), 6);
+        project.run(&["gate"]).assert_code(0);
     }
 }
 

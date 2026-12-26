@@ -495,11 +495,13 @@ mod results_in_git {
     fn are_refused_if_git_fails_for_another_report() {
         let project = repository();
         project.write("other/junit.xml", project.read(REPORT));
+        project.write("other/Cargo.toml", project.read("Cargo.toml"));
+        project.write("other/src/lib.rs", "");
         project.write("other/.git", "gitdir: nowhere\n");
         project.write(
             "specknit.toml",
             format!(
-                "[[verify.reports]]\nrunner = \"nextest\"\nresults = \"other/junit.xml\"\n\n\
+                "[[verify.reports]]\nrunner = \"nextest\"\nresults = \"other/junit.xml\"\nroot = \"other\"\n\n\
                  [[verify.reports]]\nrunner = \"nextest\"\nresults = \"{REPORT}\"\n"
             ),
         );
