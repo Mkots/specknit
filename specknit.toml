@@ -31,6 +31,9 @@ require_evaluation = ["src/**", "packages/**"]
 [profiles.ci.reports.github_actions]
 enabled = true
 
+[profiles.ci.verify]
+require_fingerprint = true
+
 [profiles.ci.untraced]
 strict = true
 

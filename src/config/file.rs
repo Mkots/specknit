@@ -226,6 +226,7 @@ pub struct CodeownersLayer {
 pub struct VerifyLayer {
     pub reports: Option<Vec<TestReportLayer>>,
     pub evidence: EvidenceLayer,
+    pub require_fingerprint: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]

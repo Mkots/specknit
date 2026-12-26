@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { below, cleanCommit, findProject, findRunId, real } from './environment.js';
+import { below, findProject, findRunId, fingerprint, real } from './environment.js';
 import type { Report, RunError, Shard, Test } from './report.js';
 
 export interface ReporterOptions {
@@ -72,8 +72,7 @@ export class ReportFile {
       shard: start.shard,
     };
     prepare(this.root, this.path, start.shard);
-    const commit = cleanCommit(this.root);
-    if (commit) this.head.commit = commit;
+    Object.assign(this.head, fingerprint(this.root));
     this.write(this.workspace() ?? '.', {
       scope: 'unknown',
       scopeReason: 'the run has only started',

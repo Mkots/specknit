@@ -296,6 +296,14 @@ impl Gate<'_> {
                 self.results.add(finding, None);
             }
         }
+        for report in inspection.reports.iter().filter(is_about) {
+            if let Some(warning) = &report.warning {
+                let mut finding = Finding::new("reports.not_fingerprinted", Check::Tests, warning);
+                finding.kind = Kind::Warning;
+                finding.file.clone_from(&report.results);
+                self.results.warnings.push(finding);
+            }
+        }
         let is_lost = |found: &InspectedTag| {
             let file = Path::new(&found.tag.file);
             none || unusable.iter().any(|report| file.starts_with(&report.root))
@@ -378,25 +386,34 @@ impl Gate<'_> {
         // by report
         let mut known: Vec<BTreeMap<String, Option<String>>> = vec![BTreeMap::new(); reports.len()];
         let mut found = BTreeMap::new();
+        let mut wanted = Vec::new();
         for InspectedTag { tag, results, .. } in tags {
             let place = (tag.file.as_str(), tag.line);
-            if found.contains_key(&place) {
+            let inputs = relied_on[&place].list.iter();
+            let inputs: BTreeSet<&String> = inputs.flat_map(|input| &input.file).collect();
+            wanted.push((place, results, inputs));
+        }
+        let all = wanted.iter().flat_map(|(.., inputs)| inputs);
+        let all: BTreeSet<String> = all.map(|file| (*file).clone()).collect();
+        for report in &reports {
+            report.read(project, &all)?;
+        }
+        for (place, results, inputs) in &wanted {
+            if found.contains_key(place) {
                 continue;
             }
-            let inputs = &relied_on[&place];
-            let inputs: BTreeSet<&String> = inputs.list.iter().flat_map(|i| &i.file).collect();
             for (report, known) in reports.iter_mut().zip(&mut known) {
                 let is_about = |path: &String| results.contains(path);
                 if !report.results.as_ref().is_some_and(is_about) {
                     continue;
                 }
-                for file in &inputs {
-                    if !known.contains_key(*file) {
+                for &file in inputs {
+                    if !known.contains_key(file) {
                         let reason = report.is_older_than(project, file)?;
-                        known.insert((*file).clone(), reason);
+                        known.insert(file.clone(), reason);
                     }
-                    if let Some(reason) = &known[*file] {
-                        found.entry(place).or_insert_with(|| reason.clone());
+                    if let Some(reason) = &known[file] {
+                        found.entry(*place).or_insert_with(|| reason.clone());
                     }
                 }
             }

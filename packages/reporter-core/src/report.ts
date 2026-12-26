@@ -9,7 +9,10 @@ export interface Report {
   runId: string;
   sourceId: string;
   root: string;
+  /** Only if nothing differed from it. */
   commit?: string;
+  /** Files with the IDs of their content in Git, or `null` for one that was gone. */
+  workingTree?: { commit: string; files: Record<string, string | null> };
   startedAt: string;
   finishedAt?: string;
   scope: Scope;

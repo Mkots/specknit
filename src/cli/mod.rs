@@ -31,6 +31,7 @@ use crate::output::{Printed, Report, emit, print, print_line, print_message};
 use crate::project::Project;
 use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
+use crate::verify::fingerprint;
 use crate::{
     approval, baseline, check, context, edges, export, extract, feature, gate, impact, init, lint,
     matrix, memory, parity, query, review, scenarios, status, task_graph, test_plan, trace,
@@ -437,6 +438,17 @@ pub fn run_with(
             });
             let destinations = args.publish.destinations(cwd, config.as_ref().ok());
             publish(&destinations, printed(Ok(report), args.json))
+        }
+        Command::Fingerprint(args) => {
+            let project = Project::find_or_at(cwd);
+            let run = args.run_id.or_else(|| std::env::var("NEXTEST_RUN_ID").ok());
+            let run = run.ok_or_else(|| {
+                Error::usage(
+                    "which run is it about? nextest tells its setup scripts in NEXTEST_RUN_ID; \
+                     for another runner, name the run with --run-id",
+                )
+            })?;
+            emit(&fingerprint::record(&project, &run)?, args.json)
         }
         Command::Verify(args) => {
             let project = Project::find_or_at(cwd);

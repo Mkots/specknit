@@ -321,7 +321,7 @@ fn a_tagged_module_with_an_unreadable_part_is_not_verified() {
     assert!(reason.contains("deep.rs cannot be parsed"), "{reason}");
 }
 
-// [test:verify/fr-006#1]
+// [test:verify/fr-006#2]
 #[test]
 fn results_older_than_the_code_are_refused() {
     let project = one_test();
@@ -350,7 +350,7 @@ fn results_older_than_the_code_are_refused() {
     }
 }
 
-// [test:verify/fr-009#1]
+// [test:verify/fr-009#2]
 mod the_age_of_a_source {
     use super::*;
 

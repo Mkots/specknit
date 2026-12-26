@@ -1,3 +1,13 @@
+# `specknit verify` wants to know which files were tested.
+experimental = ["setup-scripts"]
+
+[scripts.setup.specknit]
+command = { command-line = "debug/specknit fingerprint", relative-to = "target" }
+
+[[profile.default.scripts]]
+filter = "all()"
+setup = "specknit"
+
 [profile.default.junit]
 # Read by `specknit verify`.
 path = "junit.xml"
