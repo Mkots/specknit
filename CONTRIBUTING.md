@@ -99,7 +99,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `review/` | requirements that changed since a revision, and how it is shown (`report`) |
 | `affected/` | the requirements that a change affects, with the reasons (`mod.rs`), and the files that lead to them on both sides (`reach`). For `gate` and `tests` |
 | `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
-| `impact/` | what follows from a change, and how it is shown (`report`) |
+| `impact/` | what follows from a change, what a change of a file means (`settings`), and how it is shown (`report`) |
 | `untraced/` | files that lead to no requirement, the filter `.specknitignore` (`exclude`), what flashtrace does not see (`walk`), and how it is shown (`report`) |
 | `matrix/` | the gaps of each requirement, and how they are shown (`report`) |
 | `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`). The brief of a change (`brief/`), its size (`limit`) and its Markdown (`report`) |
