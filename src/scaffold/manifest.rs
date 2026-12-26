@@ -9,6 +9,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::setup::Setup;
 use crate::error::{Error, Result};
 use crate::files::read_optional;
 
@@ -19,6 +20,9 @@ pub struct Manifest {
     /// The specknit version that wrote the files.
     pub version: String,
     pub agent: String,
+    /// `None` if `init` never got one, which means everything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<Setup>,
     /// SHA-256 by path relative to the project root.
     pub files: BTreeMap<String, String>,
     /// SHA-256 of the block in `CLAUDE.md`, if `init` was asked to write it.

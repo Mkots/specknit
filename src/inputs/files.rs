@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use ignore::WalkBuilder;
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -15,7 +14,7 @@ use super::javascript::Module;
 use super::rust::{Crate, Source, Trees};
 use super::{Doubt, Node, Step};
 use crate::approval::Pattern;
-use crate::files::normalize;
+use crate::files::{list_files, normalize};
 use crate::project::Project;
 use crate::runners::js_tests;
 use crate::trace::{Requirements, is_test};
@@ -124,24 +123,7 @@ impl Files {
 
     /// Every file that Git does not ignore, sorted.
     pub(super) fn listed(&self) -> &[String] {
-        self.listed.get_or_init(|| {
-            let project = Project::at(&self.root);
-            let walker = WalkBuilder::new(&self.root)
-                .hidden(false)
-                .require_git(false)
-                .filter_entry(|entry| {
-                    entry.file_name() != ".git" && entry.file_name() != "node_modules"
-                })
-                .build();
-            let files = walker.filter_map(|entry| {
-                let entry = entry.ok()?;
-                let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
-                is_file.then(|| project.relative(entry.path()))
-            });
-            let mut files: Vec<String> = files.collect();
-            files.sort();
-            files
-        })
+        self.listed.get_or_init(|| list_files(&self.root))
     }
 
     pub(super) fn content(&self, file: &str) -> Rc<Content> {

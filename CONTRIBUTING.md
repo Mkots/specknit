@@ -113,7 +113,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `project/` | root of the project and the repository, fixed paths, the features in `specs/` |
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
 | `policy/` | the rules that a policy of the gate has, and their strength for each level. `config/policy` reads the settings |
-| `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
+| `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the modes with their skills and policy (`setup`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
 | `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
 | `workspace.rs` | the packages of a pnpm workspace |
@@ -121,9 +121,10 @@ directory is the entry point, and its submodules are private unless another modu
 | `check.rs` | `specknit check`, which asks the other modules |
 | `approval/` | who may approve what (`policy`), the protected files (`scan`), one signature (`signature`), `specknit approve` (`sign`), the comparison with a trusted base, findings (`report`) |
 | `memory/` | links and what they lead to (`links`), `stack.md` (`stack`), one decision (`adr`), all of them and `specknit adr` (`register`), what belongs to a piece of work (`relevant`) |
-| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) and for its stack and decisions (`memory`), findings (`report`) |
+| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) for the bindings (`bindings`) and for the stack and decisions (`memory`), findings (`report`) |
 | `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
 | `review/` | requirements that changed since a revision, and how it is shown (`report`) |
+| `bindings/` | `bindings.toml` of a feature: which files someone bound to a requirement. A claim and no evidence |
 | `affected/` | the requirements that a change affects, with the reasons (`mod.rs`), and the files that lead to them on both sides (`reach`). For `gate` and `tests` |
 | `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
 | `impact/` | what follows from a change, what a change of a file means (`settings`), and how it is shown (`report`) |
