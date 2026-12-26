@@ -1,0 +1,8 @@
+# The texts of the skills are the implementation, and Markdown has no place for a tag.
+[[bindings]]
+requirements = ["FR-013"]
+implementation = ["assets/skills/specknit-stack/**"]
+
+[[bindings]]
+requirements = ["FR-014"]
+implementation = ["assets/skills/specknit-adr/**"]

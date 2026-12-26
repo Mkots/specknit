@@ -215,6 +215,20 @@ impl Report for Brief {
         part("Technologies", self.stack.iter().map(technology).collect());
         part("Tests", self.tests.iter().map(evidence).collect());
         part("Code", self.code.iter().map(evidence).collect());
+        let bindings = self.bindings.iter().map(|bound| {
+            let patterns: Vec<_> = bound.patterns.iter().map(|p| code(p)).collect();
+            format!(
+                "- For {}, {}: {} ({})",
+                code(&bound.id),
+                bound.relation.as_str(),
+                patterns.join(", "),
+                code(&bound.declared_in)
+            )
+        });
+        part(
+            "Bound files, which are a claim and no evidence",
+            bindings.collect(),
+        );
         let links = self.links.iter();
         let links = links.map(|link| format!("- Link: {}", code(&link.text())));
         part("References, as they are written", links.collect());
