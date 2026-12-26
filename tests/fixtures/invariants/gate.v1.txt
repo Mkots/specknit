@@ -15,6 +15,8 @@
 .findings[].requirement string
 .policy.level string
 .policy.origin string
+.policy.rules.require_approved_policy.origin string
+.policy.rules.require_approved_policy.strength string
 .policy.rules.require_current_review.origin string
 .policy.rules.require_current_review.strength string
 .policy.rules.require_edges.origin string
@@ -41,6 +43,10 @@
 .requirements[].checks.tests.detail string
 .requirements[].checks.tests.state string
 .requirements[].checks.trace.state string
+.requirements[].evidence.executed string
+.requirements[].evidence.reviewed string
+.requirements[].evidence.tested string
+.requirements[].evidence.traced string
 .requirements[].file string
 .requirements[].id string
 .requirements[].line number
@@ -72,6 +78,12 @@
 .summary.defects number
 .summary.errors number
 .summary.evaluated number
+.summary.evidence.executed.not_measured number
+.summary.evidence.reviewed.no number
+.summary.evidence.tested.no number
+.summary.evidence.tested.yes number
+.summary.evidence.traced.no number
+.summary.evidence.traced.yes number
 .summary.not_evaluated number
 .summary.requirements number
 .summary.warnings number
