@@ -8,6 +8,8 @@ specknit check
 claude
 ```
 
+*Since 0.4.0.* `specknit init --minimal` installs only what steps 2, 4 and 6 need, see [Modes](modes.md).
+
 Then, in Claude Code:
 
 1. `/specknit-constitution` sets the project's principles (optional).

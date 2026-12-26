@@ -9,7 +9,7 @@ const group = (label: string, directory: string, pages: string[]) => ({
 // [impl:documentation/fr-001-order#1]
 export const sidebar = [
   { slug: address('README.md') },
-  group('Getting started', 'getting-started', ['installation', 'workflow', 'upgrading']),
+  group('Getting started', 'getting-started', ['installation', 'modes', 'workflow', 'upgrading']),
   group('Concepts', 'concepts', ['requirements', 'dependencies', 'responsibility']),
   group('Guides', 'guides', ['edge-cases', 'stack-and-decisions', 'brief', 'order-of-tasks', 'implementation-loop', 'tagging-vitest-and-playwright', 'changes', 'files-without-a-requirement', 'rewrite']),
   group('Verification', 'verification', ['status', 'gate', 'policies', 'test-results', 'rust', 'vitest-and-playwright', 'focused-test-runs', 'matrix', 'scenarios', 'review-of-assertions']),
