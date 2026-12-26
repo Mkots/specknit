@@ -14,7 +14,7 @@ use super::freshness::{Checked, Ran};
 use super::matching::{Selected, Sources};
 use super::projects::{Exceptions, NotApplicable};
 use super::report::{TagReport, TestReport};
-use super::reports::one_run;
+use super::reports::belong_together;
 use super::retries::Flakiness;
 use super::source::Source;
 use crate::error::Result;
@@ -210,9 +210,7 @@ impl Inspection {
                 }
             }
         }
-        let with_origin = loaded.iter().filter(|source| source.run.origin.is_some());
-        let runs = with_origin.map(|source| (source.results.as_path(), &*source.run));
-        let mixed = one_run(runs).err();
+        let mixed = belong_together(&loaded).err();
         let current = Current::new(project);
         let checked = Checked::new(project, &loaded, &evidence.files);
         checked.read(&current)?;
