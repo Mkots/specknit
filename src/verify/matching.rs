@@ -210,13 +210,12 @@ pub fn results(
             // [impl:reporters/fr-020#1]
             for project in &applicable.required {
                 let is_there = |case: &TestCase| case.context.as_ref() == Some(project);
-                let there: HashSet<_> = cases()
-                    .filter(|case| is_there(case))
-                    .map(|case| &case.path)
-                    .collect();
-                let mut known = HashSet::new();
-                for case in cases().filter(|case| !there.contains(&case.path)) {
-                    if known.insert(&case.path) {
+                // two tests can have the same name
+                let test = |case: &TestCase| (case.path.clone(), case.place);
+                let mut known: HashSet<_> =
+                    cases().filter(|case| is_there(case)).map(test).collect();
+                for case in cases() {
+                    if known.insert(test(case)) {
                         tests.push(TestReport {
                             suite: suite.clone(),
                             name: name(&case.path),

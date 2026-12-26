@@ -9,7 +9,7 @@ import {
   type ReporterOptions,
   type RunError,
   type Test,
-} from '@mkots/specknit-reporter-core';
+} from '@mkots/specknit-reporter-sdk';
 import type {
   FullConfig,
   FullResult,
