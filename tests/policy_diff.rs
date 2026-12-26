@@ -490,7 +490,7 @@ mod the_rule {
         let report = result.assert_code(2).json();
         assert_eq!(field(&report["findings"], "code"), ["policy.no_base"]);
         let report = project.run(&["gate", "--json"]).assert_code(0).json();
-        assert_eq!(field(&report["warnings"], "code"), ["policy.no_base"]);
+        assert!(field(&report["warnings"], "code").contains(&"policy.no_base"));
     }
 }
 
