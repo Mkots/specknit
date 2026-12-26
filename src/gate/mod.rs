@@ -255,15 +255,19 @@ impl Gate<'_> {
             finding.kind = Kind::Error;
             return self.results.demand(finding, own, "unknown");
         };
-        let compared = policy_diff::Base::load(project, cwd, revision).and_then(|base| {
+        // The approvals have the finding if the revision itself is the problem.
+        let Ok(base) = policy_diff::Base::load(project, cwd, revision) else {
+            return;
+        };
+        let compare = || -> Result<_> {
             let trusted = base.config(config.profile)?;
             let strength = trusted.policy.strength(rule).max(own);
             if strength == Strength::Off {
                 return Ok(None);
             }
             Ok(Some((strength, trusted.approvals, base.diff()?)))
-        });
-        let (strength, approvals, diff) = match compared {
+        };
+        let (strength, approvals, diff) = match compare() {
             Ok(Some(found)) => found,
             Ok(None) => return,
             Err(error) => {
