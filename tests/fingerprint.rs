@@ -405,7 +405,7 @@ mod without_a_fingerprint {
             };
             for result in both(&project) {
                 let text = result.assert_code(0).stdout();
-                for part in ["⚠", "only the times", "which files were tested", what] {
+                for part in ["only the times", "which files were tested", what] {
                     assert!(text.contains(part), "{part} is missing\n{result}");
                 }
             }

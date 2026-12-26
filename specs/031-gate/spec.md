@@ -116,10 +116,10 @@ Needs: impl, test, req:scenario-review/fr-005#*
 
 #### FR-007: What nobody asked for
 
-`req:gate/fr-007#1`
+`req:gate/fr-007#2`
 
 A check without its optional document MUST be shown as `not_configured`, and one that does not concern the requirement as
-`not_applicable`. Neither fails. With `gate.require_scenarios` or `gate.require_edges` in `specknit.toml`, shared or in a profile,
+`not_applicable`. Neither fails, unless the [policy](../041-policy/spec.md) demands the check. With `gate.require_scenarios` or `gate.require_edges` in `specknit.toml`, shared or in a profile,
 a feature with requirements and without the document is a defect. A document that cannot be read is an error, whatever the
 settings are.
 
