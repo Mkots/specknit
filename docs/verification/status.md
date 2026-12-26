@@ -1,9 +1,9 @@
 # Project status
 
-*Since 0.4.0.*
-
 `specknit status` says where a project stands and what to do next, without knowing the other commands. `specknit explain` does the same
 for one requirement. Both only read and exit with `0` whatever they find. The [gate](gate.md) gives the verdict.
+
+*Since 0.4.0.*
 
 ```sh
 specknit status
