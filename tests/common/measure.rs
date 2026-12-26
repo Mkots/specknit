@@ -125,6 +125,7 @@ fn evaluate(project: &Project, base: Option<&str>) -> GateReport {
         execution: None,
         trusted_base: None,
         base,
+        revision_base: None,
     })
 }
 

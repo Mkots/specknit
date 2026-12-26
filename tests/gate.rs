@@ -544,6 +544,7 @@ mod the_report {
             "\
 FAIL  full  3 of 3 requirements evaluated
 Policy basic
+Changed texts were not looked for, because there is no --revision-base
 
 req:shop/fr-001#1  trace=pass  tests=skipped  scenarios=open  edges=covered  review=current
   ✘ tests.skipped  test:shop/fr-001#1 was skipped  web/shop.test.ts:2

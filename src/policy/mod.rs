@@ -32,6 +32,7 @@ pub enum Level {
 #[serde(rename_all = "snake_case")]
 pub enum Rule {
     RequirePassingTests,
+    RequireRevisionOnChange,
     RequireScenarios,
     RequireEdges,
     RequireCurrentReview,
@@ -101,8 +102,9 @@ impl Strength {
 }
 
 impl Rule {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::RequirePassingTests,
+        Self::RequireRevisionOnChange,
         Self::RequireScenarios,
         Self::RequireEdges,
         Self::RequireCurrentReview,
@@ -114,6 +116,7 @@ impl Rule {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::RequirePassingTests => "require_passing_tests",
+            Self::RequireRevisionOnChange => "require_revision_on_change",
             Self::RequireScenarios => "require_scenarios",
             Self::RequireEdges => "require_edges",
             Self::RequireCurrentReview => "require_current_review",
@@ -123,13 +126,14 @@ impl Rule {
         }
     }
 
-    // [impl:policy/fr-001#1]
+    // [impl:policy/fr-001#2]
     /// The table of the policies.
     pub fn strength(self, level: Level) -> Strength {
         use Strength::{Error, Off, Warning};
         let [basic, standard, strict] = match self {
             Self::RequirePassingTests | Self::RequireScenarios => [Off, Error, Error],
             Self::RequireEdges | Self::RequireCurrentReview => [Off, Off, Error],
+            Self::RequireRevisionOnChange => [Warning, Error, Error],
             Self::RequireResolvedDependencies => [Warning, Warning, Error],
             Self::RequireExecutionEvidence => [Off, Off, Off],
             Self::RequireExemptionReason => [Warning, Error, Error],

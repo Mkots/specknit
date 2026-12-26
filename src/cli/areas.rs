@@ -32,6 +32,7 @@ pub const AREAS: [Area; 3] = [
             "fingerprint",
             "gate",
             "review",
+            "revision",
             "impact",
             "tests",
             "query",
