@@ -10,7 +10,7 @@
     "@example/greeting": "workspace:*"
   },
   "devDependencies": {
-    "@mkots/specknit-vitest": "0.3.0",
+    "@mkots/specknit-vitest": "0.4.0",
     "vitest": "5.1.2"
   }
 }
