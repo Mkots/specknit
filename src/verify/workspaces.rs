@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 
 use crate::runners::TestSources;
 
-// [impl:scale/fr-006#1]
 /// Sources by the directory that all their files are in. They are named by
 /// their place in a list.
 #[derive(Default)]

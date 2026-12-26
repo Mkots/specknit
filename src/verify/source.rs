@@ -130,7 +130,6 @@ impl Source {
     }
 }
 
-// [impl:scale/fr-006#1]
 /// Where the cases of each suite are in a run.
 pub struct Cases(HashMap<Suite, Vec<usize>>);
 

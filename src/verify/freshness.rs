@@ -63,7 +63,6 @@ fn is_document(project: &Project, file: &Path) -> bool {
     })
 }
 
-// [impl:scale/fr-006#1]
 /// The files that all reports of a project are held against. What does not
 /// depend on a single report is found out once.
 pub struct Checked<'a> {
