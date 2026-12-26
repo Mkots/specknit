@@ -36,6 +36,19 @@ specknit verify
 
 A tag for several tests goes in front of the `mod` line.
 
+## Several jobs
+
+*Since 0.5.0.*
+
+The results of a Cargo workspace have to come from one run. With `--partition`, or with one job for each package, every job has a run of
+its own, and nothing in the reports says whether a part is missing. Two such reports about one workspace are refused with exit code `2`.
+
+- To verify, run all tests of the workspace in one job. [`cargo nextest archive`](https://nexte.st/docs/ci-features/archiving/) can
+  build them before in another one. Partitions can still give a faster first answer in jobs of their own.
+- Separate Cargo workspaces in one repository can each have their job and their report. Name the `root` of each in
+  [`specknit.toml`](../reference/configuration.md).
+- Reports of Vitest and Playwright next to the one of nextest are no problem.
+
 ## Execution evidence
 
 A tagged test can pass although it never reaches the code, for example because it returns early. The coverage of the whole

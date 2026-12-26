@@ -70,6 +70,13 @@ each entry first, and is a new place only if one entry is left. The report itsel
 the entry, as always. Nothing is chosen by reading the reports, because the answer would depend on files that a run left behind.
 `--source` is new: without it, nothing tells two sources in the default directory apart.
 
+### One nextest run for a workspace
+
+nextest gives each run a `uuid`, also with `--partition`, and its report says nothing about parts. So nobody can tell whether a part is
+missing, and `shards` as for our own format would promise what cannot be checked. A workspace therefore needs one run of all its tests
+(issue 167). The comparison is made for each `workspace_root` of `cargo metadata`: nextest and our reporters cannot share the ID of a
+run, and neither can two workspaces.
+
 ### JSON output
 
 `results` stays when there is one report. `sources` lists all reports, and a test can have a `context`, the project.

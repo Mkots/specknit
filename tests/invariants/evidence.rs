@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use crate::common::Sandbox;
 use crate::common::example::{commit, edit, git};
+use crate::common::nextest::{RUNS, cargo_workspace, entry, run_of};
 use crate::common::report::Report;
 use crate::common::review::approve;
 use crate::common::workspace::{
@@ -97,6 +98,23 @@ fn an_option_drops_nothing_that_the_settings_demand() {
             assert_eq!(result.code(), 2, "{demand}, {options:?}\n{result}");
         }
     }
+}
+
+/// Issue 167: two partial runs together are no complete one.
+#[test]
+fn parts_of_different_runs_do_not_add_up() {
+    let project = Sandbox::initialized();
+    cargo_workspace(&project, ".", "app");
+    let files = ["out/1.xml", "out/2.xml"];
+    project.write(CONFIG, files.map(|file| entry(file, ".")).concat());
+    for ((file, id), test) in files.into_iter().zip(RUNS).zip(["a", "b"]) {
+        run_of(&project, file, "app", Some(id), &[test]);
+    }
+    project.run(&["verify"]).assert_code(2);
+    assert_eq!(gate(&project, &[])["verdict"], "error");
+    run_of(&project, files[1], "app", Some(RUNS[0]), &["b"]);
+    project.run(&["verify"]).assert_code(0);
+    assert_eq!(gate(&project, &[])["verdict"], "pass");
 }
 
 /// Issue 98: caches, archives and copies keep the times of files.

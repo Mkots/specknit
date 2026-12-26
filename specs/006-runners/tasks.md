@@ -78,6 +78,12 @@
 - [x] T029 [US2] Choose the configured report in src/cli/overrides.rs (`req:runners/fr-001#2`)
 - [x] T030 Describe it in docs/reference/, docs/verification/test-results.md and docs/migrations/0.5.md
 
+## Phase 8: One run of a workspace (issue 167)
+
+- [x] T031 [US2] Test parts, other workspaces and other formats in tests/runners.rs (`req:runners/fr-011#1`)
+- [x] T032 [US2] Compare the runs in src/verify/reports.rs (`req:runners/fr-011#1`)
+- [x] T033 Describe several jobs in docs/verification/rust.md and docs/migrations/0.5.md
+
 ## Dependencies & Execution Order
 
 Phases run in order. Within a story, the tests come before the implementation.

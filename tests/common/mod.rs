@@ -5,6 +5,7 @@ pub mod adapter;
 pub mod evidence;
 pub mod example;
 pub mod measure;
+pub mod nextest;
 pub mod report;
 pub mod review;
 pub mod rewrite;

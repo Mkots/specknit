@@ -64,6 +64,7 @@ A contributor wants to support a further test runner without touching the verdic
 - A tagged suite contains a test with a generated title.
 - A Playwright suite has no title.
 - The options fit several configured reports, or a report that is about another workspace.
+- Jobs run parts of a Cargo workspace, and each writes a report with an ID of its own.
 - A file was imported by neither runner, so that no report mentions it.
 
 ## Requirements *(mandatory)*
@@ -137,6 +138,16 @@ Needs: impl, test
 
 An adapter MUST only link places in the source to tests and turn a report into cases. The verdict, the age check, the
 command line and all reports work with any registered adapter without a change.
+
+Needs: impl, test
+
+#### FR-011: One run of a Cargo workspace
+
+`req:runners/fr-011#1`
+
+`specknit verify` and `gate` MUST refuse several nextest reports about the same Cargo workspace unless they name the same run, and
+name both reports and runs. A report that does not name its run fits no other one. Reports in specknit's own format and reports about
+another Cargo workspace have no influence on this.
 
 Needs: impl, test
 

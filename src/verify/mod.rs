@@ -58,8 +58,7 @@ pub fn verify(snapshot: &Snapshot, cwd: &Path) -> Result<VerifyReport> {
         .map(|input| Source::load(snapshot, input))
         .collect::<Result<Vec<_>>>()?;
     let sources: Vec<Source> = sources.into_iter().flatten().collect();
-    let with_origin = sources.iter().filter(|source| source.run.origin.is_some());
-    reports::one_run(with_origin.map(|source| (source.results.as_path(), &*source.run)))?;
+    reports::belong_together(&sources)?;
     let ages = refuse_outdated(project, &sources, &evidence.files)?;
 
     let root = real(project.root());

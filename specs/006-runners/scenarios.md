@@ -14,5 +14,6 @@ this repository demands at least one scenario for each requirement.
 | Verify a repository with a report for each package: tests of the same name do not influence each other | success | yes | FR-007 | | test:runners/fr-007 | | no |
 | Change a source after one of several runs: the outdated report is refused | change | yes | FR-008 | | test:runners/fr-008 | | no |
 | Register another adapter: the verdict, the age check and the reports work without a change | success | yes | FR-010 | | test:runners/fr-010 | | no |
+| Give two nextest reports with different halves of the tests: they are refused, although every test passed in one of them | validation | yes | FR-011 | | test:runners/fr-011 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.
