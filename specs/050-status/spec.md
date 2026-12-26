@@ -129,6 +129,15 @@ reason has a file, and the line if it is about one.
 
 Needs: impl, test
 
+#### FR-009: The policy
+
+`req:status/fr-009#1`
+
+`status` MUST show how many things the policy only warns about, apart from the problems. `explain` MUST name the exemptions of the
+requirement with their reasons, and the warnings about it, as reasons of the check that they belong to.
+
+Needs: impl, test, req:policy/fr-005#*, req:policy/fr-006#*
+
 ## Success Criteria *(mandatory)*
 
 ### Outcomes Checked by Hand

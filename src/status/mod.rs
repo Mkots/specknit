@@ -127,6 +127,7 @@ pub fn status(request: &Request) -> Result<StatusReport> {
         reviewed: checked(&gate, Check::Review),
         compared,
         problems,
+        warnings: gate.warnings.len(),
         next_steps,
     })
 }

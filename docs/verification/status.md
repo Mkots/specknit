@@ -17,7 +17,7 @@ specknit explain auth/fr-001
 - **Numbers.** How many requirements there are, and how many of them are implemented, verified by passed tests, and reviewed. They are those
   of `specknit gate` and `specknit matrix`. Requirements that need no code or no test are counted apart. Without a usable report of a test
   run, the number of verified ones is `?` and not zero.
-- **Problems.** Each kind with its number and the command that shows the details.
+- **Problems.** Each kind with its number and the command that shows the details. What the [policy](policies.md) only warns about is counted apart.
 - **Next steps.** The commands for the problems, those for what could not be evaluated first.
 
 It also counts requirements whose text changed at the same revision since `origin/main`, as [`specknit review`](../guides/changes.md#review-a-change)
@@ -26,7 +26,7 @@ does, because the trace is green in this case. `--base` names another revision. 
 ## One requirement
 
 `specknit explain` shows the text, the design, the code, the tests, the dependencies and the decisions of a requirement, and then the state of each
-check of the gate. Every state has a reason with its file and line, also a good one, and one that no setting asks for. The last line says
+check of the gate. Every state has a reason with its file and line, also a good one, one that no setting asks for, and an exemption from the policy. The last line says
 how the requirement changed since the base.
 
 [`specknit query`](../concepts/dependencies.md) answers for many requirements or a file, and follows their links. It does not evaluate anything.

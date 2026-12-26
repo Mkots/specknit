@@ -11,8 +11,9 @@ use crate::config::Profile;
 use crate::edges;
 use crate::error::{Error, Result};
 use crate::feature::{self, FeatureReport};
-use crate::gate::{Check, Checked, Finding, GateReport, Kind, State};
+use crate::gate::{self, Check, Checked, Finding, GateReport, Kind, State};
 use crate::memory::Decision;
+use crate::project::CONFIG_FILE;
 use crate::query::{self, Target};
 use crate::review::RequirementChange;
 use crate::scenarios::{self, Evidence, Review, Scenario, Settings};
@@ -233,24 +234,45 @@ impl<'a> Collected<'a> {
     // [impl:status/fr-008#1]
     fn reasons(&self, gate: &GateReport, check: Check, checked: &Checked) -> Vec<Why> {
         let id = Some(self.item.id.as_str());
-        let own = gate
-            .findings
-            .iter()
-            .filter(|finding| finding.check == check && finding.requirement.as_deref() == id);
-        let own: Vec<Why> = own.map(|finding| Why::of(finding, self.item)).collect();
-        if !own.is_empty() {
-            return own;
-        }
-        let mut reasons = match checked.state {
-            State::Fail | State::Error => self.of_project(gate, check, checked.state),
-            _ => self.of_state(check, checked.state),
+        let own = |findings: &[Finding]| -> Vec<Why> {
+            let own = findings
+                .iter()
+                .filter(|finding| finding.check == check && finding.requirement.as_deref() == id);
+            own.map(|finding| Why::of(finding, self.item)).collect()
         };
+        let mut reasons = own(&gate.findings);
+        if reasons.is_empty() {
+            reasons = self.of_policy(gate, check);
+            reasons.extend(own(&gate.warnings));
+            // What the policy says about something absent is the whole reason.
+            let is_absent = matches!(checked.state, State::NotApplicable | State::NotConfigured);
+            if reasons.is_empty() || !is_absent {
+                reasons.extend(match checked.state {
+                    State::Fail | State::Error => self.of_project(gate, check, checked.state),
+                    _ => self.of_state(check, checked.state),
+                });
+            }
+        }
         if reasons.is_empty() {
             let word = checked.detail.unwrap_or(checked.state.as_str());
             let check = check.as_str();
             reasons.push(self.here(format!("the gate says {word} for the check {check}")));
         }
         reasons
+    }
+
+    // [impl:status/fr-009#1]
+    /// The exemptions of the requirement that the gate used.
+    fn of_policy(&self, gate: &GateReport, check: Check) -> Vec<Why> {
+        let exemptions = gate.exemptions.iter().filter(|exemption| {
+            exemption.is_for(&self.item.id) && gate::shown_as(exemption.check) == check
+        });
+        let exemptions = exemptions.map(|exemption| {
+            let reason = exemption.reason.as_deref().unwrap_or("no reason given");
+            let message = format!("exempt from {}: {reason}", exemption.check.as_str());
+            Why::new(message, CONFIG_FILE, exemption.line)
+        });
+        exemptions.collect()
     }
 
     fn here(&self, message: impl Into<String>) -> Why {

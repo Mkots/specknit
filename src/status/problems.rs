@@ -251,6 +251,46 @@ fn wording(code: &str) -> Option<(Unit, &'static str, &'static str)> {
             "reviews that cannot be compared",
         ),
         "approval.missing" => (Finding, "missing approval", "missing approvals"),
+        "policy.tests" => (
+            Requirement,
+            "requirement that needs no test, although the policy demands one",
+            "requirements that need no test, although the policy demands one",
+        ),
+        "policy.scenarios" => (
+            Requirement,
+            "requirement without a scenario",
+            "requirements without a scenario",
+        ),
+        "policy.edges" => (
+            Requirement,
+            "requirement without an edge case",
+            "requirements without an edge case",
+        ),
+        "policy.review" => (
+            Requirement,
+            "requirement without a review",
+            "requirements without a review",
+        ),
+        "policy.dependencies" => (
+            Requirement,
+            "requirement whose tests rely on something unknown",
+            "requirements whose tests rely on something unknown",
+        ),
+        "policy.exemption_unknown" => (
+            Finding,
+            "exemption of a requirement that does not exist",
+            "exemptions of requirements that do not exist",
+        ),
+        "policy.exemption_unnecessary" => (
+            Finding,
+            "exemption that is not needed",
+            "exemptions that are not needed",
+        ),
+        "policy.exemption_without_reason" => (
+            Finding,
+            "exemption without a reason",
+            "exemptions without a reason",
+        ),
         _ => return None,
     })
 }

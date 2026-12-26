@@ -115,7 +115,7 @@ pub fn apply(
 }
 
 /// The check of the report that a rule belongs to.
-fn shown_as(check: Exempt) -> Check {
+pub fn shown_as(check: Exempt) -> Check {
     match check {
         Exempt::Tests | Exempt::Dependencies | Exempt::Execution => Check::Tests,
         Exempt::Scenarios => Check::Scenarios,

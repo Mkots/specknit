@@ -24,6 +24,8 @@ pub struct StatusReport {
     pub compared: Compared,
     /// Errors first.
     pub problems: Vec<Problem>,
+    /// What the policy only warns about.
+    pub warnings: usize,
     pub next_steps: Vec<String>,
 }
 
@@ -94,6 +96,13 @@ impl Report for StatusReport {
         } in &self.problems
         {
             lines.push(format!("  {message:<width$}  {command}"));
+        }
+        match self.warnings {
+            0 => {}
+            1 => lines.push("  1 warning of the policy, which `specknit gate` shows".to_string()),
+            count => lines.push(format!(
+                "  {count} warnings of the policy, which `specknit gate` shows"
+            )),
         }
         if let Some(reason) = &self.compared.unknown
             && self.requirements > 0

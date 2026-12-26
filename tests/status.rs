@@ -571,3 +571,60 @@ mod reasons {
         }
     }
 }
+
+// [test:status/fr-009#1]
+mod the_policy {
+    use super::*;
+
+    const POLICY: &str = "[policy]\nrequire_scenarios = \"warning\"\nrequire_passing_tests = true\n\n\
+         [[policy.exemptions]]\nrequirement = \"req:shop/fr-003\"\ncheck = \"tests\"\n\
+         reason = \"Only text\"\n";
+
+    #[test]
+    fn has_its_warnings_apart_from_the_problems() {
+        let project = shop();
+        assert_eq!(status(&project, &[])["warnings"], 0);
+        project.write("specknit.toml", POLICY);
+        let now = status(&project, &[]);
+        let gate = project.run(&["gate", "--json"]).json();
+        let count = gate["warnings"].as_array().unwrap().len();
+        assert_eq!((&now["warnings"], count), (&json!(count), 3));
+        assert_eq!(now["problems"], json!([]));
+        let result = project.run(&["status"]);
+        let text = result.assert_code(0).stdout();
+        assert!(text.contains("  3 warnings of the policy"), "{text}");
+    }
+
+    #[test]
+    fn gives_the_reason_of_a_check() {
+        let project = shop();
+        project.write("specknit.toml", POLICY);
+        let found = explain(&project, "shop/fr-003");
+        let (state, why) = check(&found, "tests");
+        assert_eq!((state, why.len()), ("not_applicable", 1));
+        assert_eq!(why[0]["message"], "exempt from tests: Only text");
+        assert_eq!(
+            (&why[0]["file"], &why[0]["line"]),
+            (&json!("specknit.toml"), &json!(6))
+        );
+        let (_, why) = check(&found, "scenarios");
+        assert_eq!(why.len(), 1);
+        assert_eq!(why[0]["message"], "no scenario that applies names it");
+    }
+
+    #[test]
+    fn has_words_for_what_it_demands() {
+        let project = shop();
+        project.write("specknit.toml", "policy = \"strict\"\n");
+        let now = status(&project, &[]);
+        for (code, message) in [
+            ("policy.scenarios", "3 requirements without a scenario"),
+            (
+                "policy.tests",
+                "1 requirement that needs no test, although the policy demands one",
+            ),
+        ] {
+            assert_eq!(problem(&now, code)["message"], message);
+        }
+    }
+}
