@@ -44,7 +44,7 @@ A person corrects a typo. They confirm that the meaning is the same, and nothing
 
 - The gate has the rule and no base, or a base that does not exist.
 - The requirement moved to another file, or only its line breaks changed.
-- Nothing was linked to the requirement when its text changed.
+- Nothing was linked to the requirement when its text changed, and the same branch adds its first code, or adds none.
 - Two confirmed changes are between the base and now.
 - An ID is defined twice.
 
@@ -54,10 +54,11 @@ A person corrects a typo. They confirm that the meaning is the same, and nothing
 
 #### FR-001: What counts as a change
 
-`req:revision/fr-001#1`
+`req:revision/fr-001#2`
 
 A requirement MUST count as changed without a revision if its title or its text differ from the merge base as `specknit review` compares
-them, its revision is the same, code or tests were linked to it in the base, and nobody confirmed the change. Design items do not count.
+them, its revision is the same, code or tests are linked to it in the base or now, and nobody confirmed the change. Design items do not count, and neither does
+a requirement that the base does not have.
 
 Needs: impl, test, req:review/fr-004#*
 
@@ -123,4 +124,5 @@ Needs: impl, test
 
 - `specknit review` stays advice and does not change.
 - Changed needs at the same revision do not count: a new reference is no other promise.
-- While nothing is linked to a requirement, its text can change freely.
+- While nothing is linked to a requirement in the base and now, its text can change freely, so drafts make no noise. A branch that also implements the
+  new text changes what the reviewers of the old one agreed on.

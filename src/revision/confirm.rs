@@ -58,7 +58,7 @@ pub fn preview(snapshot: &Snapshot, base: &str, id: &str) -> Result<Preview> {
         (Some(_), Some(_)) => Err(Error::usage(format!("{id} is defined twice"))),
         (None, _) => Err(Error::usage(format!(
             "there is nothing to confirm: the text of {id} did not change at the same revision \
-             since {base}, or nothing was linked to it"
+             since {base}, or nothing is linked to it"
         ))),
     }
 }

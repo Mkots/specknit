@@ -24,7 +24,8 @@ compare with: `--revision-base`, or `--base`, which also limits what is evaluate
 before (`HEAD^1`) or the last release. Without a base the report
 says that texts were not compared, and with `--profile ci` a demanded rule is then an error.
 
-What counts is the title and the text, not whitespace. While nothing is linked to a requirement, its text can change freely.
+What counts is the title and the text, not whitespace. While nothing is linked to a requirement, its text can change freely. *Since 0.5.0*, that
+ends with the branch that adds its first code or test: if it also changes the text, the requirement needs a new revision or a confirmation.
 
 ## What to do
 
