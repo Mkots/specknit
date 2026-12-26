@@ -68,9 +68,9 @@ Needs: impl, test, req:areas/fr-001#*
 
 #### FR-003: The same areas in the documentation
 
-`req:areas/fr-003#1`
+`req:areas/fr-003#2`
 
-The list of commands in the README MUST have each command in the area where the help shows it.
+The list of commands in the documentation, `docs/reference/commands.md`, MUST have each command in the area where the help shows it.
 
 Needs: test, req:areas/fr-002#*
 

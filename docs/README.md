@@ -1,0 +1,26 @@
+# Documentation
+
+How to use specknit, from the installation to a gate in CI. The [README](../README.md) says what specknit is for and has a
+quick start, and [`examples/turborepo`](../examples/turborepo) is a finished project to look at.
+
+| You want to | Read |
+|---|---|
+| install or update it | [Installation](getting-started/installation.md), [Upgrading](getting-started/upgrading.md) |
+| go from an idea to code in Claude Code | [Workflow](getting-started/workflow.md) |
+| understand IDs, revisions and tags | [Requirements and tags](concepts/requirements.md) |
+| tag tests in a project with Page Objects and fixtures | [Tagging Vitest and Playwright](guides/tagging-vitest-and-playwright.md) |
+| know what a change affects | [Before and after a change](guides/changes.md) |
+| know whether the requirements still hold | [One gate](verification/gate.md) |
+| check that in every pull request | [CI](integrations/ci.md) |
+| keep an agent from weakening a requirement | [Approvals](security/approvals.md) |
+| look up a command or a setting | [Commands](reference/commands.md), [Configuration](reference/configuration.md) |
+| build an existing application again | [From an existing application to a new one](guides/rewrite.md) |
+
+What specknit trusts, runs and writes is in [SECURITY.md](../SECURITY.md), and how to work on specknit itself in
+[CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Which release a page is about
+
+The pages in the branch `main` describe the current release and what comes next. A part that is new has a line such as "Since
+0.3.0" in front of it. On the [website](https://mkots.github.io/specknit/docs/), that line says if the version is not released yet.
+For an older release, open the directory `docs/` at its tag on GitHub. Up to 0.3.0, the documentation was in the README.
