@@ -25,7 +25,7 @@
 ## Phase 4: Polish
 
 - [x] T008 Bind skills, schemas and scripts of this repository in specs/
-- [x] T009 Describe the file in README.md
+- [x] T009 Describe the file in docs/verification/gate.md
 
 ## Dependencies & Execution Order
 

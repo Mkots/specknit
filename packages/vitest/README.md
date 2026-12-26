@@ -38,7 +38,7 @@ each project that does not extend the root configuration. The reporter belongs i
 | `runId` | What joins the reports of one run | `SPECKNIT_RUN_ID`, the workflow in GitHub Actions or GitLab CI, or `local` |
 
 A shard has a file of its own, such as `cart-unit.1-of-3.json`. `specknit verify` needs all of them, also in
-[another job](https://github.com/Mkots/specknit#several-reports).
+[another job](https://mkots.github.io/specknit/docs/integrations/ci/#jobs-and-shards).
 
 ## Good to know
 

@@ -102,7 +102,7 @@ Needs: impl, test
 
 ### Outcomes Checked by Hand
 
-- specknit's own skills, templates and website content are declared as runtime inputs, and `docs/` as documentation.
+- specknit's own skills, templates, website content and the pages in `docs/` are declared as runtime inputs.
 
 ## Assumptions
 

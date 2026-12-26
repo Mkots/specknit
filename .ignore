@@ -1,4 +1,6 @@
 # Read by flashtrace (and specknit trace): fixtures hold deliberately broken items.
 /tests/fixtures/
+# Samples of IDs and tags are no items of this project.
+/docs/
 # Projects of their own.
 /examples/

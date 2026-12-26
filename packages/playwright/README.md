@@ -33,7 +33,7 @@ A test has to pass in each project of Playwright that has it.
 | `runId` | What joins the reports of one run | `SPECKNIT_RUN_ID`, the workflow in GitHub Actions or GitLab CI, or `local` |
 
 A shard has a file of its own, such as `web-e2e.1-of-3.json`. `specknit verify` needs all of them, also in
-[another job](https://github.com/Mkots/specknit#several-reports).
+[another job](https://mkots.github.io/specknit/docs/integrations/ci/#jobs-and-shards).
 
 ## Good to know
 

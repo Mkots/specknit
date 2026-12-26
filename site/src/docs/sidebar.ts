@@ -1,0 +1,21 @@
+import { address } from './source';
+
+const group = (label: string, directory: string, pages: string[]) => ({
+  label,
+  items: pages.map((page) => ({ slug: address(`${directory}/${page}.md`) })),
+});
+
+/** All pages, in the order in which they are read. */
+// [impl:documentation/fr-001-order#1]
+export const sidebar = [
+  { slug: address('README.md') },
+  group('Getting started', 'getting-started', ['installation', 'workflow', 'upgrading']),
+  group('Concepts', 'concepts', ['requirements', 'dependencies', 'responsibility']),
+  group('Guides', 'guides', ['edge-cases', 'stack-and-decisions', 'brief', 'order-of-tasks', 'implementation-loop', 'tagging-vitest-and-playwright', 'changes', 'files-without-a-requirement', 'rewrite']),
+  group('Verification', 'verification', ['gate', 'test-results', 'rust', 'vitest-and-playwright', 'focused-test-runs', 'matrix', 'scenarios', 'review-of-assertions']),
+  group('Integrations', 'integrations', ['ci', 'reports', 'monorepos']),
+  group('Security', 'security', ['approvals']),
+  group('Reference', 'reference', ['commands', 'configuration']),
+  group('Architecture', 'architecture', ['overview']),
+  group('Migrations', 'migrations', ['0.3', '0.2']),
+];
