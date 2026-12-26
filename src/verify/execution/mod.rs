@@ -26,7 +26,7 @@ use evidence::{Coverage, Evidence};
 use function::Function;
 
 pub use percent::Percent;
-pub use report::{Execution, Hit, Pair, Summary, Target};
+pub use report::{Execution, Hit, Pair, Target};
 
 /// What the user asks for.
 #[derive(Debug, Clone)]

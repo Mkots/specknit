@@ -6,7 +6,7 @@ use regex::Regex;
 use serde::Serialize;
 
 use super::links::{self, Link};
-use crate::lint::hidden_lines;
+use crate::documents::hidden_lines;
 use crate::project::Project;
 
 pub const ADR_DIR: &str = ".specify/memory/adr";

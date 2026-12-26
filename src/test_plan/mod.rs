@@ -19,7 +19,7 @@ use crate::snapshot::Snapshot;
 use crate::trace::{Requirements, is_test};
 use crate::workspace::Workspace;
 
-pub use report::{Check, FullSuite, Reason, Scope, SelectedPackage, SuggestedCommand, TestPlan};
+pub use report::{FullSuite, Reason, Scope, SelectedPackage, TestPlan};
 
 /// Requirements and the tests for them.
 type Links = BTreeMap<String, BTreeSet<String>>;

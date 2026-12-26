@@ -1,6 +1,6 @@
 //! The table in `edges.md` as written.
 
-use crate::scenarios::table::{plain, records};
+use crate::documents::{plain, records};
 
 /// One line of the table.
 #[derive(Debug, Default, PartialEq, Eq)]

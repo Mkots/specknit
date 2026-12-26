@@ -116,64 +116,6 @@ pub fn malformed_forward(line: &str) -> Option<String> {
     ))
 }
 
-/// Marks the lines inside code fences (delimiters included) and HTML comments.
-pub fn hidden_lines(lines: &[String]) -> Vec<bool> {
-    let mut fence: Option<(char, usize)> = None;
-    let mut in_comment = false;
-    lines
-        .iter()
-        .map(|line| {
-            if let Some((marker, length)) = fence {
-                if let Some((other, count, info)) = fence_run(line)
-                    && other == marker
-                    && count >= length
-                    && info.trim().is_empty()
-                {
-                    fence = None;
-                }
-                return true;
-            }
-            if !in_comment && let Some((marker, count, info)) = fence_run(line) {
-                // ```code``` on one line is an inline span, not a fence
-                if marker == '~' || !info.contains('`') {
-                    fence = Some((marker, count));
-                    return true;
-                }
-            }
-            let was_in_comment = in_comment;
-            in_comment = ends_in_comment(line, in_comment);
-            was_in_comment
-        })
-        .collect()
-}
-
-/// The marker, its length and the rest of a line that starts with a fence.
-/// Any indentation counts, since a fence may sit inside a list item.
-fn fence_run(line: &str) -> Option<(char, usize, &str)> {
-    let text = line.trim_start();
-    let marker = text.chars().next().filter(|c| matches!(c, '`' | '~'))?;
-    let count = text.chars().take_while(|&c| c == marker).count();
-    (count >= 3).then(|| (marker, count, &text[count..]))
-}
-
-/// Whether an HTML comment is still open after `line`. A comment opener in
-/// inline code is text.
-fn ends_in_comment(line: &str, mut in_comment: bool) -> bool {
-    let mut at = 0;
-    loop {
-        let delimiter = if in_comment { "-->" } else { "<!--" };
-        let Some(found) = line[at..].find(delimiter) else {
-            return in_comment;
-        };
-        let start = at + found;
-        let in_code = !in_comment && !line[..start].matches('`').count().is_multiple_of(2);
-        if !in_code {
-            in_comment = !in_comment;
-        }
-        at = start + delimiter.len();
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,22 +143,5 @@ mod tests {
         ] {
             assert!(id_on_its_own(text).is_none(), "{text}");
         }
-    }
-
-    #[test]
-    fn hides_fences_and_comments() {
-        let hidden = |text: &str| {
-            let lines: Vec<String> = text.lines().map(str::to_string).collect();
-            hidden_lines(&lines)
-        };
-        assert_eq!(
-            hidden("a\n```md\nb\n```\nc"),
-            [false, true, true, true, false]
-        );
-        assert_eq!(hidden("````\n```\n````\nc"), [true, true, true, false]);
-        assert_eq!(hidden("a <!-- b\nc\n--> d\ne"), [false, true, true, false]);
-        assert_eq!(hidden("use `<!--` here\nb"), [false, false]);
-        assert_eq!(hidden("<!-- a --> b\nc"), [false, false]);
-        assert_eq!(hidden("use `<!--` <!-- b\nc"), [false, true]);
     }
 }

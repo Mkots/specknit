@@ -4,6 +4,7 @@
 //! This is the only module that knows the file. Everything else gets a
 //! [`Config`], in which each setting has its effective value.
 
+mod evaluators;
 mod file;
 mod policy;
 mod resolve;
@@ -26,6 +27,7 @@ use crate::project::Project;
 use crate::runners::Registry;
 use crate::verify::execution::Percent;
 use crate::verify::{Coverage, FeatureProjects, Retries, RetryPolicy};
+pub use evaluators::{configured_evidence, configured_inputs, review_settings, trusted};
 use file::ConfigFile;
 
 /// The settings of one profile, after inheritance and defaults.

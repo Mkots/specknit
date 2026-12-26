@@ -9,8 +9,8 @@ use similar::TextDiff;
 use super::record::{Files, Store, Tree};
 use crate::error::{Error, Result};
 use crate::git::{self, Change};
-use crate::init::hash;
 use crate::project::Project;
+use crate::scaffold::init::hash;
 
 /// A file whose content differs from an earlier state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

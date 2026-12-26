@@ -17,7 +17,6 @@ use serde::Serialize;
 use crate::error::{Error, Outcome, Result};
 use crate::output::{Printed, conclude};
 
-pub use crate::artifacts::is_html_report;
 pub use markdown::{code, enumerate, place, prose};
 
 /// A report that can be shown outside the terminal. Its serialized form is

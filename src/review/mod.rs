@@ -19,7 +19,6 @@ use crate::git::{BaseTree, Comparison};
 use crate::snapshot::Snapshot;
 use crate::trace::{Graph, Link, Requirement, Requirements, can_be_traced, same_id};
 
-pub use recorded::Recorded;
 pub use report::{ChangedNeed, Evidence, Kind, RequirementChange, ReviewReport, State, Version};
 
 /// Compare the working tree with the merge base of `HEAD` and `base`.

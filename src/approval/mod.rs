@@ -14,14 +14,13 @@ mod signature;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::config;
 use crate::error::Result;
 use crate::files;
 use crate::git::{Snapshot, TrustedBase};
 use crate::project::{CONFIG_FILE, Project};
 
-pub use policy::{Pattern, Policy, Rule};
-pub use report::{Approvals, Approved, ApprovedFile, Problem, Report};
+pub use policy::{Pattern, Policy};
+pub use report::{Approvals, Approved, Problem, Report};
 use scan::scan;
 pub use sign::{approve, ask_password, default_secret_key};
 use signature::{Place, SUFFIX};
@@ -104,13 +103,13 @@ pub fn check(
     project: &Project,
     cwd: &Path,
     policy: Option<&Policy>,
-    trusted_base: Option<&str>,
+    trusted: Option<Trusted>,
 ) -> Result<Option<Report>> {
-    if policy.is_none() && trusted_base.is_none() {
+    if policy.is_none() && trusted.is_none() {
         return Ok(None);
     }
-    let base = trusted_base
-        .map(|revision| Base::load(project, cwd, revision))
+    let base = trusted
+        .map(|trusted| Base::load(project, cwd, &trusted))
         .transpose()?;
     let checkout = Checkout::new(project);
     let mut approved = BTreeMap::new();
@@ -149,7 +148,7 @@ pub fn check(
     Ok(Some(Report {
         ok: problems.is_empty(),
         enabled: policy.is_some() || base_policy.is_some(),
-        trusted_base: trusted_base.map(str::to_string),
+        trusted_base: trusted.map(|trusted| trusted.revision.to_string()),
         approved: approved
             .map(|(path, signer)| Approved { path, signer })
             .collect(),
@@ -158,7 +157,15 @@ pub fn check(
     }))
 }
 
-/// The revision that a change cannot influence, and its policy.
+/// A revision that a change cannot influence, and how to read the policy in its
+/// `specknit.toml`, which only `config` knows.
+#[derive(Clone, Copy)]
+pub struct Trusted<'a> {
+    pub revision: &'a str,
+    pub read: fn(&Path, &str) -> Result<Option<Policy>>,
+}
+
+/// The trusted revision, and its policy.
 struct Base {
     git: TrustedBase,
     policy: Option<Policy>,
@@ -167,14 +174,14 @@ struct Base {
 }
 
 impl Base {
-    fn load(project: &Project, cwd: &Path, revision: &str) -> Result<Self> {
-        let git = TrustedBase::load(project, cwd, revision)?;
+    fn load(project: &Project, cwd: &Path, trusted: &Trusted) -> Result<Self> {
+        let git = TrustedBase::load(project, cwd, trusted.revision)?;
         let policy_of = |snapshot: &Snapshot| -> Result<Option<Policy>> {
             let Some(text) = snapshot.read_text(CONFIG_FILE)? else {
                 return Ok(None);
             };
             let name = format!("{}:{CONFIG_FILE}", snapshot.commit);
-            config::approvals(Path::new(&name), &text)
+            (trusted.read)(Path::new(&name), &text)
         };
         let policy = policy_of(&git.tip)?;
         // The rest only matters if there is something to protect.

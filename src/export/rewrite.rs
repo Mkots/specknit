@@ -11,8 +11,8 @@ use std::sync::LazyLock;
 use regex::{Captures, Regex};
 
 use super::{Document, Finding};
+use crate::documents::hidden_lines;
 use crate::ident;
-use crate::lint::hidden_lines;
 use crate::memory::adr;
 use crate::memory::links::{Link, decoded};
 use crate::project::Project;

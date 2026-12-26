@@ -19,7 +19,7 @@ use crate::files;
 use crate::git::{self, Snapshot, TrustedBase};
 use crate::project::{CONFIG_FILE, Project};
 
-pub use report::{Change, Direction, PolicyDiff};
+pub use report::{Change, PolicyDiff};
 
 /// A revision that the change cannot influence.
 pub struct Base<'a> {

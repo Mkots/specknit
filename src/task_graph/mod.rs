@@ -15,15 +15,15 @@ use crate::error::{Error, Result};
 use crate::feature;
 use crate::files;
 use crate::project::Project;
+use crate::scaffold::templates;
 use crate::snapshot::Snapshot;
-use crate::templates;
 
 use order::Order;
 
 pub use mermaid::diagram;
 pub use problems::{Finding, Kind, Place};
-pub use report::{GraphReport, Head, Node, ReadyReport, States, Unready, WavesReport};
-pub use schedule::{Alone, Conflict, State, Wave};
+pub use report::{Head, Unready};
+pub use schedule::Conflict;
 pub(crate) use schedule::{overlap, parts};
 
 /// The tasks of a feature with their order.

@@ -6,12 +6,12 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use super::report::{Change, Direction};
+use crate::documents::{Row, scenarios};
 use crate::edges;
 use crate::error::Result;
 use crate::files;
 use crate::git;
 use crate::project::Project;
-use crate::scenarios::table::{self, Row};
 use Direction::{Changed, Strengthened, Weakened};
 
 /// One file on both sides. Empty where it does not exist.
@@ -117,7 +117,7 @@ impl Document {
     }
 
     fn scenarios(&mut self) {
-        let Some([before, after]) = self.tables(table::parse) else {
+        let Some([before, after]) = self.tables(scenarios) else {
             return;
         };
         let applies = |row: &Row| row.applies.eq_ignore_ascii_case("yes");

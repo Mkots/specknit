@@ -12,7 +12,7 @@ use crate::files;
 use crate::ident;
 use crate::output::Report;
 use crate::project::Project;
-use crate::templates::{self, Template};
+use crate::scaffold::templates::{self, Template};
 
 /// What a feature directory may hold. Directories count once they have content.
 const ARTIFACTS: [&str; 10] = [

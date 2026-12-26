@@ -1,11 +1,11 @@
 //! The private table next to a baseline: what was removed, renamed or split.
 
+use crate::documents::{plain, records};
 use crate::error::{Error, Result};
 use crate::extract::{key, keys};
 use crate::files;
 use crate::lifecycle::{Change, Kind};
 use crate::project::Project;
-use crate::scenarios::table::{plain, records};
 
 use super::snapshot::DIR;
 

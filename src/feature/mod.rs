@@ -12,7 +12,7 @@ mod workflow;
 use crate::error::{Error, Result};
 use crate::files;
 use crate::project::Project;
-use crate::templates::{self, Template};
+use crate::scaffold::templates::{self, Template};
 
 pub(crate) use active::lock;
 use active::set_active;

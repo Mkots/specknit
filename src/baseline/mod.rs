@@ -10,6 +10,7 @@ pub(crate) mod snapshot;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::documents;
 use crate::error::{Error, Result};
 use crate::extract::{self, Coverage, State};
 use crate::files;
@@ -17,7 +18,7 @@ use crate::git;
 use crate::lifecycle::Kind;
 use crate::project::Project;
 use crate::review::{kind, same_text};
-use crate::scenarios::{NamedRequirement, requirement, table};
+use crate::scenarios::{NamedRequirement, requirement};
 use crate::trace::{Requirement, Requirements};
 
 use decisions::Decision;
@@ -294,7 +295,7 @@ fn scenarios(project: &Project, requirements: &Requirements) -> Result<BTreeSet<
         let Some(text) = files::read_text_optional(&path)? else {
             continue;
         };
-        let rows = table::parse(&text)
+        let rows = documents::scenarios(&text)
             .map_err(|reason| Error::usage(format!("{}: {reason}", project.relative(&path))))?;
         for row in rows
             .into_iter()

@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use super::relative;
-use super::syntax::hidden_lines;
+use crate::documents::hidden_lines;
 use crate::error::{Error, Result};
 
 /// Directories that hold templates and prompts, never requirements.

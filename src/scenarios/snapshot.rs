@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::table::Row;
+use crate::documents::Row;
 use crate::inputs::{Doubt, Input as Dependency, Inputs, Kind, fingerprint};
 use crate::runners::Declaration;
 use crate::trace::{Requirement, same_id};

@@ -63,7 +63,7 @@ impl Rule {
 }
 
 /// How serious a finding is. The project decides whether warnings make the
-/// lint fail, see [`crate::config`].
+/// lint fail, see `config`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {

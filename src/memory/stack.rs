@@ -4,12 +4,12 @@
 use serde::Serialize;
 
 use super::links::{self, Heading, Link};
+use crate::documents::records;
 use crate::error::{Error, Result};
 use crate::files;
 use crate::output::Report;
 use crate::project::Project;
-use crate::scenarios::table::records;
-use crate::templates;
+use crate::scaffold::templates;
 
 pub const STACK: &str = ".specify/memory/stack.md";
 

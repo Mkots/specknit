@@ -1,6 +1,6 @@
 //! The tables in `evidence.md` and `inventory.md` as written.
 
-use crate::scenarios::table::{plain, records};
+use crate::documents::{plain, records};
 
 /// One line of `evidence.md`.
 #[derive(Debug, Default, PartialEq, Eq)]

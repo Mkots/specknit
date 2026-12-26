@@ -71,7 +71,7 @@ impl Project {
             .unwrap_or(&self.root)
     }
 
-    /// `specknit.toml`: the settings, see [`crate::config`].
+    /// `specknit.toml`: the settings, see `config`.
     pub fn config_file(&self) -> PathBuf {
         self.root.join(CONFIG_FILE)
     }

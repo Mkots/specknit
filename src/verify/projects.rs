@@ -11,10 +11,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::source::{Input, Source};
+use crate::documents;
 use crate::error::{Error, Result};
 use crate::files;
 use crate::project::{Project, features};
-use crate::scenarios::table;
 use crate::trace::TestTag;
 
 /// Which tests of a report need a result in each of its projects.
@@ -122,7 +122,7 @@ impl Exceptions {
             };
             // `specknit scenarios` says what is wrong with a table. Without it,
             // every project stays required.
-            let rows = table::parse(&text).unwrap_or_default();
+            let rows = documents::scenarios(&text).unwrap_or_default();
             let rows = rows
                 .into_iter()
                 .filter(|row| row.applies.eq_ignore_ascii_case("yes"));

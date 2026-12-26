@@ -63,8 +63,8 @@ fn unedited_files_from_an_older_version_are_updated() {
     project.write(SPEC_TEMPLATE, "older");
     let manifest_path = project.path().join(".specify/specknit.json");
     let manifest = fs::read_to_string(&manifest_path).unwrap().replace(
-        &specknit::init::hash(current.as_bytes()),
-        &specknit::init::hash(b"older"),
+        &specknit::testing::scaffold::hash(current.as_bytes()),
+        &specknit::testing::scaffold::hash(b"older"),
     );
     fs::write(&manifest_path, manifest).unwrap();
 

@@ -8,10 +8,10 @@ use serde::{Deserialize, Serialize};
 use super::Mode;
 use crate::error::{Error, Result};
 use crate::files;
-use crate::init::hash;
 use crate::output::to_json;
 use crate::policy::Exempt;
 use crate::project::Project;
+use crate::scaffold::init::hash;
 use crate::snapshot::Snapshot;
 use crate::untraced::{self, Kind, UntracedReport};
 
@@ -61,11 +61,6 @@ impl Record {
     pub fn write(&self, project: &Project) -> Result<()> {
         let text = format!("{}\n", to_json(self)?);
         files::replace(project.root(), &project.root().join(RECORD), text)
-    }
-
-    /// How many checks of requirements it has.
-    pub fn checks(&self) -> usize {
-        self.requirements.values().map(BTreeSet::len).sum()
     }
 }
 

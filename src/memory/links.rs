@@ -6,8 +6,8 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::context::mentions;
+use crate::documents::hidden_lines;
 use crate::files::{normalize, read_optional};
-use crate::lint::hidden_lines;
 use crate::project::Project;
 
 /// Characters of a line that is shown as evidence.

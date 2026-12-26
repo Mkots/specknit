@@ -9,10 +9,11 @@ use crate::approval;
 use crate::codeowners::Format;
 use crate::config::Config;
 use crate::error::{Error, Outcome, Result};
-use crate::init::Manifest;
 use crate::output::Report;
 use crate::project::Project;
-use crate::{feature, init, templates, trace};
+use crate::scaffold::init::Manifest;
+use crate::scaffold::{init, templates};
+use crate::{feature, trace};
 
 /// Directories that specknit's reporters, Turborepo and Playwright write to. Playwright copies
 /// source code, and with it tags, into the Markdown files there.

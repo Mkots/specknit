@@ -20,7 +20,7 @@ use crate::policy::{Exempt, Strength};
 use crate::snapshot::Snapshot;
 use crate::verify::execution;
 
-pub use record::{Files, RECORD, Record, Unrecorded};
+pub use record::{Files, RECORD, Record};
 pub use report::{AdoptionReport, Gaps, RecordReport, Share};
 
 /// Which files need a requirement.

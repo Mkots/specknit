@@ -4,7 +4,7 @@ use super::{Brief, ConstitutionState, Evidence, Item, Subject};
 use crate::memory::{Decision, StackEntry};
 use crate::output::Report;
 use crate::publish::markdown::{code, place, prose};
-use crate::templates::without_comments;
+use crate::scaffold::templates::without_comments;
 
 // [impl:brief/fr-007#1]
 /// Text of the project as a block quote, which it cannot end.

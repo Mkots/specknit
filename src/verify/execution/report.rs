@@ -64,6 +64,7 @@ pub struct Target {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[expect(clippy::enum_variant_names, reason = "a hit is a hit")]
 pub enum Hit {
     Hit,
     Miss,

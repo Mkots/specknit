@@ -11,14 +11,13 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use specknit::cli::{configured_evidence, configured_inputs};
-use specknit::config::{Config, Profile};
-use specknit::gate::{self, GateReport};
-use specknit::project::Project;
 use specknit::runners::RUNNERS;
-use specknit::snapshot::Snapshot;
-use specknit::trace::Direction;
-use specknit::verify::Input;
+use specknit::testing::Project;
+use specknit::testing::Snapshot;
+use specknit::testing::config::{Config, Profile, configured_evidence, configured_inputs};
+use specknit::testing::gate::{self, GateReport};
+use specknit::testing::trace::Direction;
+use specknit::testing::verify::Input;
 
 /// Counts for the whole process. A program that measures declares it as its
 /// `#[global_allocator]`.

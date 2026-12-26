@@ -37,10 +37,10 @@ use source::Source;
 
 pub use declarations::Declarations;
 pub use inspection::{InspectedReport, InspectedTag, Inspection, ReportState, TestState};
-pub use projects::{Coverage, FeatureProjects, NotApplicable};
-pub use report::{Attempt, SourceReport, Summary, TagReport, TestCounts, TestReport, VerifyReport};
+pub use projects::{Coverage, FeatureProjects};
+pub use report::{Attempt, TagReport, TestCounts, TestReport, VerifyReport};
 pub(crate) use reports::Reports;
-pub use retries::{Flakiness, Retries, RetryPolicy};
+pub use retries::{Retries, RetryPolicy};
 pub use source::Input;
 
 /// Check the project against the results that a snapshot has.

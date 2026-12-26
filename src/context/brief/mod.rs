@@ -19,12 +19,12 @@ use crate::feature;
 use crate::files;
 use crate::git;
 use crate::impact::{Basis, Change, Reason, Settings, impact};
-use crate::init::CONSTITUTION;
 use crate::matrix::{self, Approval, Gap, Row};
 use crate::memory::{self, Decision as Record, Overview, StackEntry};
 use crate::project::Project;
+use crate::scaffold::init::CONSTITUTION;
+use crate::scaffold::templates;
 use crate::snapshot::Snapshot;
-use crate::templates;
 use crate::trace::{Direction, Edge, Node, Relation, Requirements};
 use crate::verify::{ReportState, TestState};
 

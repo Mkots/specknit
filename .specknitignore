@@ -27,7 +27,7 @@
 
 # Entry points and lists of modules
 /src/main.rs
-/src/lib.rs
+/src/testing.rs
 /src/memory/mod.rs
 /src/scaffold/mod.rs
 

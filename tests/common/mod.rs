@@ -276,7 +276,7 @@ pub fn items(dir: &Path) -> Vec<String> {
 #[track_caller]
 pub fn outdated_file(project: &Sandbox, path: &str, text: &str) {
     const MANIFEST: &str = ".specify/specknit.json";
-    let hash = |text: &str| specknit::init::hash(text.as_bytes());
+    let hash = |text: &str| specknit::testing::scaffold::hash(text.as_bytes());
     let manifest = project.read(MANIFEST);
     let current = hash(&project.read(path));
     assert!(manifest.contains(&current), "{path} is not installed");

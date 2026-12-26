@@ -32,23 +32,22 @@ use crate::config::Config;
 use crate::error::{Error, Outcome as Verdict, Result};
 use crate::feature;
 use crate::files;
-use crate::init::hash;
 use crate::output::Report;
 use crate::project::Project;
 use crate::runners::Registry;
+use crate::scaffold::init::hash;
 use crate::snapshot::Snapshot;
 use crate::task_graph::{self, Plan};
 use crate::trace::Requirements;
 
 use record::{Attempt, Run, Store};
 
-pub use attempts::{Begun, Decision, Evidence, Note};
-pub use closing::{Check, FinalCheck, RoundReport};
+pub use attempts::Evidence;
 pub use preflight::Blocker;
 pub use record::{FailingTest, Limits, Reviewer};
-pub use resume::{Options as ResumeOptions, Resumed, resume};
+pub use resume::{Options as ResumeOptions, resume};
 pub use scope::Inspection;
-pub use status::{Status, Step};
+pub use status::Status;
 
 /// What every command here needs.
 pub struct Environment<'a> {

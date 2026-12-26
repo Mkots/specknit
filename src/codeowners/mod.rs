@@ -20,7 +20,7 @@ use crate::project::Project;
 /// GitHub does not load a larger file.
 const GITHUB_MAX_BYTES: usize = 3 * 1024 * 1024;
 
-/// Whether and how owners are looked up. [`crate::config`] resolves it.
+/// Whether and how owners are looked up. `config` resolves it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Settings {
     pub enabled: bool,

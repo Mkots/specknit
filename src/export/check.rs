@@ -8,6 +8,7 @@ use regex::Regex;
 
 use super::{Document, Finding, form};
 use crate::baseline::snapshot::{Restored, restore};
+use crate::documents::scenarios;
 use crate::edges::{fingerprint, table as edges};
 use crate::error::{Error, Result};
 use crate::extract::of_features;
@@ -15,7 +16,7 @@ use crate::lint::{Severity, lint};
 use crate::memory::links::links;
 use crate::memory::{Adr, Status, adr};
 use crate::project::Project;
-use crate::scenarios::{requirement, table as scenarios};
+use crate::scenarios::requirement;
 use crate::snapshot::Snapshot;
 use crate::trace::{Requirements, Resolution};
 
@@ -286,7 +287,7 @@ fn of_scenarios(
     document: &Document,
     find: &impl Fn(&str) -> bool,
 ) -> Vec<Finding> {
-    let rows = match scenarios::parse(&document.text) {
+    let rows = match scenarios(&document.text) {
         Ok(rows) => rows,
         Err(reason) => return vec![Finding::file(&document.path, reason)],
     };
