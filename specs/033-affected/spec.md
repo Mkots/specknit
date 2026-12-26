@@ -64,13 +64,13 @@ Needs: impl, test, req:review/fr-001#*
 
 #### FR-002: Where the selection starts
 
-`req:affected/fr-002#1`
+`req:affected/fr-002#2`
 
 A requirement MUST be selected if one of these differs between the base and now: its definition, its links, a file of the package
-that holds its code or tests, a file that its code or tests rely on, the contract of one of its scenarios, or the scenarios, edge
+that holds its code or tests and that is no document (`req:impact-inputs/fr-001`), a file that its code or tests rely on, the contract of one of its scenarios, or the scenarios, edge
 cases or reviews of its feature. Files that only the base has count like changed ones.
 
-Needs: impl, test, req:review-inputs/fr-001#*
+Needs: impl, test, req:review-inputs/fr-001#*, req:impact-inputs/fr-001#*
 
 #### FR-003: What relies on it
 
@@ -93,13 +93,14 @@ Needs: impl, test, req:gate/fr-003#*
 
 #### FR-005: In doubt more
 
-`req:affected/fr-005#1`
+`req:affected/fr-005#2`
 
 A requirement whose code or tests have an import that cannot be resolved MUST be selected with every change that is not only one of
-documents. The gate MUST evaluate the whole project if a file outside of all packages changed that is no document, if the project has
-no packages and such a file changed, or if the base cannot be compared. The reasons are part of the report.
+documents. The gate MUST evaluate the whole project if a file outside of all packages changed that is no document, if a declared global
+input changed, if the project has no packages and a file changed that is no document, or if the base cannot be compared. The reasons are
+part of the report.
 
-Needs: impl, test
+Needs: impl, test, req:impact-inputs/fr-002#*, req:impact-inputs/fr-003#*
 
 #### FR-006: Nothing affected
 

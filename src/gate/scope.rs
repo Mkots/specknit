@@ -130,7 +130,14 @@ pub(super) fn since(
             head,
         });
         let compared = affected::compare(project, comparison, requirements)?;
-        affected::select(project, requirements, &compared, files, declared)
+        affected::select(
+            project,
+            requirements,
+            &compared,
+            files,
+            declared,
+            &request.config.impact,
+        )
     };
     let selection = select().unwrap_or_else(|error| affected::Selection {
         fallback: vec![format!("the base cannot be compared: {error}")],

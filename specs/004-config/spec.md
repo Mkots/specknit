@@ -122,6 +122,15 @@ the effective settings, as text and as JSON.
 
 Needs: impl, test
 
+#### FR-008: Kinds of files
+
+`req:config/fr-008#1`
+
+`impact.documentation`, `impact.runtime_inputs` and `impact.global_inputs` MUST each take a list of patterns for paths from the root of the
+project, the same in both profiles. By default they are empty. A profile that sets them and an invalid pattern are refused.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Setting**: a named value that changes how a command behaves.
