@@ -36,6 +36,7 @@ pub mod project;
 pub mod publish;
 pub mod query;
 pub mod review;
+pub mod revision;
 pub mod runners;
 pub mod scaffold;
 pub mod scenarios;

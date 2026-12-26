@@ -71,9 +71,9 @@ After every accepted answer:
 Keep the format that the spec already uses: heading, ID alone in backticks, text, `Needs:` line, all at column 0.
 
 - **New requirement**: the next free number, revision `#1`, `Needs: impl, test`.
-- **Meaning changed** (someone who implemented the old text would now have to change code or tests): increase the revision, for example from `#1` to `#2`. This also applies when only a limit or a number changes. If code is already tagged, the trace then reports it as outdated until it is reviewed. That is intended, so leave the code tags alone.
+- **Meaning changed** (someone who implemented the old text would now have to change code or tests): increase the revision with `specknit revision bump <id>`, for example from `#1` to `#2`. It changes only the spec, and lists what has to follow. This also applies when only a limit or a number changes. If code is already tagged, the trace then reports it as outdated until it is reviewed. That is intended, so leave the code tags alone.
 - **Other requirements rely on it** (`specknit query <id> --downstream`): name them in the report when the meaning changes. Those with `#*` still match, and those with a fixed revision become a defect until someone has reviewed them. Do not edit their specs here.
-- **Wording only**: keep the revision.
+- **Wording only**: keep the revision, and name the change in the report. If something is linked to the requirement, only a person may confirm that the meaning is the same, with `specknit revision confirm <id>`. Never run that command without `--preview`, and never change `editorial.json`.
 - **Not implemented yet**: if no plan, tasks or code refer to the ID, change the text and keep the revision.
 - **Removed requirement**: delete the whole entry and do not reuse its number. Name the tags and plan items that are now orphaned.
 - If `plan.md` forwards the requirement to a `dsn:` item, a new revision breaks that forwarding on purpose. Report it, and suggest `/specknit-plan` to review the design. Do not edit `plan.md` here.
@@ -86,7 +86,7 @@ An answer can show that a requirement relies on one of another feature. Add `req
 
 ### 5. Verify
 
-Run `specknit lint` and fix every finding in `spec.md`. If `checklists/requirements.md` exists in the feature directory, evaluate its items again and change only the checkbox markers whose state changed.
+Run `specknit lint` and fix every finding in `spec.md`. Then run `specknit revision check`: it lists each text that differs from `origin/main` at the same revision. `--base` names another revision. Raise the revision where the meaning changed, and leave the others to the user. If `checklists/requirements.md` exists in the feature directory, evaluate its items again and change only the checkbox markers whose state changed.
 
 ## Report
 

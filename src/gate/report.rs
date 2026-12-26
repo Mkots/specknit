@@ -35,6 +35,18 @@ pub struct GateReport {
     pub policy: Option<Policy>,
     /// The exemptions of the policy that were needed.
     pub exemptions: Vec<Exemption>,
+    /// What the texts of the requirements were compared with.
+    pub revision_base: Compared,
+}
+
+/// Whether changed texts were looked for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum Compared {
+    With(String),
+    /// The policy asks for it, and nobody named a revision.
+    WithoutBase,
+    NotAsked,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -362,7 +374,13 @@ impl GateReport {
             warnings: Vec::new(),
             policy: None,
             exemptions: Vec::new(),
+            revision_base: Compared::NotAsked,
         }
+    }
+
+    pub fn comparing(mut self, compared: Compared) -> Self {
+        self.revision_base = compared;
+        self
     }
 
     // [impl:policy/fr-008#1]
@@ -409,6 +427,10 @@ impl Report for GateReport {
                 .iter()
                 .map(|policy| format!("Policy {}", policy.name())),
         );
+        if self.revision_base == Compared::WithoutBase {
+            let line = "Changed texts were not looked for, because there is no --revision-base";
+            lines.push(line.to_string());
+        }
         let mut shown = Vec::new();
         for requirement in &self.requirements {
             let id = requirement.id.as_str();
