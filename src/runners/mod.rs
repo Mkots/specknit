@@ -97,6 +97,13 @@ pub trait TestSources {
     /// The tests behind a tag, by the place of the tag.
     fn select(&self, file: &Path, line: usize) -> std::result::Result<Vec<Selection>, Unresolved>;
 
+    /// The directory that all files of this workspace are in, as returned by
+    /// [`real`]. For a file outside of it, [`select`](Self::select) gives
+    /// [`Unresolved::Elsewhere`]. `None` if that is not certain.
+    fn workspace(&self) -> Option<&Path> {
+        None
+    }
+
     /// The source of what [`select`](Self::select) finds at a tag, for comparing
     /// it with an earlier one. An error says why it is not certain which source
     /// that is.

@@ -5,9 +5,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use super::inspection::is_about;
-use super::source::{Input, Source, read, unusable};
+use super::source::{Cases, Input, Source, unusable};
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
@@ -18,7 +19,7 @@ use crate::runners::{Origin, Runner, TestRun, Tested, real};
 struct Part {
     file: PathBuf,
     text: String,
-    run: TestRun,
+    run: Rc<TestRun>,
     origin: Origin,
 }
 
@@ -30,39 +31,119 @@ struct Header {
     source_id: String,
 }
 
+/// What is in the file of a report.
+enum Found {
+    Part(Part),
+    /// It is about nothing that is wanted. Only its source is known.
+    Other(String),
+    /// The file, and why it cannot be used.
+    Unusable(PathBuf, String),
+}
+
+// [impl:scale/fr-006#1]
+/// Every report that was read so far, because several inputs can be about the
+/// same directory.
+pub struct Reports<'a> {
+    project: &'a Project,
+    /// The only files whose tests matter.
+    pub wanted: Option<&'a [PathBuf]>,
+    /// By runner and by what an input names.
+    places: BTreeMap<(&'static str, PathBuf), Vec<Rc<Found>>>,
+    files: BTreeMap<(&'static str, PathBuf), Rc<Found>>,
+}
+
+impl<'a> Reports<'a> {
+    pub fn new(project: &'a Project, wanted: Option<&'a [PathBuf]>) -> Self {
+        Self {
+            project,
+            wanted,
+            places: BTreeMap::new(),
+            files: BTreeMap::new(),
+        }
+    }
+
+    /// The reports at `place`, up to the first that cannot be used.
+    fn at(&mut self, runner: &'static dyn Runner, place: &Path) -> Result<&[Rc<Found>]> {
+        let key = (runner.name(), place.to_path_buf());
+        if !self.places.contains_key(&key) {
+            let mut found = Vec::new();
+            for file in files(place)? {
+                let report = self.read(runner, file);
+                let is_unusable = matches!(*report, Found::Unusable(..));
+                found.push(report);
+                if is_unusable {
+                    break;
+                }
+            }
+            self.places.insert(key.clone(), found);
+        }
+        Ok(&self.places[&key])
+    }
+
+    fn read(&mut self, runner: &'static dyn Runner, file: PathBuf) -> Rc<Found> {
+        let key = (runner.name(), file);
+        if let Some(found) = self.files.get(&key) {
+            return found.clone();
+        }
+        let found = Rc::new(self.load(runner, &key.1));
+        self.files.insert(key, found.clone());
+        found
+    }
+
+    fn load(&self, runner: &'static dyn Runner, file: &Path) -> Found {
+        let root = self.project.root();
+        let refused = |reason: String| Found::Unusable(file.to_path_buf(), reason);
+        let text = match std::fs::read_to_string(file) {
+            Ok(text) => text,
+            Err(error) => return refused(error.to_string()),
+        };
+        // [impl:affected/fr-008#1]
+        // A report that cannot be read can be about anything.
+        if self.wanted.is_some()
+            && let Ok(header) = serde_json::from_str::<Header>(&text)
+            && !is_about(&real(&root.join(&header.root)), self.wanted)
+        {
+            return Found::Other(header.source_id);
+        }
+        match runner.read(&text, root) {
+            Ok(run) => match run.origin.clone() {
+                Some(origin) => Found::Part(Part {
+                    file: file.to_path_buf(),
+                    text,
+                    run: Rc::new(run),
+                    origin,
+                }),
+                None => refused("a report does not name its source".to_string()),
+            },
+            Err(reason) => refused(reason),
+        }
+    }
+}
+
 /// All sources that `input` asks for, without those that have none of the files
-/// in `wanted`.
+/// that are wanted.
 pub fn load(
-    project: &Project,
+    reports: &mut Reports,
     runner: &'static dyn Runner,
     input: &Input,
     directory: &str,
-    wanted: Option<&[PathBuf]>,
 ) -> Result<Vec<Source>> {
+    let (project, wanted) = (reports.project, reports.wanted);
     let named = input.results.clone();
     let place = named.unwrap_or_else(|| project.root().join(directory));
     let refused = |reason: String| unusable(runner, &place, &reason);
-    let mut parts = Vec::new();
+    let found = reports.at(runner, &place)?;
+    let mut parts: Vec<&Part> = Vec::new();
     // The sources of those that are left out.
-    let mut others: BTreeSet<String> = BTreeSet::new();
-    for file in files(&place)? {
-        // [impl:affected/fr-008#1]
-        if wanted.is_some()
-            && let Some(header) = Header::read(&file)
-            && !is_about(&real(&project.root().join(&header.root)), wanted)
-        {
-            others.insert(header.source_id);
-            continue;
+    let mut others: BTreeSet<&String> = BTreeSet::new();
+    for report in found {
+        match &**report {
+            Found::Part(part) => parts.push(part),
+            Found::Other(source) => {
+                others.insert(source);
+            }
+            Found::Unusable(file, reason) => return Err(unusable(runner, file, reason)),
         }
-        let (text, run) = read(runner, &file, project.root())?;
-        let origin = run.origin.clone();
-        let origin = origin.ok_or_else(|| refused("a report does not name its source".into()))?;
-        parts.push(Part {
-            file,
-            text,
-            run,
-            origin,
-        });
     }
     if parts.is_empty() {
         // The tests that miss a result say so themselves.
@@ -73,17 +154,18 @@ pub fn load(
             return Ok(Vec::new());
         }
     }
-    one_run(parts.iter().map(|part| (part.file.as_path(), &part.run)))?;
+    one_run(parts.iter().map(|part| (part.file.as_path(), &*part.run)))?;
 
     // [impl:reporters/fr-011#1]
-    let of_parts = parts.iter().map(|part| &part.origin.source);
-    let all = names(of_parts.chain(&others));
     if let Some(source) = &input.source {
+        let all = parts.clone();
         parts.retain(|part| part.origin.source == *source);
         if parts.is_empty() && others.contains(source) {
             return Ok(Vec::new());
         }
         if parts.is_empty() {
+            let all = all.iter().map(|part| &part.origin.source);
+            let all = names(all.chain(others));
             // Only a report or the settings can say where its tests are.
             let hint = match wanted {
                 Some(_) if input.root == project.root() => {
@@ -117,11 +199,9 @@ pub fn load(
                     _ => place.clone(),
                 },
                 files: whole.files,
-                root: whole.origin.root.clone(),
-                run: TestRun {
-                    origin: Some(whole.origin),
-                    ..whole.run
-                },
+                root: whole.origin.root,
+                cases: Cases::of(&whole.run),
+                run: whole.run,
                 projects: input.projects.clone(),
                 coverage: input.coverage,
                 matrix: input.matrix.clone(),
@@ -133,10 +213,10 @@ pub fn load(
 }
 
 /// The parts of each source. A copy of a report says nothing new.
-fn by_source(parts: Vec<Part>) -> BTreeMap<String, Vec<Part>> {
-    let mut sources: BTreeMap<String, Vec<Part>> = BTreeMap::new();
+fn by_source<'a>(parts: impl IntoIterator<Item = &'a Part>) -> BTreeMap<&'a str, Vec<&'a Part>> {
+    let mut sources: BTreeMap<&str, Vec<&Part>> = BTreeMap::new();
     for part in parts {
-        let shards = sources.entry(part.origin.source.clone()).or_default();
+        let shards = sources.entry(&part.origin.source).or_default();
         if shards.iter().all(|other| other.text != part.text) {
             shards.push(part);
         }
@@ -156,28 +236,18 @@ pub(crate) fn joined(
         Some(Part {
             file,
             text,
-            run,
+            run: Rc::new(run),
             origin,
         })
     });
-    let sources = by_source(parts.collect()).into_values();
-    sources
+    let parts: Vec<Part> = parts.collect();
+    by_source(&parts)
+        .into_values()
         .map(|parts| {
             let whole = join(parts)?;
-            Ok(TestRun {
-                origin: Some(whole.origin),
-                ..whole.run
-            })
+            Ok(Rc::unwrap_or_clone(whole.run))
         })
         .collect()
-}
-
-impl Header {
-    /// `None` if the report cannot be read. That is an error later, because it
-    /// can be about anything.
-    fn read(file: &Path) -> Option<Self> {
-        serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()
-    }
 }
 
 /// `place` itself, or the reports below it.
@@ -285,13 +355,13 @@ fn tested(run: &TestRun) -> String {
 
 struct Whole {
     files: Vec<PathBuf>,
-    run: TestRun,
+    run: Rc<TestRun>,
     origin: Origin,
 }
 
 // [impl:reporters/fr-010#2]
 /// The shards of one source as one run.
-fn join(mut shards: Vec<Part>) -> std::result::Result<Whole, String> {
+fn join(mut shards: Vec<&Part>) -> std::result::Result<Whole, String> {
     shards.sort_by_key(|part| part.origin.shard);
     let source = shards[0].origin.source.clone();
     let total = shards[0].origin.shards;
@@ -339,26 +409,27 @@ fn join(mut shards: Vec<Part>) -> std::result::Result<Whole, String> {
         ));
     }
 
-    let mut files = Vec::new();
-    let mut whole: Option<(TestRun, Origin)> = None;
-    for part in shards {
-        files.push(part.file);
-        let Some((run, _)) = &mut whole else {
-            whole = Some((part.run, part.origin));
-            continue;
-        };
-        run.started = run.started.min(part.run.started);
-        run.cases.extend(part.run.cases);
-        run.errors.extend(part.run.errors);
-        run.partial = run.partial.take().or(part.run.partial);
-        for problem in part.run.problems {
-            if !run.problems.contains(&problem) {
-                run.problems.push(problem);
+    let files = shards.iter().map(|part| part.file.clone()).collect();
+    // The first one also says where all of them are from.
+    let origin = shards[0].origin.clone();
+    let mut whole = shards[0].run.clone();
+    for part in &shards[1..] {
+        let (run, part) = (Rc::make_mut(&mut whole), &part.run);
+        run.started = run.started.min(part.started);
+        run.cases.extend_from_slice(&part.cases);
+        run.errors.extend_from_slice(&part.errors);
+        run.partial = run.partial.take().or_else(|| part.partial.clone());
+        for problem in &part.problems {
+            if !run.problems.contains(problem) {
+                run.problems.push(problem.clone());
             }
         }
     }
-    let (run, origin) = whole.expect("a source has a report");
-    Ok(Whole { files, run, origin })
+    Ok(Whole {
+        files,
+        run: whole,
+        origin,
+    })
 }
 
 /// Whether the source has what the settings say.

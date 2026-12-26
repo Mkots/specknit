@@ -1,7 +1,7 @@
 //! The format of specknit's own reporters, for any test runner. It is
 //! described in `schemas/README.md`.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -24,6 +24,7 @@ type Read<T> = std::result::Result<T, String>;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Report {
+    schema_version: Option<u64>,
     runner: String,
     run_id: String,
     source_id: String,
@@ -172,26 +173,37 @@ impl Specknit {
     /// What a report says, wherever its files are. Refuses what the format does
     /// not allow or what cannot be true.
     pub fn parse(report: &str, project: &Path) -> Read<TestRun> {
-        let value: Value = serde_json::from_str(report).map_err(|error| error.to_string())?;
-        match &value["schemaVersion"] {
-            Value::Null => return Err(foreign(&value)),
-            version if version.as_u64() == Some(VERSION) => {}
-            version => {
-                return Err(format!(
-                    "the report has version {version} of the format, and this specknit reads \
-                     version {VERSION}; use the same version of the reporter and of specknit"
-                ));
-            }
-        }
-        let start = value["startedAt"].as_str().unwrap_or_default();
-        if let Err(error) = start.parse::<Timestamp>() {
-            return Err(format!("bad `startedAt`: {error}"));
-        }
-        // from the text, because its errors name a line
-        let report: Report = serde_json::from_str(report).map_err(|error| error.to_string())?;
+        let report = match serde_json::from_str::<Report>(report) {
+            Ok(found) if found.schema_version == Some(VERSION) => found,
+            other => return Err(refusal(report, other.err())),
+        };
         report.check()?;
         report.run(project)
     }
+}
+
+/// Why a text is no report of this version. What is wrong with the whole file
+/// comes before the error of a single value.
+fn refusal(report: &str, error: Option<serde_json::Error>) -> String {
+    let value: Value = match serde_json::from_str(report) {
+        Ok(value) => value,
+        Err(error) => return error.to_string(),
+    };
+    match &value["schemaVersion"] {
+        Value::Null => return foreign(&value),
+        version if version.as_u64() == Some(VERSION) => {}
+        version => {
+            return format!(
+                "the report has version {version} of the format, and this specknit reads \
+                 version {VERSION}; use the same version of the reporter and of specknit"
+            );
+        }
+    }
+    let start = value["startedAt"].as_str().unwrap_or_default();
+    if let Err(error) = start.parse::<Timestamp>() {
+        return format!("bad `startedAt`: {error}");
+    }
+    error.map_or_else(|| foreign(&value), |error| error.to_string())
 }
 
 /// Refuse a report of another project.
@@ -315,9 +327,18 @@ impl Report {
         }
 
         let mut cases = Vec::new();
+        let mut files: HashMap<String, PathBuf> = HashMap::new();
         for test in self.tests {
+            let path = match files.get(&test.file) {
+                Some(path) => path.clone(),
+                None => {
+                    let path = file(&test.file)?;
+                    files.insert(test.file.clone(), path.clone());
+                    path
+                }
+            };
             cases.push(TestCase {
-                suite: Suite::File(file(&test.file)?),
+                suite: Suite::File(path),
                 path: js_tests::path(test.suite.iter(), &test.title),
                 place: place(test.line, test.column)?,
                 context: test.project.clone().filter(|name| !name.is_empty()),

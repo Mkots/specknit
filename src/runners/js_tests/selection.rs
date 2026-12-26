@@ -30,14 +30,8 @@ struct Located<'a> {
 }
 
 /// What belongs to the tag at `line`.
-pub fn select(
-    text: &str,
-    language: SourceType,
-    dialect: &Dialect,
-    line: usize,
-) -> Result<Selected, String> {
-    let entries = declarations::read(text, language, dialect)?;
-    let found = locate(&entries, line, &[])?;
+pub fn select(entries: &[Entry], line: usize) -> Result<Selected, String> {
+    let found = locate(entries, line, &[])?;
     match &found.entry.what {
         What::Suite {
             title, body, place, ..
@@ -73,14 +67,14 @@ pub fn select(
 }
 
 /// The source of what [`select`] finds, if it does not depend on a run.
+/// `entries` are those of `text`.
 pub fn declaration(
     text: &str,
     language: SourceType,
-    dialect: &Dialect,
+    entries: &[Entry],
     line: usize,
 ) -> Result<Declaration, String> {
-    let entries = declarations::read(text, language, dialect)?;
-    let found = locate(&entries, line, &[])?;
+    let found = locate(entries, line, &[])?;
     let entry = found.entry;
     let constant: Option<Vec<String>> = found.titles.into_iter().collect();
     let path = constant
@@ -88,7 +82,7 @@ pub fn declaration(
         .map(without_empty)
         .filter(|path| !path.is_empty())
         .ok_or_else(|| only_a_run_can_name(entry.first_line))?;
-    check_titles(&entries, &path, entry)?;
+    check_titles(entries, &path, entry)?;
     if let Some(line) = without_body(std::slice::from_ref(entry)) {
         return Err(format!("the test does not contain its body (line {line})"));
     }
@@ -425,7 +419,8 @@ test.describe.skip('other', () => it('third', () => {}))
 
     fn source_at(source: &str, line: usize) -> Result<Declaration, String> {
         let language = SourceType::tsx();
-        declaration(source, language, &DIALECT, line)
+        let entries = declarations::read(source, language, &DIALECT)?;
+        declaration(source, language, &entries, line)
     }
 
     #[test]
@@ -533,7 +528,7 @@ test.describe.skip('other', () => it('third', () => {}))
 
     fn selected(source: &str, line: usize) -> Result<Selected, String> {
         let language = SourceType::tsx();
-        select(source, language, &DIALECT, line)
+        select(&declarations::read(source, language, &DIALECT)?, line)
     }
 
     #[test]

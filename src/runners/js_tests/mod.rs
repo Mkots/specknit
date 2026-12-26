@@ -9,11 +9,14 @@ mod declarations;
 mod selection;
 pub(crate) mod syntax;
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use oxc_span::SourceType;
 
 use super::{Declaration, Selection, Suite, TestSources, Unresolved, real};
+use declarations::Entry;
 pub use selection::Surroundings;
 use selection::{declaration, select};
 
@@ -93,6 +96,19 @@ pub fn path<'a>(suites: impl Iterator<Item = &'a String>, title: &'a String) -> 
 pub struct JsTests {
     root: PathBuf,
     manifests: Vec<PathBuf>,
+    /// The file that was asked for last, because its tags come one after the
+    /// other.
+    last: RefCell<Option<Rc<Parsed>>>,
+}
+
+/// A file with the tests that it declares.
+struct Parsed {
+    /// See [`real`].
+    path: PathBuf,
+    text: String,
+    language: SourceType,
+    /// An error says why it cannot be parsed.
+    entries: Result<Vec<Entry>, String>,
 }
 
 impl JsTests {
@@ -103,12 +119,17 @@ impl JsTests {
         Self {
             root: real(root),
             manifests: manifests.collect(),
+            last: RefCell::default(),
         }
     }
 
-    /// The real path of a file of this workspace, its language and its text.
-    fn read(&self, file: &Path) -> Result<(PathBuf, SourceType, String), Unresolved> {
+    fn read(&self, file: &Path) -> Result<Rc<Parsed>, Unresolved> {
         let file = real(file);
+        if let Some(last) = &*self.last.borrow()
+            && last.path == file
+        {
+            return Ok(last.clone());
+        }
         let language = language(&file).ok_or_else(|| {
             let reason = "the file is not JavaScript or TypeScript";
             Unresolved::Elsewhere(reason.to_string())
@@ -121,17 +142,27 @@ impl JsTests {
         }
         let text =
             std::fs::read_to_string(&file).map_err(|error| Unresolved::Here(error.to_string()))?;
-        Ok((file, language, text))
+        let parsed = Rc::new(Parsed {
+            entries: declarations::read(&text, language, &DIALECT),
+            path: file,
+            text,
+            language,
+        });
+        *self.last.borrow_mut() = Some(parsed.clone());
+        Ok(parsed)
     }
 }
 
 impl TestSources for JsTests {
     // [impl:runners/fr-005#2]
     fn select(&self, file: &Path, line: usize) -> Result<Vec<Selection>, Unresolved> {
-        let (file, language, text) = self.read(file)?;
-        let selected = select(&text, language, &DIALECT, line).map_err(Unresolved::Here)?;
+        let file = self.read(file)?;
+        let entries = file.entries.as_ref();
+        let selected = entries.map_err(Clone::clone);
+        let selected = selected.and_then(|entries| select(entries, line));
+        let selected = selected.map_err(Unresolved::Here)?;
         Ok(vec![Selection {
-            suite: Suite::File(file),
+            suite: Suite::File(file.path.clone()),
             names: selected.names,
             tests: selected.tests,
             open: selected.open,
@@ -139,8 +170,16 @@ impl TestSources for JsTests {
     }
 
     fn declaration(&self, file: &Path, line: usize) -> Result<Declaration, Unresolved> {
-        let (_, language, text) = self.read(file)?;
-        declaration(&text, language, &DIALECT, line).map_err(Unresolved::Here)
+        let file = self.read(file)?;
+        let entries = file.entries.as_ref();
+        let found = entries.map_err(Clone::clone);
+        found
+            .and_then(|entries| declaration(&file.text, file.language, entries, line))
+            .map_err(Unresolved::Here)
+    }
+
+    fn workspace(&self) -> Option<&Path> {
+        Some(&self.root)
     }
 
     fn inputs(&self) -> &[PathBuf] {

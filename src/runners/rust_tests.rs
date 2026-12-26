@@ -5,10 +5,12 @@
 //! its root file, which gives the binary and module path of each file, and the
 //! function or module at the tag completes the name.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::rc::Rc;
 
 use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 use serde::Deserialize;
@@ -27,7 +29,12 @@ pub struct RustTests {
     /// Files that Cargo reads, whether or not the trace sees them.
     sources: Vec<PathBuf>,
     lock_file: PathBuf,
+    /// The file that was asked for last, because its tags come one after the
+    /// other. An error says why it cannot be parsed.
+    last: RefCell<Option<(PathBuf, Parsed)>>,
 }
+
+type Parsed = Rc<std::result::Result<syn::File, String>>;
 
 /// A test binary and what is compiled into it.
 struct Target {
@@ -108,7 +115,26 @@ impl RustTests {
             target_directory: metadata.target_directory,
             sources,
             lock_file: metadata.workspace_root.join("Cargo.lock"),
+            last: RefCell::default(),
         })
+    }
+
+    fn parsed(&self, file: &Path) -> Parsed {
+        if let Some((path, parsed)) = &*self.last.borrow()
+            && path == file
+        {
+            return parsed.clone();
+        }
+        let text = std::fs::read_to_string(file).map_err(|error| error.to_string());
+        let parsed = text.and_then(|text| {
+            syn::parse_file(&text).map_err(|error| {
+                let line = error.span().start().line;
+                format!("the file cannot be parsed: {error} (line {line})")
+            })
+        });
+        let parsed = Rc::new(parsed);
+        *self.last.borrow_mut() = Some((file.to_path_buf(), parsed.clone()));
+        parsed
     }
 }
 
@@ -121,11 +147,9 @@ impl TestSources for RustTests {
             return Err(Unresolved::Elsewhere(reason.to_string()));
         }
         let here = |reason: String| Unresolved::Here(reason);
-        let text = std::fs::read_to_string(file).map_err(|error| here(error.to_string()))?;
-        let parsed = syn::parse_file(&text).map_err(|error| {
-            let line = error.span().start().line;
-            here(format!("the file cannot be parsed: {error} (line {line})"))
-        })?;
+        let parsed = self.parsed(file);
+        let parsed = parsed.as_ref().as_ref();
+        let parsed = parsed.map_err(|reason| here(reason.clone()))?;
         let (inner, is_module) = path_at(&parsed.items, line)
             .ok_or_else(|| here("the tag is not at a test function or a module of tests".into()))?;
         let file = real(file);

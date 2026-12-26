@@ -20,7 +20,7 @@ pub struct Evidence {
 }
 
 /// A tag of the kind `test` in code.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct TestTag {
     pub id: String,
     /// Relative to the working directory, as in the trace.
