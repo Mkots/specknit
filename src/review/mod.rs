@@ -65,28 +65,6 @@ pub fn compare(
     })
 }
 
-// [impl:test-plan/fr-003#1]
-/// Changed files, apart from documents, that have no tag and had none that is
-/// gone.
-pub fn unlinked_files(review: &ReviewReport, requirements: &Requirements) -> Vec<String> {
-    let is_linked = |file: &String| {
-        let mut removed = review.changes.iter().flat_map(|c| &c.removed_evidence);
-        requirements.tags.iter().any(|tag| tag.file == *file)
-            || removed.any(|evidence| evidence.file == *file)
-    };
-    let files = review.comparison.changed_files.keys();
-    let files = files.filter(|file| !is_document(file) && !is_linked(file));
-    files.cloned().collect()
-}
-
-/// Documents are covered by the links of the requirements in them.
-pub fn is_document(file: &str) -> bool {
-    let directories = ["specs/", ".specify/", ".claude/"];
-    let name = file.to_ascii_lowercase();
-    directories.iter().any(|dir| file.starts_with(dir))
-        || [".md", ".markdown"].iter().any(|end| name.ends_with(end))
-}
-
 type Pair<'a> = (Option<&'a Requirement>, Option<&'a Requirement>);
 
 /// Match the items by ID, whatever their revision and file. If an ID is

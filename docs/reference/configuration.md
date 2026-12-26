@@ -27,6 +27,7 @@ enabled = true
 | `approvals` | Who has to approve which files, see [Approvals](../security/approvals.md). The same in both profiles | not enabled |
 | `scenarios.require_current_review` | `true` accepts only [recorded reviews](../verification/scenarios.md#reviews-of-scenarios) that are current, not the column Reviewed. The same in both profiles | `false` |
 | `scenarios.inputs` | A list of tables with `of` and `paths`: files that tests rely on although their source does not say so, see [What a test relies on](../verification/scenarios.md#what-a-test-relies-on). The same in both profiles | none |
+| `impact.documentation`, `impact.runtime_inputs`, `impact.global_inputs` | *Since 0.4.0.* Lists of patterns that say what a change of a file means, see [Only what a change affects](../verification/gate.md#only-what-a-change-affects). The same in both profiles | none |
 | `gate.require_scenarios`, `gate.require_edges` | `true` makes `specknit gate` fail for a feature with requirements and without `scenarios.md` or `edges.md` | `false` |
 | `export.aliases` | Names of a studied application that no exported document may contain, see [Export](../guides/rewrite.md#export). The same in both profiles | none, which blocks the export of a project with a ledger |
 | `parity.baseline`, `parity.target` | The test projects that ran against each of two systems, see [Parity](../guides/rewrite.md#parity). The same in both profiles | none |

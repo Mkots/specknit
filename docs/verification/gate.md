@@ -61,6 +61,21 @@ for the whole project.
 | A file outside of all packages changed that is no document, such as the lock file or a workflow | Nothing, it can affect everything |
 | The project is no pnpm workspace, and more than documents changed | Nothing. A Rust project is one unit, because its tests start programs that the source does not name |
 | The base cannot be compared | Fetch it, in CI with `fetch-depth: 0` |
+| A file of `impact.global_inputs` changed | Nothing |
+
+*Since 0.4.0.*
+
+Markdown in a package counts like its code, because the application may show it or load it, except for names such as `README.md` and
+`CHANGELOG.md`. Markdown elsewhere is a document. Say it if that is wrong:
+
+```toml
+[impact]
+documentation = ["apps/web/notes/**"]     # affects nothing
+runtime_inputs = ["apps/web/public/**"]   # affects its package and what depends on it
+global_inputs = ["pnpm-lock.yaml"]        # affects everything
+```
+
+If several lists have a file, the lowest one here counts. The reasons in the output name the pattern.
 
 An import that cannot be resolved selects its requirement with every change that is not only one of documents. If a change affects
 nothing, such as a corrected README, the gate passes and says `no_impact`.
