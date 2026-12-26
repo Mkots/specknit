@@ -1,0 +1,28 @@
+✔ impl:astro/frontmatter#1  Page.astro:2  [deep-covered]
+    wanted by req:astro/frontmatter#1  spec.md:3
+✔ impl:astro/markup#1  Page.astro:6  [deep-covered]
+    wanted by req:astro/markup#1  spec.md:7
+✔ impl:astro/expression#1  Page.astro:8  [deep-covered]
+    wanted by req:astro/expression#1  spec.md:11
+✔ impl:astro/script#1  Page.astro:12  [deep-covered]
+    wanted by req:astro/script#1  spec.md:15
+✔ impl:astro/style#1  Page.astro:17  [deep-covered]
+    wanted by req:astro/style#1  spec.md:19
+
+✔ req:astro/frontmatter#1 "Tags in Astro files"  spec.md:3  [deep-covered]
+    needs impl:astro/frontmatter#1  ✔ Page.astro:2
+✔ req:astro/markup#1  spec.md:7  [deep-covered]
+    needs impl:astro/markup#1  ✔ Page.astro:6
+✔ req:astro/expression#1  spec.md:11  [deep-covered]
+    needs impl:astro/expression#1  ✔ Page.astro:8
+✔ req:astro/script#1  spec.md:15  [deep-covered]
+    needs impl:astro/script#1  ✔ Page.astro:12
+✔ req:astro/style#1  spec.md:19  [deep-covered]
+    needs impl:astro/style#1  ✔ Page.astro:17
+
+Summary
+  items       10  (5 from specs, 5 from code)
+  ok          10
+  defective   0
+
+ok

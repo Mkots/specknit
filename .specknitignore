@@ -26,6 +26,12 @@
 /assets/reports/
 /site/public/
 
+# Parts of the website that only arrange or draw what the files with the tags have
+/site/src/components/Commands.astro
+/site/src/components/Marked.astro
+/site/src/components/Picture.astro
+/site/src/components/docs/
+
 # Entry points and lists of modules
 /src/main.rs
 /src/testing.rs

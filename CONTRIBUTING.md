@@ -274,15 +274,18 @@ the website shows them at <https://mkots.github.io/specknit/docs/>.
 edit. After a merge to `main`, the workflow `site.yml` tests and publishes it at <https://mkots.github.io/specknit/>. In the
 settings of the repository, the source of GitHub Pages has to be "GitHub Actions".
 
-- flashtrace reads no `.astro` files. Put what a requirement is about, and its tag, into the `.ts` and `.css` files. Samples of IDs
-  belong into `.astro` or `.txt` files, so that they are no items.
+- The texts, styles and scripts of a section are in its component in `src/components/`, with their tags. A file of its own is only for what
+  something else than a component needs, or several components.
+- A tag in the markup is `{/* [impl:...] */}`, which is not on the published page, unlike `<!-- -->`. flashtrace finds it in exactly this form only.
+- Samples of IDs belong into the markup, outside of comments, or into `.txt` files, so that they are no items. Write no `/*` in a string between the
+  `---`, such as the pattern of `import.meta.glob`: flashtrace takes what follows for a comment, and samples in the markup become items.
 - `src/content/trace.txt` is output of specknit. `tests/site.rs` fails when specknit prints something else.
 - `src/content/states/` has the states of the demo, each with its files and its output. `tests/site.rs` writes the files, runs specknit and
   compares.
 - The headline, the sentence below it and the category are in `src/content/hero.ts`. The READMEs, `Cargo.toml` and `npm/build.mjs` have the same
   ones, which `tests/site.rs` checks. The description and the social preview of the repository are settings of GitHub: change them, too.
 - The pages of the documentation are made by Starlight. `src/content.config.ts` loads them, and `src/docs/` has what is special about them.
-- Check the comparison with Spec Kit now and then, and update its date in `src/content/fit.ts`.
+- Check the comparison with Spec Kit now and then, and update its date in `src/components/Comparison.astro`.
 
 ## Add a test runner
 
@@ -368,7 +371,7 @@ not. The Rust library is internal and has no stable interface: only `src/lib.rs`
 
    ```sh
    git switch main && git pull
-   git tag v0.5.0 && git push origin v0.5.0
+   git tag v0.6.0 && git push origin v0.6.0
    ```
 
    Do not create the release on the website of GitHub: the workflow does that, and fails if there is one.

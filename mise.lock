@@ -45,9 +45,9 @@ checksum = "sha256:0418664e66de28e13d9e2cf8c3e0db947b2f59c6d5133c593538aef4e23f4
 url = "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.154/cargo-nextest-0.9.154-universal-apple-darwin.tar.gz"
 
 [[tools."cargo:flashtrace"]]
-version = "0.15.1"
+version = "0.16.1"
 backend = "cargo:flashtrace"
-specifiers = ["0.15.1"]
+specifiers = ["0.16.1"]
 
 [[tools.node]]
 version = "24.24.0"

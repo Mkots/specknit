@@ -57,6 +57,10 @@ fn a_session_survives_a_reload() { /* ... */ }
 Each ID is tagged once in the whole project. For what to tag in a project with Page Objects and fixtures, see
 [Tagging Vitest and Playwright](../guides/tagging-vitest-and-playwright.md).
 
+*Since 0.6.0*, tags in `.astro` files count. In the markup, only `<!-- [impl:...] -->` and exactly `{/* [impl:...] */}` are comments. Between the `---`,
+write no `/*` in a string, such as `import.meta.glob('./posts/*.md')`: tags in the markup after it can be missed, and samples can become tags. See the
+[known limitations of flashtrace](https://github.com/flashtrace/flashtrace/blob/v0.16.1/docs/known-limitations.md).
+
 A tag proves that a test exists, not that it passes. For that, see [Test results](../verification/test-results.md).
 
 ## Revisions

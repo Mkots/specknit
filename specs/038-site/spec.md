@@ -141,7 +141,7 @@ The page MUST present between four and six features, each with a link to its doc
 Spec Kit, name at least one thing that only Spec Kit offers, and say when the comparison was checked. It MUST say that Claude Code is
 the only agent with skills and that the checks need no agent, with a link to the guide for that, that specknit is before version 1.0, and that a passing gate means a satisfied policy and does not prove that the tests are good.
 
-Needs: impl, test
+Needs: impl, impl:site/fr-007-comparison, test
 
 #### FR-008: Links that work
 

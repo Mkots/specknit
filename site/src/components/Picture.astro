@@ -1,7 +1,9 @@
 ---
-import type { Feature } from '../content/fit';
+interface Props {
+  name: 'gate' | 'impact' | 'evidence' | 'loop' | 'workspace' | 'rewrite';
+}
 
-const { name } = Astro.props as { name: Feature['picture'] };
+const { name } = Astro.props;
 ---
 
 <svg viewBox="0 0 300 130" aria-hidden="true">

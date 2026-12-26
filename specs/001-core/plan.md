@@ -12,7 +12,7 @@ analysis, and embeds templates and skills.
 
 **Language/Version**: Rust 1.89 or newer, edition 2024
 
-**Primary Dependencies**: `flashtrace` (pinned to 0.15.1), `clap`, `serde`, `regex`, `sha2`, `jiff`,
+**Primary Dependencies**: `flashtrace` (pinned to 0.16.1), `clap`, `serde`, `regex`, `sha2`, `jiff`,
 `tempfile`
 
 **Storage**: Markdown and JSON files in the project

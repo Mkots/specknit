@@ -80,6 +80,11 @@
 - [X] T040 Test the picture on the page and in the documentation in site/tests/preview.spec.ts (`req:site/fr-023#1` (tag))
 - [X] T041 Describe the picture in site/src/content/preview.ts, and use it in site/src/pages/index.astro and site/astro.config.ts (`req:site/fr-023#1` (tag))
 
+## Phase 12: The code in the components (issue 192)
+
+- [X] T042 Move the texts, styles and scripts of the sections, with their tags, into site/src/components/ and site/src/pages/index.astro. The files in site/src/scripts/ and most of those in site/src/content/ and site/src/styles/, which the tasks above name, are gone (`req:site/fr-007#3`, `req:site/fr-013#1`)
+- [X] T043 Check the types in the components with site/tsconfig.json and site/package.json (`req:site/fr-014#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order. User story 1 alone is a page that can be published. The outcomes on GitHub Pages are checked after the merge.

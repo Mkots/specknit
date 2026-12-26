@@ -1,6 +1,32 @@
 ---
-import { comparison } from '../content/fit';
 import { links } from '../content/links';
+
+// [impl:site/fr-007-comparison#3]
+const comparison = {
+  checked: { text: '25 December 2026', date: '2026-12-25' },
+  rows: [
+    { topic: 'Runs on', specknit: 'One executable, installed with npm or on its own', specKit: 'Python 3.11 or newer, and uv' },
+    { topic: 'Coding agents', specknit: 'Skills for Claude Code only. The checks need no agent', specKit: 'Many, through integrations' },
+    {
+      topic: 'Requirement IDs',
+      specknit: 'With a revision, in the documents, the code and the tests',
+      specKit: 'In the specification and other documents',
+    },
+    {
+      topic: 'Finding stale code',
+      specknit: 'A command compares revisions, with the same answer every time and in CI',
+      specKit: 'The agent compares the code with the documents (converge)',
+    },
+    {
+      topic: 'Test results',
+      specknit: 'Read from the last run, for each requirement',
+      specKit: 'The agent runs the tests while it implements',
+    },
+    { topic: 'Extensions and presets', specknit: 'None', specKit: 'Yes, with catalogs from the community' },
+    { topic: 'Bug fixing, idea assessment', specknit: 'None', specKit: 'Yes, as bundled extensions' },
+    { topic: 'License', specknit: 'MIT', specKit: 'MIT' },
+  ],
+};
 ---
 
 <section class="section band" aria-labelledby="comparison">
