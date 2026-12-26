@@ -19,7 +19,7 @@
 {% set approvals = report.rows and report.rows[0].approval is defined -%}
 {% if report.rows -%}
 <table>
-<thead><tr><th>Requirement</th><th>Design</th><th>Implementation</th><th>Tests</th><th>Results</th><th>Relies on</th>{% if approvals %}<th>Approval</th>{% endif %}<th>Gaps</th></tr></thead>
+<thead><tr><th>Requirement</th><th>Design</th><th>Implementation</th><th>Tests</th><th>Results</th><th>Executed</th><th>Reviewed</th><th>Relies on</th>{% if approvals %}<th>Approval</th>{% endif %}<th>Gaps</th></tr></thead>
 <tbody>
 {% for row in report.rows -%}
 <tr>
@@ -44,6 +44,9 @@
 <li><code>{{ test.id }}</code> {{ test.result | replace("-", " ") }}{% if test.reason is not none %}: {{ test.reason }}{% endif %}</li>
 {% endfor -%}
 </ul></td>
+{% for kind in ["executed", "reviewed"] -%}
+<td>{% if row.evidence is defined %}{{ row.evidence[kind] | replace("_", " ") }}{% else %}unknown{% endif %}</td>
+{% endfor -%}
 <td><ul>
 {% for edge in row.dependencies -%}
 <li><code>{{ edge.reference }}</code> {% if edge.resolution == "matched" %}<span class="ok">matches</span> <code>{{ edge.to.id }}</code>{% if not edge.to.deep_covered %} <span class="warning">with incomplete coverage</span>{% endif %}{% elif edge.resolution == "missing" %}<span class="error">does not exist</span>{% else %}<span class="error">revision mismatch</span>, available: {{ edge.available_revisions | join(", ") }}{% endif %}</li>

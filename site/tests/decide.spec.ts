@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 const root = join(import.meta.dirname, '../..');
 const repository = 'https://github.com/Mkots/specknit';
 
-// [test:site/fr-007#1]
+// [test:site/fr-007#2]
 test('presents features, and compares with Spec Kit without hiding limits', async ({ page }) => {
   await page.goto('./');
   const features = page.locator('[data-feature]');
@@ -16,6 +16,9 @@ test('presents features, and compares with Spec Kit without hiding limits', asyn
     await expect(feature.getByRole('heading')).not.toBeEmpty();
     await expect(feature.getByRole('link')).toHaveAttribute('href', /^\/specknit\/docs\/[a-z-]+\/[a-z-]+\/$/);
   }
+
+  await expect(features.first()).toContainText('A pass does not prove that the tests are good');
+  await expect(page.locator('body')).not.toContainText('ready to merge');
 
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'specknit and Spec Kit' }) });
   const extensions = section.getByRole('row', { name: /Extensions and presets/ });

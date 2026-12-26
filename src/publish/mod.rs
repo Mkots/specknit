@@ -47,6 +47,11 @@ pub trait Publish: Serialize {
 
     fn counts(&self) -> Vec<(&'static str, usize)>;
 
+    /// What the counts cannot say, one plain sentence each.
+    fn details(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// What needs attention, the most important first. One line of Markdown
     /// each, with every value passed through [`code`], [`place`] or [`prose`].
     fn entries(&self) -> Vec<String>;
