@@ -141,6 +141,7 @@ fn failures(selected: &[Selected], root: &Path) -> Vec<TestReport> {
                 context: error.context.clone(),
                 status: Status::Failed,
                 accepts_flaky: true,
+                place: None,
                 attempt: None,
             });
         }
@@ -196,6 +197,7 @@ pub fn results(
                 suite: suite.clone(),
                 name: name(&case.path),
                 context: case.context.clone(),
+                place: case.place,
                 status: case.status,
                 accepts_flaky: source.retries.policy != RetryPolicy::Fail,
                 attempt: case.passing_attempt.map(|number| Attempt {
@@ -219,6 +221,7 @@ pub fn results(
                             suite: suite.clone(),
                             name: name(&case.path),
                             context: Some(project.clone()),
+                            place: case.place,
                             status: Status::NotRun,
                             accepts_flaky: true,
                             attempt: None,
@@ -245,6 +248,7 @@ pub fn results(
                         _ => format!("{name} ({} of {} cases)", test.cases - found, test.cases),
                     },
                     context: None,
+                    place: None,
                     status: Status::NotRun,
                     accepts_flaky: true,
                     attempt: None,

@@ -470,8 +470,13 @@ impl Counted {
             let projects: Vec<&str> = projects.into_iter().collect();
             format!("{} in {}", state.as_str(), projects.join(", "))
         });
+        let state = match TestState::of(&tests) {
+            // `verify` refuses them for another reason than their results.
+            TestState::Passed if found.reason.is_some() => TestState::Unresolved,
+            state => state,
+        };
         Self {
-            state: TestState::of(&tests),
+            state,
             places: places.collect(),
         }
     }

@@ -15,7 +15,7 @@ use crate::codeowners::{self, Codeowners, Ownership};
 use crate::error::Outcome;
 use crate::output::Report;
 use crate::publish::{self, Publish};
-use crate::runners::Status;
+use crate::runners::{Place, Status};
 use crate::trace::TestTag;
 
 #[derive(Debug, Serialize)]
@@ -90,7 +90,8 @@ impl TestCounts {
         let mut counts = Self::default();
         let mut known = HashSet::new();
         for test in tests {
-            if !known.insert((&test.suite, &test.name, &test.context, test.status)) {
+            let place = (&test.suite, test.place, &test.name, &test.context);
+            if !known.insert((place, test.status)) {
                 continue;
             }
             *match test.status {
@@ -130,6 +131,10 @@ pub struct TestReport {
     /// The project or browser, if the runner names one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
+    /// Where it is declared, if the report says so. It tells tests with the
+    /// same name apart.
+    #[serde(skip)]
+    pub place: Option<Place>,
     pub status: Status,
     /// Whether it counts as passed if it is flaky.
     #[serde(skip)]

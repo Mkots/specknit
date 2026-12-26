@@ -4,7 +4,7 @@ mod common;
 
 use common::report::Report;
 use common::{CliResult, Sandbox, tag};
-use serde_json::json;
+use serde_json::{Value, json};
 
 const FAIL: &str = "[verify.retries]\npolicy = \"fail\"\n";
 
@@ -209,18 +209,30 @@ mod a_refused_flaky_test {
     #[test]
     fn is_no_evidence_for_a_scenario() {
         let project = project(Vitest, "flaky", &[]);
-        project.write(
-            "specs/001-shop/scenarios.md",
-            "# Scenarios: Shop\n\n| Scenario | ID | Applies | Requirement | Tests |\n\
-             |---|---|---|---|---|\n| It pays | a | yes | req:shop/pay#1 | test:shop/pay |\n",
-        );
-        let evidence = |settings: &str| {
-            project.write("specknit.toml", settings);
-            let args = ["scenarios", "--feature", "001-shop", "--json"];
-            project.run(&args).json()["scenarios"][0]["evidence"].clone()
-        };
-        assert_eq!(evidence(""), "passed");
-        assert_eq!(evidence(FAIL), "open");
+        project.write("specs/001-shop/scenarios.md", SCENARIOS);
+        assert_eq!(evidence(&project, ""), "passed");
+        assert_eq!(evidence(&project, FAIL), "open");
+    }
+
+    #[test]
+    fn can_hide_behind_a_report_without_attempts() {
+        let project = project(Vitest, "passed", &[]);
+        project.write("specs/001-shop/scenarios.md", SCENARIOS);
+        assert_eq!(evidence(&project, FAIL), "passed");
+        let all = [("pays".to_string(), "passed")];
+        write_report(&project, Vitest, &all, false);
+        assert_eq!(evidence(&project, ""), "passed");
+        assert_eq!(evidence(&project, FAIL), "open");
+    }
+
+    const SCENARIOS: &str = "# Scenarios: Shop\n\n\
+        | Scenario | ID | Applies | Requirement | Tests |\n|---|---|---|---|---|\n\
+        | It pays | a | yes | req:shop/pay#1 | test:shop/pay |\n";
+
+    fn evidence(project: &Sandbox, settings: &str) -> Value {
+        project.write("specknit.toml", settings);
+        let args = ["scenarios", "--feature", "001-shop", "--json"];
+        project.run(&args).json()["scenarios"][0]["evidence"].clone()
     }
 }
 
@@ -268,35 +280,59 @@ fn unknown_attempts_satisfy_no_limit() {
 }
 
 // [test:verify/fr-014#1]
-#[test]
-fn every_test_of_a_requirement_is_counted_once() {
-    for runner in ALL {
-        for status in ["passed", "flaky", "failed", "skipped"] {
-            let project = project(runner, status, &["failed"]);
-            // the same test for another requirement
-            let file = if runner == Nextest {
-                "src/lib.rs"
-            } else {
-                "shop.test.ts"
-            };
-            project.write(
-                "specs/002-more/spec.md",
-                "# Feature Specification: More\n\n`req:more/pay#1`\n\nMore.\n\nNeeds: test\n",
-            );
-            let text = project.read(file);
-            let first = tag("test:shop/pay#1");
-            let (_, rest) = text.split_once('\n').unwrap();
-            let same_line = format!("{} [test:more/pay#1]\n{rest}", first.trim_end());
-            project.write(file, same_line);
-            let mut expected = json!({
-                "passed": 0, "flaky": 0, "failed": 0, "expected_failure": 0, "skipped": 0, "not_run": 0,
-            });
-            expected[status] = 1.into();
-            let verify = project.run(&["verify", "--json"]).json();
-            assert_eq!(verify["summary"]["tests"], expected, "{runner:?}");
-            assert_eq!(verify["summary"]["tags"], 2);
-            let gate = project.run(&["gate", "--json"]).json();
-            assert_eq!(gate["work"]["tests"], expected, "{runner:?}");
+mod every_test_of_a_requirement {
+    use super::*;
+
+    #[test]
+    fn is_counted_once() {
+        for runner in ALL {
+            for status in ["passed", "flaky", "failed", "skipped"] {
+                let project = project(runner, status, &["failed"]);
+                // the same test for another requirement
+                let file = if runner == Nextest {
+                    "src/lib.rs"
+                } else {
+                    "shop.test.ts"
+                };
+                project.write(
+                    "specs/002-more/spec.md",
+                    "# Feature Specification: More\n\n`req:more/pay#1`\n\nMore.\n\nNeeds: test\n",
+                );
+                let text = project.read(file);
+                let first = tag("test:shop/pay#1");
+                let (_, rest) = text.split_once('\n').unwrap();
+                let same_line = format!("{} [test:more/pay#1]\n{rest}", first.trim_end());
+                project.write(file, same_line);
+                let mut expected = json!({
+                    "passed": 0, "flaky": 0, "failed": 0, "expected_failure": 0, "skipped": 0, "not_run": 0,
+                });
+                expected[status] = 1.into();
+                let verify = project.run(&["verify", "--json"]).json();
+                assert_eq!(verify["summary"]["tests"], expected, "{runner:?}");
+                assert_eq!(verify["summary"]["tags"], 2);
+                let gate = project.run(&["gate", "--json"]).json();
+                assert_eq!(gate["work"]["tests"], expected, "{runner:?}");
+            }
         }
+    }
+
+    #[test]
+    fn counts_also_if_another_one_has_its_name() {
+        let project = project(Vitest, "passed", &[]);
+        let tag = tag("test:shop/pay#1");
+        let test = "test('pays', () => {})\n";
+        project.write("shop.test.ts", format!("{tag}{test}{tag}{test}"));
+        let mut report = Report::new("vitest", "unit", ".");
+        for line in [2, 4] {
+            report = report.test(&project, "shop.test.ts", "pays", "passed");
+            report.value["tests"]
+                .as_array_mut()
+                .unwrap()
+                .last_mut()
+                .unwrap()["line"] = line.into();
+        }
+        report.write(&project);
+        let verify = project.run(&["verify", "--json"]).json();
+        assert_eq!(verify["summary"]["tests"]["passed"], 2, "{verify}");
     }
 }
