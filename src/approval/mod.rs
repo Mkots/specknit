@@ -2,8 +2,8 @@
 //!
 //! `policy` says who may approve what, `scan` finds the files, `signature`
 //! makes and checks one approval, `sign` is `specknit approve`, and `report`
-//! holds the result. `coverage` compares patterns. This module puts the check together and holds the policy
-//! against that of a trusted revision.
+//! holds the result. `coverage` compares patterns. This module puts the check
+//! together and holds the policy against that of a trusted revision.
 
 mod coverage;
 mod policy;
