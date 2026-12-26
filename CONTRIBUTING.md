@@ -169,6 +169,21 @@ Where a change goes:
 - **The skill `specknit-review-tests`**: try it on the project in `tests/fixtures/test-review/`, as its README says. CI checks
   the expected findings, but calls no model.
 
+## The invariants
+
+`specs/054-invariants` has what specknit promises for all commands, such as the same result on every machine. The tests in
+`tests/invariants/` try to break these promises, with one module for each.
+
+- **You repaired a wrong pass**: add the attack to the module of its invariant.
+- **You changed a requirement that an invariant relies on**: `specknit impact` names the invariant. Read it, and look whether its
+  tests still attack the new behaviour.
+- **You added a field to a JSON format with a version**: add it to the list in `tests/fixtures/invariants/`, so that it cannot get
+  lost.
+- **A property test failed**: it prints the smallest example and a seed. `PROPTEST_RNG_SEED=... cargo nextest run finds_what`
+  repeats the same cases.
+
+CI evaluates specknit on two runners, in the jobs `test` and `execution evidence`, and the job `ci` compares their reports.
+
 ## The reporters for Vitest and Playwright
 
 | Directory | Holds |

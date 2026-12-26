@@ -83,3 +83,43 @@ reason = "The test has a case for each file in schemas/examples/, which only a r
 requirement = "req:reporters/fr-015"
 check = "dependencies"
 reason = "The suite has cases that only a run can name"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-001"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-002"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-003"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-004"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-005"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-006"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-007"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-008"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"

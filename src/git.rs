@@ -71,6 +71,7 @@ impl Comparison {
             .map_err(Error::io("create a directory in", &std::env::temp_dir()))?;
         let tree = BaseTree {
             project: Project::at(dir.path().join(&prefix)),
+            name: self.base.clone(),
             _dir: dir,
         };
         let top = tree._dir.path();
@@ -168,7 +169,27 @@ pub fn content_in(project: &Project, commit: &str, file: &str) -> Result<Option<
 #[derive(Debug)]
 pub struct BaseTree {
     pub project: Project,
+    /// The revision as the user named it.
+    name: String,
     _dir: TempDir,
+}
+
+impl BaseTree {
+    /// Name a file of the base as Git does. The temporary directory has another
+    /// name each time.
+    pub fn describe(&self, error: Error) -> Error {
+        let root = self.project.root().display().to_string();
+        let dir = format!("{}/", root.trim_end_matches('/'));
+        let named = |text: &str| text.replace(&dir, &format!("{}:", self.name));
+        match error {
+            Error::Io { context, source } => Error::Io {
+                context: named(&context),
+                source,
+            },
+            Error::Usage(message) => Error::Usage(named(&message)),
+            error => error,
+        }
+    }
 }
 
 /// A revision that a change cannot influence, and where the change began.

@@ -51,3 +51,6 @@
 /packages/vitest/test/focus.test.ts
 /packages/reporter-core/src/environment.ts
 /packages/reporter-core/src/index.ts
+
+# Their tags are at the list of modules in main.rs
+/tests/invariants/
