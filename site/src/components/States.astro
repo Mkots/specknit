@@ -1,0 +1,224 @@
+---
+// The IDs in the states are samples. flashtrace reads no .txt files, so they are no items of specknit.
+import { docs } from '../content/links';
+import { states } from '../content/states';
+---
+
+<section class="section band" aria-labelledby="states">
+  <div class="wide states">
+    <h2 id="states">Linked, tested, reviewed: three questions</h2>
+    <p class="intro">
+      Follow one requirement through a change. <code>trace</code> asks for links, <code>verify</code> for test results,
+      and <code>gate</code> for all that your <a href={docs('verification/policies')}>policy</a> demands. The policy here has the
+      rule <code>{states.rule}</code>.
+    </p>
+
+    <fieldset class="steps">
+      <legend class="unseen">Step of the change</legend>
+      {
+        states.all.map((state) => (
+          <Fragment>
+            <input type="radio" name="state" id={`state-${state.number}`} class="unseen" checked={state.number === 1} />
+            <label for={`state-${state.number}`}><span class="number">{state.number}</span> <span class="event">{state.event}</span></label>
+          </Fragment>
+        ))
+      }
+    </fieldset>
+
+    {
+      states.all.map((state) => (
+        <article data-state={state.number}>
+          <h3>{state.number}. {state.event}</h3>
+          <p class="text">{state.text}</p>
+          <ul class="results">
+            {state.runs.map((run) => (
+              <li class={run.passed ? 'good' : 'bad'}>
+                <b aria-hidden="true">{run.passed ? '✔' : '✘'}</b> {run.command.replace('specknit ', '')} {run.passed ? 'passes' : 'fails'}
+              </li>
+            ))}
+          </ul>
+          <div class="sides">
+            <div class="files">
+              {state.files.map((file) => (
+                <div class="card">
+                  <h4>{file.name} <span>{file.path}</span></h4>
+                  <pre><code>{file.lines.map((line) => (line.changed ? <><mark>{line.text}</mark>{'\n'}</> : `${line.text}\n`))}</code></pre>
+                </div>
+              ))}
+            </div>
+            <div class="window">
+              {state.runs.map((run) => (
+                <Fragment>
+                  <p class="command"><span class="prompt" aria-hidden="true">$ </span><code>{run.command}</code></p>
+                  <pre class={run.passed ? 'good' : 'bad'}>{run.lines.join('\n')}</pre>
+                </Fragment>
+              ))}
+            </div>
+          </div>
+        </article>
+      ))
+    }
+    <p class="note">{states.note} Changed lines are marked.</p>
+  </div>
+</section>
+
+<style>
+  .band {
+    background: var(--raised);
+  }
+
+  .steps {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 2.25rem 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .steps label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    background: var(--sunken);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .steps input:checked + label {
+    border-color: var(--yarn);
+    background: var(--yarn);
+    color: var(--ground);
+  }
+
+  .number {
+    font-family: var(--code);
+    font-weight: 700;
+  }
+
+  article {
+    margin-top: 2rem;
+  }
+
+  .text {
+    max-width: 44rem;
+    margin-top: 0.5rem;
+    color: var(--quiet);
+  }
+
+  .results {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 1rem;
+    list-style: none;
+    font-weight: 700;
+  }
+
+  .results .good {
+    color: var(--fine);
+  }
+
+  .results .bad {
+    color: var(--stale);
+  }
+
+  .sides {
+    display: grid;
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+  }
+
+  .files {
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+    min-width: 0;
+  }
+
+  .card,
+  .window {
+    min-width: 0;
+    padding: 1rem 1.2rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--ground);
+  }
+
+  .window {
+    background: var(--sunken);
+  }
+
+  h4 {
+    margin: 0;
+    font: 700 1rem/1.4 var(--display);
+  }
+
+  h4 span {
+    color: var(--quiet);
+    font: 400 0.8rem var(--code);
+    overflow-wrap: anywhere;
+  }
+
+  .card pre,
+  .window pre {
+    margin-top: 0.6rem;
+    font-family: var(--code);
+    font-size: 0.78rem;
+    line-height: 1.6;
+  }
+
+  .window pre {
+    color: var(--quiet);
+    padding-left: 0.8rem;
+    border-left: 2px solid var(--fine);
+  }
+
+  .window pre.bad {
+    border-color: var(--stale);
+  }
+
+  mark {
+    background: none;
+    color: var(--yarn);
+    font-weight: 700;
+  }
+
+  .command {
+    font-size: 0.9rem;
+  }
+
+  pre + .command {
+    margin-top: 1.2rem;
+  }
+
+  .prompt {
+    color: var(--yarn);
+  }
+
+  .note {
+    margin-top: 1.25rem;
+    color: var(--quiet);
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 43.99rem) {
+    .event {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @media (min-width: 56rem) {
+    .sides {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    }
+  }
+</style>

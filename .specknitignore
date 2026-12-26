@@ -48,6 +48,7 @@
 # Shared parts of the tests
 /tests/common/
 /packages/reporter-core/test/support.ts
+/site/tests/layout.ts
 
 # Parts of the reporters. The code that uses them has the tags
 /packages/playwright/src/arguments.ts

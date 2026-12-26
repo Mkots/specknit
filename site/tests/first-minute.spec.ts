@@ -19,7 +19,7 @@ const shift = (page: Page) =>
       }),
   );
 
-// [test:site/fr-001#2]
+// [test:site/fr-001#3]
 test('the first screen says what the visitor gains and how to install it', async ({ page }) => {
   for (const viewport of [
     { width: 360, height: 740 },
@@ -27,10 +27,11 @@ test('the first screen says what the visitor gains and how to install it', async
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('./');
-    const title = page.getByRole('heading', { level: 1, name: 'Requirements, code and tests stay in sync' });
+    const title = page.getByRole('heading', { level: 1, name: 'Verify what your AI agents actually built.' });
     await expect(title).toBeInViewport({ ratio: 1 });
-    const sentence = page.getByText('immediately see which code and tests are now stale');
-    await expect(sentence).toContainText('Built for Claude Code');
+    const category = page.getByText('Requirements verification for AI-assisted development', { exact: true });
+    await expect(category).toBeInViewport({ ratio: 1 });
+    const sentence = page.getByText('Trace requirements to implementation, validate test evidence');
     await expect(sentence).toBeInViewport({ ratio: 1 });
     const line = install(page).getByText(command, { exact: true });
     await expect(line).toBeInViewport({ ratio: 1 });
@@ -42,6 +43,7 @@ test('the first screen says what the visitor gains and how to install it', async
     }
   }
   const hero = page.locator('section', { has: page.getByRole('heading', { level: 1 }) });
+  await expect(hero).toContainText('With skills for Claude Code. The checks work without them');
   await expect(hero.getByRole('link', { name: 'See the example' })).toHaveAttribute('href', /\/examples\/turborepo$/);
   await expect(hero.getByRole('link', { name: 'Download an executable' })).toHaveAttribute('href', /\/releases$/);
 });
@@ -188,12 +190,17 @@ test.describe('without JavaScript', () => {
     await expect(scripted.locator('[data-copy]').first()).toBeVisible();
     // Without what only a script can do.
     await scripted.locator('[data-copy], [data-consent], [data-consent-change]').evaluateAll((all) => all.forEach((button) => button.remove()));
-    const words = async (of: Page) => (await of.locator('body').innerText()).split(/\s+/);
+    // The states of a feature are all there without a script, see states.spec.ts.
+    const words = async (of: Page) => {
+      await of.locator('.states').evaluate((states) => states.remove());
+      return (await of.locator('body').innerText()).split(/\s+/);
+    };
     const expected = await words(scripted);
     await scripted.close();
 
     await page.goto('./');
     expect(await words(page)).toEqual(expected);
+    await page.reload();
     await expect(page.getByRole('button')).toHaveCount(0);
     for (const text of await page.locator('main :is(h1, h2, h3), main p:not([role=status]):not(.space), td, li').all()) {
       await expect(text).toBeVisible();

@@ -1,0 +1,37 @@
+== specs/001-greeting/spec.md
+#### FR-001: Greet by name
+
+`req:greeting/fr-001#2`
+
+The page MUST greet the visitor by name and by the time of day.
+
+Needs: impl, test
+== src/greeting.ts
+// [impl:greeting/fr-001#2]
+export function greeting(name: string, hour: number) {
+  const time = hour < 12 ? 'morning' : 'day';
+  return `Good ${time}, ${name}!`;
+}
+== src/greeting.test.ts
+// [test:greeting/fr-001#2]
+test('greets by name', () => {
+  expect(greeting('Ada', 9)).toBe('Good morning, Ada!');
+});
+$ specknit trace
+  ok          3
+  defective   0
+
+ok
+$ specknit verify
+  verified    1
+  unverified  0
+
+ok
+$ specknit gate
+PASS  policy basic satisfied
+Policy basic with require_current_review = true
+
+  traced               1
+  tests passed         1
+  execution confirmed  not measured
+  reviewed             1

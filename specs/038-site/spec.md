@@ -77,11 +77,11 @@ The maintainer changes the page in a pull request. After the merge it is online 
 
 #### FR-001: First screen
 
-`req:site/fr-001#2`
+`req:site/fr-001#3`
 
-The first screen MUST say what the visitor gains from specknit and that it is made for Claude Code, and show the command
-`npm install -g specknit`. Both MUST be visible without scrolling on a screen of 360 by 740 and of 1280 by 720 CSS pixels. Next to the
-command, the page MUST lead to the example project and to the releases.
+The first screen MUST say what the visitor gains from specknit, name its category, and show the command `npm install -g specknit`. All three
+MUST be visible without scrolling on a screen of 360 by 740 and of 1280 by 720 CSS pixels. Next to the command, the page MUST lead to the
+example project and to the releases, and say that there are skills for Claude Code and that the checks work without them.
 
 Needs: impl, test
 
@@ -135,11 +135,11 @@ Needs: impl, test
 
 #### FR-007: Features and comparison
 
-`req:site/fr-007#2`
+`req:site/fr-007#3`
 
 The page MUST present between four and six features, each with a link to its documentation. It MUST compare specknit with GitHub
 Spec Kit, name at least one thing that only Spec Kit offers, and say when the comparison was checked. It MUST say that Claude Code is
-the only supported agent, that specknit is before version 1.0, and that a passing gate means a satisfied policy and does not prove that the tests are good.
+the only agent with skills and that the checks need no agent, with a link to the guide for that, that specknit is before version 1.0, and that a passing gate means a satisfied policy and does not prove that the tests are good.
 
 Needs: impl, test
 
@@ -261,6 +261,29 @@ project that uses Spec Kit already, including the directory that both share.
 
 Needs: impl, test
 
+#### FR-021: One promise
+
+`req:site/fr-021#1`
+
+The page, the README and the README on npm MUST have the same headline, the same sentence below it and the same category. The description of
+the page, of the crate, which is the first line of `specknit --help`, and of the npm package MUST name this category, too.
+
+Needs: impl, test
+
+#### FR-022: The states of a feature
+
+`req:site/fr-022#1`
+
+The page MUST show one feature in six states: everything is current, the revision was raised, the tags were updated, a test failed, the test
+passed while the review is outdated, and the review was renewed. For each state, it MUST show the lines of the requirement, the code and the
+test, and what `specknit trace`, `specknit verify` and `specknit gate` print for them. Each line of output MUST be one that specknit prints;
+lines may be left out and paths shortened, and the page MUST say so. The page MUST name the rule of the policy that demands current reviews.
+
+The visitor MUST be able to go through the states with a pointer and with the keyboard. Without JavaScript, all states MUST be shown one after
+the other.
+
+Needs: impl, impl:site/fr-022-page, test, test:site/fr-022-page
+
 ### Key Entities
 
 - **Sample requirement**: the greeting of the example project in `examples/turborepo`, with its code and its test.
@@ -281,5 +304,6 @@ Needs: impl, test
 - The accent color `#FA2F31` and the icon, a ball of yarn, were chosen by the owner.
 - The owner chose Google Analytics. How long Google keeps the data is a setting there, and no requirement of the page.
 - There are no logos of users, testimonials or sponsors, as there are none to show.
+- The description and the social preview of the repository are settings of GitHub, which no test here can check.
 - Links to other websites are checked by hand, because a test that depends on them would fail for reasons of its own.
 - The edge cases above were decided by the author of this specification and not one by one with the owner, so there is no `edges.md`.
