@@ -58,9 +58,13 @@ impl Request<'_> {
             base: None,
             revision_base: None,
         });
-        // `changes` compares the texts, whatever the policy demands.
-        let findings = &mut report.findings;
-        findings.retain(|finding| finding.code != "revision.no_base");
+        // `changes` compares the texts, whatever the policy demands. Weaker
+        // checks are a matter of the gate of a pull request.
+        let is_known = |finding: &gate::Finding| {
+            !matches!(finding.code.as_str(), "revision.no_base" | "policy.no_base")
+        };
+        report.findings.retain(is_known);
+        report.warnings.retain(is_known);
         let mut findings = report.findings.iter();
         match findings.find(|finding| finding.code == "project.unusable") {
             Some(finding) => {

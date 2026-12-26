@@ -11,8 +11,11 @@ specknit --profile ci lint
 specknit --profile ci trace
 specknit --profile ci verify
 # The same results once more, together with scenarios, edge cases and reviews.
+# What this branch does to the checks themselves, see docs/security/weaker-checks.md.
+specknit --profile ci policy diff --base "origin/${GITHUB_BASE_REF:-main}"
 # A text that changed since main needs a new revision, see docs/guides/revisions.md.
-specknit --profile ci gate --revision-base "origin/${GITHUB_BASE_REF:-main}"
+specknit --profile ci gate --revision-base "origin/${GITHUB_BASE_REF:-main}" \
+  --trusted-base "origin/${GITHUB_BASE_REF:-main}"
 # The part of this branch. A change of src/ or packages/ has to lead to a requirement.
 specknit --profile ci gate --base "origin/${GITHUB_BASE_REF:-main}"
 specknit --profile ci status --base "origin/${GITHUB_BASE_REF:-main}"

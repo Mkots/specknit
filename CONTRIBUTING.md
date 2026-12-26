@@ -113,6 +113,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `project/` | root of the project and the repository, fixed paths, the features in `specs/` |
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
 | `policy/` | the rules that a policy of the gate has, and their strength for each level. `config/policy` reads the settings |
+| `policy_diff/` | what a change does to the checks themselves: the settings (`settings`), the documents (`documents`), and how it is shown (`report`) |
 | `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the modes with their skills and policy (`setup`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
 | `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
 | `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
