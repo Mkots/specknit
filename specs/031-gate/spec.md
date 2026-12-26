@@ -127,9 +127,9 @@ Needs: impl, test, req:config/fr-003#*
 
 #### FR-008: One report
 
-`req:gate/fr-008#1`
+`req:gate/fr-008#2`
 
-The report MUST have the verdict, the scope, the state of each check for each evaluated requirement, the counts, and for each
+The first line MUST say whether the policy is satisfied, with its level, and claim no more than that. The report MUST have the verdict, the scope, the state of each check for each evaluated requirement, the counts, and for each
 finding a stable code, a message, the place, and the requirement if there is one. The text shows only requirements with findings.
 The JSON has a version and every evaluated requirement. The order depends only on the content, and the JSON has neither a time
 nor a duration.
@@ -162,6 +162,25 @@ The gate MUST come to the same result for a test, a scenario, an edge case and a
 both use the same evaluation. What several features need is read once.
 
 Needs: impl, test
+
+#### FR-012: Kinds of evidence
+
+`req:gate/fr-012#1`
+
+For each evaluated requirement, and as counts for all of them, the text, the JSON, the HTML report and the run summary MUST show the same
+kinds of evidence, each on its own:
+
+| Kind | Proven |
+|---|---|
+| Traced | It is linked to all that it needs |
+| Tests passed | The linked tests passed |
+| Execution confirmed | One of the tests ran the linked code |
+| Reviewed | Each scenario that applies to it has a current recorded review, and there is one |
+
+Evidence that nobody measured MUST NOT look like evidence that is absent, and neither is a kind that the requirement does not need. The
+policy decides what is demanded, and MUST NOT change what is shown here.
+
+Needs: impl, test, req:execution/fr-001#*, req:scenario-review/fr-005#*
 
 ### Key Entities
 

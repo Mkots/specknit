@@ -135,11 +135,11 @@ Needs: impl, test
 
 #### FR-007: Features and comparison
 
-`req:site/fr-007#1`
+`req:site/fr-007#2`
 
 The page MUST present between four and six features, each with a link to its documentation. It MUST compare specknit with GitHub
 Spec Kit, name at least one thing that only Spec Kit offers, and say when the comparison was checked. It MUST say that Claude Code is
-the only supported agent, and that specknit is before version 1.0.
+the only supported agent, that specknit is before version 1.0, and that a passing gate means a satisfied policy and does not prove that the tests are good.
 
 Needs: impl, test
 

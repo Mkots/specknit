@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::error::Outcome;
+use crate::gate::{Known, Proof, Proven};
 use crate::output::Report;
 use crate::publish::{self, Publish};
 use crate::trace::{Edge, Link, Resolution};
@@ -26,6 +27,7 @@ pub struct Summary {
     pub requirements: usize,
     pub without_gaps: usize,
     pub gaps: BTreeMap<Gap, usize>,
+    pub evidence: Proven,
 }
 
 #[derive(Debug, Serialize)]
@@ -51,6 +53,9 @@ pub struct Row {
     /// Set if approvals are enabled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval: Option<Approval>,
+    /// What the gate knows about it. `None` if it evaluated nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<Known>,
     /// Everything that is not as it should be, so that nothing hides another.
     pub gaps: Vec<Gap>,
 }
@@ -310,6 +315,7 @@ impl MatrixReport {
                 requirements: rows.len(),
                 without_gaps: rows.iter().filter(|row| row.gaps.is_empty()).count(),
                 gaps,
+                evidence: Proven::count(rows.iter().filter_map(|row| row.evidence.as_ref())),
             },
             feature,
             rows,
@@ -341,7 +347,17 @@ impl Report for MatrixReport {
         if let Some(feature) = &self.feature {
             lines.extend([format!("Feature {feature}"), String::new()]);
         }
-        let head = ["Requirement", "Design", "Code", "Tests", "Results", "Gaps"];
+        let proof = |proof: Option<Proof>| proof.unwrap_or(Proof::Unknown).as_str().to_string();
+        let head = [
+            "Requirement",
+            "Design",
+            "Code",
+            "Tests",
+            "Results",
+            "Executed",
+            "Reviewed",
+            "Gaps",
+        ];
         let mut table = vec![head.map(str::to_string).to_vec()];
         table.extend(self.rows.iter().map(|row| {
             let gaps: Vec<_> = row.gaps.iter().map(|gap| gap.label()).collect();
@@ -351,6 +367,8 @@ impl Report for MatrixReport {
                 row.implementation.as_str().to_string(),
                 row.tests.as_str().to_string(),
                 row.results.as_str().to_string(),
+                proof(row.evidence.map(|evidence| evidence.executed)),
+                proof(row.evidence.map(|evidence| evidence.reviewed)),
                 gaps.join(", "),
             ]
         }));

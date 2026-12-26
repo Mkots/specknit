@@ -6,9 +6,11 @@
 //! gate only turns their answers into findings. It writes nothing and runs
 //! nothing.
 //!
+//! `evidence` says what is known about a requirement, whatever the policy demands,
 //! `scope` says which requirements count, `findings` translates, `obligations`
 //! holds the policy against the result, and `report` has the verdict.
 
+mod evidence;
 mod findings;
 mod obligations;
 mod report;
@@ -35,6 +37,7 @@ use crate::verify::{
     self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, TestCounts,
     execution,
 };
+pub use evidence::{Evidence as Known, Proof, Proven};
 use findings::Results;
 use obligations::Seen;
 pub(crate) use obligations::shown_as;
@@ -126,6 +129,9 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     gate.weakened();
     let reports = gate.tests()?;
     gate.features()?;
+    let ids = gate.ids.iter();
+    let known = ids.map(|id| (id.clone(), Known::of(id, &gate.results, &gate.seen)));
+    let mut evidence: BTreeMap<String, Known> = known.collect();
     let compared = gate.revisions(requirements);
     let policy = &request.config.policy;
     let known: BTreeSet<String> = all.iter().map(|item| item.id.clone()).collect();
@@ -151,6 +157,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     sort(&mut warnings, &all);
     let evaluated = selected.into_iter().filter_map(|item| {
         Some(Evaluated {
+            evidence: evidence.remove(&item.id)?,
             checks: states.remove(&item.id)?,
             id: item.id.clone(),
             title: item.title.clone(),
@@ -584,9 +591,13 @@ impl Gate<'_> {
         let project = self.request.project;
         match execution::measure(project, project.root(), &reports, settings.clone()) {
             Ok(execution) => {
-                let hits = execution.pairs.iter();
-                let hits = hits.filter(|pair| pair.result == execution::Hit::Hit);
-                self.seen.executed = Some(hits.map(|pair| pair.requirement.clone()).collect());
+                let with = |result| {
+                    let pairs = execution.pairs.iter();
+                    let pairs = pairs.filter(move |pair| pair.result == result);
+                    pairs.map(|pair| pair.requirement.clone()).collect()
+                };
+                self.seen.executed = Some(with(execution::Hit::Hit));
+                self.seen.missed = with(execution::Hit::Miss);
                 if execution.ok {
                     return;
                 }
