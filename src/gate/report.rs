@@ -26,6 +26,9 @@ pub struct GateReport {
     /// The evaluated ones, in the order of their files.
     pub requirements: Vec<Evaluated>,
     pub findings: Vec<Finding>,
+    /// What the verdict relies on without a proof.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -303,6 +306,7 @@ impl GateReport {
             work,
             requirements,
             findings,
+            warnings: Vec::new(),
         }
     }
 
@@ -371,6 +375,10 @@ impl Report for GateReport {
         if self.of(None).next().is_some() {
             lines.extend([String::new(), "Project".to_string()]);
             self.of(None).for_each(|found| found.lines(&mut lines));
+        }
+        if !self.warnings.is_empty() {
+            lines.extend([String::new(), "Warnings".to_string()]);
+            lines.extend(self.warnings.iter().map(|warning| format!("  ⚠ {warning}")));
         }
         lines.extend([String::new(), "Summary".to_string()]);
         for (check, states) in &self.summary.checks {

@@ -26,6 +26,9 @@
 <p class="muted">Scope: {{ report.scope.effective }}, profile <code>{{ report.profile }}</code></p>
 {{ findings("Could not be evaluated", report.findings | selectattr("kind", "eq", "error") | list) }}
 {{ findings("Defects", report.findings | selectattr("kind", "eq", "defect") | list) }}
+{% if report.warnings is defined %}{% for warning in report.warnings -%}
+<p class="warning">{{ warning }}</p>
+{% endfor %}{% endif -%}
 {% for requirement in report.requirements -%}
 {% if loop.first -%}
 <h2>Evaluated requirements</h2>

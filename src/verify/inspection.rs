@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::evaluation::check_tag;
-use super::freshness::{Ran, outdated, too_old};
+use super::fingerprint::Current;
+use super::freshness::{Ran, age, read_all};
 use super::matching;
 use super::report::{TagReport, TestReport};
 use super::reports;
@@ -40,6 +41,9 @@ pub struct InspectedReport {
     /// Why the run proves less than its tests say.
     #[serde(skip)]
     pub problems: Vec<String>,
+    /// Why the results need not be about the present files.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warning: Option<String>,
     /// `None` if there is no run.
     #[serde(skip)]
     ran: Option<Ran>,
@@ -52,9 +56,24 @@ impl InspectedReport {
         let Some(ran) = &mut self.ran else {
             return Ok(None);
         };
-        let is_old = ran.is_before(project, &project.root().join(file), false)?;
+        let changed = ran.change(project, &project.root().join(file), false)?;
         let results = self.results.as_deref().unwrap_or_default();
-        Ok(is_old.then(|| too_old(&results, &file)))
+        Ok(changed.map(|changed| changed.message(&results, &file)))
+    }
+
+    /// The warning, with the name of the report.
+    pub fn about_its_age(&self) -> Option<String> {
+        let results = self.results.as_deref().unwrap_or("the report");
+        Some(format!("{results}: {}", self.warning.as_ref()?))
+    }
+
+    /// Prepare for [`is_older_than`](Self::is_older_than) with many files.
+    pub fn read(&self, project: &Project, files: &BTreeSet<String>) -> Result<()> {
+        let Some(ran) = &self.ran else {
+            return Ok(());
+        };
+        let files: Vec<PathBuf> = files.iter().map(|file| project.root().join(file)).collect();
+        ran.read(project, files.iter().map(PathBuf::as_path))
     }
 }
 
@@ -146,7 +165,7 @@ pub(super) fn inspect_traced(
     let wanted = wanted.as_deref();
     let mut loaded = Vec::new();
     let mut found = Vec::new();
-    let mut unusable: Vec<&Path> = Vec::new();
+    let mut unusable: Vec<PathBuf> = Vec::new();
     for input in inputs {
         if !is_about(&real(&input.root), wanted) {
             continue;
@@ -154,7 +173,7 @@ pub(super) fn inspect_traced(
         match Source::load(project, runners, input, wanted) {
             Ok(sources) => loaded.extend(sources),
             Err(error) => {
-                unusable.push(&input.root);
+                unusable.push(input.root.clone());
                 found.push(InspectedReport {
                     runner: input.runner.clone(),
                     results: input.expected_results(project, runners),
@@ -162,6 +181,7 @@ pub(super) fn inspect_traced(
                     state: ReportState::Unusable,
                     reason: Some(error.to_string()),
                     problems: Vec::new(),
+                    warning: None,
                     ran: None,
                 });
             }
@@ -170,26 +190,40 @@ pub(super) fn inspect_traced(
     let with_origin = loaded.iter().filter(|source| source.run.origin.is_some());
     let runs = with_origin.map(|source| (source.results.as_path(), &source.run));
     let mixed = reports::one_run(runs).err();
+    let current = Current::new(project);
+    read_all(project, &loaded, &evidence.files, &current)?;
     let mut ages = Vec::new();
     for source in &loaded {
-        let outdated = outdated(project, source, &loaded, &evidence.files)?;
-        ages.push(outdated.is_some());
+        let mut ran = Ran::of(source, &current);
+        let age = age(project, source, &loaded, &evidence.files, &mut ran)?;
+        let state = match (&age.outdated, &age.unproven) {
+            (_, Some(_)) => ReportState::Unusable,
+            (Some(_), None) => ReportState::Outdated,
+            (None, None) => ReportState::Current,
+        };
+        if state == ReportState::Unusable {
+            unusable.push(source.root.clone());
+        }
+        ages.push(state);
         found.push(InspectedReport {
             runner: Some(source.producer().to_string()),
             results: Some(project.relative(&source.results)),
             root: project.relative(&source.root),
-            state: match outdated {
-                Some(_) => ReportState::Outdated,
-                None => ReportState::Current,
-            },
-            reason: outdated,
+            state,
+            reason: age.unproven.or(age.outdated),
             problems: source.run.problems.clone(),
-            ran: Some(Ran::of(&source.run)),
+            warning: age.warning,
+            ran: Some(ran),
         });
     }
-    let mut ages = ages.into_iter();
-    let (old, current): (Vec<_>, Vec<_>) =
-        loaded.into_iter().partition(|_| ages.next() == Some(true));
+    let (mut old, mut current) = (Vec::new(), Vec::new());
+    for (source, state) in loaded.into_iter().zip(ages) {
+        match state {
+            ReportState::Current => current.push(source),
+            ReportState::Outdated => old.push(source),
+            ReportState::Unusable => {}
+        }
+    }
 
     let root = project.root();
     let tags = evidence.test_tags.iter();
@@ -220,7 +254,7 @@ fn inspect_tag(
     root: &Path,
     current: &[Source],
     old: &[Source],
-    unusable: &[&Path],
+    unusable: &[PathBuf],
 ) -> InspectedTag {
     let file: PathBuf = root.join(&tag.file);
     let real_root = real(root);

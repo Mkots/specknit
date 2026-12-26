@@ -62,8 +62,8 @@ which is never green.
 
 ### Age after a move
 
-A checkout sets new times, so times cannot compare files of two jobs. The reporter records the commit if there were no changes.
-If the same commit is checked out, Git knows whether a file is the same. Without Git, or with changes, the times count as before.
+A checkout sets new times, so times cannot compare files of two jobs. The reporter records the commit if there were no changes,
+and otherwise what differs from it. How files are compared since then is in [039-fingerprint](../039-fingerprint/plan.md).
 
 ### Runs
 

@@ -208,6 +208,9 @@ fn settings(config: &Config) -> Check {
             tests += &format!(", verify.evidence.min_hit_percent = {minimum}");
         }
     }
+    if config.verify.require_fingerprint {
+        tests += ", verify.require_fingerprint = true";
+    }
     if config.scenarios.require_current_review {
         tests += ", scenarios.require_current_review = true";
     }

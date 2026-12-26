@@ -8,6 +8,9 @@
 <p class="defects">{{ source.source or source.runner }}: {{ problem }}</p>
 {% endfor -%}
 {% endfor -%}
+{% for source in report.sources if source.warning is defined -%}
+<p class="warning">{{ source.runner }}: {{ source.warning }}</p>
+{% endfor -%}
 {% if report.summary.trace_defects > 0 -%}
 <p class="defects">The trace has defects. <code>specknit trace</code> lists them.</p>
 {% endif -%}

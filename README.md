@@ -234,6 +234,7 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords, and broken decision records |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](#test-results). `--evidence DIR` adds [what they executed](#execution-evidence) |
+| `specknit fingerprint [--run-id ID]` | Record which files a run of nextest tests, as its setup script, see [Rust](#rust) |
 | `specknit gate [--base origin/main]` | One verdict from links, test results, scenarios, edge cases and reviews, for everything or for what a change affects, see [One gate](#one-gate) |
 | `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](#review-a-change) |
 | `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](#before-and-after-a-change) |
@@ -828,8 +829,10 @@ starts no tests itself.
   passed after a retry counts, but is named. A test that is declared to fail, such as `test.fails`, verifies nothing.
 - A tag belongs to the test that follows it. If several tests check one requirement, put them into a module or suite and
   place the tag in front of it: then all of them have to pass.
-- Results that are older than a source file are refused. Files that `.gitignore` or `.ignore` hides, such as fixtures,
-  are not compared. If the age of a source file cannot be determined, there is no verdict but an error.
+- Results of a run that tested another content of a source file are refused. The run records which files it tested: the reporters
+  do so by themselves, and [nextest](#rust) with `specknit fingerprint`. Without this record, the modification times decide, and a
+  warning says so. With `verify.require_fingerprint = true`, that is an error, as it should be in CI. Files that `.gitignore` or
+  `.ignore` hides, such as fixtures, are not compared. If a source file cannot be read, there is no verdict but an error.
 - Only `test` tags are checked, and tagged tests in languages without a runner are reported as not supported.
 
 | Runner | Tests | Report |
@@ -846,12 +849,21 @@ them in the settings.
 write a report in `.config/nextest.toml`:
 
 ```toml
+experimental = ["setup-scripts"]
+
+[scripts.setup.specknit]
+command = "specknit fingerprint"
+
+[[profile.default.scripts]]
+filter = "all()"
+setup = "specknit"
+
 [profile.default.junit]
 path = "junit.xml"
 report-skipped = "all"
 ```
 
-The last line needs nextest 0.9.143 or newer. It lists the tests that did not run, including those that macros generate
+The setup script records in `.specknit/runs/` which files the run tests. It needs a Git repository with a commit. The last line needs nextest 0.9.143 or newer. It lists the tests that did not run, including those that macros generate
 and specknit cannot see in the source.
 
 Then run the tests and verify:
@@ -1047,8 +1059,8 @@ jobs:
 - A missing shard, two different reports for the same part, shards of different commits, and reports of different runs are
   errors. So is a shard that ran with local changes next to one without. The ID of the run comes from GitHub
   Actions or GitLab CI. Elsewhere, set `SPECKNIT_RUN_ID` to the same value in all jobs, and to another one for each run.
-- Reports in another job count although the checkout made every file new, if the commit is the same and the tests ran without local
-  changes. Install with a frozen lock file, and ignore what the build generates.
+- Reports in another job count if the checkout has the content that was tested, whatever the times of the files are. For nextest,
+  bring `.specknit/runs/` along with the JUnit file. Ignore what the build generates.
 - Keep the raw reports of all shards. A report that Playwright merged does not say what ran.
 - Do not cache reports, such as those of a Turborepo task: a restored report is as old as its run.
 
@@ -1513,6 +1525,7 @@ enabled = true
 | `parity.baseline`, `parity.target` | The test projects that ran against each of two systems, see [Parity](#parity). The same in both profiles | none |
 | `untraced.strict` | `true` has the effect of `--strict`, see [Files without a requirement](#files-without-a-requirement) | `false` |
 | `verify.reports` | A list of tables with `runner`, `results` and `root`, and for the runner `specknit` also `source`, `projects` and `shards`, see [Several reports](#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | The default reports that exist |
+| `verify.require_fingerprint` | Whether results have to prove [which files were tested](#test-results), and that they are of the commit that is checked out | `false` |
 | `verify.evidence.path` | The directory with [execution evidence](#execution-evidence), relative to the root of the project | none |
 | `verify.evidence.min_hit_percent` | The smallest share of hits, from 0 to 100 with up to two decimals. Needs a `path` | none, gaps are only shown |
 

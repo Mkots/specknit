@@ -27,6 +27,7 @@ pub const AREAS: [Area; 3] = [
             "lint",
             "trace",
             "verify",
+            "fingerprint",
             "gate",
             "review",
             "impact",

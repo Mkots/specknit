@@ -56,6 +56,9 @@ pub enum Command {
     Trace(TraceArgs),
     /// Check that the tagged tests passed in the last test run
     Verify(VerifyArgs),
+    /// Write down which files a test run is about to test. For nextest, which
+    /// starts it as a setup script
+    Fingerprint(FingerprintArgs),
     /// Decide whether the requirements hold: links, results of tests, scenarios,
     /// edge cases and reviews in one verdict. Runs no tests and changes nothing
     Gate(GateArgs),
@@ -99,6 +102,17 @@ pub enum Command {
     /// Compare two running systems by the results of tests that ran against
     /// both. Runs no tests
     Parity(ParityArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct FingerprintArgs {
+    /// ID of the run, as its report will have it [default: that of nextest,
+    /// from NEXTEST_RUN_ID]
+    #[arg(long, value_name = "ID")]
+    pub run_id: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

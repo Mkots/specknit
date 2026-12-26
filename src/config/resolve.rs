@@ -50,6 +50,8 @@ impl Config {
                 .unwrap_or_default(),
             shards: report.shards.as_ref().map(|shards| shards.get_ref().get()),
         });
+        let (own, shared) = (&selected.verify, &file.verify);
+        let require_fingerprint = own.require_fingerprint.or(shared.require_fingerprint);
         let (own, shared) = (&selected.verify.evidence, &file.verify.evidence);
         let evidence = Evidence {
             path: own
@@ -75,6 +77,7 @@ impl Config {
             verify: Verify {
                 reports: reports.collect(),
                 evidence: is_set.then_some(evidence),
+                require_fingerprint: require_fingerprint.unwrap_or(false),
             },
             scenarios: Scenarios {
                 require_current_review: file.scenarios.require_current_review,

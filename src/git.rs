@@ -137,22 +137,176 @@ pub fn changed_since(project: &Project, commit: &str) -> Result<BTreeMap<String,
     changed_files(project.root(), commit)
 }
 
-/// The files of the project that are as they were in `commit`, if that is what
-/// is checked out. Empty if not, or if Git cannot tell.
-pub fn unchanged_in(project: &Project, commit: &str) -> BTreeSet<String> {
+/// What is in the working tree, as `HEAD` and what differs from it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkingTree {
+    pub commit: String,
+    /// Whether nothing differs in the whole repository.
+    pub is_clean: bool,
+    /// The files of the project that differ, with the IDs of their content.
+    /// `None` for one that is gone. Ignored files are left out.
+    pub files: BTreeMap<String, Option<String>>,
+}
+
+// [impl:fingerprint/fr-001#1]
+/// The working tree as it is now.
+pub fn working_tree(project: &Project) -> Result<WorkingTree> {
     let root = project.root();
-    if !head(project).is_ok_and(|head| head == commit) {
-        return BTreeSet::new();
+    let commit = head(project)?;
+    let prefix = git(root, &["rev-parse", "--show-prefix"])?;
+    let prefix = String::from_utf8_lossy(prefix.strip_suffix(b"\n").unwrap_or(&prefix));
+    let options = [
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+        "--no-renames",
+    ];
+    let status = git(root, &options)?;
+    let entries = status.split(|byte| *byte == 0);
+    // Two letters and a space come before each path.
+    let changed: Vec<_> = entries.filter_map(|entry| entry.get(3..)).collect();
+    let mut files = BTreeMap::new();
+    let mut present = Vec::new();
+    for path in &changed {
+        let path = String::from_utf8_lossy(path);
+        // A directory is another repository, of which Git tells nothing.
+        let Some(file) = path.strip_prefix(&*prefix).filter(|f| !f.ends_with('/')) else {
+            continue;
+        };
+        if root
+            .join(file)
+            .symlink_metadata()
+            .is_ok_and(|data| data.is_dir())
+        {
+            continue;
+        }
+        files.insert(file.to_string(), None);
+        present.push(file.to_string());
     }
-    let names = git(root, &["ls-tree", "-r", "-z", "--name-only", commit]);
-    let (Ok(names), Ok(changed)) = (names, changed_files(root, commit)) else {
-        return BTreeSet::new();
-    };
-    names
-        .split(|byte| *byte == 0)
-        .map(|name| String::from_utf8_lossy(name).into_owned())
-        .filter(|name| !name.is_empty() && !changed.contains_key(name))
-        .collect()
+    files.extend(content_ids(project, &present)?);
+    Ok(WorkingTree {
+        commit,
+        is_clean: changed.is_empty(),
+        files,
+    })
+}
+
+/// The IDs that Git gives to the content of files, which it reads for that.
+/// `None` for a file that does not exist. Times play no part.
+pub fn content_ids(
+    project: &Project,
+    files: &[String],
+) -> Result<BTreeMap<String, Option<String>>> {
+    let root = project.root();
+    let mut ids = BTreeMap::new();
+    let mut names = Vec::new();
+    for file in files {
+        let path = root.join(file);
+        match path.symlink_metadata() {
+            // Git keeps where a link leads, not what is there.
+            Ok(data) if data.is_symlink() => {
+                let target = std::fs::read_link(&path).map_err(Error::io("read", &path))?;
+                let id = hash(root, &["--stdin"], target.as_os_str().as_encoded_bytes())?;
+                ids.insert(file.clone(), Some(line(&id)));
+            }
+            Ok(data) if data.is_file() => names.push(file),
+            Ok(_) => {
+                let reason = std::io::Error::other("it is no file");
+                return Err(Error::io("read", &path)(reason));
+            }
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                ) =>
+            {
+                ids.insert(file.clone(), None);
+            }
+            Err(error) => return Err(Error::io("read", &path)(error)),
+        }
+    }
+    if names.is_empty() {
+        return Ok(ids);
+    }
+    // Git reads the names from the top of the repository.
+    let top = git(root, &["rev-parse", "--show-toplevel"])?;
+    let top = path(top.strip_suffix(b"\n").unwrap_or(&top));
+    let prefix = git(root, &["rev-parse", "--show-prefix"])?;
+    let prefix = String::from_utf8_lossy(prefix.strip_suffix(b"\n").unwrap_or(&prefix));
+    let mut input = String::new();
+    for name in &names {
+        input += &quoted(&format!("{prefix}{name}"));
+        input.push('\n');
+    }
+    let found = hash(&top, &["--stdin-paths"], input.as_bytes())?;
+    let found = String::from_utf8_lossy(&found);
+    let found: Vec<&str> = found.lines().collect();
+    if found.len() != names.len() {
+        return Err(Error::usage("git hash-object did not read every file"));
+    }
+    let pairs = names.into_iter().zip(found);
+    ids.extend(pairs.map(|(name, id)| (name.clone(), Some(id.to_string()))));
+    Ok(ids)
+}
+
+/// A name for a list with one in each line.
+fn quoted(name: &str) -> String {
+    if !name.starts_with('"') && !name.contains(['\n', '\r']) {
+        return name.to_string();
+    }
+    let name = name.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{}\"", name.replace('\n', "\\n").replace('\r', "\\r"))
+}
+
+fn hash(dir: &Path, options: &[&str], input: &[u8]) -> Result<Vec<u8>> {
+    // A file instead of a pipe: Git may answer before it has read everything.
+    let failed = |error| Error::io("run git hash-object in", dir)(error);
+    let mut file = tempfile::tempfile().map_err(failed)?;
+    file.write_all(input).map_err(failed)?;
+    file.rewind().map_err(failed)?;
+    let mut command = command(dir, &[&["hash-object"], options].concat());
+    let output = command.stdin(file).output().map_err(failed)?;
+    if output.status.success() {
+        return Ok(output.stdout);
+    }
+    let message = String::from_utf8_lossy(&output.stderr);
+    Err(Error::usage(format!("git hash-object: {}", message.trim())))
+}
+
+/// The files of the project in a commit, with the IDs of their content.
+pub fn ids_in(project: &Project, commit: &str) -> Result<BTreeMap<String, String>> {
+    let listing = git(project.root(), &["ls-tree", "-r", "-z", commit])?;
+    let entries = listing.split(|byte| *byte == 0);
+    let files = entries.filter_map(|entry| {
+        let tab = entry.iter().position(|byte| *byte == b'\t')?;
+        let meta = String::from_utf8_lossy(&entry[..tab]);
+        let mut meta = meta.split(' ').skip(1);
+        // not a submodule
+        let id = meta
+            .next()
+            .filter(|kind| *kind == "blob")
+            .and(meta.next())?;
+        let name = String::from_utf8_lossy(&entry[tab + 1..]);
+        Some((name.into_owned(), id.to_string()))
+    });
+    Ok(files.collect())
+}
+
+/// The files that Git can tell something about: those that are tracked, and
+/// those that it would add.
+pub fn visible(project: &Project) -> Result<BTreeSet<String>> {
+    let options = [
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+    ];
+    let names = git(project.root(), &options)?;
+    let names = names.split(|byte| *byte == 0);
+    let names = names.map(|name| String::from_utf8_lossy(name).into_owned());
+    Ok(names.filter(|name| !name.is_empty()).collect())
 }
 
 /// A file of the project in a commit, or `None` if the commit has none.

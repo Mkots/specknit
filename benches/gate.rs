@@ -131,11 +131,12 @@ fn workspace() -> Sandbox {
         add(&project, package);
     }
     project.write("specknit.toml", config);
+    git(&project, &["init", "--quiet", "--initial-branch=main"]);
+    commit(&project);
     keep_reports(&project, PACKAGES);
     for package in 0..PACKAGES {
         approve(&project, &name(package), "It works");
     }
-    git(&project, &["init", "--quiet", "--initial-branch=main"]);
     commit(&project);
     project
 }
@@ -199,7 +200,7 @@ fn keep_reports(project: &Sandbox, count: usize) {
     }
     for package in 0..count {
         let name = name(package);
-        let mut report = Report::new("vitest", &name, &format!("packages/{name}"));
+        let mut report = Report::new("vitest", &name, &format!("packages/{name}")).tested(project);
         let required = (1..=REQUIREMENTS).map(|number| format!("works {number}"));
         let other = (0..OTHER_TESTS).map(|number| format!("other {number}"));
         for title in required.chain(other) {

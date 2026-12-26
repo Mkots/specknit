@@ -18,6 +18,14 @@ impl Runner for Nextest {
          [profile.default.junit]\n  path = \"junit.xml\"\n  report-skipped = \"all\""
     }
 
+    fn fingerprint_hint(&self) -> &'static str {
+        "the report does not say which files were tested. Let nextest start `specknit fingerprint` \
+         before the tests\nAdd these lines to .config/nextest.toml:\n  \
+         experimental = [\"setup-scripts\"]\n  \
+         [scripts.setup.specknit]\n  command = \"specknit fingerprint\"\n  \
+         [[profile.default.scripts]]\n  filter = \"all()\"\n  setup = \"specknit\""
+    }
+
     fn separator(&self) -> &'static str {
         rust_tests::SEPARATOR
     }
