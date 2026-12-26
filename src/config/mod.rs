@@ -241,7 +241,9 @@ impl Config {
             }
         }
         for profile in [Profile::Local, Profile::Ci] {
-            let retries = Self::resolve(path.clone(), &file, content, profile).verify.retries;
+            let retries = Self::resolve(path.clone(), &file, content, profile)
+                .verify
+                .retries;
             let Some(retries) = retries else {
                 let (own, shared) = match profile {
                     Profile::Local => (&file.profiles.local, &file.verify),
