@@ -35,6 +35,8 @@ pub struct Snapshot<'a> {
     /// not about results.
     pub runners: &'a Registry,
     pub inputs: Vec<Input>,
+    /// What the settings say that tests rely on.
+    declared: Vec<Declared>,
     pub(crate) sources: Rc<Sources>,
     /// Files that are only there as long as somebody has this.
     tree: Option<Rc<BaseTree>>,
@@ -56,16 +58,23 @@ pub struct Snapshot<'a> {
 impl Snapshot<'static> {
     /// The project without results of tests.
     pub fn of(project: &Project) -> Self {
-        Self::new(project, &[], &[])
+        Self::new(project, &[], &[], &[])
     }
 }
 
 impl<'a> Snapshot<'a> {
-    pub fn new(project: &Project, runners: &'a Registry, inputs: &[Input]) -> Self {
+    /// `declared` is what tests rely on although their source does not say so.
+    pub fn new(
+        project: &Project,
+        runners: &'a Registry,
+        inputs: &[Input],
+        declared: &[Declared],
+    ) -> Self {
         Self {
             project: project.clone(),
             runners,
             inputs: inputs.to_vec(),
+            declared: declared.to_vec(),
             sources: Rc::default(),
             tree: None,
             reports: RefCell::new(Reports::new(project, None)),
@@ -90,6 +99,7 @@ impl<'a> Snapshot<'a> {
         Snapshot {
             sources: self.sources.clone(),
             tree: Some(tree.clone()),
+            declared: self.declared.clone(),
             ..Snapshot::of(&tree.project)
         }
     }
@@ -119,7 +129,16 @@ impl<'a> Snapshot<'a> {
             evidence: self.evidence.clone(),
             files: self.files.clone(),
             workspace: self.workspace.clone(),
-            ..Snapshot::new(&self.project, runners, inputs)
+            ..Snapshot::new(&self.project, runners, inputs, &self.declared)
+        }
+    }
+
+    /// The same state for a command that knows the settings.
+    pub fn declaring(self, declared: &[Declared]) -> Self {
+        Self {
+            declared: declared.to_vec(),
+            files: OnceCell::new(),
+            ..self
         }
     }
 
@@ -209,9 +228,11 @@ impl<'a> Snapshot<'a> {
         once(&self.declarations, || Declarations::load(self))
     }
 
-    /// For what tests rely on. `declared` is the same in every call.
-    pub fn files(&self, declared: &[Declared]) -> Result<&Files> {
-        let files = once(&self.files, || Files::new(self, declared).map(Rc::new));
+    /// For what tests rely on.
+    pub fn files(&self) -> Result<&Files> {
+        let files = once(&self.files, || {
+            Files::new(self, &self.declared).map(Rc::new)
+        });
         files.map(|files| &**files)
     }
 

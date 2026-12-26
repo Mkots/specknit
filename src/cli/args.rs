@@ -561,7 +561,8 @@ pub struct GateArgs {
     #[arg(long, value_name = "REVISION")]
     pub base: Option<String>,
     /// Find texts of requirements that changed since this revision without a
-    /// new revision of their own. Everything is still evaluated [default: --base]
+    /// new revision of their own, and requirements that were removed without a
+    /// record. Everything is still evaluated [default: --base]
     #[arg(long, value_name = "REVISION")]
     pub revision_base: Option<String>,
     /// Print JSON instead of text

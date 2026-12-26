@@ -9,7 +9,7 @@ this repository demands at least one scenario for each requirement.
 |----------|------|---------|-------------|----------|-------|----------|----------|
 | Run commands repeatedly with files in another order: the output is the same, byte for byte | success | yes | FR-001 | | test:invariants/fr-001 | | no |
 | Use results of another content, a part of the tests or fewer projects: they never count | failure | yes | FR-002 | | test:invariants/fr-002 | | no |
-| Make an input unreadable: no command passes | failure | yes | FR-003 | | test:invariants/fr-003 | | no |
+| Make an input unreadable or delete a requirement: no command passes | failure | yes | FR-003 | | test:invariants/fr-003 | | no |
 | Change something and evaluate with a base: whatever the full evaluation finds is found | change | yes | FR-004 | | test:invariants/fr-004 | | no |
 | Weaken the policy in a branch: a trusted base still demands the approval | authorization | yes | FR-005 | | test:invariants/fr-005 | | no |
 | Produce verdicts other than a pass: each has a finding with a code, a message and a source | failure | yes | FR-006 | | test:invariants/fr-006 | | no |

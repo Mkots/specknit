@@ -13,7 +13,6 @@ use crate::affected::{self, Sources};
 use crate::error::Result;
 use crate::git::{Change, Comparison};
 use crate::impact::{self, FileKind, Settings};
-use crate::inputs::Declared;
 use crate::review::{self, Compared};
 use crate::snapshot::Snapshot;
 use crate::trace::{Requirements, is_test};
@@ -35,16 +34,11 @@ struct LinkedTest<'a> {
 
 /// Plan the tests for what changed since the merge base with `base`, and look
 /// at the results that the snapshot has.
-pub fn plan(
-    snapshot: &Snapshot,
-    base: &str,
-    declared: &[Declared],
-    settings: &Settings,
-) -> Result<TestPlan> {
+pub fn plan(snapshot: &Snapshot, base: &str, settings: &Settings) -> Result<TestPlan> {
     let comparison = Comparison::new(&snapshot.project, base)?;
     let requirements = snapshot.requirements()?;
     let compared = affected::compare(snapshot, comparison)?;
-    let selection = affected::select(snapshot, &compared, declared, settings)?;
+    let selection = affected::select(snapshot, &compared, settings)?;
     let Compared { review, graph, .. } = compared;
     let effect = impact::of_review(requirements, &review, &graph, None);
     let workspace = snapshot.workspace()?;

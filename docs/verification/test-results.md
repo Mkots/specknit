@@ -36,6 +36,11 @@ file can be changed and keep its time, so ask for the record in CI:
 require_fingerprint = true
 ```
 
+Test data, snapshots and helpers count for the tests that [rely on them](scenarios.md#what-a-test-relies-on). *Since 0.5.0*, `verify` and
+all other commands call such a test outdated, as only the gate did before, and the results of the other tests still count. If
+specknit cannot see what a test relies on, `verify` warns, and `--json` has the reasons in `unknown_inputs`. Name these files in
+[`scenarios.inputs`](scenarios.md#what-a-test-relies-on).
+
 ## Reports in Git
 
 *Since 0.5.0.*

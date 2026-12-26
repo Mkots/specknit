@@ -103,7 +103,12 @@ fn inputs(project: &Project, config: &Config) -> Vec<Input> {
 fn evaluate(project: &Project, base: Option<&str>) -> GateReport {
     let config = Config::load(project, Profile::Local, RUNNERS).expect("the settings are right");
     gate::gate(&gate::Request {
-        snapshot: &Snapshot::new(project, RUNNERS, &inputs(project, &config)),
+        snapshot: &Snapshot::new(
+            project,
+            RUNNERS,
+            &inputs(project, &config),
+            &config.scenarios.inputs,
+        ),
         cwd: project.root(),
         config: &config,
         execution: configured_evidence(project, &config),
@@ -156,7 +161,7 @@ pub fn steps(root: &Path) -> Steps {
     let project = Project::at(root);
     let config = Config::load(&project, Profile::Local, RUNNERS).expect("the settings are right");
     let inputs = inputs(&project, &config);
-    let snapshot = Snapshot::new(&project, RUNNERS, &inputs);
+    let snapshot = Snapshot::new(&project, RUNNERS, &inputs, &config.scenarios.inputs);
     let (requirements, trace) = timed(|| snapshot.requirements().expect("it can be traced"));
     let (_, results) = timed(|| snapshot.inspection().map(|_| ()).expect("it has reports"));
     let all: Vec<usize> = (0..requirements.items.len()).collect();

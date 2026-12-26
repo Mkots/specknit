@@ -484,6 +484,7 @@ mod the_examples {
                 "req:auth/fr-001 does not exist",
                 split_query,
             ),
+            ("docs/guides/history.md", "FAIL  policy", deleted),
             ("docs/guides/order-of-tasks.md", "Ready, can start", ready),
             (
                 "docs/guides/rewrite.md",
@@ -610,6 +611,21 @@ fn split_review() -> CliResult {
 
 fn split_query() -> CliResult {
     divided().run(&["query", "auth/fr-001"])
+}
+
+/// The same requirement deleted without a record. Another feature stays.
+fn deleted() -> CliResult {
+    const OTHER: &str = "# Feature Specification: Shop\n\n#### FR-001: Pay\n\n\
+                         `req:shop/fr-001#1`\n\nIt MUST sell.\n\nNeeds: impl\n";
+    let project = divided();
+    // as before the split
+    git(&project, &["checkout", "--quiet", "main", "--", "specs"]);
+    std::fs::remove_file(project.path().join("specs/001-auth/changes.toml")).unwrap();
+    project.write("specs/002-shop/spec.md", OTHER);
+    project.write("src/shop.ts", tag("impl:shop/fr-001#1"));
+    commit(&project);
+    std::fs::remove_dir_all(project.path().join("specs/001-auth")).unwrap();
+    project.run(&["--profile", "ci", "gate", "--base", "main"])
 }
 
 /// Settings that ask for less than those of `main`.
