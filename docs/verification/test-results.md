@@ -89,6 +89,22 @@ runner = "nextest"
 `results` names another file or directory, and `root` the workspace that a report is about, by default the root of the project. A
 tag is checked against the reports that have its file, so equal names in different packages do not mix.
 
+## One of several reports
+
+`--runner`, `--source`, `--results` and `--root` check a single report. If the settings list reports, the options choose the one that fits:
+
+```sh
+specknit verify --source web-e2e
+specknit verify --runner nextest --results target/nextest/ci/junit.xml
+```
+
+- What the settings demand of this report still counts, such as `projects` and `shards`.
+- `--results` chooses the report with this place. If only one fits the other options, it can also be at another place than in the
+  settings.
+- If none or several fit, `specknit verify` names them and ends with exit code `2`.
+
+Since 0.5.0. Before, the options replaced the settings, and nothing was demanded of the report.
+
 ## Every project of a runner
 
 *Since 0.4.0.*

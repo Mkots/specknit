@@ -38,10 +38,8 @@ fn check(project: &Sandbox, code: i32) -> Value {
 /// What a person does who says yes on the terminal.
 #[track_caller]
 fn confirm(project: &Sandbox, answer: &str) -> CliResult {
-    let binary = env!("CARGO_BIN_EXE_specknit");
-    let command = format!("'{binary}' revision confirm shop/fr-003 --base main");
-    let line = format!("printf '{answer}\\n' | script -qec \"{command}\" /dev/null");
-    project.run_program("sh", &["-c", &line])
+    let args = ["revision", "confirm", "shop/fr-003", "--base", "main"];
+    project.run_with_terminal(&args, answer)
 }
 
 // [test:revision/fr-001#1]
@@ -250,9 +248,7 @@ fn only_a_person_confirms() {
     let project = changed("");
     let recorded = || project.path().join(RECORDS).exists();
     let args = ["revision", "confirm", "shop/fr-003", "--base", "main"];
-    let binary = env!("CARGO_BIN_EXE_specknit");
-    // `setsid` takes the terminal away, if the tests have one
-    let result = project.run_program("setsid", &[&["--wait", binary], &args[..]].concat());
+    let result = project.run_without_terminal(&args);
     let message = result.assert_code(2).stderr();
     assert!(message.contains("a person has to run"), "{result}");
     let preview = project.run(&[&args[..], &["--preview"]].concat());
@@ -294,10 +290,8 @@ fn a_confirmation_is_for_exactly_this_change() {
     commit(&project);
     git(&project, &["tag", "confirmed"]);
     edit(&project, SPEC, "and the card", "and each card");
-    let binary = env!("CARGO_BIN_EXE_specknit");
-    let command = format!("'{binary}' revision confirm shop/fr-003 --base confirmed");
-    let line = format!("echo yes | script -qec \"{command}\" /dev/null");
-    project.run_program("sh", &["-c", &line]).assert_code(0);
+    let args = ["revision", "confirm", "shop/fr-003", "--base", "confirmed"];
+    project.run_with_terminal(&args, "yes").assert_code(0);
     // both together lead from the text on main to this one
     check(&project, 0);
     // another revision has no confirmation

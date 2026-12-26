@@ -23,7 +23,7 @@
 
 ### Tests
 
-- [x] T006 [US1] Test `--runner`, `--results` and `--root` in tests/runners.rs (`req:runners/fr-001#1`)
+- [x] T006 [US1] Test `--runner`, `--results` and `--root` in tests/runners.rs (`req:runners/fr-001#2`)
 - [x] T007 [US1] Test each outcome of Vitest in tests/runners.rs (`req:runners/fr-003#1`)
 - [x] T008 [US1] Test each outcome of Playwright in two projects in tests/runners.rs (`req:runners/fr-004#1`)
 - [x] T009 [US1] Test nested suites and escapes in tests/runners.rs (`req:runners/fr-005#1`)
@@ -32,7 +32,7 @@
 
 ### Implementation
 
-- [x] T012 [US1] Add the options in src/cli.rs (`req:runners/fr-001#1`)
+- [x] T012 [US1] Add the options in src/cli.rs (`req:runners/fr-001#2`)
 - [x] T013 [US1] Read Vitest's report in src/runners/vitest.rs (`req:runners/fr-003#1`)
 - [x] T014 [US1] Read Playwright's report in src/runners/playwright.rs (`req:runners/fr-004#1`)
 - [x] T015 [US1] Find the test behind a tag in src/runners/js_tests.rs (`req:runners/fr-005#1`)
@@ -71,6 +71,12 @@
 
 - [x] T026 Describe reports, configuration and CI in README.md, the adapters in CONTRIBUTING.md, the trust in SECURITY.md
 - [x] T027 Run the tests, `specknit lint`, `specknit trace` and `specknit verify` until all four pass
+
+## Phase 7: Options keep the settings (issue 163)
+
+- [x] T028 [US2] Test the options with `projects`, `shards`, `coverage`, `source` and the matrix in tests/runners.rs (`req:runners/fr-001#2`)
+- [x] T029 [US2] Choose the configured report in src/cli/overrides.rs (`req:runners/fr-001#2`)
+- [x] T030 Describe it in docs/reference/, docs/verification/test-results.md and docs/migrations/0.5.md
 
 ## Dependencies & Execution Order
 

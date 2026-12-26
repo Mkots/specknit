@@ -1,6 +1,6 @@
 //! Options that take precedence over the settings of the project.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::args::{PublishArgs, VerifyArgs};
 use crate::config::{Config, configured_evidence, configured_inputs};
@@ -8,7 +8,7 @@ use crate::error::{Error, Outcome, Result};
 use crate::output::Printed;
 use crate::project::Project;
 use crate::publish::{Destinations, Publish, publish};
-use crate::runners::Registry;
+use crate::runners::{self, Registry, real};
 use crate::verify::{self, execution};
 
 impl PublishArgs {
@@ -38,8 +38,9 @@ impl PublishArgs {
 }
 
 impl VerifyArgs {
-    // [impl:runners/fr-001#1]
-    /// The report that the options name, or else the configured ones.
+    // [impl:runners/fr-001#2]
+    /// The configured reports, or the one of them that the options choose. Only
+    /// without any in the settings, the options stand for themselves.
     pub fn inputs(
         &self,
         project: &Project,
@@ -47,17 +48,34 @@ impl VerifyArgs {
         config: &Config,
         runners: &Registry,
     ) -> Result<Vec<verify::Input>> {
-        let named = self.runner.is_some() || self.results.is_some() || self.root.is_some();
-        if named {
-            let root = self.root.as_ref().map(|path| cwd.join(path));
-            return Ok(vec![verify::Input {
-                runner: self.runner.clone(),
-                results: self.results.as_ref().map(|path| cwd.join(path)),
-                root: root.unwrap_or_else(|| project.root().to_path_buf()),
-                require_fingerprint: config.verify.require_fingerprint,
-                retries: config.verify.retries.unwrap_or_default(),
-                ..verify::Input::default()
-            }]);
+        if let Some(name) = &self.runner
+            && runners::find(runners, name).is_none()
+        {
+            return Err(Error::usage(runners::unknown(runners, name)));
+        }
+        let Self {
+            runner,
+            source,
+            results,
+            root,
+            ..
+        } = self;
+        let is_named = runner.is_some() || source.is_some() || results.is_some() || root.is_some();
+        if is_named {
+            let named = Named {
+                runner: runner.as_deref(),
+                source: source.as_deref(),
+                results: results.as_ref().map(|path| cwd.join(path)),
+                root: root.as_ref().map(|path| cwd.join(path)),
+            };
+            let input = match config.verify.reports.is_empty() {
+                true => named.alone(project, config, runners)?,
+                false => {
+                    let configured = configured_inputs(project, config, runners)?;
+                    named.choose(project, configured, runners)?
+                }
+            };
+            return Ok(vec![input]);
         }
         let inputs = configured_inputs(project, config, runners)?;
         if !inputs.is_empty() {
@@ -91,4 +109,110 @@ impl VerifyArgs {
             None => Ok(None),
         }
     }
+}
+
+/// What the options say about the report to read.
+struct Named<'a> {
+    runner: Option<&'a str>,
+    source: Option<&'a str>,
+    results: Option<PathBuf>,
+    root: Option<PathBuf>,
+}
+
+impl Named<'_> {
+    /// For a project whose settings name no report.
+    fn alone(
+        self,
+        project: &Project,
+        config: &Config,
+        runners: &Registry,
+    ) -> Result<verify::Input> {
+        let input = verify::Input {
+            runner: self.runner.map(str::to_string),
+            results: self.results,
+            root: self.root.unwrap_or_else(|| project.root().to_path_buf()),
+            source: self.source.map(str::to_string),
+            require_fingerprint: config.verify.require_fingerprint,
+            retries: config.verify.retries.unwrap_or_default(),
+            ..verify::Input::default()
+        };
+        let runner = input.runner(runners)?;
+        if input.source.is_some() && runner.directory().is_none() {
+            return Err(Error::usage(format!(
+                "reports of `{}` do not name a source, so --source cannot be checked",
+                runner.name()
+            )));
+        }
+        Ok(input)
+    }
+
+    /// The configured report that fits, with everything that the settings
+    /// demand of it. Only its place can be another one.
+    fn choose(
+        self,
+        project: &Project,
+        configured: Vec<verify::Input>,
+        runners: &Registry,
+    ) -> Result<verify::Input> {
+        let describe = |inputs: &[verify::Input]| -> String {
+            let lines = inputs.iter().map(|input| describe(project, input));
+            lines.collect()
+        };
+        let all = describe(&configured);
+        let root = self.root.as_deref().map(real);
+        let is_meant = |input: &verify::Input| {
+            self.runner
+                .is_none_or(|name| input.runner.as_deref() == Some(name))
+                && self
+                    .source
+                    .is_none_or(|name| input.source.as_deref() == Some(name))
+                && root.as_ref().is_none_or(|root| real(&input.root) == *root)
+        };
+        let mut fitting: Vec<_> = configured.into_iter().filter(is_meant).collect();
+        if let Some(results) = &self.results {
+            let is_there = |input: &verify::Input| {
+                let place = input.expected_results(project, runners);
+                place.is_some_and(|place| real(&project.root().join(place)) == real(results))
+            };
+            if fitting.iter().any(is_there) {
+                fitting.retain(is_there);
+            }
+        }
+        match fitting.as_mut_slice() {
+            [] => Err(Error::usage(format!(
+                "no report in `verify.reports` of specknit.toml fits the options:{all}\nName one of \
+                 them, or add yours to the settings"
+            ))),
+            [input] => {
+                if self.results.is_some() {
+                    input.results = self.results;
+                }
+                Ok(std::mem::take(input))
+            }
+            several => Err(Error::usage(format!(
+                "several reports in `verify.reports` of specknit.toml fit the options:{}\nName one \
+                 of them with --source, --root, --runner or its --results, or leave the options out \
+                 to check all",
+                describe(several)
+            ))),
+        }
+    }
+}
+
+/// A line about a configured report, as the settings have it.
+fn describe(project: &Project, input: &verify::Input) -> String {
+    let mut line = format!(
+        "\n  runner `{}`",
+        input.runner.as_deref().unwrap_or_default()
+    );
+    if let Some(source) = &input.source {
+        line += &format!(", source `{source}`");
+    }
+    if let Some(results) = &input.results {
+        line += &format!(", results `{}`", project.relative(results));
+    }
+    if input.root != project.root() {
+        line += &format!(", root `{}`", project.relative(&input.root));
+    }
+    line
 }

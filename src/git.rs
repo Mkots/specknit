@@ -310,29 +310,44 @@ pub fn visible(project: &Project) -> Result<BTreeSet<String>> {
     Ok(names.filter(|name| !name.is_empty()).collect())
 }
 
-/// Those of `files` that a repository tracks, wherever links lead. Outside of a
-/// repository, nothing is tracked.
-pub fn tracked<'a>(files: impl Iterator<Item = &'a PathBuf>) -> Result<BTreeSet<PathBuf>> {
+/// Whether a repository tracks each of `files`, wherever links lead, or why that
+/// is not known. Outside of a repository, nothing is tracked.
+pub fn tracked<'a>(
+    files: impl Iterator<Item = &'a PathBuf>,
+) -> BTreeMap<PathBuf, std::result::Result<bool, String>> {
+    let mut found = BTreeMap::new();
     let mut by_dir: BTreeMap<PathBuf, Vec<(OsString, &PathBuf)>> = BTreeMap::new();
     for file in files {
-        let real = file.canonicalize().map_err(Error::io("read", file))?;
-        if let (Some(dir), Some(name)) = (real.parent(), real.file_name()) {
-            let names = by_dir.entry(dir.to_path_buf()).or_default();
-            names.push((name.to_os_string(), file));
+        match file.canonicalize().map_err(Error::io("read", file)) {
+            Ok(real) => {
+                if let (Some(dir), Some(name)) = (real.parent(), real.file_name()) {
+                    let names = by_dir.entry(dir.to_path_buf()).or_default();
+                    names.push((name.to_os_string(), file));
+                }
+            }
+            Err(error) => {
+                found.insert(file.clone(), Err(error.to_string()));
+            }
         }
     }
-    let mut found = BTreeSet::new();
     for (dir, files) in by_dir {
-        if !dir.ancestors().any(|dir| dir.join(".git").exists()) {
-            continue;
-        }
-        let names = git(&dir, &["ls-files", "-z"])?;
-        let names: BTreeSet<PathBuf> = names.split(|byte| *byte == 0).map(path).collect();
-        let files = files.into_iter();
-        let files = files.filter(|(name, _)| names.contains(Path::new(name)));
-        found.extend(files.map(|(_, file)| file.clone()));
+        let names = names_in(&dir).map_err(|error| error.to_string());
+        found.extend(files.into_iter().map(|(name, file)| {
+            let names = names.as_ref().map_err(String::clone);
+            let is_tracked = names.map(|names| names.contains(Path::new(&name)));
+            (file.clone(), is_tracked)
+        }));
     }
-    Ok(found)
+    found
+}
+
+/// The files in and below `dir` that its repository tracks, if it is in one.
+fn names_in(dir: &Path) -> Result<BTreeSet<PathBuf>> {
+    if !dir.ancestors().any(|dir| dir.join(".git").exists()) {
+        return Ok(BTreeSet::new());
+    }
+    let names = git(dir, &["ls-files", "-z"])?;
+    Ok(names.split(|byte| *byte == 0).map(path).collect())
 }
 
 /// What the history of `HEAD` has.

@@ -53,6 +53,8 @@ similar = "3"
 
 [dev-dependencies]
 proptest = { version = "1.12", default-features = false, features = ["std"] }
+# Terminals for the tests, see tests/common/terminal.rs. tempfile uses the same version.
+rustix = { version = "1", features = ["process", "pty", "stdio"] }
 
 # Beyond the default groups of Clippy. CONTRIBUTING.md says how to add one.
 [lints.clippy]

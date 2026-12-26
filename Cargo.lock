@@ -1320,6 +1320,7 @@ dependencies = [
  "regex",
  "roxmltree",
  "rpassword",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",

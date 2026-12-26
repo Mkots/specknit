@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
       macos:
-        description: Build the binaries for macOS, too. Only a release does.
+        description: Test on macOS and build the binaries for it, too. A release does.
         type: boolean
         default: false
 
@@ -45,6 +45,7 @@ jobs:
       npm: ${{ steps.changes.outputs.npm }}
       reporters: ${{ steps.changes.outputs.reporters }}
       macos: ${{ inputs.macos || false }}
+      test-macos: ${{ inputs.macos || false }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -229,8 +230,25 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Tests run on Linux only. The job `npm` checks these binaries without running them.
-  # [impl:npm/fr-009#1]
+  # `lint` and the tests in Rust. The other tests run on Linux only.
+  # [impl:npm/fr-009#2]
+  test-macos:
+    name: test on macOS
+    if: inputs.macos
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.15
+          install_args: rust cargo-nextest cargo:flashtrace node pnpm
+          cache: false
+      - run: mise run lint
+      - run: mise run test
+
+  # The job `npm` checks these binaries without running them.
   macos:
     name: package ${{ matrix.target }}
     if: inputs.macos
@@ -321,7 +339,7 @@ jobs:
   # skipped when another one fails would count as passed.
   ci:
     name: ci
-    needs: [changes, lint, test, evidence, example, msrv, package, macos, npm, reporters]
+    needs: [changes, lint, test, test-macos, evidence, example, msrv, package, macos, npm, reporters]
     if: always()
     runs-on: ubuntu-latest
     steps:

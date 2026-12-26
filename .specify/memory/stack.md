@@ -49,6 +49,7 @@ What specknit uses today, and where to verify it. The manifests have the version
 | Tools and tasks | mise | [`min_version`](../../mise.toml), [checksums](../../mise.lock) | — |
 | Tests | cargo-nextest | [`cargo-nextest`](../../mise.toml) | — |
 | Property tests | proptest | [`proptest`](../../Cargo.toml), [use](../../tests/invariants/incremental.rs) | — |
+| Terminals in tests | rustix | [`rustix`](../../Cargo.toml), [use](../../tests/common/terminal.rs) | — |
 | CI and releases | GitHub Actions | [workflows](../../.github/workflows) | — |
 | Workspace of the npm packages | pnpm | [`packages`](../../pnpm-workspace.yaml), [`packageManager`](../../package.json) | — |
 | Build and tests of the npm packages | tsdown, Vitest | [`tsdown`](../../package.json), [`vitest`](../../package.json), [settings](../../vitest.config.ts) | — |

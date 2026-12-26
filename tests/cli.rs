@@ -2,7 +2,7 @@ mod common;
 
 use std::collections::BTreeSet;
 
-use common::{CliResult, Sandbox};
+use common::Sandbox;
 use specknit::cli::areas::{self, AREAS};
 
 /// The groups of a text: each heading that `heading` recognizes, with the
@@ -173,11 +173,13 @@ fn exit_codes_tell_clean_defects_and_failure_apart() {
 }
 
 // [test:core/fr-032#1]
+/// Only Linux has `/dev/full`, a device that is always full.
 #[cfg(target_os = "linux")]
 mod output_that_cannot_be_written {
     use std::process::Command;
 
     use super::*;
+    use crate::common::CliResult;
 
     /// Run `specknit` with its output on a device that is always full.
     fn run(project: &Sandbox, args: &str) -> CliResult {

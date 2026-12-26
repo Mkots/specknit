@@ -63,6 +63,7 @@ A contributor wants to support a further test runner without touching the verdic
 - A test title contains escapes, quotes or repeated spaces.
 - A tagged suite contains a test with a generated title.
 - A Playwright suite has no title.
+- The options fit several configured reports, or a report that is about another workspace.
 - A file was imported by neither runner, so that no report mentions it.
 
 ## Requirements *(mandatory)*
@@ -71,11 +72,14 @@ A contributor wants to support a further test runner without touching the verdic
 
 #### FR-001: Reports named by options
 
-`req:runners/fr-001#1`
+`req:runners/fr-001#2`
 
-`specknit verify` MUST accept `--runner`, `--results` and `--root` for one report. They replace the configured reports.
-Without any option and configuration, or with `--results` alone, the runner is `nextest`, with its default report.
-An unknown runner, or a runner without a default report and no `--results`, is an error with exit code `2`.
+`specknit verify` MUST accept `--runner`, `--source`, `--results` and `--root` for one report. If the settings list reports, the
+options choose the one that fits all of them, and everything that the settings demand of it still counts. `--results` chooses the
+report with this place, or names another place for the only one that fits the other options. If none or several fit, that is an
+error with exit code `2` that names them. Without reports in the settings, the options describe the report, and the runner is
+`nextest` if they do not name one. An unknown runner, or a runner without a default report and no `--results`, is an error with exit
+code `2`.
 
 Needs: impl, test
 

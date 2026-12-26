@@ -19,7 +19,7 @@ starts the one that npm or pnpm chose. The release workflow builds, checks and p
 
 **Project Type**: packaging of the command-line tool
 
-**Constraints**: macOS runners only for a tag
+**Constraints**: macOS runners only for a tag, or when a maintainer asks for them
 
 ## Constitution Check
 
@@ -64,6 +64,17 @@ A staged version waits for a person to approve it. The tag is that decision alre
 ### npm after GitHub
 
 The launcher refers to the GitHub release for other platforms, so that is published first.
+
+### Tests on macOS before a release, not in each pull request
+
+Added for issue 171. The code has very few parts that depend on the system, and CI should not do more for a small change than it has to
+(issue 90). A maintainer can start the same run by hand before the tag, so that a failure is not found only by the release.
+One machine is enough, with Apple Silicon: the tests do not depend on the processor.
+
+### Terminals in the tests without `script` and `setsid`
+
+`script` has other options on macOS, and `setsid` does not exist there. `tests/common/terminal.rs` makes the terminal and the session with
+rustix, which tempfile already brings along. Linux and macOS use the same code, so a run on Linux tests it for both.
 
 ## Project Structure
 

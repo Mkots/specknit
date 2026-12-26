@@ -1,7 +1,7 @@
 //! Whether results still say something about the code.
 
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::OsStr;
 use std::fmt::Display;
 use std::io::{self, ErrorKind};
@@ -76,8 +76,8 @@ pub struct Checked<'a> {
     kinds: BTreeSet<&'a OsStr>,
     /// What became of the traced files since a run of certain content.
     states: RefCell<Vec<(Option<Tested>, States)>>,
-    /// The reports that Git tracks, or why that is not known.
-    tracked: std::result::Result<BTreeSet<PathBuf>, String>,
+    /// Whether Git tracks each report, or why that is not known.
+    tracked: BTreeMap<PathBuf, std::result::Result<bool, String>>,
 }
 
 type States = Rc<Vec<(usize, State)>>;
@@ -112,8 +112,7 @@ impl<'a> Checked<'a> {
             outputs,
             traced,
             states: RefCell::default(),
-            tracked: git::tracked(sources.iter().flat_map(|source| &source.files))
-                .map_err(|error| error.to_string()),
+            tracked: git::tracked(sources.iter().flat_map(|source| &source.files)),
         }
     }
 
@@ -213,24 +212,27 @@ impl<'a> Checked<'a> {
     /// The error is about a report that Git tracks. If that is not known, there
     /// is a warning, or also an error if the settings demand a proof.
     fn refuse_tracked(&self, source: &Source) -> std::result::Result<Option<String>, String> {
-        let tracked = match &self.tracked {
-            Ok(tracked) => tracked,
-            Err(reason) => {
-                let results = source.results.display();
-                let unknown = format!("it is not known whether Git tracks {results}: {reason}");
-                return match source.require_fingerprint {
-                    true => Err(unknown),
-                    false => Ok(Some(unknown)),
-                };
-            }
+        let files = || {
+            let files = source.files.iter();
+            files.filter_map(|file| Some((file, self.tracked.get(file)?)))
         };
-        match source.files.iter().find(|file| tracked.contains(*file)) {
-            Some(file) => Err(format!(
+        if let Some((file, _)) = files().find(|(_, is_tracked)| **is_tracked == Ok(true)) {
+            return Err(format!(
                 "{} is tracked by Git, so nothing shows that a test run wrote it; remove it with \
                  `git rm --cached`, and let Git ignore it",
                 file.display()
-            )),
-            None => Ok(None),
+            ));
+        }
+        let unknown = files().find_map(|(file, is_tracked)| {
+            let reason = is_tracked.as_ref().err()?;
+            let file = file.display();
+            Some(format!(
+                "it is not known whether Git tracks {file}: {reason}"
+            ))
+        });
+        match unknown {
+            Some(unknown) if source.require_fingerprint => Err(unknown),
+            unknown => Ok(unknown),
         }
     }
 

@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use common::adapter::Example;
 use common::report::Report;
+use common::workspace::workspace;
 use common::{CliResult, Sandbox, field};
 use serde_json::Value;
 use specknit::error::{Error, Outcome, Result};
@@ -115,9 +116,147 @@ fn assert_refused(result: &CliResult, parts: &[&str]) {
     }
 }
 
-// [test:runners/fr-001#1]
+// [test:runners/fr-001#2]
 mod options {
     use super::*;
+
+    /// Two sources of the reporters and what is demanded of the first.
+    fn demanding(demands: &str) -> Sandbox {
+        let project = workspace();
+        let entry = |name: &str| format!("source = \"{name}\"\nroot = \"packages/{name}\"\n");
+        let config = ["lone", "shop"].map(|name| {
+            let demands = if name == "lone" { demands } else { "" };
+            format!(
+                "[[verify.reports]]\nrunner = \"specknit\"\n{}{demands}\n",
+                entry(name)
+            )
+        });
+        project.write("specknit.toml", config.concat());
+        lone(&project).write(&project);
+        project
+    }
+
+    /// Only one of two projects ran.
+    fn lone(project: &Sandbox) -> Report {
+        Report::new("vitest", "lone", "packages/lone").test_in(
+            project,
+            "lone.test.ts",
+            "lone",
+            "desktop",
+            "passed",
+        )
+    }
+
+    const RESULTS: &str = ".specknit/results/lone.json";
+
+    #[test]
+    fn keep_what_the_settings_demand() {
+        let matrix = "projects = [\"desktop\", \"phone\"]\n\n[[verify.matrix]]\n\
+                      features = [\"lone\"]\nprojects = [\"desktop\", \"phone\"]\n";
+        for (demands, reason) in [
+            ("projects = [\"desktop\", \"phone\"]\n", "`phone`"),
+            ("shards = 2\n", "`shards` is 2"),
+            (matrix, "`phone`"),
+        ] {
+            let project = demanding(demands);
+            assert_refused(&project.run(&["verify"]), &[reason]);
+            for options in [
+                &["--source", "lone"][..],
+                &["--results", RESULTS],
+                &["--root", "packages/lone"],
+                &["--runner", "specknit", "--results", RESULTS],
+            ] {
+                assert_refused(&project.run(&[&["verify"], options].concat()), &[reason]);
+            }
+            // from another directory
+            let moved = ["verify", "--root", ".", "--results", "copy.json"];
+            project.write("packages/lone/copy.json", lone(&project).text());
+            assert_refused(&project.run_in("packages/lone", &moved), &[reason]);
+        }
+    }
+
+    #[test]
+    fn keep_the_projects_of_each_test() {
+        let both = "projects = [\"desktop\", \"phone\"]\n";
+        let all = format!("{both}coverage = \"all-applicable-projects\"\n");
+        let listed = format!(
+            "{both}\n[[verify.matrix]]\nfeatures = [\"lone\"]\nprojects = [\"desktop\", \"phone\"]\n"
+        );
+        for demands in [all, listed] {
+            let project = demanding(&demands);
+            // another test ran on the phone, so the project is not missing as a whole
+            let other = "import { test } from 'vitest';\ntest('other', () => {});\n";
+            project.write("packages/lone/other.test.ts", other);
+            lone(&project)
+                .test_in(&project, "other.test.ts", "other", "phone", "passed")
+                .write(&project);
+            for options in [
+                &["--source", "lone"][..],
+                &["--results", RESULTS],
+                &["--root", "packages/lone"],
+            ] {
+                let args = [&["verify", "--json"], options].concat();
+                let report = project.run(&args).assert_code(1).json();
+                let missing = tests(&report, "test:lone/fr-001");
+                assert!(
+                    missing.contains(&("lone", "phone", "not-run")),
+                    "{missing:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn keep_the_source() {
+        let project = demanding("");
+        // the report of another source, at the place that the option names
+        let other = Report::new("vitest", "other", "packages/lone");
+        let other = other.test(&project, "lone.test.ts", "lone", "passed");
+        project.write("other.json", other.text());
+        let args = ["verify", "--source", "lone", "--results", "other.json"];
+        assert_refused(&project.run(&args), &["no report of the source `lone`"]);
+    }
+
+    #[test]
+    fn need_exactly_one_configured_report() {
+        let project = demanding("");
+        for options in [
+            &["--runner", "specknit"][..],
+            &["--results", "elsewhere.json"],
+            // both write there
+            &["--results", ".specknit/results"],
+        ] {
+            let result = project.run(&[&["verify"], options].concat());
+            assert_refused(
+                &result,
+                &["several", "`lone`", "`packages/shop`", "--source"],
+            );
+        }
+        for options in [
+            &["--runner", "nextest"][..],
+            &["--source", "cart"],
+            &["--root", "packages/cart"],
+            &["--root", "."],
+            &["--source", "lone", "--root", "packages/shop"],
+        ] {
+            let result = project.run(&[&["verify"], options].concat());
+            assert_refused(&result, &["no report", "`lone`", "`shop`", "settings"]);
+        }
+    }
+
+    #[test]
+    fn describe_a_report_without_settings() {
+        let project = demanding("");
+        project.write("specknit.toml", "");
+        lone(&project).write(&project);
+        let args = ["verify", "--json", "--runner", "specknit", "--source"];
+        let report = project.run(&[&args[..], &["lone"]].concat()).json();
+        assert_eq!(report["sources"].as_array().unwrap().len(), 1);
+        let unknown = project.run(&[&args[..], &["other"]].concat());
+        assert_refused(&unknown, &["no report of the source `other`"]);
+        let nextest = project.run(&["verify", "--source", "lone"]);
+        assert_refused(&nextest, &["`nextest`", "--source"]);
+    }
 
     #[test]
     fn name_one_report() {
@@ -151,6 +290,7 @@ mod options {
             &project.run(&["verify", "--runner", "jest"]),
             &["`jest`", "`nextest`, `specknit`"],
         );
+        project.write("specknit.toml", "");
         let named = ["verify", "--runner", "specknit"];
         assert_refused(&project.run(&named), &[".specknit/results", "reporter"]);
         let missing = [&named[..], &["--results", "missing.json"]].concat();

@@ -10,6 +10,7 @@ pub mod review;
 pub mod rewrite;
 pub mod scale;
 pub mod shop;
+pub mod terminal;
 pub mod workspace;
 
 use std::fmt;
@@ -21,14 +22,18 @@ use tempfile::TempDir;
 
 /// A temporary directory of its own for one test, removed when dropped.
 pub struct Sandbox {
-    dir: TempDir,
+    /// Without links in its path, as `specknit` prints it: on macOS, the
+    /// directory for temporary files is behind one.
+    path: PathBuf,
+    _dir: TempDir,
 }
 
 impl Sandbox {
     /// An empty directory, not a specknit project yet.
     pub fn new() -> Self {
         let dir = tempfile::tempdir().expect("a temporary directory can be created");
-        Self { dir }
+        let path = dir.path().canonicalize().expect("the directory exists");
+        Self { path, _dir: dir }
     }
 
     /// A project set up by the real `specknit init`.
@@ -60,7 +65,7 @@ impl Sandbox {
     }
 
     pub fn path(&self) -> &Path {
-        self.dir.path()
+        &self.path
     }
 
     // No closures around `panic!` below: `track_caller` does not reach into
@@ -127,6 +132,24 @@ impl Sandbox {
         CliResult::of(program, args, self.path().to_path_buf(), &[])
     }
 
+    /// Run `specknit` on a terminal where somebody types this answer. What the
+    /// terminal shows is in `stdout`.
+    #[track_caller]
+    pub fn run_with_terminal(&self, args: &[&str], answer: &str) -> CliResult {
+        let program = env!("CARGO_BIN_EXE_specknit");
+        CliResult::from(program, args, self.path().to_path_buf(), &[], |command| {
+            terminal::with(command, answer)
+        })
+    }
+
+    /// Run `specknit` as an agent does, with nobody who could answer.
+    #[track_caller]
+    pub fn run_without_terminal(&self, args: &[&str]) -> CliResult {
+        let program = env!("CARGO_BIN_EXE_specknit");
+        let dir = self.path().to_path_buf();
+        CliResult::from(program, args, dir, &[], terminal::without)
+    }
+
     /// Joining an absolute path or `..` would leave the sandbox.
     #[track_caller]
     fn resolve(&self, relative_path: &Path) -> PathBuf {
@@ -153,6 +176,17 @@ pub struct CliResult {
 impl CliResult {
     #[track_caller]
     fn of(program: &str, args: &[&str], dir: PathBuf, env: &[(&str, &str)]) -> Self {
+        Self::from(program, args, dir, env, |mut command| command.output())
+    }
+
+    #[track_caller]
+    fn from(
+        program: &str,
+        args: &[&str],
+        dir: PathBuf,
+        env: &[(&str, &str)],
+        run: impl FnOnce(Command) -> std::io::Result<Output>,
+    ) -> Self {
         assert!(dir.is_dir(), "{} is not a directory", dir.display());
         let mut command = Command::new(program);
         command.args(args).current_dir(&dir);
@@ -161,7 +195,7 @@ impl CliResult {
             command.env_remove(name);
         }
         command.envs(env.iter().copied());
-        match command.output() {
+        match run(command) {
             Ok(output) => Self {
                 program: program.to_string(),
                 args: args.iter().map(ToString::to_string).collect(),
