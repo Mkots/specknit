@@ -91,6 +91,14 @@ jobs:
       - run: mise run test
       # specknit is specified with specknit: specs/
       - run: mise run dogfood
+      # The job `ci` compares this with the other runner.
+      - run: scripts/ci/evaluation.sh evaluation-test.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evaluation-test
+          path: evaluation-test.json
+          if-no-files-found: error
+          retention-days: 7
 
   # Which test ran which code, see docs/verification/rust.md.
   evidence:
@@ -110,6 +118,14 @@ jobs:
       - run: mise run reporters
       - run: mise run site
       - run: mise run evidence
+      # The job `ci` compares this with the other runner.
+      - run: scripts/ci/evaluation.sh evaluation-evidence.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evaluation-evidence
+          path: evaluation-evidence.json
+          if-no-files-found: error
+          retention-days: 7
       # for the next steps
       - run: cargo install --path . --locked --debug
       - name: A test has a hit in code that only its child process runs
@@ -313,3 +329,11 @@ jobs:
       - run: scripts/ci/result.sh
         env:
           NEEDS: ${{ toJSON(needs) }}
+      # `test` and `evidence` ran on two machines.
+      - if: needs.evidence.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: evaluation-*
+          merge-multiple: true
+      - if: needs.evidence.result == 'success'
+        run: scripts/ci/same-evaluation.sh evaluation-test.json evaluation-evidence.json
