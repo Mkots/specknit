@@ -15,6 +15,7 @@ use crate::artifacts::is_html_report;
 use crate::error::{Error, Result};
 use crate::project::Project;
 use crate::runners::Tested;
+use crate::trace::can_be_traced;
 
 /// How old the results of a source are.
 #[derive(Debug, Default)]
@@ -160,14 +161,16 @@ pub fn age(
             ));
         }
     }
-    // A file of a kind that is not looked at would not have counted before.
+    // A file of a kind that is not looked at would not have counted before. It
+    // can have been the last one of its kind.
     let kinds: BTreeSet<_> = files
         .iter()
         .filter_map(|(file, _)| file.extension())
         .collect();
     let deleted = ran.deleted()?.into_iter().find(|file| {
         let path = project.root().join(file);
-        is_tested(&path) && path.extension().is_some_and(|kind| kinds.contains(kind))
+        let is_known = path.extension().is_some_and(|kind| kinds.contains(kind));
+        is_tested(&path) && (is_known || can_be_traced(&path))
     });
     age.outdated = deleted.map(|file| Changed::Content.message(&results, &file));
     Ok(age)
@@ -295,9 +298,11 @@ impl Ran {
         if file.is_symlink()
             && let Ok(target) = file.canonicalize()
             && let Ok(root) = project.root().canonicalize()
-            && let Ok(target) = target.strip_prefix(root)
-            && target.is_dir() == file.is_dir()
         {
+            let Ok(target) = target.strip_prefix(root) else {
+                self.unseen.insert(name);
+                return by_time();
+            };
             return self.change(project, &project.root().join(target), required);
         }
         Ok(None)
