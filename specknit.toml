@@ -1,4 +1,4 @@
-# See "Configuration" in README.md. CI runs specknit with `--profile ci`.
+# See docs/reference/configuration.md. CI runs specknit with `--profile ci`.
 
 [[verify.reports]]
 runner = "nextest"
@@ -16,10 +16,9 @@ source = "site"
 # What a change of a file means. src/ is in no package, so its changes evaluate
 # everything anyway.
 [impact]
-documentation = ["docs/**"]
-# Skills and templates are compiled into the binary, and the website shows its
-# content.
-runtime_inputs = ["assets/**", "site/src/content/**"]
+# Skills and templates are compiled into the binary. The website shows its
+# content and docs/, and tests compare the pages with the program.
+runtime_inputs = ["assets/**", "docs/**", "site/src/content/**"]
 global_inputs = ["Cargo.lock", "Cargo.toml", "mise.toml", "pnpm-lock.yaml"]
 
 [profiles.ci.lint]
