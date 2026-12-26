@@ -110,6 +110,15 @@ the exit code is `0` when a plan was possible.
 
 Needs: impl, test
 
+#### FR-007: Where packages are searched
+
+`req:test-plan/fr-007#1`
+
+Packages MUST only be searched in the directories to which the patterns of `pnpm-workspace.yaml` lead. For `**`, directories that Git ignores
+MUST be left out. A package that a pattern leads to without `**` counts even if Git ignores it, as for pnpm.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Direct evidence**: a changed file, or a trace link to a changed requirement or its implementation.

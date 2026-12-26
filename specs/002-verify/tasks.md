@@ -81,6 +81,11 @@
 - [x] T031 [US1] Name what is unknown in src/verify/report.rs (`req:verify/fr-016#1`)
 - [x] T032 Describe it in docs/verification/test-results.md and docs/migrations/0.5.md
 
+## Phase 9: Results that Git tracks (issue 162)
+
+- [x] T033 [US1] Test reports in Git, behind a link and without a repository in tests/verify.rs (`req:verify/fr-017#1`)
+- [x] T034 [US1] Refuse them in src/verify/freshness.rs with src/git.rs (`req:verify/fr-017#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order. Within a story, the tests come before the implementation.

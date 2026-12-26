@@ -50,6 +50,12 @@ age check, and records the state instead. So the two cannot disagree about a res
 
 The other tests of its requirement say nothing about it. A changed implementation selects all tests of its requirement.
 
+### Follow the patterns instead of searching everywhere
+
+The search visited every directory of the project, also build output with thousands of them. `packages/*` says where to look, so only these
+directories are read. `**` says it only in part. There, what Git ignores is left out, as everywhere else in specknit. pnpm would find a package in
+an ignored directory in both cases, but one behind `**` is a copy in some build output far more often than a package.
+
 ## Project Structure
 
 ### Source Code (repository root)

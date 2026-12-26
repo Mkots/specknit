@@ -15,7 +15,7 @@ mod report;
 mod review;
 mod snapshot;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 
 use crate::approval::{self, Policy};
@@ -97,12 +97,12 @@ pub(crate) fn of_feature(
     let rows = rows.filter(|row| settings.only.is_none_or(|only| context.is_about(row, only)));
     let scenarios: Vec<Scenario> = rows.map(|row| context.scenario(row)).collect();
     let prefix = format!("req:{}/", status.group);
-    let named = |item: &Requirement| {
-        let mut considered = scenarios
-            .iter()
-            .filter(|s| s.evidence != Evidence::NotApplicable);
-        considered.any(|s| s.requirement.as_ref().is_some_and(|r| r.id == item.id))
-    };
+    let considered = scenarios
+        .iter()
+        .filter(|s| s.evidence != Evidence::NotApplicable);
+    let considered = considered.filter_map(|s| s.requirement.as_ref());
+    let considered: HashSet<&str> = considered.map(|r| r.id.as_str()).collect();
+    let named = |item: &Requirement| considered.contains(item.id.as_str());
     let items = context.requirements.items.iter();
     let without = items.filter(|item| item.key.starts_with(&prefix) && !named(item));
     let without = without.map(NamedRequirement::of).collect();
@@ -132,6 +132,8 @@ struct Context<'a> {
     /// `scenarios.md`, from the root of the project like every path here.
     file: String,
     rows: Vec<Row>,
+    /// The places in `rows` that name a test, by the test.
+    rows_of_test: HashMap<String, Vec<usize>>,
     requirements: &'a Requirements,
     inspection: &'a Inspection,
     declarations: &'a Declarations,
@@ -159,6 +161,12 @@ impl<'a> Context<'a> {
         };
         let rows = documents::scenarios(&text)
             .map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
+        let mut rows_of_test: HashMap<String, Vec<usize>> = HashMap::new();
+        for (place, row) in rows.iter().enumerate() {
+            for test in &row.tests {
+                rows_of_test.entry(test.clone()).or_default().push(place);
+            }
+        }
         let reviews_file = reviews_file(status);
         let records = match settings.ignore_records {
             true => None,
@@ -182,6 +190,7 @@ impl<'a> Context<'a> {
             status,
             file,
             rows,
+            rows_of_test,
             reviews_file,
             records,
             not_approved,
@@ -251,9 +260,9 @@ impl Context<'_> {
         let tests: Vec<NamedTest> = row
             .tests
             .iter()
-            .map(|id| self.test(id, requirement, &row.projects, &mut notes))
+            .flat_map(|id| self.tests(id, requirement, &row.projects, &mut notes))
             .collect();
-        let projects = self.projects(row, &mut notes);
+        let projects = self.projects(row, requirement, &mut notes);
         let answer = row.reviewed.to_ascii_lowercase();
         let reviewed = answer
             .strip_prefix("yes")
@@ -299,56 +308,85 @@ impl Context<'_> {
     }
 
     // [impl:scenarios/fr-004#3]
-    fn test(
+    /// Every test with this ID. The first one is no answer: which one that is
+    /// depends on the names of the files.
+    fn tests(
         &self,
         id: &str,
         requirement: Option<&Requirement>,
         projects: &[String],
         notes: &mut Notes,
-    ) -> NamedTest {
+    ) -> Vec<NamedTest> {
         let key = id.split_once('#').map_or(id, |(key, _)| key);
         let is_key = |other: &str| other.split_once('#').is_some_and(|(other, _)| other == key);
-        if let Some(requirement) = requirement {
-            let link = requirement.links.iter().find(|link| link.key() == key);
-            let is_missing = requirement.missing.iter().any(|need| is_key(need));
-            if link.is_none() && !is_missing {
-                let requirement = &requirement.id;
-                notes
-                    .unclear
-                    .push(format!("{requirement} does not need {key}"));
-            } else if link.is_some_and(|link| link.outdated) {
+        if let Some(requirement) = requirement
+            && !requirement.links.iter().any(|link| link.key() == key)
+            && !requirement.missing.iter().any(|need| is_key(need))
+        {
+            let requirement = &requirement.id;
+            notes
+                .unclear
+                .push(format!("{requirement} does not need {key}"));
+        }
+        let found: Vec<&InspectedTag> = self.inspection.with_key(key).collect();
+        if found.is_empty() {
+            notes.open.push(format!("{key} does not exist"));
+            return vec![NamedTest {
+                id: key.to_string(),
+                file: None,
+                line: None,
+                state: None,
+                outdated: false,
+            }];
+        }
+        let is_single = found.len() == 1;
+        let tests = found.into_iter().map(|found| {
+            let tag = &found.tag;
+            let name = match is_single {
+                true => key.to_string(),
+                false => format!("{key} ({}:{})", tag.file, tag.line),
+            };
+            let outdated = is_of_another_revision(found, requirement);
+            let state = if outdated {
                 notes
                     .open
-                    .push(format!("{key} was made for another revision"));
-            }
-        }
-        let found = self.inspection.with_key(key).next();
-        let result = found.map(|found| Counted::of(found, projects));
-        match (found, &result) {
-            (Some(found), Some(result)) if result.state != TestState::Passed => {
-                let mut note = format!("{key}: {}", result.describe());
-                if let Some(reason) = &found.reason {
-                    note += &format!(", {reason}");
+                    .push(format!("{name} was made for another revision"));
+                None
+            } else {
+                let result = Counted::of(found, projects);
+                if result.state != TestState::Passed {
+                    let mut note = format!("{name}: {}", result.describe());
+                    if let Some(reason) = &found.reason {
+                        note += &format!(", {reason}");
+                    }
+                    notes.open.push(note);
                 }
-                notes.open.push(note);
+                Some(result.state)
+            };
+            NamedTest {
+                id: key.to_string(),
+                file: Some(tag.file.clone()),
+                line: Some(tag.line),
+                state,
+                outdated,
             }
-            (Some(_), _) => {}
-            (None, _) => notes.open.push(format!("{key} does not exist")),
-        }
-        NamedTest {
-            id: key.to_string(),
-            file: found.map(|found| found.tag.file.clone()),
-            line: found.map(|found| found.tag.line),
-            state: result.map(|result| result.state),
-        }
+        });
+        tests.collect()
     }
 
     // [impl:scenarios/fr-005#3]
     /// The results in each project that the row asks for, or else the settings.
-    fn projects(&self, row: &Row, notes: &mut Notes) -> Vec<ProjectResult> {
+    fn projects(
+        &self,
+        row: &Row,
+        requirement: Option<&Requirement>,
+        notes: &mut Notes,
+    ) -> Vec<ProjectResult> {
         let named = row.tests.iter().filter_map(|test| test.split('#').next());
         let tags = named.flat_map(|key| self.inspection.with_key(key));
-        let tags = tags.filter(|tag| tag.state != TestState::Outdated);
+        let tags = tags.filter(|tag| {
+            tag.state != TestState::Outdated && !is_of_another_revision(tag, requirement)
+        });
         let tags: Vec<_> = tags.collect();
         let demanded: BTreeSet<&String> = tags.iter().flat_map(|tag| &tag.demanded).collect();
         let left_out: Vec<&str> = demanded
@@ -392,7 +430,13 @@ impl Context<'_> {
 
     /// One test for two outcomes may check only one of them.
     fn shared_tests(&self, row: &Row, notes: &mut Notes) {
-        for other in self.rows.iter().filter(|other| other.line != row.line) {
+        let others = row
+            .tests
+            .iter()
+            .filter_map(|test| self.rows_of_test.get(test));
+        let others: BTreeSet<usize> = others.flatten().copied().collect();
+        let others = others.into_iter().map(|place| &self.rows[place]);
+        for other in others.filter(|other| other.line != row.line) {
             let applies = other.applies.eq_ignore_ascii_case("yes");
             if !applies || other.projects != row.projects {
                 continue;
@@ -405,6 +449,15 @@ impl Context<'_> {
             }
         }
     }
+}
+
+/// Whether a tag was made for another revision than the requirement has now.
+/// Without a requirement, nobody can tell.
+fn is_of_another_revision(found: &InspectedTag, requirement: Option<&Requirement>) -> bool {
+    let tag = &found.tag;
+    let mut links = requirement.into_iter().flat_map(|item| &item.links);
+    let link = links.find(|link| link.place() == (tag.id.as_str(), tag.file.as_str(), tag.line));
+    link.is_some_and(|link| link.outdated)
 }
 
 /// Look up `FR-001` of the feature with this group, or an ID.

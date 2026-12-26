@@ -102,10 +102,25 @@ pub struct Implementation {
 pub struct NamedTest {
     /// Without a revision.
     pub id: String,
-    /// `None`, like the line and the state, if there is no such tag.
+    /// `None`, like the line and the state, if there is no such tag. Several
+    /// tests can have the same one.
     pub file: Option<String>,
     pub line: Option<usize>,
     pub state: Option<TestState>,
+    /// It was made for another revision of the requirement, so its result says
+    /// nothing, and `state` is `None`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub outdated: bool,
+}
+
+impl NamedTest {
+    pub(crate) fn state(&self) -> &'static str {
+        match self.state {
+            Some(state) => state.as_str(),
+            None if self.outdated => "for another revision",
+            None => "no such tag",
+        }
+    }
 }
 
 /// A project or browser that the scenario asks for.
@@ -254,7 +269,7 @@ impl Scenario {
             lines.push(format!("    code         {}:{}", code.file, code.line));
         }
         for test in &self.tests {
-            let state = test.state.map_or("no such tag", TestState::as_str);
+            let state = test.state();
             let place = match (&test.file, test.line) {
                 (Some(file), Some(line)) => format!("  {file}:{line}"),
                 _ => String::new(),

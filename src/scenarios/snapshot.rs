@@ -71,6 +71,8 @@ pub struct Test {
     pub id: String,
     /// File and line of the tag, if there is one.
     pub tag: Option<(String, usize)>,
+    /// Several tests have the tag, and `tag` is only the first one.
+    pub is_shared: bool,
     /// Or why it is uncertain.
     pub declaration: Result<Declaration, String>,
 }
@@ -344,7 +346,8 @@ impl Subject<'_> {
         };
         // Uncertain is not changed, see `uncertain`.
         let Ok(declaration) = &test.declaration else {
-            let moved = *file != before.file;
+            // Which of several tests comes first says nothing about the review.
+            let moved = !test.is_shared && *file != before.file;
             let message = format!("{id} was in {}", before.file);
             return moved.then(|| change(message, file, *line)).flatten();
         };

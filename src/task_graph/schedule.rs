@@ -1,5 +1,7 @@
 //! Which tasks run together. The plan has to be free of problems.
 
+use std::collections::{BTreeSet, HashMap};
+
 use serde::Serialize;
 
 use super::order::{Order, is_parallel};
@@ -117,17 +119,29 @@ pub fn group_beside(
     running: &[usize],
     aside: &[usize],
 ) -> Group {
+    let first_open = first_open(done, 0);
     let is_free = |index: &usize| {
         let taken = done[*index] || running.contains(index) || aside.contains(index);
-        !taken && order.needs(*index).keys().all(|&n| done[n])
+        !taken && order.blocker(*index, done, first_open).is_none()
     };
+    let free: Vec<usize> = (0..tasks.len()).filter(is_free).collect();
+    group_of(tasks, &free, running)
+}
+
+/// Of the tasks in `free`, those that can join the ones in `running`.
+fn group_of(tasks: &[Task], free: &[usize], running: &[usize]) -> Group {
     let mut group: Vec<usize> = running.to_vec();
     let mut waiting: Vec<(usize, Vec<Conflict>)> = Vec::new();
     let mut seen: Vec<usize> = running.to_vec();
-    for index in (0..tasks.len()).filter(is_free) {
+    let mut paths = Paths::default();
+    for (place, &index) in seen.iter().enumerate() {
+        paths.add(place, &tasks[index]);
+    }
+    for &index in free {
         let task = &tasks[index];
         // also those that wait: they keep their place in the line
-        let shared = seen.iter().filter_map(|&other| {
+        let near = paths.near(task).into_iter().map(|place| seen[place]);
+        let shared = near.filter_map(|other| {
             let path = shared_path(task, &tasks[other])?;
             let with = Place::of(&tasks[other]);
             Some(Conflict::SharedPath { with, path })
@@ -145,6 +159,7 @@ pub fn group_beside(
                 });
             }
         }
+        paths.add(seen.len(), task);
         seen.push(index);
         if conflicts.is_empty() {
             group.push(index);
@@ -158,18 +173,40 @@ pub fn group_beside(
     }
 }
 
+/// The first task that is not done, from `start` on.
+fn first_open(done: &[bool], start: usize) -> usize {
+    let open = done[start..].iter().position(|done| !done);
+    open.map_or(done.len(), |open| start + open)
+}
+
 // [impl:task-graph/fr-006#1]
 /// All groups, if each task succeeds.
 pub fn waves(tasks: &[Task], order: &Order) -> Vec<Wave> {
     let mut done: Vec<bool> = tasks.iter().map(|task| task.done).collect();
     let mut waves = Vec::new();
+    let mut free: BTreeSet<usize> = BTreeSet::new();
+    // By one task that they wait for. They are looked at again when that is
+    // done, and not in each wave.
+    let mut waiting: Vec<Vec<usize>> = vec![Vec::new(); tasks.len()];
+    let mut undecided: Vec<usize> = (0..tasks.len()).filter(|&index| !done[index]).collect();
+    let mut first = 0;
     loop {
-        let group = next_group(tasks, order, &done);
+        first = first_open(&done, first);
+        for index in std::mem::take(&mut undecided) {
+            match order.blocker(index, &done, first) {
+                Some(blocker) => waiting[blocker].push(index),
+                None => _ = free.insert(index),
+            }
+        }
+        let free_now: Vec<usize> = free.iter().copied().collect();
+        let group = group_of(tasks, &free_now, &[]);
         if group.tasks.is_empty() {
             return waves;
         }
         for &index in &group.tasks {
             done[index] = true;
+            free.remove(&index);
+            undecided.append(&mut waiting[index]);
         }
         let members = group.tasks.iter().map(|&index| WaveTask {
             place: Place::of(&tasks[index]),
@@ -187,14 +224,63 @@ pub fn waves(tasks: &[Task], order: &Order) -> Vec<Wave> {
     }
 }
 
+/// Tasks by the paths that they name, to find those that can share one without
+/// a look at every other task.
+#[derive(Default)]
+pub struct Paths {
+    /// By the path itself.
+    ending: HashMap<String, Vec<usize>>,
+    /// By each directory that the path is in.
+    below: HashMap<String, Vec<usize>>,
+}
+
+impl Paths {
+    /// Remember the paths of a task under a number.
+    pub fn add(&mut self, number: usize, task: &Task) {
+        for path in named(task) {
+            let mut directories = prefixes(path);
+            let path = directories.pop().unwrap_or_default();
+            self.ending.entry(path).or_default().push(number);
+            for directory in directories {
+                self.below.entry(directory).or_default().push(number);
+            }
+        }
+    }
+
+    /// The numbers of the tasks for which [`shared_path`] finds something,
+    /// sorted.
+    pub fn near(&self, task: &Task) -> Vec<usize> {
+        let mut near = Vec::new();
+        for path in named(task) {
+            let prefixes = prefixes(path);
+            let around = prefixes.iter().filter_map(|path| self.ending.get(path));
+            near.extend(around.flatten());
+            let inside = prefixes.last().and_then(|path| self.below.get(path));
+            near.extend(inside.into_iter().flatten());
+        }
+        near.sort_unstable();
+        near.dedup();
+        near
+    }
+}
+
+/// The empty path, each directory on the way, and the path itself.
+fn prefixes(path: &str) -> Vec<String> {
+    let parts = parts(path);
+    (0..=parts.len()).map(|to| parts[..to].join("/")).collect()
+}
+
+/// A name that is no file yet counts too, since two tasks may be about to
+/// create it.
+fn named(task: &Task) -> impl Iterator<Item = &String> {
+    task.files.iter().chain(&task.possible_files)
+}
+
 /// A path that both tasks name, or that one names inside of a directory of the
 /// other one.
 pub fn shared_path(a: &Task, b: &Task) -> Option<String> {
-    // a name that is no file yet counts too, since both may be about to create it
-    let paths = |task: &Task| [&task.files[..], &task.possible_files].concat();
-    let others = paths(b);
-    paths(a).iter().find_map(|a| {
-        let other = others.iter().find(|b| overlap(a, b))?;
+    named(a).find_map(|a| {
+        let other = named(b).find(|b| overlap(a, b))?;
         // the narrower one
         let narrower = if parts(a).len() >= parts(other).len() {
             a

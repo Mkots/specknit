@@ -35,6 +35,14 @@
 - [x] T013 [US3] Look up tags by ID in src/verify/inspection.rs, src/gate/mod.rs, src/scenarios/ and src/affected/mod.rs (`req:scale/fr-007#1`)
 - [x] T014 [US3] Compare the output of both versions, lower the budget in tests/scale.rs, and publish the new results in benches/README.md
 
+## Phase 6: User Story 4 - A large change (P2)
+
+- [x] T015 [US4] Generate one large feature in tests/common/scale.rs, and test how the counts grow in tests/scale.rs (`req:scale/fr-008#1`, `req:scale/fr-009#1`)
+- [x] T016 [US4] Find out from the places of two tasks whether one waits for the other, in src/task_graph/order.rs and src/task_graph/schedule.rs (`req:scale/fr-009#1`)
+- [x] T017 [US4] Look up items, links and tags by ID in src/trace/graph.rs, src/review/mod.rs, src/impact/mod.rs and src/context/brief/mod.rs (`req:scale/fr-008#1`)
+- [x] T018 [US4] Look up cases and scenarios by requirement and test in src/edges/ and src/scenarios/mod.rs (`req:scale/fr-008#1`)
+- [x] T019 [US4] Compare the output of both versions, measure the commands in benches/gate.rs, and publish the results in benches/README.md
+
 ## Dependencies & Execution Order
 
 Phases run in order.

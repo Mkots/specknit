@@ -1,6 +1,6 @@
 //! The edge cases of a feature, and how they are shown.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::Serialize;
 
@@ -9,7 +9,6 @@ use crate::error::Outcome;
 use crate::feature::FeatureReport;
 use crate::output::Report;
 use crate::scenarios::{NamedRequirement, Scenario};
-use crate::verify::TestState;
 
 #[derive(Debug, Serialize)]
 pub struct EdgesReport {
@@ -109,10 +108,6 @@ impl Case {
         self.notes.push(note);
     }
 
-    pub(super) fn is_for(&self, id: &str) -> bool {
-        self.requirement.as_ref().is_some_and(|item| item.id == id)
-    }
-
     pub(crate) fn is_settled(&self) -> bool {
         !matches!(self.state, State::Missing | State::Unresolved)
             && !self.needs_another_look
@@ -152,8 +147,13 @@ impl Case {
             let place = format!("scenarios.md:{line}");
             lines.push(format!("      {:<11}{place}  {evidence}", "scenario"));
             for test in &scenario.tests {
-                let state = test.state.map_or("no such tag", TestState::as_str);
-                lines.push(format!("      {:<11}{}  {state}", "test", test.id));
+                let state = test.state();
+                let same = scenario.tests.iter().filter(|other| other.id == test.id);
+                let place = match (&test.file, test.line) {
+                    (Some(file), Some(line)) if same.count() > 1 => format!("  {file}:{line}"),
+                    _ => String::new(),
+                };
+                lines.push(format!("      {:<11}{}{place}  {state}", "test", test.id));
             }
         }
         for task in &self.tasks {
@@ -200,6 +200,12 @@ impl Report for EdgesReport {
     // [impl:edges/fr-005#1]
     fn text(&self) -> String {
         let mut lines = vec![format!("Edge cases of specs/{}", self.feature)];
+        let mut cases: HashMap<&str, Vec<&Case>> = HashMap::new();
+        for case in &self.cases {
+            if let Some(requirement) = &case.requirement {
+                cases.entry(&requirement.id).or_default().push(case);
+            }
+        }
         for checked in &self.requirements {
             let NamedRequirement { id, title, .. } = &checked.requirement;
             let (title, now) = (title.as_deref().unwrap_or_default(), &checked.fingerprint);
@@ -207,14 +213,15 @@ impl Report for EdgesReport {
             if checked.cases == 0 {
                 lines.push("  no cases".to_string());
             }
-            let cases = self.cases.iter();
-            for case in cases.filter(|case| case.is_for(id)) {
+            for case in cases.get(id.as_str()).into_iter().flatten() {
                 case.text(&mut lines);
             }
         }
+        let own = self.requirements.iter();
+        let own: HashSet<&str> = own.map(|own| own.requirement.id.as_str()).collect();
         let is_shown = |case: &&Case| {
-            let mut requirements = self.requirements.iter();
-            requirements.any(|checked| case.is_for(&checked.requirement.id))
+            let requirement = case.requirement.as_ref();
+            requirement.is_some_and(|item| own.contains(item.id.as_str()))
         };
         let others = self.cases.iter().filter(|case| !is_shown(case));
         for (index, case) in others.enumerate() {

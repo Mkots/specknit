@@ -9,6 +9,9 @@
 //! and [`error`] has the outcome. [`testing`] is only for the tests and
 //! benchmarks of this repository. Nothing here promises to stay compatible.
 
+// `clippy.toml` lists them. Tests may write where they want.
+#![cfg_attr(not(test), warn(clippy::disallowed_methods))]
+
 // [impl:layers/fr-001#1]
 // [impl:layers/fr-002#1]
 // A module uses only those of its own layer and of the layers above it in this

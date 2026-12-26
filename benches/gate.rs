@@ -11,7 +11,9 @@ use std::time::{Duration, Instant};
 
 use common::example::{edit, git};
 use common::measure::{self, Counting, Run};
-use common::scale::{HELPER, Shape, Subject, keep_reports, source, workspace};
+use common::scale::{
+    COMMANDS, HELPER, Shape, Subject, keep_reports, one_feature, source, workspace,
+};
 
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
@@ -76,6 +78,32 @@ fn generated(shape: &Shape, limit: Duration) -> bool {
     keep_reports(&project, shape, &helped);
     let name = "`--base`, shared helper changed";
     complete &= row(project.path(), name, Some("main"), limit);
+    complete & large_change(shape.requirements(), limit)
+}
+
+/// One feature that changed as a whole, to notice a search that only matters
+/// then.
+fn large_change(requirements: usize, limit: Duration) -> bool {
+    let project = one_feature(requirements);
+    println!(
+        "\none feature with {requirements} changed requirements, and as many cases, scenarios and tasks\n"
+    );
+    println!("| Command | Memory | Warm |\n|---|---|---|");
+    let mut complete = true;
+    for args in COMMANDS {
+        let name = args.join(" ");
+        match warm(|| measure::run(project.path(), args, limit)) {
+            Ok(run) => println!(
+                "| `{name}` | {} | {} |",
+                run.memory.map_or("?".to_string(), megabytes),
+                seconds(run.time)
+            ),
+            Err(reason) => {
+                println!("| `{name}` | not completed: {reason} |");
+                complete = false;
+            }
+        }
+    }
     complete
 }
 

@@ -14,7 +14,7 @@ use serde::Serialize;
 use super::requirements::{Index, need_line, same_id};
 
 /// The part of an item that identifies it for a reader.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct Node {
     pub id: String,
     pub title: Option<String>,
@@ -42,7 +42,7 @@ pub enum Relation {
     Dependency,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Resolution {
     /// There is an item at a revision that the reference accepts. It may still
@@ -53,7 +53,7 @@ pub enum Resolution {
     Missing,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct Edge {
     pub relation: Relation,
     /// The item that states the reference.
@@ -132,6 +132,8 @@ pub struct Graph {
     /// Links by the index of the node that they start or end at.
     outgoing: Vec<Vec<usize>>,
     incoming: Vec<Vec<usize>>,
+    /// The nodes with each ID, whatever their revision.
+    by_key: HashMap<String, Vec<usize>>,
 }
 
 /// The feature that an ID belongs to: the first part of its group.
@@ -174,6 +176,11 @@ impl Graph {
     fn connect(&mut self) {
         self.outgoing = vec![Vec::new(); self.nodes.len()];
         self.incoming = vec![Vec::new(); self.nodes.len()];
+        self.by_key.clear();
+        for (at, node) in self.nodes.iter().enumerate() {
+            let key = key_of(&node.id).to_string();
+            self.by_key.entry(key).or_default().push(at);
+        }
         for (at, link) in self.links.iter_mut().enumerate() {
             link.edge.source = link.from;
             self.outgoing[link.from].push(at);
@@ -187,9 +194,19 @@ impl Graph {
         &self.nodes[index]
     }
 
+    // [impl:scale/fr-008#1]
     /// An item with this ID, whatever its revision.
     pub fn position(&self, key: &str) -> Option<usize> {
-        self.nodes.iter().position(|node| key_of(&node.id) == key)
+        self.by_key.get(key)?.first().copied()
+    }
+
+    /// The item with this ID and revision that is defined there.
+    pub fn defined_at(&self, id: &str, file: &str, line: usize) -> Option<usize> {
+        let mut nodes = self.by_key.get(key_of(id))?.iter().copied();
+        nodes.find(|&at| {
+            let node = &self.nodes[at];
+            (node.id.as_str(), node.file.as_str(), node.line) == (id, file, line)
+        })
     }
 
     /// `start` and the items that it hands its obligations to. With `own`, it

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::Sandbox;
 use common::measure::{self, Counting, Counts};
-use common::scale::{SHAPES, Shape, Subject, workspace};
+use common::scale::{COMMANDS, SHAPES, Shape, Subject, one_feature, workspace};
 
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
@@ -152,6 +152,41 @@ fn the_work_grows_no_faster_than_the_project() {
     }
 }
 
+/// The commands of `COMMANDS` that begin with one of these words need about four
+/// times as much for a feature of four times the size.
+#[track_caller]
+fn assert_in_proportion(names: &[&str]) {
+    let _alone = alone();
+    let (few, many) = (one_feature(100), one_feature(400));
+    for args in COMMANDS.iter().filter(|args| names.contains(&args[0])) {
+        // As above, the first run is not counted.
+        measure::command(few.path(), args);
+        let before = measure::command(few.path(), args);
+        let after = measure::command(many.path(), args);
+        for (name, few, many) in [
+            ("allocations", before.0, after.0),
+            ("bytes of heap", before.1, after.1),
+        ] {
+            assert!(
+                many * 10 <= few * 45,
+                "{args:?}: {few} {name}, and {many} for four times the size"
+            );
+        }
+    }
+}
+
+// [test:scale/fr-008#1]
+#[test]
+fn the_work_grows_no_faster_than_the_change() {
+    assert_in_proportion(&["review", "impact", "context", "scenarios", "edges"]);
+}
+
+// [test:scale/fr-009#1]
+#[test]
+fn the_work_grows_no_faster_than_the_tasks() {
+    assert_in_proportion(&["tasks"]);
+}
+
 /// Raise a value only together with the reason, here and in the pull request.
 /// The bytes are 2 percent above what was measured, and the others 5 percent,
 /// because versions of Rust differ a little.
@@ -161,7 +196,8 @@ const BUDGET: Counts = Counts {
     reports: 5,
     // 20 test files, and the shared helper with its index
     files: 22,
-    read: Some(428_000),
+    // `git ls-files` reads some of it, to find out whether Git tracks the reports.
+    read: Some(438_000),
     allocations: 135_000,
     // The parsed files are kept, so that none is parsed twice.
     heap: 1_487_000,

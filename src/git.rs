@@ -2,7 +2,7 @@
 //! and names, and nothing in the repository or its index is written.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, Write};
 use std::path::{Component, Path, PathBuf};
@@ -115,6 +115,10 @@ impl Comparison {
     }
 
     /// `.git/info/exclude` is in no commit, but hides files as well.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "this is in a temporary directory"
+    )]
     fn copy_excludes(&self, root: &Path, top: &Path) -> Result<()> {
         let excludes = git(root, &["rev-parse", "--git-path", "info/exclude"])?;
         let excludes = path(excludes.strip_suffix(b"\n").unwrap_or(&excludes));
@@ -308,6 +312,46 @@ pub fn visible(project: &Project) -> Result<BTreeSet<String>> {
     let names = names.split(|byte| *byte == 0);
     let names = names.map(|name| String::from_utf8_lossy(name).into_owned());
     Ok(names.filter(|name| !name.is_empty()).collect())
+}
+
+/// Whether a repository tracks each of `files`, wherever links lead, or why that
+/// is not known. Outside of a repository, nothing is tracked.
+pub fn tracked<'a>(
+    files: impl Iterator<Item = &'a PathBuf>,
+) -> BTreeMap<PathBuf, std::result::Result<bool, String>> {
+    let mut found = BTreeMap::new();
+    let mut by_dir: BTreeMap<PathBuf, Vec<(OsString, &PathBuf)>> = BTreeMap::new();
+    for file in files {
+        match file.canonicalize().map_err(Error::io("read", file)) {
+            Ok(real) => {
+                if let (Some(dir), Some(name)) = (real.parent(), real.file_name()) {
+                    let names = by_dir.entry(dir.to_path_buf()).or_default();
+                    names.push((name.to_os_string(), file));
+                }
+            }
+            Err(error) => {
+                found.insert(file.clone(), Err(error.to_string()));
+            }
+        }
+    }
+    for (dir, files) in by_dir {
+        let names = names_in(&dir).map_err(|error| error.to_string());
+        found.extend(files.into_iter().map(|(name, file)| {
+            let names = names.as_ref().map_err(String::clone);
+            let is_tracked = names.map(|names| names.contains(Path::new(&name)));
+            (file.clone(), is_tracked)
+        }));
+    }
+    found
+}
+
+/// The files in and below `dir` that its repository tracks, if it is in one.
+fn names_in(dir: &Path) -> Result<BTreeSet<PathBuf>> {
+    if !dir.ancestors().any(|dir| dir.join(".git").exists()) {
+        return Ok(BTreeSet::new());
+    }
+    let names = git(dir, &["ls-files", "-z"])?;
+    Ok(names.split(|byte| *byte == 0).map(path).collect())
 }
 
 /// What the history of `HEAD` has.
@@ -663,6 +707,10 @@ fn write_objects(root: &Path, objects: &[(String, PathBuf)]) -> Result<()> {
     Ok(())
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this is in a temporary directory"
+)]
 fn write_object(output: &mut impl BufRead, object: &str, file: &Path) -> Result<()> {
     let failed = |error| Error::io("read an object for", file)(error);
     let mut header = String::new();
@@ -685,6 +733,10 @@ fn write_object(output: &mut impl BufRead, object: &str, file: &Path) -> Result<
     Ok(())
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this is in a temporary directory"
+)]
 fn create_dir(dir: &Path) -> Result<()> {
     std::fs::create_dir_all(dir).map_err(Error::io("create", dir))
 }

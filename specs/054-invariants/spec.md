@@ -106,13 +106,14 @@ Needs: test, req:impact/fr-002#*, req:affected/fr-002#*, req:affected/fr-003#*, 
 
 #### FR-005: Integrity of the policy
 
-`req:invariants/fr-005#2`
+`req:invariants/fr-005#3`
 
 With a trusted base, a change that takes a rule, a signer or the whole policy of approvals away MUST NOT make a protected file pass
 without the approval that the base demands. If the base or the change demands an approval for weaker checks, a weaker setting, a removed
-scenario or a removed source of results MUST NOT hide a defect.
+scenario, a removed source of results or another place of them MUST NOT hide a defect. A report that is part of the change itself MUST NOT count
+under any setting.
 
-Needs: test, req:approval/fr-005#*, req:approval/fr-007#*, req:approval/fr-008#*, req:policy-diff/fr-001#*, req:policy-diff/fr-002#*, req:policy-diff/fr-005#*
+Needs: test, req:approval/fr-005#*, req:approval/fr-007#*, req:approval/fr-008#*, req:policy-diff/fr-001#*, req:policy-diff/fr-002#*, req:policy-diff/fr-005#*, req:verify/fr-017#*
 
 #### FR-006: Explainability
 
