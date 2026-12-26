@@ -36,6 +36,22 @@ file can be changed and keep its time, so ask for the record in CI:
 require_fingerprint = true
 ```
 
+Test data, snapshots and helpers count for the tests that [rely on them](scenarios.md#what-a-test-relies-on). *Since 0.5.0*, `verify` and
+all other commands call such a test outdated, as only the gate did before, and the results of the other tests still count. If
+specknit cannot see what a test relies on, `verify` warns, and `--json` has the reasons in `unknown_inputs`. Name these files in
+[`scenarios.inputs`](scenarios.md#what-a-test-relies-on).
+
+## Reports in Git
+
+*Since 0.5.0.*
+
+A report that Git tracks was written by whoever made the commit, and nothing shows that a test run did. So it is refused with exit code `2`, under
+any settings. Let the runner write its report to a place that Git ignores, and remove the old one:
+
+```sh
+git rm --cached path/to/report.xml
+```
+
 ## Flaky tests
 
 *Since 0.4.0.*

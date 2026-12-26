@@ -65,6 +65,11 @@ next run recognizes the new files by their content.
 HTML reports and the files of GitHub Actions are named by the user or the runner, may be anywhere, and are written
 directly.
 
+`clippy.toml` forbids the functions of the standard library and of `tempfile` that write, for all of `src/` except
+`src/files.rs` and the unit tests. Another place that needs one carries an `#[expect]` with the reason, so these attributes are
+the list of exceptions, and Clippy also reports one that is no longer needed. Clippy knows the function behind a name, whatever it
+is imported as, which a search in the text does not.
+
 ## Project Structure
 
 ### Documentation (this feature)

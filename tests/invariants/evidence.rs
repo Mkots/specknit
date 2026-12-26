@@ -117,6 +117,31 @@ fn parts_of_different_runs_do_not_add_up() {
     assert_eq!(gate(&project, &[])["verdict"], "pass");
 }
 
+/// Issue 165: test data need not be traced, and no command may overlook it.
+#[test]
+fn a_test_does_not_outlive_its_data() {
+    let project = workspace();
+    let test = test_file("cart");
+    let import = "import data from './data.json';\nimport { work }";
+    edit(&project, &test, "import { work }", import);
+    edit(&project, &test, "expectOk(work())", "expectOk(data.a)");
+    project.write("packages/cart/data.json", "{\"a\": 1}\n");
+    let report = Report::new("vitest", "cart", "packages/cart").tested(&project);
+    let report = report.test(&project, "cart.test.ts", "cart", "passed");
+    report.write(&project);
+    project.run(&["verify"]).assert_code(0);
+    for content in ["{\"a\": 2}\n", "{}\n"] {
+        project.write("packages/cart/data.json", content);
+        project.run(&["verify"]).assert_code(1);
+        let state = gate(&project, &[]);
+        assert_eq!(state_of_tests(&state, "req:cart/fr-001#1"), "fail");
+    }
+    // Without the file, there is no verdict on the whole run.
+    std::fs::remove_file(project.path().join("packages/cart/data.json")).unwrap();
+    project.run(&["verify"]).assert_code(2);
+    assert_ne!(gate(&project, &[])["verdict"], "pass");
+}
+
 /// Issue 98: caches, archives and copies keep the times of files.
 #[test]
 fn a_change_with_an_old_time_makes_the_result_outdated() {

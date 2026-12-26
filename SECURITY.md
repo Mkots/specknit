@@ -18,7 +18,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 
 | Input | Trust |
 |---|---|
-| Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by the commands that write into it |
+| Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by every command that writes into it |
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
 | `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow. `specknit policy diff` shows what became weaker |
 | `.specknitignore` | Hides files from `specknit untraced` only. Review a change of it like one of `specknit.toml` |
@@ -38,8 +38,9 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | `stack.md` and the records in `adr/` | Not trusted. A status is a statement of whoever changed the file, check who that was in Git. A link in `stack.md` can name a word in a file, and the line with it becomes part of the output and of the brief, but only if the file is in the repository |
 | Templates and skills in the project, `CLAUDE.md` | Trusted by the agent that reads them. Review changes to `.claude/`, `.specify/` and `CLAUDE.md` like code. With `init --claude-md`, the constitution is loaded into every session |
 
-**Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
-whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
+**Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is about the present sources, and refuses
+one that Git tracks, because a change could bring it along. `specknit policy diff` lists another place of the results as a weaker check, for which
+[`require_approved_policy`](docs/security/weaker-checks.md) demands an approval. Still, whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
 and do not take the report from a job that you trust less.
 
 **A part of the project.** `specknit gate --base` follows the source and the manifests. Whoever writes the change can hide a dependency from it, for
@@ -86,7 +87,8 @@ decided by accounts and file permissions, never by specknit. See
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit auto`, `status`, `explain`, `review`, `revision check`, `revision confirm`, `policy diff`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit auto`, `status`, `explain`, `review`, `revision check`, `revision confirm`, `policy diff`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. So do the commands that read test results,
+to find out which files were tested and whether Git tracks the results. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -106,6 +108,7 @@ them.
 | `extract setup` | `.specify/extraction/evidence.md` and `inventory.md`, if they are missing |
 | `baseline create` | `.specify/baselines/NAME.json`, and `NAME.md` if it is missing. An existing baseline is never replaced |
 | `export --out DIR` | `DIR`, which must be outside of the repository and new or empty, after a confirmation. It is filled in a temporary directory next to it. Nothing with `--preview` |
+| `fingerprint` | `.specknit/runs/RUN.json`, and `.specknit/.gitignore` if it is missing. Removes all but the last 20 runs |
 | `approve` | `FILE.minisig` next to each approved file |
 | `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
 | `revision bump` | The document that defines the requirement, only the revision in its ID |

@@ -25,6 +25,7 @@ struct Table {
     level: Option<Level>,
     require_passing_tests: Option<Demand>,
     require_revision_on_change: Option<Demand>,
+    require_removal_record: Option<Demand>,
     require_approved_policy: Option<Demand>,
     require_scenarios: Option<Demand>,
     require_edges: Option<Demand>,
@@ -110,6 +111,7 @@ impl Table {
         let demand = match rule {
             Rule::RequirePassingTests => self.require_passing_tests,
             Rule::RequireRevisionOnChange => self.require_revision_on_change,
+            Rule::RequireRemovalRecord => self.require_removal_record,
             Rule::RequireApprovedPolicy => self.require_approved_policy,
             Rule::RequireScenarios => self.require_scenarios,
             Rule::RequireEdges => self.require_edges,
@@ -129,7 +131,7 @@ fn combine(layers: &[(&str, &Table)]) -> Policy {
     let named = layers.iter();
     let named = named.filter_map(|(name, layer)| Some((layer.level?, (*name).to_string())));
     let first = { named }.next();
-    // [impl:policy/fr-010#1]
+    // [impl:policy/fr-010#2]
     let (level, origin) = first.unwrap_or((Level::Basic, "default".to_string()));
     let rules = Rule::ALL.map(|rule| {
         let mut own = layers.iter().filter_map(|(name, layer)| {

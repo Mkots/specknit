@@ -13,6 +13,7 @@ use super::fingerprint::Current;
 use super::freshness::{Checked, Ran};
 use super::matching::{Selected, Sources};
 use super::projects::{Exceptions, NotApplicable};
+use super::relying::{Relying, Run};
 use super::report::{TagReport, TestReport};
 use super::reports::belong_together;
 use super::retries::Flakiness;
@@ -53,22 +54,6 @@ pub struct InspectedReport {
     /// Why the results need not be about the present files.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warning: Option<String>,
-    /// `None` if there is no run.
-    #[serde(skip)]
-    ran: Option<Ran>,
-}
-
-impl InspectedReport {
-    /// Why the results are too old for a file that a test relies on, if they
-    /// are.
-    pub fn is_older_than(&mut self, project: &Project, file: &str) -> Result<Option<String>> {
-        let Some(ran) = &mut self.ran else {
-            return Ok(None);
-        };
-        let changed = ran.change(project, &project.root().join(file), false)?;
-        let results = self.results.as_deref().unwrap_or_default();
-        Ok(changed.map(|changed| changed.message(&results, &file)))
-    }
 }
 
 impl Inspection {
@@ -86,17 +71,6 @@ impl Inspection {
             let tag = &found.tag;
             (tag.id.as_str(), tag.file.as_str(), tag.line) == link.place()
         })
-    }
-
-    /// Prepare for [`InspectedReport::is_older_than`] with many files.
-    pub fn read(&self, project: &Project, files: &BTreeSet<String>) -> Result<()> {
-        // They all read through the same memory.
-        let runs = self.reports.iter().filter_map(|report| report.ran.as_ref());
-        let Some(ran) = runs.into_iter().find(|ran| ran.is_known()) else {
-            return Ok(());
-        };
-        let files: Vec<PathBuf> = files.iter().map(|file| project.root().join(file)).collect();
-        ran.read(project, files.iter().map(PathBuf::as_path))
     }
 }
 
@@ -125,6 +99,9 @@ pub struct InspectedTag {
     /// The current reports that are about it, as [`InspectedReport::results`].
     #[serde(skip)]
     pub results: BTreeSet<String>,
+    /// Why it is not known what the test relies on.
+    #[serde(skip)]
+    pub doubts: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -136,7 +113,8 @@ pub enum TestState {
     /// A test passed only when it was repeated, and the settings refuse that.
     Flaky,
     Skipped,
-    /// There are results, but the sources are newer.
+    /// There are results, but about other sources, or about another content of
+    /// something that the test relies on.
     Outdated,
     NoResult,
     /// The tag cannot be linked to a test.
@@ -205,7 +183,6 @@ impl Inspection {
                         reason: Some(error.to_string()),
                         problems: Vec::new(),
                         warning: None,
-                        ran: None,
                     });
                 }
             }
@@ -215,6 +192,7 @@ impl Inspection {
         let checked = Checked::new(project, &loaded, &evidence.files);
         checked.read(&current)?;
         let mut ages = Vec::new();
+        let mut rans = Vec::new();
         for source in &loaded {
             let mut ran = Ran::of(source, &current);
             let age = checked.age(source, &mut ran)?;
@@ -227,6 +205,9 @@ impl Inspection {
                 unusable.push(source.root.clone());
             }
             ages.push(state);
+            if state == ReportState::Current {
+                rans.push((project.relative(&source.results), ran));
+            }
             found.push(InspectedReport {
                 runner: Some(source.producer().to_string()),
                 results: Some(project.relative(&source.results)),
@@ -235,7 +216,6 @@ impl Inspection {
                 reason: age.unproven.or(age.outdated),
                 problems: source.run.problems.clone(),
                 warning: age.warning,
-                ran: Some(ran),
             });
         }
         let (mut old, mut current) = (Vec::new(), Vec::new());
@@ -260,7 +240,24 @@ impl Inspection {
         let tags = evidence.test_tags.iter();
         let tags = tags.filter(|tag| snapshot.has_tests_of(&tag.file));
         let tags = tags.map(|tag| evaluation.inspect(tag));
-        let tags: Vec<InspectedTag> = tags.collect();
+        let mut tags: Vec<InspectedTag> = tags.collect();
+        let relying = Relying::of(snapshot, tags.iter().map(|found| &found.tag))?;
+        let runs = rans.iter_mut();
+        let runs = runs.map(|(results, ran)| Run {
+            results: results.clone(),
+            ran,
+        });
+        let mut runs: Vec<Run> = runs.collect();
+        let passed = tags.iter().filter(|found| found.state == TestState::Passed);
+        let passed = passed.map(|found| (&found.tag, &found.results));
+        let outdated = relying.outdated(project, &mut runs, passed)?;
+        for found in &mut tags {
+            found.doubts = relying.doubts(&found.tag);
+            if let Some(reason) = outdated.reason(&found.tag) {
+                found.state = TestState::Outdated;
+                found.reason = Some(reason.clone());
+            }
+        }
         let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
         for (at, found) in tags.iter().enumerate() {
             if let Some((key, _)) = found.tag.id.split_once('#') {
@@ -337,6 +334,7 @@ impl Evaluation<'_> {
             not_applicable: checked.not_applicable,
             demanded,
             results,
+            doubts: Vec::new(),
         }
     }
 }

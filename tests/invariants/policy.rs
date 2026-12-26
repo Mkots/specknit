@@ -217,3 +217,34 @@ fn a_defect_cannot_be_hidden_by_weaker_checks() {
         }
     }
 }
+
+#[test]
+fn a_failed_test_cannot_be_hidden_by_another_report() {
+    const FORGED: &str = "results = \"PLACE\"\n";
+    let project = demanding();
+    for (place, is_tracked) in [
+        ("config/forged.json", true),
+        (".specknit/forged.json", false),
+    ] {
+        git(&project, &["reset", "--quiet", "--hard", "main"]);
+        results(&project);
+        project.write(place, project.read(".specknit/results/lone.json"));
+        result(&project, "lone", "failed");
+        assert_eq!(gate(&project, &TRUSTED)["verdict"], "fail");
+
+        let source = "source = \"lone\"\n";
+        let moved = source.to_string() + &FORGED.replace("PLACE", place);
+        edit(&project, CONFIG, source, &moved);
+        commit(&project);
+        let own = gate(&project, &[]);
+        let expected = if is_tracked { "error" } else { "pass" };
+        assert_eq!(own["verdict"], expected, "{place}: {:?}", codes(&own));
+        for options in [&TRUSTED[..], &[&["--base", "main"], &TRUSTED[..]].concat()] {
+            let report = gate(&project, options);
+            assert_ne!(report["verdict"], "pass", "{place}");
+            let found = codes(&report);
+            assert!(found.contains(&"policy.weakened"), "{place}: {found:?}");
+            assert_eq!(found.contains(&"reports.unusable"), is_tracked, "{place}");
+        }
+    }
+}

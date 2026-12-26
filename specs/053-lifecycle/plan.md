@@ -28,7 +28,7 @@ follows the records in both directions, and `lint` finds broken ones. `src/basel
 | III. No silent failures | Pass. Broken records are errors, and a history that cannot be read is a warning |
 | IV. The user's text is safe | Pass. The file is only read |
 | V. One binary, no scripts | Pass |
-| VI. Focused and simple | Pass. Asked for in issue 118. The first case is `specs/006-runners/changes.toml`. Nobody has to use it |
+| VI. Focused and simple | Pass. Asked for in issue 118. The first case is `specs/006-runners/changes.toml`. Since issue 164 the gate demands it in CI, which a project can switch off |
 | VII. Scope of responsibility | Pass |
 
 ## Decisions
@@ -37,10 +37,36 @@ follows the records in both directions, and `lint` finds broken ones. `src/basel
 
 See the decision [Record what became of requirements in a file of each feature](../../.specify/memory/adr/0008-record-what-became-of-requirements-in-a-file-of-each.md).
 
-### No command with a verdict reads the file
+### Only the gate reads the file, and only about what is gone
 
-The easiest way to be sure that nothing is inherited. `gate`, `verify`, `matrix` and `trace` do not know the records. `status`, `impact` and
+The easiest way to be sure that nothing is inherited. `verify`, `matrix` and `trace` do not know the records, and `gate` only looks for those of
+requirements that do not exist any more. `status`, `impact` and
 `context` use the same comparison as `review` and still show single changes.
+
+### A rule of the policy that `basic` has, too
+
+See the decision [Demand a record for each removed requirement in CI](../../.specify/memory/adr/0011-demand-a-record-for-each-removed-requirement-in-ci.md).
+A rule can be switched off, and `policy diff` shows that as weaker without another entry. An exemption for a single requirement makes no sense, because its record
+is as much work.
+
+### Without a base, `basic` only says so
+
+Without a base nobody knows what was removed. `standard` and `strict` demand one in CI already, for changed texts. An error for `basic` would break each
+workflow that runs the full gate on `main` without a base, so it is one only if the project named the rule.
+
+### The gate checks the end of a record, not its past
+
+It checks that the record is about the revision of the base or a later one, and that its successors exist or are ended. Otherwise a typo would be
+enough to pass. Whether the old requirement existed at the recorded revision needs the whole history, and stays with the lint.
+
+### No approval of its own
+
+A deleted file has nothing to sign, but its record is in a file that is there. Whoever protects `specs/**` gets a signature for each removal.
+
+### A word of its own for a change that only removes
+
+`NO IMPACT` would be wrong, and `PASS` would claim that requirements were evaluated. So `evaluation` has the new value `only_removed`. A program that
+knows only the older ones still has `verdict`.
 
 ### `changes` in the JSON of the review stays as it was
 
@@ -68,9 +94,11 @@ src/baseline/decisions.rs
 src/review/recorded.rs   # which changes are one
 src/query/               # history, and IDs that are gone
 src/lint/changes.rs      # broken records
+src/gate/removed.rs      # requirements that are gone
 src/git.rs               # IDs that the history has
 docs/guides/history.md
 tests/lifecycle.rs
+tests/removed.rs
 ```
 
 ## Complexity Tracking

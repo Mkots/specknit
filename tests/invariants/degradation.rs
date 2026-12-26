@@ -1,7 +1,8 @@
 //! A check that could not run is visible in the result.
 
 use crate::common::Sandbox;
-use crate::common::workspace::{affected, gate, result, test_file, workspace};
+use crate::common::example::commit;
+use crate::common::workspace::{affected, code_file, gate, result, test_file, workspace};
 use crate::support::codes;
 
 const SPEC: &str = "specs/001-cart/spec.md";
@@ -134,6 +135,31 @@ fn what_is_gone_leaves_a_gap_that_is_shown() {
                     assert!(found.contains(&code), "{file} {how:?}: {found:?}");
                 }
             });
+        }
+    }
+}
+
+/// Nothing that is left of a deleted feature could fail.
+#[test]
+fn a_requirement_does_not_disappear_unnoticed() {
+    let project = workspace();
+    std::fs::remove_dir_all(project.path().join("specs/001-shop")).unwrap();
+    for file in [code_file("shop"), test_file("shop")] {
+        let text = project.read(&file);
+        let lines = text.lines().filter(|line| !line.contains("fr-001"));
+        let text: String = lines.map(|line| format!("{line}\n")).collect();
+        project.write(&file, text);
+    }
+    result(&project, "shop", "passed");
+    for change in ["uncommitted", "committed"] {
+        if change == "committed" {
+            commit(&project);
+            result(&project, "shop", "passed");
+        }
+        for base in ["--base", "--revision-base"] {
+            let report = gate(&project, &["--profile", "ci", base, "main"]);
+            assert_eq!(report["verdict"], "fail", "{change}, {base}");
+            assert_eq!(codes(&report), ["removed.unrecorded"]);
         }
     }
 }

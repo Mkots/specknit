@@ -20,8 +20,8 @@
 
 ## Phase 3: User Story 2 - No defect hides behind the selection (P1)
 
-- [x] T007 [US2] Compare both modes defect by defect in tests/affected.rs (`req:affected/fr-004#1`, `req:affected/fr-005#2`, `req:affected/fr-006#2`)
-- [x] T008 [US2] Evaluate everything in doubt in src/affected/mod.rs (`req:affected/fr-005#2`, `req:affected/fr-006#2`)
+- [x] T007 [US2] Compare both modes defect by defect in tests/affected.rs (`req:affected/fr-004#1`, `req:affected/fr-005#2`, `req:affected/fr-006#3`)
+- [x] T008 [US2] Evaluate everything in doubt in src/affected/mod.rs (`req:affected/fr-005#2`, `req:affected/fr-006#3`)
 
 ## Phase 4: Polish
 
@@ -30,8 +30,8 @@
 
 ## Phase 5: Tell nothing from everything (issue 106)
 
-- [x] T100 Test both kinds of a pass in every form of the report in tests/affected.rs (`req:affected/fr-006#2`)
-- [x] T101 Add the field and the label in src/gate/report.rs and src/publish/ (`req:affected/fr-006#2`)
+- [x] T100 Test both kinds of a pass in every form of the report in tests/affected.rs (`req:affected/fr-006#3`)
+- [x] T101 Add the field and the label in src/gate/report.rs and src/publish/ (`req:affected/fr-006#3`)
 - [x] T102 Test the rule for chosen files in both directions in tests/affected.rs (`req:affected/fr-010#1`)
 - [x] T103 Refuse an empty evaluation in src/gate/scope.rs, with the setting in src/config/ (`req:affected/fr-010#1`)
 - [x] T104 Use the rule for this repository in specknit.toml and scripts/tasks/dogfood.sh

@@ -34,6 +34,7 @@ pub enum Level {
 pub enum Rule {
     RequirePassingTests,
     RequireRevisionOnChange,
+    RequireRemovalRecord,
     RequireApprovedPolicy,
     RequireScenarios,
     RequireEdges,
@@ -104,9 +105,10 @@ impl Strength {
 }
 
 impl Rule {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::RequirePassingTests,
         Self::RequireRevisionOnChange,
+        Self::RequireRemovalRecord,
         Self::RequireApprovedPolicy,
         Self::RequireScenarios,
         Self::RequireEdges,
@@ -120,6 +122,7 @@ impl Rule {
         match self {
             Self::RequirePassingTests => "require_passing_tests",
             Self::RequireRevisionOnChange => "require_revision_on_change",
+            Self::RequireRemovalRecord => "require_removal_record",
             Self::RequireApprovedPolicy => "require_approved_policy",
             Self::RequireScenarios => "require_scenarios",
             Self::RequireEdges => "require_edges",
@@ -130,7 +133,7 @@ impl Rule {
         }
     }
 
-    // [impl:policy/fr-001#3]
+    // [impl:policy/fr-001#4]
     /// The table of the policies.
     pub fn strength(self, level: Level) -> Strength {
         use Strength::{Error, Off, Warning};
@@ -138,6 +141,7 @@ impl Rule {
             Self::RequirePassingTests | Self::RequireScenarios => [Off, Error, Error],
             Self::RequireEdges | Self::RequireCurrentReview => [Off, Off, Error],
             Self::RequireRevisionOnChange => [Warning, Error, Error],
+            Self::RequireRemovalRecord => [Error, Error, Error],
             Self::RequireApprovedPolicy => [Off, Warning, Error],
             Self::RequireResolvedDependencies => [Warning, Warning, Error],
             Self::RequireExecutionEvidence => [Off, Off, Off],
@@ -196,6 +200,13 @@ impl Policy {
     pub fn strength(&self, rule: Rule) -> Strength {
         let rule = self.rules.get(&rule);
         rule.map_or(Strength::Off, |rule| rule.strength)
+    }
+
+    /// Whether the project asked for a rule, by its name or with a level above
+    /// `basic`, which every project has.
+    pub fn is_chosen(&self, rule: Rule) -> bool {
+        let is_named = |rule: &Effective| rule.origin != self.origin;
+        self.level > Level::Basic || self.rules.get(&rule).is_some_and(is_named)
     }
 
     /// The level, and whether single rules differ from it.

@@ -245,6 +245,7 @@ impl Session<'_> {
 
         let inputs = configured_inputs(project, &env.config, env.runners)?;
         let snapshot = self.snapshot.with_results(env.runners, &inputs);
+        let snapshot = snapshot.declaring(&env.config.scenarios.inputs);
         if inputs.is_empty() {
             let detail = "not checked, since specknit.toml names no test report";
             checks.push(Check::new("verify", &[], detail));

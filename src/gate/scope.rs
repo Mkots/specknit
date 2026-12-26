@@ -125,7 +125,6 @@ pub(super) fn since(request: &Request, base: &str) -> Result<Part> {
     let snapshot: &Snapshot = request.snapshot;
     let project = &snapshot.project;
     snapshot.requirements()?;
-    let declared = &request.config.scenarios.inputs;
     let mut known = None;
     let mut scope = Scope::unknown(Some(base));
     let mut changed_files = Vec::new();
@@ -141,7 +140,7 @@ pub(super) fn since(request: &Request, base: &str) -> Result<Part> {
         });
         changed_files = comparison.changed_files.keys().cloned().collect();
         let compared = known.insert(affected::compare(snapshot, comparison)?);
-        affected::select(snapshot, compared, declared, &request.config.impact)
+        affected::select(snapshot, compared, &request.config.impact)
     };
     let selection = select().unwrap_or_else(|error| affected::Selection {
         fallback: vec![format!("the base cannot be compared: {error}")],

@@ -82,7 +82,7 @@ fn weaker(strict: &str, weak: &str, code: &str) {
     );
 }
 
-// [test:policy-diff/fr-001#4]
+// [test:policy-diff/fr-001#5]
 mod a_setting {
     use super::*;
 
@@ -218,15 +218,44 @@ mod a_setting {
             weakened,
             ["verify.reports: the results of vitest in `a` → -"]
         );
-        let moved = vitest.replace("a.xml", "c.xml");
-        assert_eq!(
-            between(vitest, &moved),
-            [
-                vec![],
-                vec![],
-                vec!["verify.reports.place: a.xml → c.xml".to_string()]
-            ]
-        );
+    }
+
+    #[test]
+    fn can_be_the_place_of_a_report() {
+        let web = |more: &str| format!("{REPORTS}{more}");
+        let place = |change: &str| {
+            let line = format!("verify.reports.place: {change}");
+            [vec![line], vec![], vec![]]
+        };
+        for (before, after, change) in [
+            ("results = \"a\"\n", "results = \"b\"\n", "a → b"),
+            ("", "results = \"b\"\n", "the default place → b"),
+            ("results = \"a\"\n", "", "a → the default place"),
+            ("root = \"a\"\n", "root = \"b\"\n", "a → b"),
+            ("", "root = \"b\"\n", "the root of the project → b"),
+        ] {
+            assert_eq!(between(&web(before), &web(after)), place(change));
+        }
+        let vitest = web("").replace("\"specknit\"", "\"vitest\"");
+        assert_eq!(between(&web(""), &vitest), place("specknit → vitest"));
+
+        // without a name, the runner and the root tell the reports apart
+        let nextest = "[[verify.reports]]\nrunner = \"nextest\"\n";
+        let moved = format!("{nextest}results = \"b.xml\"\n");
+        assert_eq!(between(nextest, &moved), place("the default place → b.xml"));
+        for other in [
+            format!("{nextest}root = \"b\"\n"),
+            nextest.replace("nextest", "vitest"),
+        ] {
+            assert_eq!(
+                between(nextest, &other)[0],
+                ["verify.reports: the results of nextest → -"]
+            );
+        }
+
+        let evidence = |path: &str| format!("verify.evidence.path = \"{path}\"\n");
+        let [weakened, ..] = between(&evidence("a"), &evidence("b"));
+        assert_eq!(weakened, ["verify.evidence: a → b"]);
     }
 
     #[test]
@@ -667,6 +696,18 @@ mod the_rule {
     }
 
     #[test]
+    fn asks_nobody_about_new_reports() {
+        let web = "[[verify.reports]]\nrunner = \"specknit\"\nsource = \"web\"\n";
+        let nightly = web.replace("web", "nightly") + "results = \"nightly\"\n";
+        for before in [RULE.to_string(), format!("{RULE}{web}")] {
+            let project = committed(&before);
+            project.write(CONFIG, format!("{before}{nightly}"));
+            // Nobody ran these tests, which is another finding.
+            assert_eq!(gate(&project, 2, "findings"), [""; 0]);
+        }
+    }
+
+    #[test]
     fn can_only_warn() {
         let config =
             "[policy]\nrequire_approved_policy = \"warning\"\nrequire_edges = \"warning\"\n";
@@ -727,6 +768,25 @@ fn a_trusted_person_can_agree() {
     project.write(CONFIG, format!("{RULE}{approvals}"));
     let less = ["policy.require_edges: \"warning\" → false"];
     assert_eq!(gate(&project, 1, "findings"), less);
+    sign(&project);
+    assert_eq!(gate(&project, 0, "findings"), [""; 0]);
+
+    let place = "[[verify.reports]]\nrunner = \"specknit\"\nresults = \"RESULTS\"\n";
+    let settings = format!("{RULE}{approvals}");
+    let results = |place_of: &str| settings.clone() + &place.replace("RESULTS", place_of);
+    project.write(CONFIG, results(".specknit/results"));
+    sign(&project);
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    std::fs::rename(
+        project.path().join(".specknit/results"),
+        project.path().join(".specknit/moved"),
+    )
+    .unwrap();
+    project.write(CONFIG, results(".specknit/moved"));
+    let moved =
+        "verify.reports: the results of specknit: results: .specknit/results → .specknit/moved";
+    assert_eq!(gate(&project, 1, "findings"), [moved]);
     sign(&project);
     assert_eq!(gate(&project, 0, "findings"), [""; 0]);
 

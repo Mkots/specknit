@@ -391,7 +391,7 @@ fn rust_tests_can_be_reviewed() {
         let project = Project::at(project.path());
         let settings = Settings::default();
         let preview = preview(
-            &specknit::testing::Snapshot::new(&project, RUNNERS, &inputs),
+            &specknit::testing::Snapshot::new(&project, RUNNERS, &inputs, &[]),
             Some("wallet"),
             BALANCE,
             settings,

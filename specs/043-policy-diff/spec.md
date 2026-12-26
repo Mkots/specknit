@@ -49,6 +49,7 @@ A team wants a trusted person to agree before a check becomes weaker. The change
 - A document cannot be read on one of the sides.
 - `main` has moved on since the branch began.
 - A new version of specknit has a setting that nobody ordered.
+- A source of test results keeps its name and gets another file.
 - The project starts to use `[adoption]`, with a record of many files.
 
 ## Requirements *(mandatory)*
@@ -57,7 +58,7 @@ A team wants a trusted person to agree before a check becomes weaker. The change
 
 #### FR-001: Settings
 
-`req:policy-diff/fr-001#4`
+`req:policy-diff/fr-001#5`
 
 The comparison MUST take the effective settings of both profiles in the merge base and in the working tree, and tell apart what became weaker, what
 became stricter, and what only changed. A setting without a known order MUST be listed as changed. Weaker is:
@@ -67,12 +68,15 @@ became stricter, and what only changed. A setting without a known order MUST be 
 | `lint.fail_on`, `untraced.strict`, `gate.require_scenarios`, `gate.require_edges`, `scenarios.require_current_review`, `verify.require_fingerprint`, rules of `policy` | It demands less |
 | `gate.require_evaluation`, `scenarios.inputs`, `impact.global_inputs`, `export.aliases` | An entry less |
 | `policy.exemptions`, `impact.documentation` | An entry more |
-| `verify.reports` | A report, a project, shards or `coverage` less |
+| `verify.reports` | A report, a project, shards or `coverage` less, or another `results`, `root` or `runner` for a source |
 | `verify.matrix` | A project less for a feature, also compared with what `coverage` demands without an entry |
-| `verify.evidence` | It is gone, or the minimum is lower |
+| `verify.evidence` | It is gone, its `path` is another one, or the minimum is lower |
 | `verify.retries` | From `fail` to `threshold` to `allow`, or a higher `max_flaky_percent` |
 | `adoption.mode` | From `new-and-changed` to `new`, or no `[adoption]` |
 | `approvals` | Not enabled, a protected path less, one more signer for a path, another key for a signer |
+
+A project that names its first reports, and a source that is new, are no weakening. Another place is shown with the old and the new one, also if
+one of them is the default.
 
 Needs: impl, impl:policy-diff/fr-001-approvals, test, req:config/fr-003#*
 
