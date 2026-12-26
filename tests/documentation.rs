@@ -343,7 +343,8 @@ mod the_examples {
                 // The first line names the file if it is another one, or says that
                 // it was accepted before.
                 let text = block.text.trim_start();
-                let other = text.starts_with("# .") || text.starts_with("# before");
+                let other = ["# .", "# specs/", "# before"];
+                let other = other.iter().any(|start| text.starts_with(start));
                 if block.language != "toml" || other {
                     continue;
                 }

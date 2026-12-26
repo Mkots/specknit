@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
+use crate::bindings::Bound;
 use crate::git::Comparison;
 use crate::output::Report;
 use crate::review::Kind;
@@ -27,7 +28,8 @@ pub struct ImpactReport {
     pub removed_links: Vec<Edge>,
     pub features: Vec<FeatureImpact>,
     pub tests: Vec<TestToReview>,
-    /// Changed files that lead to no requirement, so their effect is unknown.
+    /// Changed files that lead to no requirement, not even by a binding, so
+    /// their effect is unknown.
     pub untraced_files: Vec<String>,
 }
 
@@ -66,6 +68,8 @@ pub enum Reason {
         id: String,
         file: String,
     },
+    /// A binding says that the file belongs to it.
+    Bound(Bound),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -130,6 +134,7 @@ impl Reason {
             Self::Code { id, file } => format!("{id} in {file}"),
             Self::Test { id, file } => format!("{id} in {file}"),
             Self::RemovedEvidence { id, file } => format!("{id} was removed from {file}"),
+            Self::Bound(bound) => bound.text(),
         }
     }
 }

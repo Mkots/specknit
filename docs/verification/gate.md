@@ -108,3 +108,30 @@ of which share a test helper. These are the counts, with the times of one machin
 With a base, imports are followed on both sides, so more files are parsed. The larger gain is that the tests of the other packages do
 not have to run. For the limits, see the
 [results for up to 50,000 requirements](https://github.com/Mkots/specknit/blob/main/benches/README.md).
+
+### Files that no tag reaches
+
+*Since 0.4.0.*
+
+A schema, the texts of a CMS or a script can belong to a requirement although no tag and no import says so. Bind such files in
+`bindings.toml` next to the `spec.md` of the feature:
+
+```toml
+# specs/001-registration/bindings.toml
+[[bindings]]
+requirements = ["FR-001"]                               # or a whole ID, without a revision
+implementation = ["apps/web/src/registration/**"]       # a part of it
+inputs = ["schemas/bootstrap.json"]                     # it relies on this
+```
+
+A change of such a file selects the requirement in `gate --base` and `tests`, and counts in `impact`, `review` and `context --brief`. It is
+a claim and no evidence: the requirement still needs its tags. `specknit lint` finds bindings that lead nowhere.
+
+The `kind` of a reason in the JSON says how sure it is:
+
+| Relation | `kind` |
+|---|---|
+| Link of the trace | `definition`, `removed_link`, `file` with a single step, `relies` |
+| Ownership, a claim | `bound` with the relation `ownership` |
+| Dependency | `file` with a longer way, `package`, `unresolved`, and `bound` with the relation `dependency` |
+| What was executed | never a reason, see [Execution evidence](rust.md#execution-evidence) |

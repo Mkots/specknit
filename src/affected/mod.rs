@@ -16,6 +16,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
+use crate::bindings::Bound;
 use crate::error::Result;
 use crate::feature;
 use crate::files::read_text_optional;
@@ -60,6 +61,8 @@ pub enum Reason {
     Definition { change: Kind },
     /// Code or a test lost its tag, or went with it.
     RemovedLink { id: String, file: String },
+    /// A binding says that a changed file belongs to it.
+    Bound(Bound),
     /// Scenarios, edge cases or reviews of its feature.
     Document { file: String },
     /// Its code or a test is or relies on a changed file. The way starts at
@@ -88,6 +91,7 @@ impl Reason {
             Self::Definition { change } => format!("its definition: {}", change.label()),
             Self::RemovedLink { id, file } => format!("{id} was removed from {file}"),
             Self::Document { file } => format!("{file} changed"),
+            Self::Bound(bound) => format!("{} changed, which {}", bound.file, bound.claim()),
             Self::File { way } if way.len() == 1 => format!("{} changed", way[0]),
             Self::File { way } => format!("relies on a changed file: {}", way.join(" → ")),
             Self::Package {
@@ -150,6 +154,10 @@ pub fn select(
         sources,
         ..Selection::default()
     };
+    if let Some(error) = &compared.unknown_bindings {
+        let reason = format!("the bindings of the base are unknown: {error}");
+        selection.fallback.push(reason);
+    }
     if !selection.fallback.is_empty() {
         return Ok(selection);
     }
@@ -339,6 +347,9 @@ impl Seeds {
             Reason::Definition { .. } | Reason::RemovedLink { .. } | Reason::Document { .. }
         );
         let same = |other: &Reason| {
+            if let (Reason::Bound(other), Reason::Bound(reason)) = (other, &reason) {
+                return other.relation == reason.relation;
+            }
             *other == reason
                 || !is_own && std::mem::discriminant(other) == std::mem::discriminant(&reason)
         };
@@ -358,6 +369,7 @@ impl Seeds {
                     Reason::File { way: vec![file] }
                 }
                 impact::Reason::Document { file } => Reason::Document { file },
+                impact::Reason::Bound(bound) => Reason::Bound(bound),
                 impact::Reason::Named => continue,
             };
             self.add(index, reason);

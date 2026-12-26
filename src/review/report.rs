@@ -1,9 +1,10 @@
 //! What `specknit review` found, and how it is shown.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
+use crate::bindings::Bound;
 use crate::codeowners::{self, Codeowners, Ownership};
 use crate::git::Comparison;
 use crate::output::Report;
@@ -23,6 +24,10 @@ pub struct ReviewReport {
     /// By the file of a requirement or its evidence.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub owners: BTreeMap<String, Ownership>,
+    /// The changed files that someone bound to a requirement, by its key, also
+    /// to one that did not change.
+    #[serde(skip)]
+    pub bound: BTreeMap<String, BTreeSet<Bound>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -72,6 +77,9 @@ pub struct RequirementChange {
     pub changed_needs: Vec<ChangedNeed>,
     pub evidence: Vec<Evidence>,
     pub removed_evidence: Vec<Evidence>,
+    /// Changed files that belong to it because someone says so. No evidence.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bound_files: Vec<Bound>,
     /// The references of other requirements to this one.
     pub dependents: Vec<Edge>,
 }
@@ -210,6 +218,9 @@ impl RequirementChange {
         for evidence in self.evidence.iter().chain(&self.removed_evidence) {
             lines.push(format!("    • {}", evidence.text()));
         }
+        for bound in &self.bound_files {
+            lines.push(format!("    ? {}, and changed", bound.text()));
+        }
         // [impl:review/fr-008#1]
         for edge in &self.dependents {
             lines.push(format!("    ← {}", edge.text()));
@@ -236,7 +247,11 @@ impl Evidence {
 }
 
 impl ReviewReport {
-    pub(super) fn new(comparison: Comparison, changes: Vec<RequirementChange>) -> Self {
+    pub(super) fn new(
+        comparison: Comparison,
+        changes: Vec<RequirementChange>,
+        bound: BTreeMap<String, BTreeSet<Bound>>,
+    ) -> Self {
         let mut summary = BTreeMap::new();
         for change in &changes {
             *summary.entry(change.kind).or_default() += 1;
@@ -247,6 +262,7 @@ impl ReviewReport {
             summary,
             codeowners: None,
             owners: BTreeMap::new(),
+            bound,
         }
     }
 
