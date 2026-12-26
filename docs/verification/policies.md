@@ -16,6 +16,7 @@ policy = "strict"
 | Links, results of the tests that are needed, their age, recorded reviews | always | always | always |
 | `require_passing_tests`: at least one test | – | yes | yes |
 | `require_revision_on_change`: a [new revision for a changed text](../guides/revisions.md) | warning | yes | yes |
+| `require_approved_policy`: a trusted person agreed to [weaker checks](../security/weaker-checks.md) | – | warning | yes |
 | `require_scenarios`: at least one [scenario](scenarios.md) that applies | – | yes | yes |
 | `require_edges`: at least one [edge case](../guides/edge-cases.md) | – | – | yes |
 | `require_current_review`: a current [review](scenarios.md#reviews-of-scenarios) of each scenario that applies, and at least one | – | – | yes |

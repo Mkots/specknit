@@ -42,6 +42,8 @@ strict = true
 level = "basic"
 require_passing_tests = true
 require_revision_on_change = true
+# An error as soon as a maintainer has a key in [approvals], see docs/security/weaker-checks.md.
+require_approved_policy = "warning"
 require_resolved_dependencies = true
 require_exemption_reason = true
 
