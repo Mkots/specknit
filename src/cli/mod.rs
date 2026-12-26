@@ -1,8 +1,10 @@
 //! Command line: from the arguments of a process to its exit code.
 //!
 //! [`run_with`] finds the project, loads the settings and calls the command.
-//! The arguments are in `args`, and how they override settings in `overrides`.
+//! The arguments are in `args`, what the commands are for in `areas`, and how
+//! options override settings in `overrides`.
 
+pub mod areas;
 mod args;
 mod auto;
 mod overrides;
@@ -11,7 +13,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::FromArgMatches;
 
 pub use args::Cli;
 use args::{
@@ -56,7 +58,9 @@ pub fn run_with(
     cwd: &Path,
     runners: &Registry,
 ) -> Result<Outcome> {
-    let Cli { profile, command } = Cli::parse_from(args);
+    let matches = areas::command().get_matches_from(args);
+    let Cli { profile, command } =
+        Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     match command {
         Command::Init(args) => {
             let options = init::Options {

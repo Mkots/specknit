@@ -70,6 +70,8 @@ A developer upgrades from the reports of the runners' own JSON reporters.
 - A hook fails after all tests of its suite have passed.
 - The process ends before the reporter can write.
 - Two shards were already merged by the runner, and the raw ones are there as well.
+- One shard ran at another commit, or with local changes.
+- A run ID was set by hand and used again after a commit.
 
 ## Requirements *(mandatory)*
 
@@ -159,11 +161,13 @@ Needs: impl, test
 
 #### FR-010: Coherent sets
 
-`req:reporters/fr-010#1`
+`req:reporters/fr-010#2`
 
-Reports in a directory MUST be read as a set. Shards of a source count together and only if all are present. A missing shard, two
-different reports for the same part, a merged report next to its shards, and reports of different runs are refused with exit code
-`2`.
+Reports in a directory MUST be read as a set. Shards of a source count together and only if all are present and tested the same
+code. A missing shard, two different reports for the same part, a merged report next to its shards, and reports of different runs
+are refused with exit code `2`. So are shards with different commits, and one with a commit next to one without: the second was
+run with changes, or cannot tell. The message names both files and what they tested. Shards that all have no commit are accepted,
+and their age decides.
 
 Needs: impl, test
 
@@ -192,6 +196,16 @@ Needs: impl, test
 
 A source file that is newer than a report MUST make it outdated, except if the report was written with the commit that is checked
 out, without local changes, and the file has no local change here. A copy of a report never becomes newer.
+
+Needs: impl, test
+
+#### FR-019: One commit for each run
+
+`req:reporters/fr-019#1`
+
+Reports of different sources with the same run ID MUST be refused with exit code `2` if they name different commits, with both
+files and both commits. This does not hold for the ID `local`, which stands for the last run of each source, and a report without
+a commit is accepted: the age of each source is checked on its own.
 
 Needs: impl, test
 

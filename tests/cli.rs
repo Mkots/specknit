@@ -1,16 +1,105 @@
 mod common;
 
-use common::{CliResult, Sandbox};
+use std::collections::BTreeSet;
 
-#[test]
-fn help_lists_every_command() {
-    let result = Sandbox::new().run(&["--help"]);
-    let help = result.assert_code(0).stdout();
-    for command in [
-        "init", "check", "feature", "plan", "tasks", "lint", "trace", "verify",
-    ] {
-        assert!(help.contains(command), "{command} missing in {help}");
+use common::{CliResult, Sandbox};
+use specknit::cli::areas::{self, AREAS};
+
+/// The groups of a text: each heading that `heading` recognizes, with the
+/// commands that `command` finds in the lines below it.
+fn groups<'a>(
+    text: &'a str,
+    heading: impl Fn(&'a str) -> Option<&'a str>,
+    command: impl Fn(&'a str) -> Vec<&'a str>,
+) -> Vec<(&'a str, BTreeSet<&'a str>)> {
+    let mut groups: Vec<(&str, BTreeSet<&str>)> = Vec::new();
+    for line in text.lines() {
+        if let Some(name) = heading(line) {
+            groups.push((name, BTreeSet::new()));
+        } else if let Some((_, commands)) = groups.last_mut() {
+            commands.extend(command(line));
+        }
     }
+    groups.retain(|(_, commands)| !commands.is_empty());
+    groups
+}
+
+fn groups_of_help(help: &str) -> Vec<(&str, BTreeSet<&str>)> {
+    let (commands, _) = help.split_once("\n`specknit help").unwrap();
+    let (_, commands) = commands.split_once("Usage:").unwrap();
+    groups(
+        commands,
+        |line| {
+            let (name, _) = line.split_once(": ")?;
+            (!name.starts_with(' ')).then_some(name)
+        },
+        |line| line.split_whitespace().take(1).collect(),
+    )
+}
+
+// [test:areas/fr-001#1]
+#[test]
+fn help_shows_every_command_in_its_area() {
+    let sandbox = Sandbox::new();
+    let result = sandbox.run(&["--help"]);
+    let help = result.assert_code(0).stdout();
+    let groups = groups_of_help(help);
+    let names: Vec<_> = groups.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["Core", "Delivery", "Migration"], "{help}");
+    for (index, command) in [(0, "gate"), (1, "tasks"), (2, "parity")] {
+        assert!(groups[index].1.contains(command), "{help}");
+    }
+    let shown: usize = groups.iter().map(|(_, commands)| commands.len()).sum();
+    assert_eq!(areas::command().get_subcommands().count(), shown);
+    for text in [
+        "Usage: specknit",
+        "--profile <PROFILE>",
+        "Exit codes: 0 clean",
+    ] {
+        assert!(help.contains(text), "{text} missing in {help}");
+    }
+    assert!(!help.contains('\u{1b}'), "{help:?}");
+    assert_eq!(sandbox.run(&["help"]).assert_code(0).stdout(), help);
+}
+
+// [test:areas/fr-002#1]
+#[test]
+fn every_command_has_one_area() {
+    let command = areas::command();
+    let mut known: Vec<&str> = command.get_subcommands().map(|c| c.get_name()).collect();
+    let mut placed: Vec<&str> = AREAS
+        .iter()
+        .flat_map(|area| area.commands)
+        .copied()
+        .collect();
+    known.sort_unstable();
+    placed.sort_unstable();
+    assert_eq!(placed, known, "see src/cli/areas.rs");
+}
+
+// [test:areas/fr-003#1]
+#[test]
+fn the_readme_has_the_same_areas() {
+    let readme = include_str!("../README.md");
+    let (_, commands) = readme.split_once("\n## Commands\n").unwrap();
+    let (commands, _) = commands.split_once("\n## ").unwrap();
+    let groups = groups(
+        commands,
+        |line| line.strip_prefix("### "),
+        |line| {
+            let cell = line
+                .strip_prefix("| `")
+                .and_then(|row| row.split(" | ").next());
+            let calls = cell
+                .into_iter()
+                .flat_map(|cell| cell.split("specknit ").skip(1));
+            calls
+                .filter_map(|call| call.split([' ', '`']).next())
+                .collect()
+        },
+    );
+    let help = AREAS.map(|area| (area.name, area.commands.iter().copied().collect()));
+    assert_eq!(groups, help);
 }
 
 #[test]
