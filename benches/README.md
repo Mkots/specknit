@@ -43,6 +43,7 @@ programs ran at the same time for `large` and `stress`, so take their times as r
 | | shared helper changed | 2,500 | 50 | 4,002 | 571 MB | 82 million | 79 MB | 106 MB | 18 s | 15 s |
 | `stress` | everything | not completed within 300 s | | | | | | 460 MB | | |
 | | one package changed | 100 | 1 | 20,002 | 280 MB | 139 million | 363 MB | 448 MB | 39 s | 42 s |
+| | shared helper changed | 12,500 | 125 | 20,002 | 6,538 MB | 722 million | 372 MB | 461 MB | 199 s | 195 s |
 | Turborepo example | everything | 3 | 3 | 6 | 0.0 MB | 0.04 million | 1 MB | 13 MB | 0.03 s | 0.01 s |
 | this repository | everything | 374 | 3 | 295 | 47 MB | 50 million | 68 MB | 82 MB | 4.0 s | 3.6 s |
 
