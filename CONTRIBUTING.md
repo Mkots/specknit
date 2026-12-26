@@ -165,7 +165,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what a parsed file leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
 | `snapshot.rs` | one state of the project for all evaluators: its trace, the results, the tests and what they rely on, each loaded on first use |
 | `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
-| `verify/` | test reports (`source`), which of them make a whole (`reports`), whether they are about the present files (`freshness`), whose content is in `fingerprint`, the results behind a tag (`matching`), the verdict on it (`evaluation`), what a retry means (`retries`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
+| `verify/` | test reports (`source`), which of them make a whole (`reports`), whether they are about the present files (`freshness`), whose content is in `fingerprint`, whether what a single test relies on is still the same (`relying`), the results behind a tag (`matching`), the verdict on it (`evaluation`), what a retry means (`retries`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
 
 **Domain**, what a project can write down:
 

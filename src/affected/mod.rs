@@ -23,7 +23,6 @@ use crate::feature;
 use crate::files::read_text_optional;
 use crate::git::Comparison;
 use crate::impact::{self, FileKind, Settings};
-use crate::inputs::Declared;
 use crate::project::Project;
 use crate::review::{self, Compared, Kind};
 use crate::scenarios;
@@ -128,14 +127,8 @@ pub fn compare(snapshot: &Snapshot, comparison: Comparison) -> Result<Compared> 
     review::compare(snapshot, comparison, is_wanted)
 }
 
-/// What the change of `compared` can affect. `declared` is what the settings say about their inputs, and `settings` what a
-/// change of them means.
-pub fn select(
-    snapshot: &Snapshot,
-    compared: &Compared,
-    declared: &[Declared],
-    settings: &Settings,
-) -> Result<Selection> {
+/// What the change of `compared` can affect. `settings` says what a change of a file means.
+pub fn select(snapshot: &Snapshot, compared: &Compared, settings: &Settings) -> Result<Selection> {
     let changed = &compared.review.comparison.changed_files;
     let (project, requirements) = (&snapshot.project, snapshot.requirements()?);
     let packages = Packages::load(snapshot, &compared.before)
@@ -165,8 +158,8 @@ pub fn select(
     seeds.add_documents(requirements, compared, &linked);
 
     // [impl:affected/fr-002#2]
-    let files = snapshot.files(declared)?;
-    let base = compared.before.files(declared)?;
+    let files = snapshot.files()?;
+    let base = compared.before.files()?;
     let starts = linked.values().flat_map(|linked| linked.files.keys());
     let starts: BTreeSet<&str> = starts.map(String::as_str).collect();
     let reach = Reach::new(files, base, &starts);

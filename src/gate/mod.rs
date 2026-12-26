@@ -27,7 +27,6 @@ use crate::config::{self, Config, Profile};
 use crate::edges;
 use crate::error::Result;
 use crate::feature::{self, FeatureReport};
-use crate::inputs::{Doubt, Inputs};
 use crate::policy::{Rule, Strength};
 use crate::policy_diff;
 use crate::review;
@@ -467,120 +466,31 @@ impl Gate<'_> {
             none || unusable.iter().any(|report| file.starts_with(&report.root))
         };
         let is_old = |found: &InspectedTag| {
+            // The tag knows more if only this test is outdated.
+            if found.state != verify::TestState::Outdated || found.reason.is_some() {
+                return None;
+            }
             let file = Path::new(&found.tag.file);
             let mut reports = inspection.reports.iter();
             let report = reports.find(|report| {
                 report.state == ReportState::Outdated && file.starts_with(&report.root)
             });
-            report
-                .filter(|_| found.state == verify::TestState::Outdated)
-                .and_then(|report| report.reason.clone())
+            report.and_then(|report| report.reason.clone())
         };
-        let linked = selected.iter().flat_map(|(_, tags)| tags.iter().copied());
-        let relied_on = self.relied_on(linked.clone())?;
         for (item, tags) in &selected {
-            let places = tags
-                .iter()
-                .map(|found| (found.tag.file.as_str(), found.tag.line));
-            let doubts = places.flat_map(|place| relied_on[&place].doubts.iter().map(Doubt::text));
+            let doubts = tags.iter().flat_map(|found| found.doubts.iter().cloned());
             let doubts: BTreeSet<String> = doubts.collect();
             if !doubts.is_empty() {
                 self.seen.doubts.insert(item.id.clone(), doubts);
             }
         }
-        let passed = linked.filter(|found| found.state == verify::TestState::Passed);
-        let too_old = self.older_than_inputs(passed, &relied_on)?;
         for (item, tags) in &selected {
-            self.results.tests(item, tags, is_lost, |found| {
-                let place = (found.tag.file.as_str(), found.tag.line);
-                is_old(found).or_else(|| too_old.get(&place).cloned())
-            });
+            self.results.tests(item, tags, is_lost, is_old);
         }
         self.execution(selected.iter().flat_map(|(_, tags)| tags.iter().copied()));
         let read = inspection.reports.iter();
         let read = read.filter(|report| report.state != ReportState::Unusable);
         Ok(read.count())
-    }
-
-    /// What each test relies on, by the place of its tag.
-    fn relied_on<'t>(
-        &self,
-        tags: impl Iterator<Item = &'t InspectedTag>,
-    ) -> Result<BTreeMap<(&'t str, usize), Inputs>> {
-        let files = self.snapshot.files(&self.request.config.scenarios.inputs)?;
-        let declarations = self.snapshot.declarations()?;
-        let mut found = BTreeMap::new();
-        for InspectedTag { tag, .. } in tags {
-            found
-                .entry((tag.file.as_str(), tag.line))
-                .or_insert_with(|| {
-                    let path = self.snapshot.project.root().join(&tag.file);
-                    match declarations.at(&path, tag.line) {
-                        Ok(declaration) => files.of_test(&tag.file, declaration.first_line),
-                        Err(reason) => Inputs {
-                            list: Vec::new(),
-                            doubts: vec![Doubt {
-                                file: tag.file.clone(),
-                                line: tag.line,
-                                message: format!("its source is not certain, because {reason}"),
-                            }],
-                        },
-                    }
-                });
-        }
-        Ok(found)
-    }
-
-    // [impl:gate/fr-010#1]
-    /// The tests, by the place of their tags, that rely on something newer than
-    /// their results, such as test data that has no part in the trace.
-    fn older_than_inputs<'t>(
-        &self,
-        tags: impl Iterator<Item = &'t InspectedTag>,
-        relied_on: &BTreeMap<(&'t str, usize), Inputs>,
-    ) -> Result<BTreeMap<(&'t str, usize), String>> {
-        let project = &self.snapshot.project;
-        let inspection = self.snapshot.inspection()?;
-        let mut reports = inspection.reports.clone();
-        // by report
-        let mut known: Vec<BTreeMap<String, Option<String>>> = vec![BTreeMap::new(); reports.len()];
-        let mut found = BTreeMap::new();
-        let mut wanted = Vec::new();
-        for InspectedTag { tag, results, .. } in tags {
-            let place = (tag.file.as_str(), tag.line);
-            let inputs = relied_on[&place].list.iter();
-            let inputs: BTreeSet<&String> = inputs.flat_map(|input| &input.file).collect();
-            wanted.push((place, results, inputs));
-        }
-        let all = wanted.iter().flat_map(|(.., inputs)| inputs);
-        let all: BTreeSet<String> = all.map(|file| (*file).clone()).collect();
-        inspection.read(project, &all)?;
-        let mut by_results: HashMap<String, Vec<usize>> = HashMap::new();
-        for (index, report) in reports.iter().enumerate() {
-            if let Some(results) = &report.results {
-                by_results.entry(results.clone()).or_default().push(index);
-            }
-        }
-        for (place, results, inputs) in &wanted {
-            if found.contains_key(place) {
-                continue;
-            }
-            let about = results.iter().filter_map(|path| by_results.get(path));
-            let about: BTreeSet<usize> = about.flatten().copied().collect();
-            for index in about {
-                let (report, known) = (&mut reports[index], &mut known[index]);
-                for &file in inputs {
-                    if !known.contains_key(file) {
-                        let reason = report.is_older_than(project, file)?;
-                        known.insert(file.clone(), reason);
-                    }
-                    if let Some(reason) = &known[file] {
-                        found.entry(*place).or_insert_with(|| reason.clone());
-                    }
-                }
-            }
-        }
-        Ok(found)
     }
 
     /// Whether enough of the tests ran the code that is linked to them.
@@ -600,6 +510,7 @@ impl Gate<'_> {
                 tests: found.tests.clone(),
                 reason: found.reason.clone(),
                 not_applicable: found.not_applicable.clone(),
+                unknown_inputs: found.doubts.clone(),
                 ownership: None,
             });
         }
@@ -691,7 +602,6 @@ impl Gate<'_> {
         let mut settings = Settings {
             require_current_review: config.scenarios.require_current_review,
             policy: config.approvals.as_ref(),
-            declared: &config.scenarios.inputs,
             only: Some(&self.ids),
             ignore_records: false,
         };

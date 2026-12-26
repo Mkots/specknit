@@ -36,13 +36,14 @@ pub fn refuse_outdated(
     project: &Project,
     sources: &[Source],
     traced: &[PathBuf],
-) -> Result<Vec<Age>> {
+) -> Result<(Vec<Age>, Vec<Ran>)> {
     let current = Current::new(project);
     let checked = Checked::new(project, sources, traced);
     checked.read(&current)?;
-    let mut ages = Vec::new();
+    let (mut ages, mut rans) = (Vec::new(), Vec::new());
     for source in sources {
-        let age = checked.age(source, &mut Ran::of(source, &current))?;
+        let mut ran = Ran::of(source, &current);
+        let age = checked.age(source, &mut ran)?;
         if let Some(reason) = age.outdated.or(age.unproven) {
             return Err(Error::usage(reason));
         }
@@ -50,8 +51,9 @@ pub fn refuse_outdated(
             warning: age.warning,
             ..Age::default()
         });
+        rans.push(ran);
     }
-    Ok(ages)
+    Ok((ages, rans))
 }
 
 /// Documents that change while the work is tracked, not what is tested.
