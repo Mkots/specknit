@@ -261,7 +261,10 @@ mod the_record {
         specify(&project, 1);
         record(&project, &[]).assert_code(0);
         let settings = fs::read_to_string(project.path().join(CONFIG)).unwrap();
-        project.write(CONFIG, settings + "[profiles.ci.policy]\nrequire_scenarios = true\n");
+        project.write(
+            CONFIG,
+            settings + "[profiles.ci.policy]\nrequire_scenarios = true\n",
+        );
         let ci = ["--profile", "ci", "adoption", "record", "--accept-new"];
         project.run(&ci).assert_code(0);
         let before = recorded(&project);
