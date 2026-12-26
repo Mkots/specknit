@@ -62,3 +62,15 @@ test('the example of the guide has reports of real runs for the conformance suit
   kept.leaveOut(missing);
   expect(kept.cases()).toEqual(cases.filter((name) => !(name in missing)));
 });
+
+test('the example tells a test from the file that has its name', async () => {
+  const project = new Project(home, {
+    'reporter.mjs': reporter,
+    'a.test.mjs': "import { test } from 'node:test'\ntest('a.test.mjs', () => {})",
+    'more/broken.test.mjs': "throw new Error('no')",
+  });
+  await project.start(args).ended;
+  const { tests, errors } = project.report();
+  expect(tests.map(({ title }) => title)).toEqual(['a.test.mjs']);
+  expect(errors.map(({ suite }) => suite)).toEqual([undefined]);
+});
