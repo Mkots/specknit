@@ -168,10 +168,8 @@ mod the_gate {
             assert_eq!(codes(&report), ["revision.unchanged"], "{option}");
         }
         // a person can confirm it like any other one
-        let binary = env!("CARGO_BIN_EXE_specknit");
-        let command = format!("'{binary}' revision confirm more --base main");
-        let line = format!("echo yes | script -qec \"{command}\" /dev/null");
-        project.run_program("sh", &["-c", &line]).assert_code(0);
+        let args = ["revision", "confirm", "more", "--base", "main"];
+        project.run_with_terminal(&args, "yes").assert_code(0);
         compared(&project, "--revision-base", 0);
     }
 
