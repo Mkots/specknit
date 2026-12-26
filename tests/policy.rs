@@ -50,7 +50,7 @@ const SCENARIOS_RULE: &str = "policy.scenarios";
 const EDGES_RULE: &str = "policy.edges";
 const REVIEW_RULE: &str = "policy.review";
 
-// [test:policy/fr-001#1]
+// [test:policy/fr-001#2]
 mod a_level {
     use super::*;
 
@@ -63,6 +63,7 @@ mod a_level {
         };
         let standard = [
             "require_passing_tests",
+            "require_revision_on_change",
             "require_scenarios",
             "require_exemption_reason",
         ];
@@ -79,7 +80,11 @@ mod a_level {
             (
                 "basic",
                 error(&[]),
-                error(&["require_resolved_dependencies", "require_exemption_reason"]),
+                error(&[
+                    "require_resolved_dependencies",
+                    "require_exemption_reason",
+                    "require_revision_on_change",
+                ]),
             ),
             (
                 "standard",
@@ -102,7 +107,7 @@ mod a_level {
             };
             assert_eq!(with("error"), errors, "{level}");
             assert_eq!(with("warning"), warnings, "{level}");
-            assert_eq!(policy["rules"].as_object().unwrap().len(), 7);
+            assert_eq!(policy["rules"].as_object().unwrap().len(), 8);
         }
         let message = refused("policy = \"lax\"\n");
         assert!(message.contains(":1:10: "), "{message}");
@@ -126,7 +131,9 @@ mod a_level {
                 &[TESTS_RULE, SCENARIOS_RULE, EDGES_RULE, REVIEW_RULE],
             ),
         ] {
-            let project = without_documents(&format!("[profiles.ci]\npolicy = \"{level}\"\n"));
+            let project = without_documents(&format!(
+                "[profiles.ci.policy]\nlevel = \"{level}\"\nrequire_revision_on_change = \"warning\"\n"
+            ));
             gate(&project, 0);
             let result = project.run(&["gate", "--profile", "ci", "--json"]);
             let report = result.assert_code(code).json();
@@ -152,7 +159,7 @@ mod a_level {
 #[test]
 fn a_single_rule_counts_instead_of_the_level() {
     let project = with(
-        "[policy]\nlevel = \"strict\"\nrequire_passing_tests = false\n\
+        "[policy]\nlevel = \"strict\"\nrequire_revision_on_change = false\nrequire_passing_tests = false\n\
          require_scenarios = false\nrequire_edges = \"warning\"\nrequire_current_review = false\n",
     );
     let report = gate(&project, 0);
@@ -222,7 +229,7 @@ mod each_requirement {
     #[test]
     fn counts_and_not_the_documents_of_its_feature() {
         // the documents are there, and have nothing for the help
-        let project = with("policy = \"strict\"\n");
+        let project = with("[policy]\nlevel = \"strict\"\nrequire_revision_on_change = false\n");
         let report = gate(&project, 1);
         assert_eq!(about(&report, "findings", PAY), Vec::<&str>::new());
         let all = [TESTS_RULE, SCENARIOS_RULE, EDGES_RULE, REVIEW_RULE];
@@ -317,19 +324,27 @@ mod each_requirement {
     }
 }
 
+/// The warnings of the policy. The shop has another one, because its reports have
+/// no fingerprint.
+fn demanded(report: &Value) -> Vec<&str> {
+    let codes = field(&report["warnings"], "code").into_iter();
+    codes.filter(|code| code.starts_with("policy.")).collect()
+}
+
 // [test:policy/fr-005#1]
 #[test]
 fn a_warning_does_not_change_the_verdict() {
     let project = with("[policy]\nrequire_passing_tests = \"warning\"\n");
     let report = gate(&project, 0);
     assert_eq!(codes(&report), Vec::<&str>::new());
-    assert_eq!(report["summary"]["warnings"], 1);
+    assert_eq!(demanded(&report), ["policy.tests"]);
     assert_eq!(report["warnings"][0]["kind"], "warning");
     assert_eq!(states(&report, HELP)[1], "not_applicable");
     let text = project.run(&["gate"]);
-    let warning = "\nWarnings\n  • policy.tests  req:shop/fr-003#1: it needs no test  specs/001-shop/spec.md:21\n";
+    let warning =
+        "\n  • policy.tests  req:shop/fr-003#1: it needs no test  specs/001-shop/spec.md:21\n";
     assert!(text.stdout().contains(warning), "{text}");
-    assert!(text.stdout().contains("\n  warnings   1"), "{text}");
+    assert!(text.stdout().contains("\n  warnings   2"), "{text}");
 }
 
 fn exempt(requirement: &str, check: &str, reason: &str) -> String {
@@ -361,7 +376,7 @@ fn an_exemption_lifts_one_rule_for_what_is_absent() {
     assert!(codes(&gate(&project, 1)).contains(&TESTS_RULE));
 
     // what is there and wrong stays wrong
-    let config = "policy.level = \"strict\"\n".to_string();
+    let config = "[policy]\nlevel = \"strict\"\nrequire_revision_on_change = false\n".to_string();
     let checks = ["tests", "scenarios", "edges", "review"];
     let exemptions: String = checks
         .iter()
@@ -415,10 +430,7 @@ fn an_exemption_has_to_be_right() {
         let config = "[policy]\nrequire_passing_tests = true\n".to_string()
             + &exempt("req:shop/fr-003", "tests", reason);
         let report = gate(&with(&config), 0);
-        assert_eq!(
-            field(&report["warnings"], "code"),
-            ["policy.exemption_without_reason"]
-        );
+        assert_eq!(demanded(&report), ["policy.exemption_without_reason"]);
         let config = config.replace("[policy]\n", "[policy]\nrequire_exemption_reason = true\n");
         assert_eq!(
             codes(&gate(&with(&config), 1)),
@@ -505,7 +517,7 @@ fn without_a_policy_nothing_more_is_demanded() {
     let report = gate(&project, 0);
     assert_eq!(report["policy"]["level"], "basic");
     assert_eq!(report["policy"]["origin"], "default");
-    assert_eq!(report["summary"]["warnings"], 0);
+    assert_eq!(demanded(&report), Vec::<&str>::new());
 
     // the older settings are about documents, and work next to a policy
     project.write(CONFIG, "[gate]\nrequire_scenarios = true\n");

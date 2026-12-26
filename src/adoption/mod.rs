@@ -69,6 +69,7 @@ impl Request<'_> {
             execution: self.execution.clone(),
             trusted_base: None,
             base: None,
+            revision_base: None,
         });
         let unknown = report.findings.iter().find(|finding| {
             // What is missing is not known without the documents. Missing

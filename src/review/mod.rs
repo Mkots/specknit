@@ -10,7 +10,8 @@ mod report;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::error::Result;
+use crate::bindings::{Bindings, Bound};
+use crate::error::{Error, Result};
 use crate::git::{BaseTree, Comparison};
 use crate::project::Project;
 use crate::trace::{Graph, Link, Requirement, Requirements, can_be_traced, same_id};
@@ -31,6 +32,8 @@ pub struct Compared {
     pub graph: Graph,
     /// The other side.
     pub before: Requirements,
+    /// Why the bindings of the other side are unknown, if they are.
+    pub unknown_bindings: Option<Error>,
     pub base: BaseTree,
 }
 
@@ -50,19 +53,45 @@ pub fn compare(
     }
     changes.sort_by(|a, b| a.place().cmp(&b.place()));
     let graph = after.graph.with_base(&before.graph);
+    let now = Bindings::load(project)?;
+    // Someone may be about to repair them.
+    let (then, unknown_bindings) = match Bindings::load(&tree.project) {
+        Ok(then) => (then, None),
+        Err(error) => (Bindings::default(), Some(error)),
+    };
+    let mut bound = bound(&comparison, &[now, then]);
+    // A claim about a requirement of neither side leads nowhere.
+    bound.retain(|key, _| graph.position(key).is_some());
     for change in &mut changes {
         let id = &change.current().id;
         let key = id.split_once('#').map_or(id.as_str(), |(key, _)| key);
-        if let Some(index) = graph.position(key) {
+        let files = bound.get(key).into_iter().flatten();
+        let files = files.cloned().collect();
+        let position = graph.position(key);
+        change.bound_files = files;
+        if let Some(index) = position {
             change.dependents = graph.dependents(index);
         }
     }
     Ok(Compared {
-        review: ReviewReport::new(comparison, changes),
+        review: ReviewReport::new(comparison, changes, bound),
         graph,
         before,
+        unknown_bindings,
         base: tree,
     })
+}
+
+// [impl:bindings/fr-002#1]
+/// The changed files that a side binds to a requirement, by its key.
+fn bound(comparison: &Comparison, sides: &[Bindings]) -> BTreeMap<String, BTreeSet<Bound>> {
+    let mut found: BTreeMap<String, BTreeSet<Bound>> = BTreeMap::new();
+    for file in comparison.changed_files.keys() {
+        for (key, bound) in sides.iter().flat_map(|side| side.of(file)) {
+            found.entry(key.to_string()).or_default().insert(bound);
+        }
+    }
+    found
 }
 
 type Pair<'a> = (Option<&'a Requirement>, Option<&'a Requirement>);
@@ -182,6 +211,7 @@ fn change(
         missing.cloned().collect()
     };
     Some(RequirementChange {
+        bound_files: Vec::new(),
         kind,
         before: old.map(Version::of),
         after: new.map(Version::of),

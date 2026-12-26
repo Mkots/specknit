@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use crate::error::{Error, Result};
 use crate::project::Project;
-use crate::runners::{Origin, Runner, TestRun, real};
+use crate::runners::{Origin, Runner, TestRun, Tested, real};
 
 /// A report and its file.
 struct Part {
@@ -130,6 +130,7 @@ pub fn load(
                     origin: Some(whole.origin),
                     ..whole.run
                 },
+                require_fingerprint: input.require_fingerprint,
             })
         })
         .collect()
@@ -210,17 +211,17 @@ const LOCAL: &str = "local";
 /// report without a commit is no contradiction: a job may change files before
 /// its tests. The age of each source is checked on its own.
 fn one_commit<'a>(runs: impl Iterator<Item = (&'a Path, &'a TestRun)>) -> Result<()> {
-    let origins = runs.filter_map(|(file, run)| Some((file, run.origin.as_ref()?)));
-    let mut named = origins.filter(|(_, origin)| origin.commit.is_some());
-    let Some((first, origin)) = named.next() else {
+    let commit = |run: &TestRun| Some(run.tested.as_ref()?.commit.clone());
+    let mut named = runs.filter(|(_, run)| run.tested.is_some());
+    let Some((first, run)) = named.next() else {
         return Ok(());
     };
-    match named.find(|(_, other)| other.commit != origin.commit) {
+    match named.find(|(_, other)| commit(other) != commit(run)) {
         Some((file, other)) => Err(Error::usage(format!(
             "one run tested different code: {} is {}, and {} is {}; run the tests again at the \
              same commit, or give each run a SPECKNIT_RUN_ID of its own",
             first.display(),
-            tested(origin),
+            tested(run),
             file.display(),
             tested(other)
         ))),
@@ -229,10 +230,20 @@ fn one_commit<'a>(runs: impl Iterator<Item = (&'a Path, &'a TestRun)>) -> Result
 }
 
 /// What a report says about the code it is about.
-fn tested(origin: &Origin) -> String {
-    match &origin.commit {
-        Some(commit) => format!("from the commit {commit}"),
-        None => "from a working tree with changes, or without Git".to_string(),
+fn tested(run: &TestRun) -> String {
+    match &run.tested {
+        Some(Tested {
+            commit,
+            files: None,
+        }) => format!("from the commit {commit}"),
+        Some(Tested {
+            commit,
+            files: Some(files),
+        }) => {
+            let count = files.len();
+            format!("from the commit {commit} with changes to {count} files")
+        }
+        None => "from an unknown working tree with changes".to_string(),
     }
 }
 
@@ -270,14 +281,14 @@ fn join(mut shards: Vec<Part>) -> std::result::Result<Whole, String> {
                 "{both} have the source `{source}`, but another workspace or runner"
             ));
         }
-        if a.origin.commit != b.origin.commit {
+        if a.run.tested != b.run.tested {
             return Err(format!(
                 "the shards of the source `{source}` tested different code: {} is {}, and {} is \
                  {}; run all shards again at the same commit",
                 a.file.display(),
-                tested(&a.origin),
+                tested(&a.run),
                 b.file.display(),
-                tested(&b.origin)
+                tested(&b.run)
             ));
         }
     }

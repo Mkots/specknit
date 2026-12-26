@@ -26,7 +26,7 @@
 
 - [x] T011 [US2] Refuse incoherent sets in src/verify/reports.rs, and test them in tests/reporters.rs (`req:reporters/fr-010#2`, `req:reporters/fr-011#1`)
 - [x] T012 [US2] Count partial runs as defects in src/verify/report.rs, and test it in tests/reporters.rs (`req:reporters/fr-007#1`)
-- [x] T013 [US2] Compare the commit in src/verify/freshness.rs, and test it in tests/reporters.rs (`req:reporters/fr-013#1`)
+- [x] T013 [US2] Compare the commit in src/verify/freshness.rs, and test it in tests/reporters.rs (`req:reporters/fr-013#2`)
 - [x] T014 [US2] Find reports without settings in src/cli/overrides.rs, and test it in tests/reporters.rs (`req:reporters/fr-012#1`)
 
 ## Phase 4: User Story 3 - Migrate (P2)

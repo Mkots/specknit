@@ -583,16 +583,17 @@ mod the_policy {
     #[test]
     fn has_its_warnings_apart_from_the_problems() {
         let project = shop();
-        assert_eq!(status(&project, &[])["warnings"], 0);
+        // The report does not say which content was tested.
+        assert_eq!(status(&project, &[])["warnings"], 1);
         project.write("specknit.toml", POLICY);
         let now = status(&project, &[]);
         let gate = project.run(&["gate", "--json"]).json();
         let count = gate["warnings"].as_array().unwrap().len();
-        assert_eq!((&now["warnings"], count), (&json!(count), 3));
+        assert_eq!((&now["warnings"], count), (&json!(count), 4));
         assert_eq!(now["problems"], json!([]));
         let result = project.run(&["status"]);
         let text = result.assert_code(0).stdout();
-        assert!(text.contains("  3 warnings of the policy"), "{text}");
+        assert!(text.contains("  4 warnings of the policy"), "{text}");
     }
 
     #[test]
@@ -626,5 +627,9 @@ mod the_policy {
         ] {
             assert_eq!(problem(&now, code)["message"], message);
         }
+        // Changed texts have their own line, also without the base.
+        let problems = now["problems"].as_array().unwrap();
+        let codes = problems.iter().map(|problem| problem["code"].as_str());
+        assert!(!codes.flatten().any(|code| code.starts_with("revision.")));
     }
 }

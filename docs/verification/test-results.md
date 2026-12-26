@@ -7,8 +7,9 @@ starts no tests itself.
   passed after a retry counts, but is named. A test that is declared to fail, such as `test.fails`, verifies nothing.
 - A tag belongs to the test that follows it. If several tests check one requirement, put them into a module or suite and
   place the tag in front of it: then all of them have to pass.
-- Results that are older than a source file are refused. Files that `.gitignore` or `.ignore` hides, such as fixtures,
-  are not compared. If the age of a source file cannot be determined, there is no verdict but an error.
+- Results of a run that tested [another content](#the-files-that-were-tested) of a source file are refused. Files that
+  `.gitignore` or `.ignore` hides, such as fixtures, are not compared. If a source file cannot be read, there is no verdict but an
+  error.
 - Only `test` tags are checked, and tagged tests in languages without a runner are reported as not supported.
 
 | Runner | Tests | Report |
@@ -18,6 +19,22 @@ starts no tests itself.
 
 Without options and [settings](../reference/configuration.md), `specknit verify` takes the default reports that exist. If there are both, name
 them in the settings.
+
+## The files that were tested
+
+*Since 0.4.0.*
+
+A run records which files it tests: the commit, and the content of each file that differs from it. The reporters do so by
+themselves, and [nextest](rust.md) with `specknit fingerprint`. The results then count as long as the files have this content,
+whatever their times are, and also in another checkout.
+
+Without this record, a file that is newer than the results makes them outdated, and a warning says that only times were compared. A
+file can be changed and keep its time, so ask for the record in CI:
+
+```toml
+[profiles.ci.verify]
+require_fingerprint = true
+```
 
 ## Several reports
 

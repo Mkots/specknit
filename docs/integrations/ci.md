@@ -23,7 +23,14 @@ project, look for [new files without a requirement](../guides/files-without-a-re
 - run: specknit --profile ci untraced --base "origin/$GITHUB_BASE_REF"
 ```
 
-Every `--base` needs the history, so set `fetch-depth: 0` for `actions/checkout`. Run all tests and the full gate on `main`, on a
+On other pushes, the full gate looks for [changed texts](../guides/revisions.md) only if it knows what to compare with. The
+policies `standard` and `strict` demand that:
+
+```yaml
+- run: specknit --profile ci gate --revision-base HEAD^1
+```
+
+Both options need the history, so set `fetch-depth: 0` for `actions/checkout`. Run all tests and the full gate on `main`, on a
 schedule and before a release. The [example](../../examples/turborepo/.github/workflows/verify.yml) has a workflow with both.
 
 To check signatures in a pull request, see [Approvals](../security/approvals.md).
@@ -64,8 +71,8 @@ jobs:
 - A missing shard, two different reports for the same part, and reports of different runs are errors. The ID of the run comes from
   GitHub Actions or GitLab CI. Elsewhere, set `SPECKNIT_RUN_ID` to the same value in all jobs, and to another
   one for each run.
-- Reports in another job count although the checkout made every file new, if the commit is the same and the tests ran without local
-  changes. Install with a frozen lock file, and ignore what the build generates.
+- Reports in another job count if the checkout has [the content that was tested](../verification/test-results.md#the-files-that-were-tested).
+  Ignore what the build generates. For nextest, bring `.specknit/runs/` along with the JUnit file.
 - Keep the raw reports of all shards. A report that Playwright merged does not say what ran.
 - Do not cache reports, such as those of a Turborepo task: a restored report is as old as its run.
 

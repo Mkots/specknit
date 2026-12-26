@@ -36,6 +36,7 @@ enabled = true
 | `parity.baseline`, `parity.target` | The test projects that ran against each of two systems, see [Parity](../guides/rewrite.md#parity). The same in both profiles | none |
 | `untraced.strict` | `true` has the effect of `--strict`, see [Files without a requirement](../guides/files-without-a-requirement.md) | `false` |
 | `verify.reports` | A list of tables with `runner`, `results` and `root`, and for the runner `specknit` also `source`, `projects` and `shards`, see [Several reports](../verification/test-results.md#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | The default reports that exist |
+| `verify.require_fingerprint` | Since 0.4.0. Whether results have to prove [which files were tested](../verification/test-results.md#the-files-that-were-tested), and that they are of the commit that is checked out | `false` |
 | `verify.evidence.path` | The directory with [execution evidence](../verification/rust.md#execution-evidence), relative to the root of the project | none |
 | `verify.evidence.min_hit_percent` | The smallest share of hits, from 0 to 100 with up to two decimals. Needs a `path` | none, gaps are only shown |
 

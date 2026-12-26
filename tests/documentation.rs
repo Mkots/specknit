@@ -5,7 +5,7 @@ mod common;
 
 use std::path::{Component, Path, PathBuf};
 
-use common::example::{edit, repository};
+use common::example::{commit, edit, git, repository};
 use common::report::Report;
 use common::review::approve;
 use common::rewrite::{remove, target};
@@ -343,7 +343,8 @@ mod the_examples {
                 // The first line names the file if it is another one, or says that
                 // it was accepted before.
                 let text = block.text.trim_start();
-                let other = text.starts_with("# .") || text.starts_with("# before");
+                let other = ["# .", "# specs/", "# before"];
+                let other = other.iter().any(|start| text.starts_with(start));
                 if block.language != "toml" || other {
                     continue;
                 }
@@ -379,6 +380,7 @@ mod the_examples {
                 "$ specknit baseline diff",
                 rewritten,
             ),
+            ("docs/guides/revisions.md", "FAIL  full", changed_text),
             ("docs/guides/stack-and-decisions.md", "Platform", stack),
             ("docs/verification/gate.md", "FAIL  full", declined),
             ("docs/verification/matrix.md", "Requirement  ", matrix),
@@ -445,6 +447,26 @@ fn edited() -> CliResult {
     let project = repository();
     edit(&project, GREETING, "are dropped", "are preserved");
     project.run(&["review", "--base", "main"])
+}
+
+/// A demanded length that changed, while the code stayed as it was.
+fn changed_text() -> CliResult {
+    const SPEC: &str = "specs/001-auth/spec.md";
+    let project = Sandbox::initialized();
+    project.write(
+        "specknit.toml",
+        "[policy]\nrequire_revision_on_change = true\n",
+    );
+    project.write(
+        SPEC,
+        "# Feature Specification: Auth\n\n#### FR-001: Password\n\n`req:auth/fr-001#1`\n\n\
+         The password MUST have at least 8 characters.\n\nNeeds: impl\n",
+    );
+    project.write("src/auth.ts", tag("impl:auth/fr-001#1"));
+    git(&project, &["init", "--quiet", "--initial-branch=main"]);
+    commit(&project);
+    edit(&project, SPEC, "8 characters", "12 characters");
+    project.run(&["gate", "--revision-base", "main"])
 }
 
 fn receipts() -> CliResult {

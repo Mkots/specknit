@@ -15,6 +15,7 @@ policy = "strict"
 |---|---|---|---|
 | Links, results of the tests that are needed, their age, recorded reviews | always | always | always |
 | `require_passing_tests`: at least one test | – | yes | yes |
+| `require_revision_on_change`: a [new revision for a changed text](../guides/revisions.md) | warning | yes | yes |
 | `require_scenarios`: at least one [scenario](scenarios.md) that applies | – | yes | yes |
 | `require_edges`: at least one [edge case](../guides/edge-cases.md) | – | – | yes |
 | `require_current_review`: a current [review](scenarios.md#reviews-of-scenarios) of each scenario that applies, and at least one | – | – | yes |
@@ -61,7 +62,8 @@ reason = "Static informational content"
 
 The codes in `--json` are `policy.tests`, `policy.scenarios`, `policy.edges`, `policy.review`, `policy.dependencies` and `policy.execution`, and
 for exemptions `policy.exemption_unknown`, `policy.exemption_unnecessary` and `policy.exemption_without_reason`. Defects are in `findings`, and
-what a rule only warns about is in `warnings`.
+what a rule only warns about is in `warnings`, next to reports that do not say [which files were
+tested](test-results.md#the-files-that-were-tested).
 
 ## Older settings
 

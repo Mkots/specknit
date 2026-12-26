@@ -31,6 +31,9 @@ require_evaluation = ["src/**", "packages/**"]
 [profiles.ci.reports.github_actions]
 enabled = true
 
+[profiles.ci.verify]
+require_fingerprint = true
+
 # The files without a requirement are recorded in .specify/adoption.json. The gate
 # accepts no other ones, and old ones may change.
 [adoption]
@@ -40,6 +43,7 @@ mode = "new"
 [policy]
 level = "basic"
 require_passing_tests = true
+require_revision_on_change = true
 require_resolved_dependencies = true
 require_exemption_reason = true
 

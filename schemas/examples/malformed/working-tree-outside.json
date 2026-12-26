@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "runner": "vitest",
+  "runId": "ci-8342",
+  "sourceId": "cart-unit",
+  "root": ".",
+  "startedAt": "2026-12-24T10:00:00Z",
+  "scope": "full",
+  "shard": {
+    "index": 1,
+    "total": 1
+  },
+  "complete": true,
+  "status": "passed",
+  "errors": [],
+  "tests": [
+    {
+      "id": "1",
+      "file": "a.test.ts",
+      "suite": [],
+      "title": "",
+      "status": "passed"
+    }
+  ],
+  "workingTree": {
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "files": {
+      "../cart.ts": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  }
+}

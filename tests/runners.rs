@@ -357,7 +357,7 @@ mod several_reports {
     }
 }
 
-// [test:runners/fr-008#1]
+// [test:runners/fr-008#2]
 mod the_age {
     use super::*;
 

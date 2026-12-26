@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import type { Report } from './report.js';
 
 /** The directory with `.specify/` around `start`, or else the repository. */
 export function findProject(start: string): string {
@@ -44,14 +45,63 @@ export function findRunId(env: NodeJS.ProcessEnv = process.env): string {
   return 'local';
 }
 
-/** The commit that is checked out, if there is no change to it. */
-export function cleanCommit(root: string): string | undefined {
-  const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+/** What was tested: a commit, or what differed from it. */
+export type Fingerprint = Pick<Report, 'commit' | 'workingTree'>;
+
+// [impl:fingerprint/fr-003#1]
+/**
+ * What is in the working tree now, so that a reader can compare the content of
+ * each file. Empty without Git or a commit: then nobody can tell.
+ */
+export function fingerprint(root: string): Fingerprint {
   try {
-    if (git('status', '--porcelain') !== '') return undefined;
-    return git('rev-parse', '--verify', 'HEAD').trim();
+    const git = (cwd: string, args: string[], input?: string) =>
+      execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], {
+        cwd,
+        encoding: 'utf8',
+        input,
+        stdio: ['pipe', 'pipe', 'ignore'],
+        maxBuffer: 1 << 30,
+        // Reporters of several packages run at the same time.
+        env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+      });
+    const status = git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
+    const commit = git(root, ['rev-parse', '--verify', 'HEAD']).trim();
+    if (status === '') return { commit };
+    const top = git(root, ['rev-parse', '--show-toplevel']).replace(/\n$/, '');
+    const prefix = git(root, ['rev-parse', '--show-prefix']).replace(/\n$/, '');
+    const files: Record<string, string | null> = {};
+    const present: string[] = [];
+    // Two letters and a space come before each path.
+    for (const path of status.split('\0').map((entry) => entry.slice(3))) {
+      // A directory is another repository, of which Git tells nothing.
+      if (path === '' || path.endsWith('/') || !path.startsWith(prefix)) continue;
+      const found = lstatSync(join(top, path), { throwIfNoEntry: false });
+      if (found?.isDirectory()) continue;
+      const name = path.slice(prefix.length);
+      files[name] = null;
+      if (found?.isSymbolicLink()) {
+        // Git keeps where a link leads, not what is there.
+        files[name] = git(root, ['hash-object', '--stdin'], readlinkSync(join(top, path))).trim();
+      } else if (found) {
+        present.push(name);
+      }
+    }
+    if (present.length > 0) {
+      const paths = present.map((name) => `${quoted(prefix + name)}\n`).join('');
+      const ids = git(top, ['hash-object', '--stdin-paths'], paths).trim().split('\n');
+      if (ids.length !== present.length) return {};
+      present.forEach((name, index) => (files[name] = ids[index]!));
+    }
+    return { workingTree: { commit, files } };
   } catch {
-    return undefined;
+    return {};
   }
+}
+
+/** A name for a list with one in each line. */
+function quoted(name: string): string {
+  if (!/^"|[\n\r]/.test(name)) return name;
+  const escaped = name.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  return `"${escaped.replaceAll('\n', '\\n').replaceAll('\r', '\\r')}"`;
 }

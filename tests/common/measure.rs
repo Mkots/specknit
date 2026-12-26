@@ -106,6 +106,7 @@ fn inputs(project: &Project, config: &Config) -> Vec<Input> {
         source: report.source.clone(),
         projects: report.projects.clone(),
         shards: report.shards,
+        require_fingerprint: config.verify.require_fingerprint,
     });
     reports.collect()
 }
@@ -121,6 +122,7 @@ fn evaluate(project: &Project, base: Option<&str>) -> GateReport {
         execution: None,
         trusted_base: None,
         base,
+        revision_base: None,
     })
 }
 

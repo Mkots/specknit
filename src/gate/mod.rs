@@ -21,15 +21,17 @@ use std::path::Path;
 
 use crate::affected;
 use crate::approval;
-use crate::config::Config;
+use crate::config::{Config, Profile};
 use crate::edges;
 use crate::error::Result;
 use crate::feature::{self, FeatureReport};
 use crate::inputs::{Doubt, Inputs};
+use crate::policy::{Rule, Strength};
 use crate::project::Project;
+use crate::revision;
 use crate::runners::Registry;
 use crate::scenarios::{self, Evidence, Settings};
-use crate::trace::Requirement;
+use crate::trace::{Requirement, Requirements};
 use crate::verify::{
     self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, execution,
 };
@@ -38,7 +40,8 @@ use findings::Results;
 use obligations::Seen;
 pub(crate) use obligations::shown_as;
 pub use report::{
-    Check, Checked, Evaluated, Evaluation, Finding, GateReport, Kind, State, Summary, Verdict, Work,
+    Check, Checked, Compared, Evaluated, Evaluation, Finding, GateReport, Kind, State, Summary,
+    Verdict, Work,
 };
 use scope::Part;
 pub use scope::{Base, Extent, Scope};
@@ -56,6 +59,8 @@ pub struct Request<'a> {
     pub trusted_base: Option<&'a str>,
     /// Set to evaluate only what changed since can affect.
     pub base: Option<&'a str>,
+    /// What the texts of the requirements are compared with. By default `base`.
+    pub revision_base: Option<&'a str>,
 }
 
 // [impl:gate/fr-001#1]
@@ -120,6 +125,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     gate.approvals();
     let reports = gate.tests()?;
     gate.features()?;
+    let compared = gate.revisions(requirements);
     let policy = &request.config.policy;
     let known: BTreeSet<String> = all.iter().map(|item| item.id.clone()).collect();
     let mode = request.config.adoption;
@@ -168,7 +174,8 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         evaluated,
         findings,
     )
-    .with_policy(policy, exemptions, warnings))
+    .with_policy(policy, exemptions, warnings)
+    .comparing(compared))
 }
 
 /// Requirements by ID, because one can be defined twice.
@@ -229,6 +236,55 @@ impl Gate<'_> {
                 self.results.add(finding, None);
             }
         }
+    }
+
+    // [impl:revision/fr-003#1]
+    /// Whether texts changed without a revision. Returns the revision that they
+    /// were compared with, if the policy asks for that.
+    fn revisions(&mut self, requirements: &Requirements) -> Compared {
+        let rule = Rule::RequireRevisionOnChange;
+        let strength = self.request.config.policy.strength(rule);
+        if strength == Strength::Off {
+            return Compared::NotAsked;
+        }
+        let Some(base) = self.request.revision_base.or(self.request.base) else {
+            // The report says so in any case.
+            if strength == Strength::Error && self.request.config.profile == Profile::Ci {
+                let mut finding = Finding::new(
+                    "revision.no_base",
+                    Check::Trace,
+                    "the policy demands a new revision for a changed text, and there is nothing to \
+                     compare with; name a revision with --revision-base",
+                );
+                finding.kind = Kind::Error;
+                self.results.add(finding, None);
+            }
+            return Compared::WithoutBase;
+        };
+        match revision::since(self.request.project, base, requirements) {
+            Ok(report) => {
+                for change in report.unraised {
+                    let mut finding = Finding::new(
+                        "revision.unchanged",
+                        Check::Trace,
+                        "the text changed, and the revision did not",
+                    )
+                    .at(&change.file, Some(change.line))
+                    .about(Some(&change.id));
+                    finding.notes = change.diff;
+                    finding.notes.push(revision::ADVICE.to_string());
+                    self.results.demand(finding, strength, "text_changed");
+                }
+            }
+            Err(error) => {
+                let finding = Finding::error("revision.unusable", Check::Trace, &error);
+                match strength {
+                    Strength::Error => self.results.add(finding, None),
+                    _ => self.results.demand(finding, strength, "unknown"),
+                }
+            }
+        }
+        Compared::With(base.to_string())
     }
 
     /// The number of reports that were read.
@@ -301,6 +357,14 @@ impl Gate<'_> {
                 let mut finding = Finding::new("tests.partial_run", Check::Tests, problem);
                 finding.file.clone_from(&report.results);
                 self.results.add(finding, None);
+            }
+        }
+        for report in inspection.reports.iter().filter(is_about) {
+            if let Some(warning) = &report.warning {
+                let mut finding = Finding::new("reports.not_fingerprinted", Check::Tests, warning);
+                finding.kind = Kind::Warning;
+                finding.file.clone_from(&report.results);
+                self.results.warnings.push(finding);
             }
         }
         let is_lost = |found: &InspectedTag| {
@@ -385,25 +449,34 @@ impl Gate<'_> {
         // by report
         let mut known: Vec<BTreeMap<String, Option<String>>> = vec![BTreeMap::new(); reports.len()];
         let mut found = BTreeMap::new();
+        let mut wanted = Vec::new();
         for InspectedTag { tag, results, .. } in tags {
             let place = (tag.file.as_str(), tag.line);
-            if found.contains_key(&place) {
+            let inputs = relied_on[&place].list.iter();
+            let inputs: BTreeSet<&String> = inputs.flat_map(|input| &input.file).collect();
+            wanted.push((place, results, inputs));
+        }
+        let all = wanted.iter().flat_map(|(.., inputs)| inputs);
+        let all: BTreeSet<String> = all.map(|file| (*file).clone()).collect();
+        for report in &reports {
+            report.read(project, &all)?;
+        }
+        for (place, results, inputs) in &wanted {
+            if found.contains_key(place) {
                 continue;
             }
-            let inputs = &relied_on[&place];
-            let inputs: BTreeSet<&String> = inputs.list.iter().flat_map(|i| &i.file).collect();
             for (report, known) in reports.iter_mut().zip(&mut known) {
                 let is_about = |path: &String| results.contains(path);
                 if !report.results.as_ref().is_some_and(is_about) {
                     continue;
                 }
-                for file in &inputs {
-                    if !known.contains_key(*file) {
+                for &file in inputs {
+                    if !known.contains_key(file) {
                         let reason = report.is_older_than(project, file)?;
-                        known.insert((*file).clone(), reason);
+                        known.insert(file.clone(), reason);
                     }
-                    if let Some(reason) = &known[*file] {
-                        found.entry(place).or_insert_with(|| reason.clone());
+                    if let Some(reason) = &known[file] {
+                        found.entry(*place).or_insert_with(|| reason.clone());
                     }
                 }
             }

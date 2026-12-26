@@ -62,6 +62,9 @@ pub enum Command {
     Trace(TraceArgs),
     /// Check that the tagged tests passed in the last test run
     Verify(VerifyArgs),
+    /// Write down which files a test run is about to test. For nextest, which
+    /// starts it as a setup script
+    Fingerprint(FingerprintArgs),
     /// Decide whether the requirements hold: links, results of tests, scenarios,
     /// edge cases and reviews in one verdict. Runs no tests and changes nothing
     Gate(GateArgs),
@@ -74,6 +77,9 @@ pub enum Command {
     /// Show which requirements changed since a Git revision, and what is
     /// linked to them
     Review(BaseArgs),
+    /// Find texts that changed without a new revision, and raise or confirm them
+    #[command(subcommand)]
+    Revision(RevisionCommand),
     /// Plan a focused test run for the changes since a Git revision, and show
     /// what is left to check. Runs no tests
     Tests(BaseArgs),
@@ -108,6 +114,17 @@ pub enum Command {
     /// Compare two running systems by the results of tests that ran against
     /// both. Runs no tests
     Parity(ParityArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct FingerprintArgs {
+    /// ID of the run, as its report will have it [default: that of nextest,
+    /// from NEXTEST_RUN_ID]
+    #[arg(long, value_name = "ID")]
+    pub run_id: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]
@@ -374,6 +391,38 @@ pub enum ScenariosCommand {
     Approve(ReviewArgs),
 }
 
+#[derive(Debug, Subcommand)]
+pub enum RevisionCommand {
+    /// List texts that changed since a Git revision while the revision of the
+    /// requirement stayed the same. Fails if there is one
+    Check(BaseArgs),
+    /// Raise the revision of a requirement in its document, and show the code,
+    /// tests and references that have to follow. Changes none of them
+    Bump(BumpArgs),
+    /// Record that a changed text means the same as before. Shows both and asks
+    /// on the terminal. For people, not for agents
+    Confirm(ConfirmArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct BumpArgs {
+    /// ID of the requirement, such as auth/fr-001
+    pub id: String,
+    #[command(flatten)]
+    pub json: JsonArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ConfirmArgs {
+    /// ID of the requirement, such as auth/fr-001
+    pub id: String,
+    /// Only show both texts, and record nothing
+    #[arg(long)]
+    pub preview: bool,
+    #[command(flatten)]
+    pub base: BaseArgs,
+}
+
 #[derive(Debug, Args)]
 pub struct ReviewArgs {
     #[command(flatten)]
@@ -472,6 +521,10 @@ pub struct GateArgs {
     /// origin/main, and everything if that is not certain
     #[arg(long, value_name = "REVISION")]
     pub base: Option<String>,
+    /// Find texts of requirements that changed since this revision without a
+    /// new revision of their own. Everything is still evaluated [default: --base]
+    #[arg(long, value_name = "REVISION")]
+    pub revision_base: Option<String>,
     /// Print JSON instead of text
     #[arg(long)]
     pub json: bool,

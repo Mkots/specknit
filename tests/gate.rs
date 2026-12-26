@@ -544,6 +544,7 @@ mod the_report {
             "\
 FAIL  full  3 of 3 requirements evaluated
 Policy basic
+Changed texts were not looked for, because there is no --revision-base
 
 req:shop/fr-001#1  trace=pass  tests=skipped  scenarios=open  edges=covered  review=current
   ✘ tests.skipped  test:shop/fr-001#1 was skipped  web/shop.test.ts:2
@@ -556,6 +557,11 @@ req:shop/fr-002#1  trace=pass  tests=pass  scenarios=pass  edges=covered  review
       Look at the changes, and renew the review if the tests still check the outcome.
       the source of test:shop/fr-002 changed  web/shop.test.ts:7
 
+Warnings
+  • reports.not_fingerprinted  only the times of the files say that the results are current: the report does not say which \
+files were tested. Raise the reporter @mkots/specknit-vitest or @mkots/specknit-playwright to the version of this specknit, \
+and run the tests in a Git repository that has a commit  .specknit/results/web.json
+
 Summary
   trace      3 pass
   tests      1 fail, 1 pass, 1 not_applicable
@@ -564,6 +570,7 @@ Summary
   review     1 fail, 1 pass, 1 not_configured
   defects    3
   errors     0
+  warnings   1
 "
         );
     }

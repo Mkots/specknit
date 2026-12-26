@@ -1,0 +1,4 @@
+# Every skill has the section "Trust" of FR-031, and most of them are steps of FR-025. Markdown has no place for a tag.
+[[bindings]]
+requirements = ["FR-025", "FR-031"]
+implementation = ["assets/skills/**"]

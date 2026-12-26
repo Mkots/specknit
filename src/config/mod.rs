@@ -105,6 +105,9 @@ pub struct Verify {
     /// Left out unless configured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Evidence>,
+    /// Whether each run has to prove which files it tested.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub require_fingerprint: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
