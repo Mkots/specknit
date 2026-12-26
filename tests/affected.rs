@@ -670,7 +670,6 @@ fn a_reason_names_the_declaration() {
     assert_eq!(plan(&project)["full_suite"]["reasons"], because);
 }
 
-// [test:affected/fr-006#1]
 #[test]
 fn a_change_without_impact_passes() {
     let project = workspace();
@@ -680,6 +679,7 @@ fn a_change_without_impact_passes() {
     project.write("README.md", "# Another shop\n");
     let report = affected(&project);
     assert_eq!(report["verdict"], "pass", "{report:#}");
+    assert_eq!(report["evaluation"], "no_impact");
     assert_eq!(report["scope"]["no_impact"], true);
     assert_eq!(report["scope"]["effective"], "affected");
     assert_eq!(report["summary"]["evaluated"], 0);
@@ -687,7 +687,7 @@ fn a_change_without_impact_passes() {
     let text = project.run(&["gate", "--base", "main"]);
     let text = text.assert_code(0).stdout();
     assert!(
-        text.starts_with("PASS  affected  0 of 4 requirements evaluated\n"),
+        text.starts_with("NO IMPACT  affected  0 of 4 requirements evaluated\n"),
         "{text}"
     );
     assert!(text.contains("no_impact"), "{text}");
@@ -695,6 +695,115 @@ fn a_change_without_impact_passes() {
     project.write("packages/free/package.json", "{\"name\": \"@x/free\"}");
     project.write("packages/free/index.ts", "export {};\n");
     assert_eq!(affected(&project)["scope"]["no_impact"], true);
+}
+
+// [test:affected/fr-006#2]
+#[test]
+fn every_report_tells_an_empty_evaluation_from_a_pass() {
+    let published = |project: &Sandbox| {
+        let args = [
+            "gate",
+            "--base",
+            "main",
+            "--github-actions",
+            "--html-report",
+            ".git/gate.html",
+        ];
+        let env = [
+            ("GITHUB_STEP_SUMMARY", ".git/summary"),
+            ("GITHUB_OUTPUT", ".git/outputs"),
+        ];
+        let result = project.run_with_env(&args, &env);
+        result.assert_code(0);
+        let read = |file: &str| project.read(format!(".git/{file}"));
+        (read("summary"), read("outputs"), read("gate.html"))
+    };
+    let project = workspace();
+    project.write("README.md", "# Another shop\n");
+    let (summary, outputs, html) = published(&project);
+    assert!(summary.contains("specknit gate: no impact\n"), "{summary}");
+    assert_eq!(outputs, "ok=true\noutcome=clean\nevaluation=no_impact\n");
+    assert!(
+        html.contains("<p class=\"outcome clean\">no impact</p>"),
+        "{html}"
+    );
+    assert!(html.contains("so nothing had to be evaluated"), "{html}");
+
+    let project = workspace();
+    edit(&project, "packages/cart/cart.ts", "=> 1", "=> 2 - 1");
+    assert_eq!(affected(&project)["evaluation"], "evaluated");
+    let (summary, outputs, html) = published(&project);
+    assert!(summary.contains("specknit gate: clean\n"), "{summary}");
+    assert!(outputs.ends_with("evaluation=evaluated\n"), "{outputs}");
+    assert!(!html.contains("no impact"), "{html}");
+
+    let project = Sandbox::initialized();
+    let report = gate(&project, &[]);
+    assert_eq!(
+        (&report["verdict"], &report["evaluation"]),
+        (&json!("pass"), &json!("no_requirements"))
+    );
+    let text = project.run(&["gate"]);
+    assert!(
+        text.stdout().starts_with("NO REQUIREMENTS  full  0 of 0 "),
+        "{text}"
+    );
+    project.write("specknit.toml", "[");
+    assert_eq!(gate(&project, &[])["evaluation"], "not_started");
+}
+
+// [test:affected/fr-010#1]
+#[test]
+fn chosen_files_need_an_evaluation() {
+    let project = workspace();
+    project.write("packages/free/package.json", "{\"name\": \"@x/free\"}");
+    let config = project.read("specknit.toml");
+    let rule = "[profiles.ci.gate]\nrequire_evaluation = [\"packages/*/*.ts\"]\n";
+    project.write("specknit.toml", format!("{config}\n{rule}"));
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    let ci = |project: &Sandbox| gate(project, &["--profile", "ci", "--base", "main"]);
+
+    // nobody asked for this file
+    project.write("packages/free/data.json", "{}\n");
+    assert_eq!(ci(&project)["evaluation"], "no_impact");
+    project.write("packages/free/index.ts", "export {};\n");
+    assert_eq!(affected(&project)["verdict"], "pass");
+    let report = ci(&project);
+    assert_eq!(
+        (&report["verdict"], &report["evaluation"]),
+        (&json!("fail"), &json!("no_impact"))
+    );
+    let finding = &report["findings"][0];
+    assert_eq!(finding["code"], "scope.nothing_evaluated");
+    assert_eq!(finding["file"], "packages/free/index.ts");
+    assert_eq!(
+        finding["notes"],
+        json!(["packages/free/index.ts (`packages/*/*.ts`)"])
+    );
+    let text = project.run(&["--profile", "ci", "gate", "--base", "main"]);
+    assert!(
+        text.stdout().starts_with("FAIL  affected  0 of 4 "),
+        "{text}"
+    );
+
+    // together with a change that affects something
+    edit(&project, "packages/cart/cart.ts", "=> 1", "=> 2 - 1");
+    let report = ci(&project);
+    assert_eq!(
+        (&report["verdict"], &report["evaluation"]),
+        (&json!("pass"), &json!("evaluated"))
+    );
+
+    project.write("specknit.toml", "[gate]\nrequire_evaluation = [\"/src\"]\n");
+    let result = project.run(&["gate"]);
+    assert!(
+        result
+            .assert_code(2)
+            .stdout()
+            .contains("invalid pattern `/src` in gate.require_evaluation"),
+        "{result}"
+    );
 }
 
 // [test:affected/fr-007#1]

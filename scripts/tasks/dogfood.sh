@@ -13,6 +13,8 @@ specknit --profile ci verify
 # The same results once more, together with scenarios, edge cases and reviews.
 # A text that changed since main needs a new revision, see docs/revisions.md.
 specknit --profile ci gate --revision-base "origin/${GITHUB_BASE_REF:-main}"
+# The part of this branch. A change of src/ or packages/ has to lead to a requirement.
+specknit --profile ci gate --base "origin/${GITHUB_BASE_REF:-main}"
 flashtrace
 # No new files without a requirement. The old ones are listed by `specknit untraced`.
 specknit --profile ci untraced --base "origin/${GITHUB_BASE_REF:-main}"

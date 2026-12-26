@@ -25,6 +25,10 @@ global_inputs = ["Cargo.lock", "Cargo.toml", "mise.toml", "pnpm-lock.yaml"]
 [profiles.ci.lint]
 fail_on = "warning"
 
+# Code without a requirement is a mistake here.
+[profiles.ci.gate]
+require_evaluation = ["src/**", "packages/**"]
+
 [profiles.ci.reports.github_actions]
 enabled = true
 

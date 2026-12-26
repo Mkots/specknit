@@ -185,6 +185,7 @@ pub struct Layer {
 pub struct GateLayer {
     pub require_scenarios: Option<bool>,
     pub require_edges: Option<bool>,
+    pub require_evaluation: Option<Vec<EvaluatedPath>>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -243,6 +244,19 @@ pub struct TestReportLayer {
     pub source: Option<Spanned<String>>,
     pub projects: Option<Spanned<Vec<String>>>,
     pub shards: Option<Spanned<NonZeroUsize>>,
+}
+
+/// A pattern of files that something has to be evaluated for.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub struct EvaluatedPath(pub Pattern);
+
+impl TryFrom<String> for EvaluatedPath {
+    type Error = String;
+
+    fn try_from(pattern: String) -> std::result::Result<Self, String> {
+        Pattern::new(pattern, "gate.require_evaluation").map(Self)
+    }
 }
 
 /// A path that stays inside the project.

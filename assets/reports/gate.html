@@ -23,6 +23,9 @@
 </table>
 {% endif %}{% endmacro %}
 {% block details -%}
+{% if report.evaluation == "no_impact" %}<p>The change affects no requirement, so nothing had to be evaluated.</p>
+{% elif report.evaluation == "no_requirements" %}<p>The project has no requirement, so nothing was evaluated.</p>
+{% endif -%}
 <p class="muted">Scope: {{ report.scope.effective }}, profile <code>{{ report.profile }}</code>{% if report.policy is not none %}, policy <code>{{ report.policy.level }}</code>{% endif %}</p>
 {% if report.policy is not none and report.policy.rules.require_revision_on_change.strength != "off" and report.revision_base is none %}<p class="muted">Changed texts were not looked for, because there is no <code>--revision-base</code>.</p>
 {% endif -%}

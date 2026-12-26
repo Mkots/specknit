@@ -28,6 +28,9 @@ impl Config {
         let (own, shared) = (&selected.gate, &file.gate);
         let require_scenarios = own.require_scenarios.or(shared.require_scenarios);
         let require_edges = own.require_edges.or(shared.require_edges);
+        let own_paths = own.require_evaluation.as_ref();
+        let require_evaluation = own_paths.or(shared.require_evaluation.as_ref());
+        let require_evaluation = require_evaluation.into_iter().flatten();
         // [impl:codeowners/fr-001#1]
         let (own, shared) = (&selected.reports.codeowners, &file.reports.codeowners);
         let codeowners = Codeowners {
@@ -92,6 +95,7 @@ impl Config {
             gate: Gate {
                 require_scenarios: require_scenarios.unwrap_or(false),
                 require_edges: require_edges.unwrap_or(false),
+                require_evaluation: require_evaluation.map(|path| path.0.clone()).collect(),
             },
             policy: policy::resolve(file, profile, text),
             export: Export {
