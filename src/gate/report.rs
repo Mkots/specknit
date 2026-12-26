@@ -19,6 +19,8 @@ pub const VERSION: u32 = 1;
 pub struct GateReport {
     pub version: u32,
     pub verdict: Verdict,
+    /// Whether the verdict is about any requirement.
+    pub evaluation: Evaluation,
     pub profile: Profile,
     pub scope: Scope,
     pub summary: Summary,
@@ -38,6 +40,20 @@ pub enum Verdict {
     Fail,
     /// Something could not be evaluated. There can be known defects as well.
     Error,
+}
+
+/// A pass says little if there was nothing to evaluate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Evaluation {
+    /// At least one requirement.
+    Evaluated,
+    /// The change affects none.
+    NoImpact,
+    /// The project has none.
+    NoRequirements,
+    /// Something kept it from starting.
+    NotStarted,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -141,6 +157,26 @@ impl Verdict {
             Self::Pass => "PASS",
             Self::Fail => "FAIL",
             Self::Error => "ERROR",
+        }
+    }
+}
+
+impl Evaluation {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Evaluated => "evaluated",
+            Self::NoImpact => "no_impact",
+            Self::NoRequirements => "no_requirements",
+            Self::NotStarted => "not_started",
+        }
+    }
+
+    /// What to say instead of a pass.
+    fn label(self) -> Option<&'static str> {
+        match self {
+            Self::NoImpact => Some("no impact"),
+            Self::NoRequirements => Some("no requirements"),
+            Self::Evaluated | Self::NotStarted => None,
         }
     }
 }
@@ -258,14 +294,17 @@ impl GateReport {
     /// The report about something that kept the evaluation from starting.
     pub fn failed(profile: Profile, base: Option<&str>, error: &Error) -> Self {
         let finding = Finding::error("project.unusable", Check::Trace, error);
-        Self::new(
-            profile,
-            Scope::unknown(base),
-            0,
-            Work::default(),
-            Vec::new(),
-            vec![finding],
-        )
+        Self {
+            evaluation: Evaluation::NotStarted,
+            ..Self::new(
+                profile,
+                Scope::unknown(base),
+                0,
+                Work::default(),
+                Vec::new(),
+                vec![finding],
+            )
+        }
     }
 
     // [impl:gate/fr-002#1]
@@ -292,6 +331,12 @@ impl GateReport {
                 (0, 0) => Verdict::Pass,
                 (0, _) => Verdict::Fail,
                 _ => Verdict::Error,
+            },
+            // [impl:affected/fr-006#2]
+            evaluation: match (total, requirements.len()) {
+                (0, _) => Evaluation::NoRequirements,
+                (_, 0) => Evaluation::NoImpact,
+                _ => Evaluation::Evaluated,
             },
             profile,
             scope,
@@ -327,7 +372,8 @@ impl Report for GateReport {
             errors,
             ..
         } = self.summary;
-        let verdict = self.verdict.as_str();
+        let label = Publish::label(self).map(str::to_uppercase);
+        let verdict = label.as_deref().unwrap_or(self.verdict.as_str());
         let extent = self.scope.effective.as_str();
         let mut lines = vec![format!(
             "{verdict}  {extent}  {evaluated} of {total} requirements evaluated"
@@ -411,6 +457,15 @@ impl Publish for GateReport {
 
     fn outcome(&self) -> Outcome {
         Report::outcome(self)
+    }
+
+    fn label(&self) -> Option<&'static str> {
+        let passed = self.verdict == Verdict::Pass;
+        passed.then(|| self.evaluation.label()).flatten()
+    }
+
+    fn outputs(&self) -> Vec<(&'static str, &'static str)> {
+        vec![("evaluation", self.evaluation.as_str())]
     }
 
     fn counts(&self) -> Vec<(&'static str, usize)> {

@@ -30,8 +30,9 @@ use crate::verify::{
 };
 use findings::Results;
 pub use report::{
-    Check, Checked, Evaluated, Finding, GateReport, Kind, State, Summary, Verdict, Work,
+    Check, Checked, Evaluated, Evaluation, Finding, GateReport, Kind, State, Summary, Verdict, Work,
 };
+use scope::Part;
 pub use scope::{Base, Extent, Scope};
 
 /// What to evaluate, and with which settings.
@@ -60,10 +61,15 @@ pub fn gate(request: &Request) -> GateReport {
 /// An error means that not even the links are known.
 fn evaluate(request: &Request) -> Result<GateReport> {
     let mut shared = Shared::new(request.project, request.runners, request.inputs);
-    let (scope, mut selection) = match request.base {
+    let part = match request.base {
         Some(base) => scope::since(request, &shared, base)?,
-        None => (Scope::full(), None),
+        None => Part {
+            scope: Scope::full(),
+            selected: None,
+            changed_files: Vec::new(),
+        },
     };
+    let (scope, mut selection) = (part.scope, part.selected);
     if let Some(selection) = &mut selection {
         let ids = selection.keys().cloned().collect();
         let files = affected::test_files(request.project, shared.requirements()?, &ids)?;
@@ -95,6 +101,12 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         gate.results.mark(&item.id, Check::Trace, State::Pass, None);
     }
     gate.results.trace(&traced.defects);
+    if gate.selected.is_empty() {
+        let required = &request.config.gate.require_evaluation;
+        if let Some(finding) = scope::refuse_empty(&part.changed_files, required) {
+            gate.results.add(finding, None);
+        }
+    }
     gate.approvals();
     let reports = gate.tests()?;
     gate.features()?;
@@ -424,7 +436,7 @@ impl Gate<'_> {
         let own: Vec<String> = own.map(|item| item.id.clone()).collect();
         let exists = |name: &str| self.request.project.root().join(&dir).join(name).exists();
         let (has_scenarios, has_edges) = (exists("scenarios.md"), exists("edges.md"));
-        let required = self.request.config.gate;
+        let required = &self.request.config.gate;
         for (check, there, required, name) in [
             (
                 Check::Scenarios,

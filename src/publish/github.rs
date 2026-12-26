@@ -4,7 +4,7 @@ use std::fs::OpenOptions;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use super::{Publish, State, code, prose, title};
+use super::{Publish, State, code, label, prose, title};
 use crate::error::{Error, Result};
 
 /// Entries in one section of the run summary. GitHub drops a step's summary
@@ -12,8 +12,12 @@ use crate::error::{Error, Result};
 const MAX_ENTRIES: usize = 20;
 
 // [impl:reports/fr-004#1]
-pub fn outputs(state: State) -> String {
-    format!("ok={}\noutcome={}\n", state == State::Clean, state.name())
+pub fn outputs<R: Publish>(state: State, result: &Result<R>) -> String {
+    let mut text = format!("ok={}\noutcome={}\n", state == State::Clean, state.name());
+    for (name, value) in result.iter().flat_map(Publish::outputs) {
+        text += &format!("{name}={value}\n");
+    }
+    text
 }
 
 /// Append whole lines, also when the last line of the file is not finished.
@@ -46,7 +50,7 @@ pub fn summary<R: Publish>(result: &Result<R>, failures: &[Error]) -> String {
     let (title, feature) = title(result);
     let feature = feature.map_or(String::new(), |name| format!(", feature {}", code(name)));
     // the empty line ends whatever block an earlier writer left open
-    let mut text = format!("\n## {mark} {title}{feature}: {}\n\n", state.label());
+    let mut text = format!("\n## {mark} {title}{feature}: {}\n\n", label(result));
     match result {
         // [impl:reports/fr-005#1]
         Err(error) => {
