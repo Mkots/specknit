@@ -16,6 +16,7 @@ use crate::approval::Policy;
 pub use crate::codeowners::Settings as Codeowners;
 use crate::error::{Error, Result};
 use crate::files;
+use crate::impact;
 use crate::inputs::Declared;
 use crate::lint::Severity;
 use crate::project::Project;
@@ -35,6 +36,9 @@ pub struct Config {
     /// Left out unless something is set. The same in both profiles.
     #[serde(skip_serializing_if = "Scenarios::is_default")]
     pub scenarios: Scenarios,
+    /// Left out unless something is set. The same in both profiles.
+    #[serde(skip_serializing_if = "impact::Settings::is_default")]
+    pub impact: impact::Settings,
     pub untraced: Untraced,
     /// Left out unless something is set.
     #[serde(skip_serializing_if = "Gate::is_default")]
@@ -196,6 +200,7 @@ impl Config {
         };
         let approvals = file.approvals.policy(&path)?;
         let inputs = file.scenarios.inputs(&path)?;
+        let impact = file.impact.settings(&path)?;
         let path = text.map(|_| path.display().to_string());
         // a mistake in the other profile counts as well
         for profile in [Profile::Local, Profile::Ci] {
@@ -225,6 +230,7 @@ impl Config {
         let mut config = Self::resolve(path, &file, profile);
         config.approvals = approvals;
         config.scenarios.inputs = inputs;
+        config.impact = impact;
         Ok(config)
     }
 }

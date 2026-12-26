@@ -5,6 +5,7 @@
 //! advice. `specknit trace` and `specknit verify` give the verdict.
 
 mod report;
+mod settings;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -14,8 +15,10 @@ use crate::git::Comparison;
 use crate::project::Project;
 use crate::review::{self, Compared, ReviewReport, State};
 use crate::trace::{Direction, Graph, Requirements, Traversal, can_be_traced, is_test};
+use crate::workspace::Workspace;
 
 pub use report::{Affected, Basis, Changed, FeatureImpact, ImpactReport, Reason, TestToReview};
+pub use settings::{FileKind, Settings, has_form_of_document};
 
 /// What changes, or what would.
 #[derive(Debug, Clone)]
@@ -34,9 +37,10 @@ pub fn impact(
     cwd: &Path,
     change: &Change,
     depth: Option<usize>,
+    settings: &Settings,
 ) -> Result<ImpactReport> {
     let requirements = Requirements::load(project)?;
-    impact_on(project, cwd, &requirements, change, depth)
+    impact_on(project, cwd, &requirements, change, depth, settings)
 }
 
 /// Like [`impact`], for a project whose requirements are loaded already.
@@ -46,6 +50,7 @@ pub fn impact_on(
     requirements: &Requirements,
     change: &Change,
     depth: Option<usize>,
+    settings: &Settings,
 ) -> Result<ImpactReport> {
     match change {
         Change::Requirements(names) => {
@@ -83,10 +88,38 @@ pub fn impact_on(
             let compared = review::compare(project, comparison, requirements, can_be_traced)?;
             let Compared { review, graph, .. } = &compared;
             let effect = of_review(requirements, review, graph, depth);
-            let untraced = review::unlinked_files(review, requirements);
+            let sides = [project, &compared.base.project].map(Workspace::load);
+            let is_in_package = |file: &str| {
+                sides.iter().any(|side| match side {
+                    Ok(side) => side.iter().any(|side| side.package_of(file).is_some()),
+                    // More files to look at are better than a missing one.
+                    Err(_) => true,
+                })
+            };
+            let untraced = unlinked_files(review, requirements, |file| {
+                settings.kind(file, || is_in_package(file)) == FileKind::Document
+            });
             Ok(effect.report(Some(review), untraced))
         }
     }
+}
+
+// [impl:test-plan/fr-003#1]
+/// Changed files, apart from documents, that have no tag and had none that is
+/// gone.
+pub fn unlinked_files(
+    review: &ReviewReport,
+    requirements: &Requirements,
+    is_document: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let is_linked = |file: &String| {
+        let mut removed = review.changes.iter().flat_map(|c| &c.removed_evidence);
+        requirements.tags.iter().any(|tag| tag.file == *file)
+            || removed.any(|evidence| evidence.file == *file)
+    };
+    let files = review.comparison.changed_files.keys();
+    let files = files.filter(|file| !is_document(file) && !is_linked(file));
+    files.cloned().collect()
 }
 
 /// The items that a change is about, by their index in the graph.

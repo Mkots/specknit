@@ -6,12 +6,13 @@ use super::{
     Codeowners, Config, Evidence, Export, Gate, GithubActions, Lint, Parity, Profile, Reports,
     Scenarios, TestReport, Untraced, Verify,
 };
+use crate::impact;
 use crate::lint::Severity;
 
 impl Config {
     // [impl:config/fr-003#1]
-    /// The settings that depend on the profile. The caller adds the approvals
-    /// and the declared inputs.
+    /// The settings that depend on the profile. The caller adds the approvals,
+    /// the declared inputs and the kinds of files.
     pub(super) fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
         let selected = match profile {
             Profile::Local => &file.profiles.local,
@@ -83,6 +84,7 @@ impl Config {
                 require_current_review: file.scenarios.require_current_review,
                 inputs: Vec::new(),
             },
+            impact: impact::Settings::default(),
             // [impl:untraced/fr-005#1]
             untraced: Untraced {
                 strict: strict.unwrap_or(false),

@@ -285,6 +285,56 @@ mod a_broken_file {
     }
 }
 
+// [test:config/fr-008#1]
+#[test]
+fn the_kinds_of_files_are_the_same_in_both_profiles() {
+    let project = Sandbox::initialized();
+    let config = |project: &Sandbox, profile: &str| {
+        let report = project.run(&["--profile", profile, "check", "--json"]);
+        report.json()["config"]["impact"].clone()
+    };
+    assert!(config(&project, "local").is_null());
+
+    let table =
+        "[impact]\ndocumentation = [\"docs/**\"]\nglobal_inputs = [\"turbo.json\", \"*.lock\"]\n";
+    project.write(CONFIG, table);
+    let expected = serde_json::json!({
+        "documentation": ["docs/**"],
+        "runtime_inputs": [],
+        "global_inputs": ["turbo.json", "*.lock"],
+    });
+    for profile in ["local", "ci"] {
+        assert_eq!(config(&project, profile), expected);
+    }
+    let text = project.run(&["check"]);
+    let line = ", 1 of impact.documentation, 2 of impact.global_inputs\n";
+    assert!(text.stdout().contains(line), "{text}");
+
+    for (table, message) in [
+        (
+            "[impact]\nruntime_inputs = [\"../a\"]",
+            "invalid pattern `../a` in impact.runtime_inputs",
+        ),
+        ("[impact]\nruntime = []", "unknown field `runtime`"),
+        (
+            "[profiles.ci.impact]\ndocumentation = []",
+            "unknown field `impact`",
+        ),
+    ] {
+        project.write(CONFIG, table);
+        for command in ["check", "impact"] {
+            let args = [command, "--base", "main"];
+            let args = if command == "check" {
+                &args[..1]
+            } else {
+                &args[..]
+            };
+            let result = project.run(args);
+            assert!(result.assert_code(2).stderr().contains(message), "{result}");
+        }
+    }
+}
+
 // [test:config/fr-007#1]
 #[test]
 fn check_shows_the_file_the_profile_and_the_settings() {

@@ -46,6 +46,11 @@
 - [x] T018 Describe the configuration in README.md and SECURITY.md
 - [x] T019 Run the tests, `specknit lint`, `specknit trace` and `specknit verify` until all four pass
 
+## Phase 5: Kinds of files (issue 104)
+
+- [x] T100 Test the table `[impact]` in tests/config.rs (`req:config/fr-008#1`)
+- [x] T101 Read it in src/config/file.rs, and show it in src/check.rs (`req:config/fr-008#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order. Within a story, the tests come before the implementation.

@@ -17,7 +17,7 @@ use crate::error::Result;
 use crate::feature;
 use crate::files;
 use crate::git;
-use crate::impact::{Basis, Change, Reason, impact_on};
+use crate::impact::{Basis, Change, Reason, Settings, impact_on};
 use crate::init::CONSTITUTION;
 use crate::matrix::{self, Approval, Gap, Row};
 use crate::memory::{self, Decision as Record, Overview, StackEntry};
@@ -216,6 +216,7 @@ pub fn brief(
     runners: &Registry,
     inputs: &[Input],
     policy: Option<&Policy>,
+    settings: &Settings,
 ) -> Result<Brief> {
     // Paths must not depend on where the command runs.
     let cwd = project.root();
@@ -233,7 +234,7 @@ pub fn brief(
         About::Requirements(names) => (None, Change::Requirements(names.clone())),
         About::Since(base) => (None, Change::Since(base.clone())),
     };
-    let mut impact = impact_on(project, cwd, &requirements, &change, depth)?;
+    let mut impact = impact_on(project, cwd, &requirements, &change, depth, settings)?;
     // What is certain stays longer than what is only possible.
     impact.changed.sort_by_key(|changed| changed.basis);
     impact.affected.sort_by_key(|affected| affected.basis);

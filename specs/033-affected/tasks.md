@@ -8,20 +8,20 @@
 
 ## Phase 1: Foundation
 
-- [x] T001 Follow what code and tests rely on in src/affected/reach.rs (`req:affected/fr-002#1`, `req:affected/fr-009#1`)
+- [x] T001 Follow what code and tests rely on in src/affected/reach.rs (`req:affected/fr-002#2`, `req:affected/fr-009#1`)
 - [x] T002 Leave out reports of other packages in src/verify/reports.rs (`req:affected/fr-008#1`)
 
 ## Phase 2: User Story 1 - A fast gate for a pull request (P1)
 
-- [x] T003 [US1] Test the selection, the plan and the reports in tests/affected.rs (`req:affected/fr-001#1`, `req:affected/fr-002#1`, `req:affected/fr-003#1`, `req:affected/fr-004#1`, `req:affected/fr-007#1`, `req:affected/fr-008#1`, `req:affected/fr-009#1`)
-- [x] T004 [US1] Select requirements in src/affected/mod.rs (`req:affected/fr-002#1`, `req:affected/fr-003#1`)
+- [x] T003 [US1] Test the selection, the plan and the reports in tests/affected.rs (`req:affected/fr-001#1`, `req:affected/fr-002#2`, `req:affected/fr-003#1`, `req:affected/fr-004#1`, `req:affected/fr-007#1`, `req:affected/fr-008#1`, `req:affected/fr-009#1`)
+- [x] T004 [US1] Select requirements in src/affected/mod.rs (`req:affected/fr-002#2`, `req:affected/fr-003#1`)
 - [x] T005 [US1] Evaluate the selection in src/gate/ (`req:affected/fr-001#1`, `req:affected/fr-004#1`)
 - [x] T006 [US1] Use the selection in src/test_plan/mod.rs (`req:affected/fr-007#1`)
 
 ## Phase 3: User Story 2 - No defect hides behind the selection (P1)
 
-- [x] T007 [US2] Compare both modes defect by defect in tests/affected.rs (`req:affected/fr-004#1`, `req:affected/fr-005#1`, `req:affected/fr-006#1`)
-- [x] T008 [US2] Evaluate everything in doubt in src/affected/mod.rs (`req:affected/fr-005#1`, `req:affected/fr-006#1`)
+- [x] T007 [US2] Compare both modes defect by defect in tests/affected.rs (`req:affected/fr-004#1`, `req:affected/fr-005#2`, `req:affected/fr-006#1`)
+- [x] T008 [US2] Evaluate everything in doubt in src/affected/mod.rs (`req:affected/fr-005#2`, `req:affected/fr-006#1`)
 
 ## Phase 4: Polish
 

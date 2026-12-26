@@ -13,6 +13,15 @@ source = "reporters"
 runner = "specknit"
 source = "site"
 
+# What a change of a file means. src/ is in no package, so its changes evaluate
+# everything anyway.
+[impact]
+documentation = ["docs/**"]
+# Skills and templates are compiled into the binary, and the website shows its
+# content.
+runtime_inputs = ["assets/**", "site/src/content/**"]
+global_inputs = ["Cargo.lock", "Cargo.toml", "mise.toml", "pnpm-lock.yaml"]
+
 [profiles.ci.lint]
 fail_on = "warning"
 
