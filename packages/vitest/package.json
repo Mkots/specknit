@@ -1,6 +1,6 @@
 {
   "name": "@mkots/specknit-vitest",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Reporter for Vitest that tells specknit which tests ran",
   "keywords": ["specknit", "vitest", "vitest-reporter", "requirements", "traceability"],
   "license": "MIT",

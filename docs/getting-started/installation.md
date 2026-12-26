@@ -24,7 +24,7 @@ statically and need no libraries: `x86_64-unknown-linux-musl` and `aarch64-unkno
 Set `version` to the release you want:
 
 ```sh
-version=0.3.0
+version=0.4.0
 name=specknit-v$version-$(uname -m)-unknown-linux-musl   # macOS: specknit-v$version-x86_64-apple-darwin or -aarch64-apple-darwin
 url=https://github.com/Mkots/specknit/releases/download/v$version
 
@@ -47,7 +47,7 @@ checked.
 Use Rust 1.100 or newer. The binaries above need no Rust:
 
 ```sh
-cargo install --locked --git https://github.com/Mkots/specknit --tag v0.3.0
+cargo install --locked --git https://github.com/Mkots/specknit --tag v0.4.0
 ```
 
 Without `--tag` you get the current state of `main`.
