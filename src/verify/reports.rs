@@ -104,15 +104,7 @@ pub fn load(
             return Err(refused(reason));
         }
     }
-    let mut sources: BTreeMap<String, Vec<Part>> = BTreeMap::new();
-    for part in parts {
-        let shards = sources.entry(part.origin.source.clone()).or_default();
-        // a copy of a report says nothing new
-        if shards.iter().all(|other| other.text != part.text) {
-            shards.push(part);
-        }
-    }
-    sources
+    by_source(parts)
         .into_values()
         .map(|shards| {
             let whole = join(shards).map_err(refused)?;
@@ -140,6 +132,46 @@ pub fn load(
         .collect()
 }
 
+/// The parts of each source. A copy of a report says nothing new.
+fn by_source(parts: Vec<Part>) -> BTreeMap<String, Vec<Part>> {
+    let mut sources: BTreeMap<String, Vec<Part>> = BTreeMap::new();
+    for part in parts {
+        let shards = sources.entry(part.origin.source.clone()).or_default();
+        if shards.iter().all(|other| other.text != part.text) {
+            shards.push(part);
+        }
+    }
+    sources
+}
+
+/// The runs of reports that are read already, joined like those of a project.
+/// An error says why they do not belong together.
+pub(crate) fn joined(
+    reports: Vec<(PathBuf, String, TestRun)>,
+) -> std::result::Result<Vec<TestRun>, String> {
+    let runs = reports.iter().map(|(file, _, run)| (file.as_path(), run));
+    one_run(runs).map_err(|error| error.to_string())?;
+    let parts = reports.into_iter().filter_map(|(file, text, run)| {
+        let origin = run.origin.clone()?;
+        Some(Part {
+            file,
+            text,
+            run,
+            origin,
+        })
+    });
+    let sources = by_source(parts.collect()).into_values();
+    sources
+        .map(|parts| {
+            let whole = join(parts)?;
+            Ok(TestRun {
+                origin: Some(whole.origin),
+                ..whole.run
+            })
+        })
+        .collect()
+}
+
 impl Header {
     /// `None` if the report cannot be read. That is an error later, because it
     /// can be about anything.
@@ -149,7 +181,7 @@ impl Header {
 }
 
 /// `place` itself, or the reports below it.
-fn files(place: &Path) -> Result<Vec<PathBuf>> {
+pub(crate) fn files(place: &Path) -> Result<Vec<PathBuf>> {
     if !place.is_dir() {
         return Ok(vec![place.to_path_buf()]);
     }

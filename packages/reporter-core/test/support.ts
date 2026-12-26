@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -47,11 +47,18 @@ export class Project {
     }
   }
 
-  /** Start a command of a package, in `dir` of the project. */
-  start(script: string, args: string[], { dir = '.', env = {} }: Options = {}): Started {
+  /** Start a command of a package, or Node.js with these arguments, in `dir` of the project. */
+  start(args: string[], options?: Options): Started;
+  start(script: string, args: string[], options?: Options): Started;
+  start(first: string | string[], second: string[] | Options = [], third: Options = {}): Started {
+    if (Array.isArray(first)) return this.node(first, second as Options);
+    return this.node([first, ...(second as string[])], third);
+  }
+
+  private node(args: string[], { dir = '.', env = {} }: Options = {}): Started {
     // not what the tests themselves run in
     const inherited = Object.entries(process.env).filter(([name]) => !/^(VITEST|GITHUB_|CI|NODE_ENV|SPECKNIT_)/.test(name));
-    const child = spawn(process.execPath, [script, ...args], {
+    const child = spawn(process.execPath, args, {
       cwd: join(this.root, dir),
       env: { ...Object.fromEntries(inherited), ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -110,3 +117,41 @@ export function outline(report: Report): string[] {
       `${file}:${line}:${column} ${project ? `[${project}] ` : ''}${[...suite, title].join(' > ')}: ${status}`,
   );
 }
+
+/**
+ * Keep the reports of a project for `specknit reporter conformance`, which
+ * `scripts/tasks/dogfood.sh` runs on them.
+ */
+export class Conformance {
+  private readonly dir: string;
+
+  constructor(reporter: string) {
+    this.dir = join(schemas, '../.specknit/conformance', reporter);
+    rmSync(this.dir, { recursive: true, force: true });
+    mkdirSync(this.dir, { recursive: true });
+  }
+
+  /** The reports that a project has now, in the directory of a case. */
+  keep(name: string, project: Project, prefix = ''): void {
+    const reports = project.reports();
+    if (reports.length === 0) throw new Error(`no report for the case ${name}`);
+    mkdirSync(join(this.dir, name), { recursive: true });
+    for (const report of reports) {
+      copyFileSync(join(project.root, '.specknit/results', report), join(this.dir, name, prefix + report));
+    }
+  }
+
+  /** What the runner cannot do, each with a reason. */
+  leaveOut(reasons: Record<string, string>): void {
+    const lines = Object.entries(reasons).map(([name, reason]) => `${name} = ${JSON.stringify(reason)}\n`);
+    writeFileSync(join(this.dir, 'conformance.toml'), `[not_supported]\n${lines.join('')}`);
+  }
+
+  /** The cases that have reports. */
+  cases(): string[] {
+    return readdirSync(this.dir).filter((name) => !name.endsWith('.toml')).sort();
+  }
+}
+
+/** All cases, as `specknit reporter conformance --list` has them. */
+export const cases = readdirSync(join(schemas, 'conformance/valid')).sort();

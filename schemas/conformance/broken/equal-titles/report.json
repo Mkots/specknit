@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "runner": "example",
+  "runId": "local",
+  "sourceId": "unit",
+  "root": ".",
+  "startedAt": "2026-12-26T10:00:00Z",
+  "finishedAt": "2026-12-26T10:00:01Z",
+  "scope": "full",
+  "shard": {
+    "index": 1,
+    "total": 1
+  },
+  "complete": true,
+  "status": "passed",
+  "errors": [],
+  "tests": [
+    {
+      "id": "has a namesake",
+      "file": "a.test.ts",
+      "line": 1,
+      "column": 1,
+      "suite": [],
+      "title": "has a namesake",
+      "status": "passed",
+      "attempts": [
+        {
+          "retry": 0,
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "id": "has a namesake",
+      "file": "a.test.ts",
+      "line": 2,
+      "column": 1,
+      "suite": [],
+      "title": "has a namesake",
+      "status": "passed",
+      "attempts": [
+        {
+          "retry": 0,
+          "status": "passed"
+        }
+      ]
+    }
+  ]
+}

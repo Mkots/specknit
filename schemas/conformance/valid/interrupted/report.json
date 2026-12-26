@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "runner": "example",
+  "runId": "local",
+  "sourceId": "unit",
+  "root": ".",
+  "startedAt": "2026-12-26T10:00:00Z",
+  "finishedAt": "2026-12-26T10:00:01Z",
+  "scope": "unknown",
+  "shard": {
+    "index": 1,
+    "total": 1
+  },
+  "complete": false,
+  "status": "interrupted",
+  "errors": [],
+  "tests": []
+}

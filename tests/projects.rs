@@ -107,6 +107,29 @@ mod with_coverage {
     }
 
     #[test]
+    fn a_test_does_not_stand_in_for_another_one_with_its_name() {
+        let project = project(COVERAGE);
+        project.write(
+            "specs/001-shop/spec.md",
+            "# Feature Specification: Shop\n\n`req:shop/fr-001#1`\n\nPay.\n\nNeeds: test\n",
+        );
+        std::fs::remove_dir_all(project.path().join("specs/002-home")).unwrap();
+        let suite = "test.describe('shop', () => {\n  test('pays', () => {});\n  test('pays', () => {});\n});\n";
+        project.write(FILE, tag("test:shop/fr-001#1") + suite);
+        let mut report = Report::new("playwright", "e2e", ".");
+        for (line, context) in [(3, "desktop"), (4, "desktop"), (3, "phone")] {
+            report = report.test_in(&project, FILE, "pays", context, "passed");
+            let test = report.value["tests"].as_array_mut().unwrap().last_mut();
+            let test = test.unwrap();
+            test["line"] = line.into();
+            test["suite"] = json!(["shop"]);
+            test["suiteLocations"] = json!([{ "line": 2, "column": 6 }]);
+        }
+        report.write(&project);
+        assert_eq!(gaps(&project), ["test:shop/fr-001#1 [phone] not-run"]);
+    }
+
+    #[test]
     fn each_test_of_a_suite_needs_every_project() {
         let project = project(COVERAGE);
         let suite = format!(

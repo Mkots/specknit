@@ -78,6 +78,11 @@ check = "tests"
 reason = "Only CI and a release show the publication"
 
 [[policy.exemptions]]
+requirement = "req:conformance/fr-007"
+check = "tests"
+reason = "Only CI and a release show the publication"
+
+[[policy.exemptions]]
 requirement = "req:site/fr-012"
 check = "tests"
 reason = "Only the workflow itself shows the publication"

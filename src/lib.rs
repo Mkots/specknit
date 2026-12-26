@@ -37,6 +37,7 @@ pub mod policy_diff;
 pub mod project;
 pub mod publish;
 pub mod query;
+pub mod reporter;
 pub mod review;
 pub mod revision;
 pub mod runners;

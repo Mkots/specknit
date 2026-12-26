@@ -33,6 +33,7 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](../verification/scenarios.md) |
 | `specknit scenarios approve --scenario NAME [--preview]` | Record that you reviewed the tests of an outcome, see [Reviews of scenarios](../verification/scenarios.md#reviews-of-scenarios) |
 | `specknit edges [--feature X] [--requirement ID]`, `specknit edges setup` | Show which edge cases are covered, missing or undecided, see [Edge cases](../guides/edge-cases.md) |
+| `specknit reporter validate PATH...`, `specknit reporter conformance DIR` or `--list` | *Since 0.4.0.* Check a reporter for another test runner, see [Writing a reporter](../guides/writing-a-reporter.md) |
 | `specknit approve FILE... [--secret-key FILE]` | Sign protected files after a review, see [Approvals](../security/approvals.md) |
 
 ## Delivery

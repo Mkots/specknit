@@ -118,3 +118,5 @@ jobs:
           publish @mkots/specknit-darwin-x64 mkots-specknit-darwin-x64
           publish @mkots/specknit-darwin-arm64 mkots-specknit-darwin-arm64
           publish specknit specknit
+          # Nothing above needs it, so it cannot hold a release back. [impl:conformance/fr-007#1]
+          publish @mkots/specknit-reporter-sdk mkots-specknit-reporter-sdk

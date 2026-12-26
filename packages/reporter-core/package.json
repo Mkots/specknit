@@ -1,9 +1,28 @@
 {
-  "name": "@mkots/specknit-reporter-core",
+  "name": "@mkots/specknit-reporter-sdk",
   "version": "0.3.0",
-  "description": "What the reporters of specknit share. Bundled in both and not published",
-  "private": true,
+  "description": "Write a reporter for a test runner that tells specknit which tests ran",
+  "keywords": ["specknit", "test-reporter", "requirements", "traceability"],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mkots/specknit.git",
+    "directory": "packages/reporter-core"
+  },
+  "homepage": "https://github.com/Mkots/specknit/tree/main/packages/reporter-core#readme",
+  "bugs": "https://github.com/Mkots/specknit/issues",
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "files": ["dist/"],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsdown --config ../../tsdown.config.ts"
+  }
 }

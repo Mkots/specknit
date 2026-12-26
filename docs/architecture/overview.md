@@ -32,4 +32,4 @@ are in [`.specify/memory/adr/`](../../.specify/memory/adr). These matter for use
 ## Where the code is
 
 [CONTRIBUTING.md](../../CONTRIBUTING.md#find-your-way-around-the-code) describes the modules and where a change goes. The format of
-the test reports is in [`schemas/`](../../schemas/README.md), for reporters of other runners.
+the test reports is in [`schemas/`](../../schemas/README.md), for [reporters of other runners](../guides/writing-a-reporter.md).

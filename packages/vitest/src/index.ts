@@ -10,7 +10,7 @@ import {
   type RunError,
   type Shard,
   type Test,
-} from '@mkots/specknit-reporter-core';
+} from '@mkots/specknit-reporter-sdk';
 import type { SerializedError } from 'vitest';
 import type { Reporter, TestCase, TestModule, TestRunEndReason, TestSuite, Vitest } from 'vitest/node';
 import manifest from '../package.json' with { type: 'json' };
