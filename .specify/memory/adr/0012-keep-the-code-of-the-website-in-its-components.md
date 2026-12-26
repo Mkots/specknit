@@ -1,6 +1,6 @@
 # ADR-0012 — Keep the code of the website in its components
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-26
 
