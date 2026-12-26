@@ -97,10 +97,6 @@ the area:
 | Delivery | Commands, exit codes and the documents in `specs/` and `.specify/memory/` | A minor version and a note in `docs/migrations/` |
 | Migration | Exit codes, and files that specknit wrote itself stay readable | A note in the release |
 
-**Freeze.** Until 0.4 is released, no large new feature starts except for those in the
-[roadmap](https://github.com/Mkots/specknit/issues/97). In particular there are no further agents, orchestrators, built-in
-servers, cloud services or graphical interfaces. The release of 0.4 ends the freeze: remove this paragraph with it.
-
 ## Find your way around the code
 
 A command goes through the same steps: `cli` parses the arguments, finds the `project` and loads the `config`. The
@@ -359,7 +355,7 @@ not. The Rust library is internal and has no stable interface: only `src/lib.rs`
 
    ```sh
    git switch main && git pull
-   git tag v0.3.0 && git push origin v0.3.0
+   git tag v0.4.0 && git push origin v0.4.0
    ```
 
    Do not create the release on the website of GitHub: the workflow does that, and fails if there is one.

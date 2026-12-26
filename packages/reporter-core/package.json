@@ -1,6 +1,6 @@
 {
   "name": "@mkots/specknit-reporter-sdk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Write a reporter for a test runner that tells specknit which tests ran",
   "keywords": ["specknit", "test-reporter", "requirements", "traceability"],
   "license": "MIT",

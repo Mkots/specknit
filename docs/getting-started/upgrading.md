@@ -3,7 +3,7 @@
 1. Repeat the [installation](installation.md) with the new version. If you use the reporters for Vitest or Playwright, raise them to
    the same version.
 2. Update the templates and skills in each project with `specknit init`.
-3. Look at the guide for the version: [0.3](../migrations/0.3.md), [0.2](../migrations/0.2.md).
+3. Look at the guide for the version: [0.4](../migrations/0.4.md), [0.3](../migrations/0.3.md), [0.2](../migrations/0.2.md).
 
 Before it changes something, `specknit init` can show what it is going to do:
 
