@@ -1,6 +1,6 @@
 # ADR-0010 — Order the modules in layers and keep them private
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-26
 
