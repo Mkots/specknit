@@ -222,6 +222,8 @@ A tag proves that a test exists, not that it passes. For that, see [Test results
 
 | Command | Purpose |
 |---|---|
+| `specknit status [--base origin/main]` | Start here: how many requirements are implemented, verified and reviewed, the problems with the commands for their details, and the next steps. It exits with `0` whatever it finds; `gate` gives the verdict |
+| `specknit explain <ID> [--base origin/main]` | Everything about one requirement: its links, dependencies and decisions, and a reason with its place for the state of each check |
 | `specknit init [DIR] [--agent claude] [--force]` | Create `.specify/` and the agent skills, or update them. Files you edited are kept unless `--force` is given |
 | `specknit init --claude-md` | Also tell each Claude Code session about the constitution and the brief, see [A fresh session](#a-fresh-session) |
 | `specknit init --dry-run`, `specknit init --diff` | Show what `init` would do, and change nothing, see [Upgrades](#upgrades) |

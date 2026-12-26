@@ -31,8 +31,8 @@ use crate::publish::{Destinations, publish};
 use crate::runners::{RUNNERS, Registry};
 use crate::{
     approval, baseline, check, context, edges, export, extract, feature, gate, impact, init, lint,
-    matrix, memory, parity, query, review, scenarios, task_graph, test_plan, trace, untraced,
-    verify,
+    matrix, memory, parity, query, review, scenarios, status, task_graph, test_plan, trace,
+    untraced, verify,
 };
 
 /// Run the command of this process.
@@ -58,6 +58,22 @@ pub fn run_with(
 ) -> Result<Outcome> {
     let Cli { profile, command } = Cli::parse_from(args);
     match command {
+        Command::Status(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners)?;
+            let inputs = configured_inputs(&project, &config, runners)?;
+            let base = args.base.as_deref();
+            let request = status_request(&project, cwd, &config, runners, &inputs, base);
+            emit(&status::status(&request)?, args.json)
+        }
+        Command::Explain(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners)?;
+            let inputs = configured_inputs(&project, &config, runners)?;
+            let base = args.base.as_deref();
+            let request = status_request(&project, cwd, &config, runners, &inputs, base);
+            emit(&status::explain(&request, &args.id)?, args.json)
+        }
         Command::Init(args) => {
             let options = init::Options {
                 agent: args.agent,
@@ -430,6 +446,25 @@ pub fn run_with(
                 printed(result, args.json)
             })
         }
+    }
+}
+
+fn status_request<'a>(
+    project: &'a Project,
+    cwd: &'a Path,
+    config: &'a Config,
+    runners: &'a Registry,
+    inputs: &'a [verify::Input],
+    base: Option<&'a str>,
+) -> status::Request<'a> {
+    status::Request {
+        project,
+        cwd,
+        config,
+        runners,
+        inputs,
+        execution: configured_evidence(project, config),
+        base,
     }
 }
 
