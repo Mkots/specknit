@@ -9,7 +9,7 @@ use super::manifest::{Decision, Manifest, hash};
 
 pub const CLAUDE_MD: &str = "CLAUDE.md";
 
-// [impl:claude-md/fr-004#1]
+// [impl:claude-md/fr-004#2]
 /// The block with its markers and a newline at the end.
 const BLOCK: &str = include_str!("../../assets/claude-md.md");
 /// Claude Code drops these comments before the model reads the file.

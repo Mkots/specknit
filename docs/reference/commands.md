@@ -10,6 +10,8 @@ Check requirements, code and tests. This part works without the skills, and with
 
 | Command | Purpose |
 |---|---|
+| `specknit status [--base origin/main]` | *Since 0.4.0.* Start here: how far the project is, its problems and the next steps, see [Project status](../verification/status.md) |
+| `specknit explain <ID> [--base origin/main]` | *Since 0.4.0.* Everything about one requirement, with a reason for the state of each check, see [One requirement](../verification/status.md#one-requirement) |
 | `specknit init [DIR] [--agent claude] [--force]` | Create `.specify/` and the agent skills, or update them. Files you edited are kept unless `--force` is given |
 | `specknit init --claude-md` | Also tell each Claude Code session about the constitution and the brief, see [A fresh session](../guides/brief.md) |
 | `specknit init --dry-run`, `specknit init --diff` | Show what `init` would do, and change nothing, see [Upgrading](../getting-started/upgrading.md) |

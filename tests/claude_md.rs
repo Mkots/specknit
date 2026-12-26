@@ -155,7 +155,7 @@ mod a_doubtful_block {
     }
 }
 
-// [test:claude-md/fr-004#1]
+// [test:claude-md/fr-004#2]
 #[test]
 fn the_block_imports_the_rules_and_asks_for_a_brief() {
     let project = Sandbox::initialized();
@@ -163,6 +163,7 @@ fn the_block_imports_the_rules_and_asks_for_a_brief() {
     let text = project.read(FILE);
     for part in [
         "\n@.specify/memory/constitution.md\n",
+        "start with `specknit status`",
         "`specknit context --feature <feature> --brief --markdown`",
         "--requirement",
         "--base",
