@@ -439,6 +439,16 @@ mod the_examples {
                 "Files without",
                 untraced,
             ),
+            (
+                "docs/guides/history.md",
+                "req:auth/fr-001#3 was split",
+                split_review,
+            ),
+            (
+                "docs/guides/history.md",
+                "req:auth/fr-001 does not exist",
+                split_query,
+            ),
             ("docs/guides/order-of-tasks.md", "Ready, can start", ready),
             (
                 "docs/guides/rewrite.md",
@@ -534,6 +544,37 @@ fn changed_text() -> CliResult {
     commit(&project);
     edit(&project, SPEC, "8 characters", "12 characters");
     project.run(&["gate", "--revision-base", "main"])
+}
+
+/// A requirement that was split as the page records it.
+fn divided() -> Sandbox {
+    const SPEC: &str = "specs/001-auth/spec.md";
+    let spec = |ids: &[&str]| {
+        let items = ids.iter().map(|id| {
+            format!("#### FR: Password\n\n`{id}`\n\nThe password MUST be good.\n\nNeeds: impl\n\n")
+        });
+        format!(
+            "# Feature Specification: Auth\n\n{}",
+            items.collect::<String>()
+        )
+    };
+    let project = Sandbox::initialized();
+    project.write(SPEC, spec(&["req:auth/fr-001#3"]));
+    git(&project, &["init", "--quiet", "--initial-branch=main"]);
+    commit(&project);
+    project.write(SPEC, spec(&["req:auth/fr-008#1", "req:auth/fr-009#1"]));
+    let (_, blocks) = split(&read("docs/guides/history.md"));
+    let record = blocks.iter().find(|block| block.language == "toml");
+    project.write("specs/001-auth/changes.toml", &record.unwrap().text);
+    project
+}
+
+fn split_review() -> CliResult {
+    divided().run(&["review", "--base", "main"])
+}
+
+fn split_query() -> CliResult {
+    divided().run(&["query", "auth/fr-001"])
 }
 
 /// Settings that ask for less than those of `main`.

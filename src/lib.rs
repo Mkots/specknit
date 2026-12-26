@@ -26,6 +26,7 @@ pub mod git;
 pub mod ident;
 pub mod impact;
 pub mod inputs;
+pub mod lifecycle;
 pub mod lint;
 pub mod matrix;
 pub mod memory;

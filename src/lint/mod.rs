@@ -10,9 +10,11 @@
 //!
 //! `document` finds and parses the files, `rules` checks each of them,
 //! `groups` checks the project as a whole, `bindings` checks what they bind,
-//! `memory` checks `stack.md` and the decisions, and `report` holds the result.
+//! `changes` checks what became of requirements, `memory` checks `stack.md` and
+//! the decisions, and `report` holds the result.
 
 mod bindings;
+mod changes;
 mod document;
 mod groups;
 mod memory;
@@ -46,6 +48,7 @@ pub fn lint(project: &Project, fail_on: Severity) -> Result<LintReport> {
         document.lint(&defined, &mut findings);
     }
     findings.extend(bindings::lint(project, &defined)?);
+    findings.extend(changes::lint(project, &documents)?);
     findings.extend(memory::lint(project, &documents, &defined)?);
     findings.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
     Ok(LintReport::new(findings, fail_on))

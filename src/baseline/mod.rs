@@ -14,12 +14,13 @@ use crate::error::{Error, Result};
 use crate::extract::{self, Coverage, State};
 use crate::files;
 use crate::git;
+use crate::lifecycle::Kind;
 use crate::project::Project;
 use crate::review::{kind, same_text};
 use crate::scenarios::{NamedRequirement, requirement, table};
 use crate::trace::{Requirement, Requirements};
 
-use decisions::{Decision, Kind};
+use decisions::Decision;
 pub use report::{BaselineDiff, Class, Compared, Created, LostScenario};
 use snapshot::Snapshot;
 pub(crate) use snapshot::names;
@@ -128,7 +129,7 @@ pub fn diff(project: &Project, name: &str) -> Result<BaselineDiff> {
     let target = |key: &str| extract::of_features(&after).find(|item| item.key == key);
     let whole = |key: &str| {
         let mut decisions = decisions.iter();
-        decisions.find(|d| d.requirement == key && d.scenario.is_empty())
+        decisions.find(|d| d.requirement() == key && d.scenario.is_empty())
     };
     for old in extract::of_features(&before) {
         let item = classify(old, whole(&old.key), &target, &mut problems);
@@ -141,8 +142,8 @@ pub fn diff(project: &Project, name: &str) -> Result<BaselineDiff> {
         }
     }
     for decision in &decisions {
-        if !extract::of_features(&before).any(|item| item.key == decision.requirement) {
-            let (file, line, id) = (decisions::file(name), decision.line, &decision.requirement);
+        if !extract::of_features(&before).any(|item| item.key == decision.requirement()) {
+            let (file, line, id) = (decisions::file(name), decision.line, decision.requirement());
             problems.push(format!("{file}:{line}: the baseline has no {id}"));
         }
     }
@@ -169,27 +170,32 @@ fn classify<'a>(
     let result = |class, new: Vec<&'a Requirement>| {
         let mut compared = Compared::new(class, old, &new);
         if let Some(decision) = decision {
-            compared.reason.clone_from(&decision.reason);
-            compared.decided_by.clone_from(&decision.decided_by);
+            compared.reason.clone_from(&decision.change.reason);
+            compared.decided_by.clone_from(&decision.change.decided_by);
             compared.absence.clone_from(&decision.absence);
         }
         (compared, new)
     };
     match (decision, same) {
         (None, None) => result(Class::Missing, Vec::new()),
-        (Some(decision), None) if decision.kind == Kind::Removed => {
+        (Some(decision), None) if decision.change.kind == Kind::Withdrawn => {
             result(Class::Removed, Vec::new())
         }
-        (Some(decision), _) if decision.kind != Kind::Removed => {
-            let found: Vec<_> = decision.target.iter().filter_map(|id| target(id)).collect();
-            if let Some(gone) = decision.target.iter().find(|id| target(id).is_none()) {
+        (Some(decision), _) if decision.change.kind != Kind::Withdrawn => {
+            let found: Vec<_> = decision
+                .change
+                .to
+                .iter()
+                .filter_map(|id| target(id))
+                .collect();
+            if let Some(gone) = decision.change.to.iter().find(|id| target(id).is_none()) {
                 let (line, old) = (decision.line, &old.key);
                 problems.push(format!(
                     "line {line} of the decisions: {old} became {gone}, which does not exist"
                 ));
                 return result(Class::Missing, found);
             }
-            let is_same = decision.kind == Kind::Renamed && same_behavior(old, found[0]);
+            let is_same = decision.change.kind == Kind::Moved && same_behavior(old, found[0]);
             let class = if is_same {
                 Class::Preserved
             } else {
@@ -244,7 +250,7 @@ fn lost_scenarios(
         };
         let now = compared.after.iter().map(|new| extract::key(&new.id));
         let mut now = now.map(|key| (key, name.clone()));
-        let decided = |d: &Decision| d.requirement == *key && same_name(&d.scenario, name);
+        let decided = |d: &Decision| d.requirement() == key && same_name(&d.scenario, name);
         if !now.any(|scenario| after.contains(&scenario)) && !decisions.iter().any(decided) {
             lost.push(LostScenario {
                 requirement: key.clone(),

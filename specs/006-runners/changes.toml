@@ -1,0 +1,20 @@
+# The readers of the runners' own JSON, replaced on 2026-12-24 in version 0.2.0.
+# See ADR-0002 in .specify/memory/adr/.
+
+[[changes]]
+type = "replaced"
+from = ["req:runners/fr-003#1"]
+to = ["req:reporters/fr-015#1"]
+reason = "The JSON of Vitest has no positions and does not say how much of a run it is about"
+
+[[changes]]
+type = "replaced"
+from = ["req:runners/fr-004#1"]
+to = ["req:reporters/fr-016#1"]
+reason = "One format for both runners, so that one reader and one set of examples is enough"
+
+[[changes]]
+type = "replaced"
+from = ["req:runners/fr-009#1"]
+to = ["req:reporters/fr-003#1"]
+reason = "Paths in the own format start at the root of the project"

@@ -11,7 +11,7 @@ export const sidebar = [
   { slug: address('README.md') },
   group('Getting started', 'getting-started', ['installation', 'modes', 'workflow', 'upgrading']),
   group('Concepts', 'concepts', ['requirements', 'dependencies', 'responsibility']),
-  group('Guides', 'guides', ['edge-cases', 'stack-and-decisions', 'brief', 'order-of-tasks', 'implementation-loop', 'tagging-vitest-and-playwright', 'changes', 'revisions', 'files-without-a-requirement', 'rewrite']),
+  group('Guides', 'guides', ['edge-cases', 'stack-and-decisions', 'brief', 'order-of-tasks', 'implementation-loop', 'tagging-vitest-and-playwright', 'changes', 'revisions', 'history', 'files-without-a-requirement', 'rewrite']),
   group('Verification', 'verification', ['status', 'gate', 'policies', 'test-results', 'rust', 'vitest-and-playwright', 'focused-test-runs', 'matrix', 'scenarios', 'review-of-assertions']),
   group('Integrations', 'integrations', ['ci', 'reports', 'monorepos']),
   group('Security', 'security', ['approvals', 'weaker-checks']),
