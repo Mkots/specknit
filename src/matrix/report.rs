@@ -172,7 +172,7 @@ impl Results {
     // [impl:matrix/fr-003#1]
     pub(super) fn of(states: impl Iterator<Item = TestState>) -> Self {
         let results = states.map(|state| match state {
-            TestState::Failed => Self::Failed,
+            TestState::Failed | TestState::Flaky => Self::Failed,
             TestState::NoResult | TestState::Unresolved => Self::Unavailable,
             TestState::Outdated => Self::Outdated,
             TestState::Skipped => Self::Skipped,
@@ -256,7 +256,7 @@ impl Row {
         // Each one that occurs, because the worst one is shown already.
         let has = |state| self.tagged_tests.iter().any(|test| test.result == state);
         for (states, gap) in [
-            (&[TestState::Failed][..], Gap::FailedTest),
+            (&[TestState::Failed, TestState::Flaky][..], Gap::FailedTest),
             (&[TestState::Skipped], Gap::SkippedTest),
             (&[TestState::Outdated], Gap::OutdatedResult),
             (

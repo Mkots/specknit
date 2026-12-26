@@ -11,6 +11,7 @@ use crate::error::{Error, Outcome};
 use crate::output::Report;
 use crate::publish::{self, Publish};
 use crate::scenarios::Change;
+use crate::verify::TestCounts;
 
 /// Raised when something in the JSON changes its meaning or goes away.
 pub const VERSION: u32 = 1;
@@ -74,6 +75,8 @@ pub struct Work {
     pub reports: usize,
     /// Source files that were parsed for what tests rely on.
     pub files: usize,
+    /// How the tests of the evaluated requirements ended, each counted once.
+    pub tests: TestCounts,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]

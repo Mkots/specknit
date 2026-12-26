@@ -6,7 +6,7 @@
 //! `source` loads the reports, `reports` joins those that belong together, `freshness` refuses outdated ones
 //! with the content in `fingerprint`,
 //! `matching` finds the results behind a tag, `evaluation` decides about
-//! it, and `report` holds the verdict. `inspection` looks at the same results
+//! it, `retries` counts the flaky ones, and `report` holds the verdict. `inspection` looks at the same results
 //! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
 //! linked to their requirements. `shared` keeps what is needed several times.
 
@@ -19,6 +19,7 @@ mod inspection;
 mod matching;
 mod report;
 mod reports;
+pub mod retries;
 mod shared;
 mod source;
 
@@ -34,7 +35,8 @@ use source::Source;
 
 pub use declarations::Declarations;
 pub use inspection::{InspectedReport, InspectedTag, Inspection, ReportState, TestState, inspect};
-pub use report::{Attempt, SourceReport, Summary, TagReport, TestReport, VerifyReport};
+pub use report::{Attempt, SourceReport, Summary, TagReport, TestCounts, TestReport, VerifyReport};
+pub use retries::{Flakiness, Retries, RetryPolicy};
 pub use shared::Shared;
 pub use source::Input;
 

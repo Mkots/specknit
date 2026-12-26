@@ -77,7 +77,7 @@ fn passing_attempt(case: Node, status: Status) -> Option<usize> {
     passed.then(|| count(case, &FLAKY) + 1)
 }
 
-// [impl:verify/fr-007#1]
+// [impl:verify/fr-007#2]
 /// The final outcome decides: a repeated test has a `flakyFailure` for each
 /// failed attempt, and a `failure` only if the last one failed too.
 fn status(case: Node) -> Status {

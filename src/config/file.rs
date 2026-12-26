@@ -17,6 +17,7 @@ use crate::impact;
 use crate::inputs::Declared;
 use crate::lint::Severity;
 use crate::runners::{self, Registry};
+use crate::verify::RetryPolicy;
 use crate::verify::execution::Percent;
 
 /// The whole file. The other tables are shared by the profiles. They
@@ -214,6 +215,14 @@ pub struct VerifyLayer {
     pub reports: Option<Vec<TestReportLayer>>,
     pub evidence: EvidenceLayer,
     pub require_fingerprint: Option<bool>,
+    pub retries: RetriesLayer,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RetriesLayer {
+    pub policy: Option<RetryPolicy>,
+    pub max_flaky_percent: Option<Percent>,
 }
 
 #[derive(Debug, Default, Deserialize)]

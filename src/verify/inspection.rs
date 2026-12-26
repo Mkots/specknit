@@ -14,6 +14,7 @@ use super::freshness::{Ran, age, read_all};
 use super::matching;
 use super::report::{TagReport, TestReport};
 use super::reports;
+use super::retries::Flakiness;
 use super::source::{Input, Source};
 use crate::error::Result;
 use crate::project::Project;
@@ -27,6 +28,9 @@ pub struct Inspection {
     /// Why the reports do not belong together, if they do not.
     #[serde(skip)]
     pub mixed: Option<String>,
+    /// Set when the settings limit flaky tests.
+    #[serde(skip)]
+    pub retries: Option<Flakiness>,
 }
 
 /// A report of a test run. Paths start at the root of the project.
@@ -104,6 +108,8 @@ pub enum TestState {
     /// Every test behind the tag passed in a current run.
     Passed,
     Failed,
+    /// A test passed only when it was repeated, and the settings refuse that.
+    Flaky,
     Skipped,
     /// There are results, but the sources are newer.
     Outdated,
@@ -120,6 +126,11 @@ impl TestState {
             Self::Unresolved
         } else if any(Status::Failed) || any(Status::ExpectedFailure) {
             Self::Failed
+        } else if tests
+            .iter()
+            .any(|test| test.status == Status::Flaky && !test.passed())
+        {
+            Self::Flaky
         } else if any(Status::Skipped) {
             Self::Skipped
         } else if any(Status::NotRun) {
@@ -133,6 +144,7 @@ impl TestState {
         match self {
             Self::Passed => "passed",
             Self::Failed => "failed",
+            Self::Flaky => "flaky",
             Self::Skipped => "skipped",
             Self::Outdated => "outdated",
             Self::NoResult => "no result",
@@ -225,6 +237,7 @@ pub(super) fn inspect_traced(
         }
     }
 
+    let retries = Flakiness::of(&current);
     let root = project.root();
     let tags = evidence.test_tags.iter();
     let tags = tags.filter(|tag| only.is_none_or(|only| only.contains(&tag.file)));
@@ -241,6 +254,7 @@ pub(super) fn inspect_traced(
         tags: tags.collect(),
         reports: found,
         mixed: mixed.map(|error| error.to_string()),
+        retries,
     })
 }
 

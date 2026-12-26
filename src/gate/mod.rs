@@ -26,7 +26,8 @@ use crate::runners::Registry;
 use crate::scenarios::{self, Settings};
 use crate::trace::Requirement;
 use crate::verify::{
-    self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, execution,
+    self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, TestCounts,
+    execution,
 };
 use findings::Results;
 pub use report::{
@@ -95,6 +96,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         selected,
         results: Results::default(),
         warnings: Vec::new(),
+        tests: TestCounts::default(),
     };
     for item in &gate.selected {
         gate.results.select(&item.id);
@@ -114,6 +116,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         selected,
         results,
         warnings,
+        tests,
         ..
     } = gate;
     let Results {
@@ -142,6 +145,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         Work {
             reports,
             files: shared.parsed(),
+            tests,
         },
         evaluated,
         findings,
@@ -179,6 +183,7 @@ struct Gate<'a> {
     ids: BTreeSet<String>,
     results: Results,
     warnings: Vec<String>,
+    tests: TestCounts,
 }
 
 impl Gate<'_> {
@@ -281,6 +286,14 @@ impl Gate<'_> {
                 self.results.add(finding, None);
             }
         }
+        if let Some(retries) = &inspection.retries
+            && let Some((code, message)) = retries.problem()
+        {
+            let finding = Finding::new(code, Check::Tests, message);
+            self.results.add(finding, None);
+        }
+        let tests = selected.iter().flat_map(|(_, tags)| tags.iter());
+        self.tests = TestCounts::of(tests.flat_map(|found| &found.tests));
         let warned = inspection.reports.iter().filter(is_about);
         self.warnings
             .extend(warned.filter_map(|report| report.about_its_age()));

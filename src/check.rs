@@ -208,6 +208,12 @@ fn settings(config: &Config) -> Check {
             tests += &format!(", verify.evidence.min_hit_percent = {minimum}");
         }
     }
+    if let Some(retries) = config.verify.retries {
+        tests += &format!(", verify.retries.policy = \"{}\"", retries.policy.as_str());
+        if let Some(max) = retries.max_flaky_percent {
+            tests += &format!(", verify.retries.max_flaky_percent = {max}");
+        }
+    }
     if config.verify.require_fingerprint {
         tests += ", verify.require_fingerprint = true";
     }

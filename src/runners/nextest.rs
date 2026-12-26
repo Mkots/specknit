@@ -37,7 +37,11 @@ impl Runner for Nextest {
     /// A suite is a test binary, and a case is the module path of a test.
     fn read(&self, report: &str, _root: &Path) -> std::result::Result<TestRun, String> {
         let report = junit::parse(report)?;
-        let cases = report.results.into_iter().map(|result| TestCase {
+        // The report has them next to the tests.
+        let is_test = |suite: &str| !suite.starts_with("@setup-script:");
+        let results = report.results.into_iter();
+        let results = results.filter(|result| is_test(&result.suite));
+        let cases = results.map(|result| TestCase {
             suite: Suite::Name(result.suite),
             path: rust_tests::split(&result.name),
             place: None,
@@ -45,6 +49,7 @@ impl Runner for Nextest {
             context: None,
             status: result.status,
             passing_attempt: result.passing_attempt,
+            tells_attempts: true,
         });
         Ok(TestRun::new(report.id, report.started, cases.collect()))
     }

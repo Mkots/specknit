@@ -131,6 +131,7 @@ pub fn load(
                     ..whole.run
                 },
                 require_fingerprint: input.require_fingerprint,
+                retries: input.retries,
             })
         })
         .collect()

@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use super::report::{Attempt, TestReport};
+use super::retries::{RetryPolicy, UNTOLD};
 use super::source::Source;
 use crate::runners::{RunError, Selection, Status, Suite, TestCase, Unresolved, real};
 
@@ -87,6 +88,25 @@ pub fn unproven(selected: &[Selected]) -> Option<String> {
 }
 
 // [impl:reporters/fr-008#1]
+// [impl:verify/fr-013#1]
+/// Why a passed test can have been repeated without a word about it, if that
+/// matters.
+pub fn untold(selected: &[Selected]) -> Option<String> {
+    for (source, selections) in selected {
+        if source.retries.policy != RetryPolicy::Fail {
+            continue;
+        }
+        for selection in selections {
+            let mut cases = source.cases(&selection.suite, &selection.names);
+            if cases.any(|case| case.status == Status::Passed && !case.tells_attempts) {
+                let producer = source.producer();
+                return Some(format!("for tests of {producer}, {UNTOLD}"));
+            }
+        }
+    }
+    None
+}
+
 /// Errors outside of tests that concern the selected ones, as failures.
 fn failures(selected: &[Selected], root: &Path) -> Vec<TestReport> {
     let mut found: Vec<TestReport> = Vec::new();
@@ -118,6 +138,7 @@ fn failures(selected: &[Selected], root: &Path) -> Vec<TestReport> {
                 name: path.collect::<Vec<_>>().join(source.runner.separator()),
                 context: error.context.clone(),
                 status: Status::Failed,
+                accepts_flaky: true,
                 attempt: None,
             });
         }
@@ -154,6 +175,7 @@ pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
                 name: name(&case.path),
                 context: case.context.clone(),
                 status: case.status,
+                accepts_flaky: source.retries.policy != RetryPolicy::Fail,
                 attempt: case.passing_attempt.map(|number| Attempt {
                     run: source.run.id.clone(),
                     binary: suite.clone(),
@@ -181,6 +203,7 @@ pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
                     },
                     context: None,
                     status: Status::NotRun,
+                    accepts_flaky: true,
                     attempt: None,
                 });
             }

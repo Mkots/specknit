@@ -93,6 +93,7 @@ impl Results {
                 }
                 TestState::Passed => ("unproven", "unproven"),
                 TestState::Failed => ("failed", "failed"),
+                TestState::Flaky => ("flaky", "flaky"),
                 TestState::Skipped => ("skipped", "skipped"),
                 TestState::Outdated => ("outdated", "outdated"),
                 TestState::NoResult => ("no_result", "no_result"),
@@ -108,6 +109,7 @@ impl Results {
                 "unproven" | "unresolved" => "is not proven by the results",
                 "outdated" => "has only an outdated result",
                 "skipped" => "was skipped",
+                "flaky" => "passed only when it was repeated",
                 _ => "failed",
             };
             let mut finding = Finding::new(
