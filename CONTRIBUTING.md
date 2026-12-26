@@ -29,7 +29,7 @@ that publish have theirs in `release.yml`, because they check out no code.
 | `mise run test` | all tests in Rust. Arguments go to nextest: `mise run test -- npm` |
 | `mise run dogfood` | specknit with its own specs, no new files without a requirement, and the installed copies. Run `git fetch origin main` before |
 | `mise run evidence` | which test ran which code |
-| `mise run benchmark` | nothing. It measures what `specknit gate --base` saves in a generated workspace with 40 packages. Not part of CI |
+| `mise run benchmark medium` | nothing. It measures `specknit gate` in a generated workspace, or in a project if you name its directory, see [`benches/`](benches/README.md). Not part of CI, except for the counts of `small` in `tests/scale.rs` |
 | `mise run security` | `secrets`, `dependencies` and `workflows`, which are also tasks |
 | `mise run package x86_64-unknown-linux-musl` | the release archive on Linux. Needs `musl-tools`, or Docker for `x86_64-unknown-linux-gnu` |
 | `mise run reporters-packed` | the reporters, packed for npm, with the lowest supported and the current runners |
@@ -82,7 +82,7 @@ no area.
 
 | Area | Modules in `src/` | Priority |
 |---|---|---|
-| **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `approval`, `config`, `check`, `scaffold` | Highest |
+| **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `approval`, `config`, `check`, `status`, `scaffold` | Highest |
 | **Delivery**: specify, plan and build with an agent | `feature`, `context`, `task_graph`, `auto`, `memory`, and the skills in `assets/` | High |
 | **Migration**: from an existing application to a new one | `extract`, `baseline`, `export`, `parity` | Maintained, without extensions |
 
@@ -141,6 +141,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
 | `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what one leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
 | `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), and how it is shown (`report`) |
+| `status/` | what `gate`, `matrix`, `review` and `query` say, in one place: the numbers (`mod.rs`), the problems and the next steps (`problems`), one requirement with the reasons for its state (`explain`), and how both are shown (`report`) |
 | `verify/` | test reports (`source`), which of them make a whole (`reports`), whether they are about the present files (`freshness`), whose content is in `fingerprint`, the results behind a tag (`matching`), the verdict on it (`evaluation`), what a retry means (`retries`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
 | `runners/` | the adapters of test runners, see below |
 | `codeowners/` | lookup of owners, with one module for each dialect |

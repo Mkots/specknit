@@ -105,4 +105,5 @@ of which share a test helper. These are the counts, with the times of one machin
 | The shared helper changed | 50 | 10 | 82 | 1.0 s |
 
 With a base, imports are followed on both sides, so more files are parsed. The larger gain is that the tests of the other packages do
-not have to run.
+not have to run. For the limits, see the
+[results for up to 50,000 requirements](https://github.com/Mkots/specknit/blob/main/benches/README.md).

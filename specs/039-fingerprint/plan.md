@@ -72,7 +72,7 @@ as CI tests the commit that it judges.
 
 ### Cost
 
-`mise run benchmark`, 41 packages with 40 reports, median of 5 runs on the same computer. The reports of the second column have
+The benchmark of 0.3.0, 41 packages with 40 reports, median of 5 runs on the same computer. The reports of the second column have
 fingerprints:
 
 | `specknit gate` | Before | After |
