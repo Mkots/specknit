@@ -62,7 +62,8 @@ reason = "Static informational content"
 
 The codes in `--json` are `policy.tests`, `policy.scenarios`, `policy.edges`, `policy.review`, `policy.dependencies` and `policy.execution`, and
 for exemptions `policy.exemption_unknown`, `policy.exemption_unnecessary` and `policy.exemption_without_reason`. Defects are in `findings`, and
-what a rule only warns about is in `warnings`.
+what a rule only warns about is in `warnings`, next to reports that do not say [which files were
+tested](test-results.md#the-files-that-were-tested).
 
 ## Older settings
 

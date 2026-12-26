@@ -192,10 +192,11 @@ Needs: impl, test
 
 #### FR-013: Age after a move
 
-`req:reporters/fr-013#1`
+`req:reporters/fr-013#2`
 
-A source file that is newer than a report MUST make it outdated, except if the report was written with the commit that is checked
-out, without local changes, and the file has no local change here. A copy of a report never becomes newer.
+A report that says what it tested MUST count in another checkout with the same content of the source files, whatever their times
+are, and MUST be outdated where the content differs. Without that, a source file that is newer than the report makes it outdated,
+and a copy of a report never becomes newer.
 
 Needs: impl, test
 

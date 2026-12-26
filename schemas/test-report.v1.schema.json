@@ -69,6 +69,20 @@
       "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
       "description": "The commit that was checked out, if there were no other changes when the run started."
     },
+    "workingTree": {
+      "description": "What was tested if there were changes. A report does not have it together with `commit`.",
+      "type": "object",
+      "required": ["commit", "files"],
+      "properties": {
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
+        "files": {
+          "description": "The files that differed from the commit, from the root of the project, with the IDs that Git gives to their content, or null for one that was gone.",
+          "type": "object",
+          "propertyNames": { "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:)(?!(?:.*/)?\\.\\.(?:/|$))[^\\\\]+$" },
+          "additionalProperties": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" }
+        }
+      }
+    },
     "startedAt": {
       "type": "string",
       "format": "date-time"

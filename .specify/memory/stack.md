@@ -23,6 +23,7 @@ What specknit uses today, and where to verify it. The manifests have the version
 | JavaScript and TypeScript test discovery | oxc, pinned to an exact version | [`oxc_parser`](../../Cargo.toml), [use](../../src/runners/js_tests), [review inputs](../../src/inputs/javascript) | [ADR-0003](adr/0003-read-javascript-and-typescript-with-oxc.md) |
 | Report format of the reporters | JSON with a schema of our own | [schema](../../schemas/test-report.v1.schema.json), [reader](../../src/runners/specknit.rs) | [ADR-0002](adr/0002-own-the-format-of-test-reports-and-write-it-with-official.md) |
 | Reporters for Vitest and Playwright | TypeScript on Node.js | [`engines`](../../packages/vitest/package.json), [`@mkots/specknit-vitest`](../../packages/vitest/package.json), [`@mkots/specknit-playwright`](../../packages/playwright/package.json) | [ADR-0002](adr/0002-own-the-format-of-test-reports-and-write-it-with-official.md) |
+| What a run tested | Git, by the IDs of files | [reading](../../src/git.rs), [comparison](../../src/verify/freshness.rs), [reporters](../../packages/reporter-core/src/environment.ts) | [ADR-0006](adr/0006-tell-what-a-run-tested-with-git.md) |
 | Rust test discovery | syn | [`syn`](../../Cargo.toml), [use](../../src/runners/rust_tests.rs) | — |
 
 ## Reports

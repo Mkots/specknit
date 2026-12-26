@@ -324,19 +324,27 @@ mod each_requirement {
     }
 }
 
+/// The warnings of the policy. The shop has another one, because its reports have
+/// no fingerprint.
+fn demanded(report: &Value) -> Vec<&str> {
+    let codes = field(&report["warnings"], "code").into_iter();
+    codes.filter(|code| code.starts_with("policy.")).collect()
+}
+
 // [test:policy/fr-005#1]
 #[test]
 fn a_warning_does_not_change_the_verdict() {
     let project = with("[policy]\nrequire_passing_tests = \"warning\"\n");
     let report = gate(&project, 0);
     assert_eq!(codes(&report), Vec::<&str>::new());
-    assert_eq!(report["summary"]["warnings"], 1);
+    assert_eq!(demanded(&report), ["policy.tests"]);
     assert_eq!(report["warnings"][0]["kind"], "warning");
     assert_eq!(states(&report, HELP)[1], "not_applicable");
     let text = project.run(&["gate"]);
-    let warning = "\nWarnings\n  • policy.tests  req:shop/fr-003#1: it needs no test  specs/001-shop/spec.md:21\n";
+    let warning =
+        "\n  • policy.tests  req:shop/fr-003#1: it needs no test  specs/001-shop/spec.md:21\n";
     assert!(text.stdout().contains(warning), "{text}");
-    assert!(text.stdout().contains("\n  warnings   1"), "{text}");
+    assert!(text.stdout().contains("\n  warnings   2"), "{text}");
 }
 
 fn exempt(requirement: &str, check: &str, reason: &str) -> String {
@@ -422,10 +430,7 @@ fn an_exemption_has_to_be_right() {
         let config = "[policy]\nrequire_passing_tests = true\n".to_string()
             + &exempt("req:shop/fr-003", "tests", reason);
         let report = gate(&with(&config), 0);
-        assert_eq!(
-            field(&report["warnings"], "code"),
-            ["policy.exemption_without_reason"]
-        );
+        assert_eq!(demanded(&report), ["policy.exemption_without_reason"]);
         let config = config.replace("[policy]\n", "[policy]\nrequire_exemption_reason = true\n");
         assert_eq!(
             codes(&gate(&with(&config), 1)),
@@ -512,7 +517,7 @@ fn without_a_policy_nothing_more_is_demanded() {
     let report = gate(&project, 0);
     assert_eq!(report["policy"]["level"], "basic");
     assert_eq!(report["policy"]["origin"], "default");
-    assert_eq!(report["summary"]["warnings"], 0);
+    assert_eq!(demanded(&report), Vec::<&str>::new());
 
     // the older settings are about documents, and work next to a policy
     project.write(CONFIG, "[gate]\nrequire_scenarios = true\n");

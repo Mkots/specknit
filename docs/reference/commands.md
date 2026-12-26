@@ -20,6 +20,7 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords, and broken decision records |
 | `specknit trace [--feature X] [-v]` | Run flashtrace over the whole project |
 | `specknit verify [--runner NAME] [--results FILE] [--root DIR]` | Check that the tagged tests passed in the last test run, see [Test results](../verification/test-results.md). `--evidence DIR` adds [what they executed](../verification/rust.md#execution-evidence) |
+| `specknit fingerprint [--run-id ID]` | Since 0.4.0. Record which files a run of nextest tests, as its setup script, see [Rust tests](../verification/rust.md) |
 | `specknit gate [--base origin/main]` | One verdict from links, test results, scenarios, edge cases and reviews, for everything or for what a change affects, see [One gate](../verification/gate.md) |
 | `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](../guides/changes.md#review-a-change) |
 | `specknit revision check`, `bump`, `confirm` | *Since 0.4.0.* Find texts that changed without a new revision, and raise or confirm them, see [Changed texts](../guides/revisions.md) |

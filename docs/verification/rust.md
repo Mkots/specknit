@@ -5,6 +5,15 @@ write a report in `.config/nextest.toml`:
 
 ```toml
 # .config/nextest.toml
+experimental = ["setup-scripts"]
+
+[scripts.setup.specknit]
+command = "specknit fingerprint"
+
+[[profile.default.scripts]]
+filter = "all()"
+setup = "specknit"
+
 [profile.default.junit]
 path = "junit.xml"
 report-skipped = "all"
@@ -12,6 +21,11 @@ report-skipped = "all"
 
 The last line needs nextest 0.9.143 or newer. It lists the tests that did not run, including those that macros generate
 and specknit cannot see in the source.
+
+*Since 0.4.0.*
+
+The setup script records in `.specknit/runs/` [which files the run tests](test-results.md#the-files-that-were-tested). It needs a
+Git repository with a commit. Before 0.4.0, leave out everything above `[profile.default.junit]`.
 
 Then run the tests and verify:
 
