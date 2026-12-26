@@ -42,6 +42,7 @@ A maintainer wants to know about bindings that lead nowhere, and wants to see wh
 ### Edge Cases
 
 - The change adds or removes the binding together with the file.
+- The change removes the binding, and the file changes later.
 - The bindings of the base are broken, and the change repairs them.
 - A bound file is a document, or is ignored by Git.
 - Several bindings have the same file or the same requirement.
@@ -62,11 +63,13 @@ Needs: impl, test
 
 #### FR-002: A reason to look
 
-`req:bindings/fr-002#1`
+`req:bindings/fr-002#2`
 
 A change of a bound file MUST select its requirements in `gate --base` and `tests --base`, count as a change of them in `impact` and
 `context --brief`, and be shown with a changed requirement in `review`. The bindings of the working tree and of the base count. If those of the
-base cannot be read, `gate` and `tests` take the whole project. A binding never makes a selection smaller.
+base cannot be read, `gate` and `tests` take the whole project. A binding that only one of both sides has MUST select its requirement in the same commands, with a reason that names the
+file with the binding, because a file that nobody binds any more is not looked at later. Comments, the order and the place of a binding do not
+matter. A binding never makes a selection smaller.
 
 Needs: impl, test, req:affected/fr-002#*, req:impact/fr-002#*
 
@@ -91,11 +94,11 @@ Needs: impl, test
 
 #### FR-005: Kinds of relations
 
-`req:bindings/fr-005#1`
+`req:bindings/fr-005#2`
 
 Every output with a reason or a file of a requirement MUST keep apart a link of the trace, ownership by a binding, a dependency, and what was
 executed. A reason because of a binding has the kind `bound`, the relation `ownership` or `dependency`, the pattern and the file that
-declares it. The brief about a requirement shows its bindings apart from its code, as a claim.
+declares it. If the binding itself is another one, the kind is `binding`, and `change` says `added` or `removed`. The brief about a requirement shows its bindings apart from its code, as a claim.
 
 Needs: impl, test, req:brief/fr-004#*
 

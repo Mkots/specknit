@@ -116,7 +116,7 @@ fn a_feature_binds_files_to_its_requirements() {
     }
 }
 
-// [test:bindings/fr-002#1]
+// [test:bindings/fr-002#2]
 mod a_changed_file {
     use super::*;
 
@@ -180,12 +180,82 @@ mod a_changed_file {
         std::fs::remove_file(project.path().join(TEXTS)).unwrap();
         std::fs::remove_file(project.path().join(BINDINGS)).unwrap();
         assert_eq!(selected(&project).0, ["req:greeting/fr-002#1"]);
+        // which counts for the plan as well
+        let plan = json_of(&project, &since("tests"));
+        let checks = field(&plan["checks"], "id");
+        assert!(
+            checks.iter().any(|id| id.contains("greeting/fr-002")),
+            "{checks:?}"
+        );
 
         // or both are new
         let project = super::project("");
         project.write(BINDINGS, BOUND);
         edit(&project, TEXTS, "world", "planet");
         assert_eq!(selected(&project).0, ["req:greeting/fr-002#1"]);
+    }
+
+    #[test]
+    fn is_no_need_if_the_binding_changes() {
+        let one =
+            "[[bindings]]\nrequirements = [\"FR-002\"]\ninputs = [\"packages/cms/greet*.json\"]\n";
+        let binding = |change: &str, relation: &str, pattern: &str| {
+            json!({
+                "kind": "binding",
+                "change": change,
+                "relation": relation,
+                "pattern": pattern,
+                "declared_in": BINDINGS,
+            })
+        };
+        let old = "packages/cms/greet*.json";
+        let gone = binding("removed", "dependency", old);
+        let other = "packages/cms/other.json";
+        for (text, reasons) in [
+            (String::new(), json!([gone])),
+            (
+                one.replace(old, other),
+                json!([binding("added", "dependency", other), gone]),
+            ),
+            (
+                one.replace("inputs", "implementation"),
+                json!([binding("added", "ownership", old), gone]),
+            ),
+            (one.replace("FR-002", "FR-001"), json!([gone])),
+        ] {
+            let project = project(one);
+            project.write(BINDINGS, &text);
+            let (ids, _) = selected(&project);
+            assert!(
+                ids.contains(&"req:greeting/fr-002#1".to_string()),
+                "{ids:?}"
+            );
+            let first = "req:greeting/fr-001#1".to_string();
+            assert_eq!(ids.contains(&first), text.contains("FR-001"), "{ids:?}");
+            let gate = json_of(&project, &since("gate"));
+            let impact = json_of(&project, &since("impact"));
+            for list in [&gate["requirements"], &impact["changed"]] {
+                let list = list.as_array().unwrap();
+                let own = list.iter().find(|r| r["id"] == "req:greeting/fr-002#1");
+                let own = own.unwrap();
+                let found = own.get("selected_by").unwrap_or(&own["reasons"]);
+                assert_eq!(*found, reasons, "{text}");
+            }
+            let text = project.run(&since("gate"));
+            assert!(text.stdout().contains(BINDINGS), "{text}");
+        }
+
+        // a comment, another order and two tables instead of one
+        let project = project(BOUND);
+        let same = "# The texts\n[[bindings]]\nrequirements = [\"req:greeting/fr-002\"]\ninputs = [\"packages/cms/greet*.json\"]\n\n\
+                    [[bindings]]\nimplementation = [\"packages/forms/src/**\"]\nrequirements = [\"FR-002\"]\n";
+        project.write(BINDINGS, same);
+        assert_eq!(selected(&project).0, [""; 0]);
+        assert_eq!(json_of(&project, &since("impact"))["changed"], json!([]));
+        // one that cannot be understood
+        project.write(BINDINGS, "[[bindings]]\n");
+        let report = json_of(&project, &since("gate"));
+        assert_eq!(report["scope"]["effective"], "full");
     }
 
     #[test]
@@ -297,7 +367,7 @@ fn a_binding_that_leads_nowhere_is_found() {
     project.run(&["--profile", "ci", "lint"]).assert_code(1);
 }
 
-// [test:bindings/fr-005#1]
+// [test:bindings/fr-005#2]
 #[test]
 fn every_output_says_what_kind_of_relation_it_shows() {
     let project = project(BOUND);

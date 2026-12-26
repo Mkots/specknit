@@ -25,6 +25,7 @@ It compares the **effective** settings of both profiles with those of the merge 
   `.specify/adoption.json` excuses a gap that it did not excuse before, see [An existing project](../guides/existing-project.md).
 - **Weakened** by a rule of `approvals` (since 0.5.0): a protected path has one more signer, also if that comes from a new rule with a narrower or a wider
   pattern. A new rule for paths that nobody protected is stricter.
+- **Weakened** by `bindings.toml` (since 0.5.0): a file is bound to a requirement no more, so a change of it does not select the requirement.
 - **Strengthened**: the other way round.
 - **Changed**: nobody can order the two sides without looking. That is every other setting, a new review, a confirmed editorial change, and
   files that specknit does not understand: workflows, and the configuration of Playwright, Vitest, Vite, Jest and nextest. For these it says only that they changed.
@@ -49,7 +50,7 @@ Without a trusted base, the gate cannot know that. It fails with `--profile ci`,
 
 The rule counts if the trusted base or the change has it, so a change cannot switch it off. A weakening is accepted when the base protects its
 file with [approvals](approvals.md) and an allowed person has signed the present content. Protect at least `specknit.toml`, and
-`specs/*/scenarios.md`, `specs/*/edges.md` and `.specify/adoption.json`, if you have them. For a file that is not protected or that was
+`specs/*/scenarios.md`, `specs/*/edges.md`, `specs/*/bindings.toml` and `.specify/adoption.json`, if you have them. For a file that is not protected or that was
 deleted, there is nothing to sign: a maintainer looks at it and merges past the check.
 
 ## What stays unprotected

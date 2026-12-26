@@ -8,9 +8,9 @@
 
 ## Phase 1: User Story 1 - See what a change does to the checks (P1)
 
-- [x] T001 [US1] Test the comparison in tests/policy_diff.rs (`req:policy-diff/fr-001#6`, `req:policy-diff/fr-002#2`, `req:policy-diff/fr-003#1`, `req:policy-diff/fr-004#1`)
+- [x] T001 [US1] Test the comparison in tests/policy_diff.rs (`req:policy-diff/fr-001#6`, `req:policy-diff/fr-002#3`, `req:policy-diff/fr-003#1`, `req:policy-diff/fr-004#1`)
 - [x] T002 [US1] Compare the settings in src/policy_diff/settings.rs (`req:policy-diff/fr-001#6`)
-- [x] T003 [US1] Compare the documents in src/policy_diff/documents.rs (`req:policy-diff/fr-002#2`, `req:policy-diff/fr-003#1`)
+- [x] T003 [US1] Compare the documents in src/policy_diff/documents.rs (`req:policy-diff/fr-002#3`, `req:policy-diff/fr-003#1`)
 - [x] T004 [US1] Show the result in src/policy_diff/report.rs (`req:policy-diff/fr-004#1`)
 
 ## Phase 2: User Story 2 - Nobody weakens the checks alone (P1)
@@ -38,6 +38,11 @@
 
 - [x] T014 Test narrower, wider, overlapping and separate patterns in tests/policy_diff.rs, and a new signer against a trusted base in tests/invariants/policy.rs (`req:policy-diff/fr-001#6`, `req:invariants/fr-005#3`)
 - [x] T015 Compare patterns in src/approval/coverage.rs, and use that in src/policy_diff/settings.rs (`req:policy-diff/fr-001#6`)
+
+## Phase 7: Bindings
+
+- [x] T016 Test a removed file, requirement and pattern, another relation and a new binding in tests/policy_diff.rs (`req:policy-diff/fr-002#3`)
+- [x] T017 Compare `bindings.toml` in src/policy_diff/documents.rs (`req:policy-diff/fr-002#3`)
 
 ## Dependencies & Execution Order
 

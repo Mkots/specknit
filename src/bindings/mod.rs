@@ -5,6 +5,7 @@
 //! after a change, and never evidence for it: the trace does not know the file,
 //! and nothing here reaches a verdict about a test or a link.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::Path;
 
@@ -59,6 +60,23 @@ pub struct Bound {
     pub declared_in: String,
 }
 
+/// A file that only one side of a comparison binds to a requirement.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct Rebound {
+    pub change: Side,
+    pub relation: Relation,
+    pub pattern: String,
+    pub declared_in: String,
+}
+
+/// Which of the two has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Side {
+    Added,
+    Removed,
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Document {
@@ -82,6 +100,14 @@ impl Relation {
             Self::Dependency => "dependency",
         }
     }
+
+    /// What the file is for the requirement.
+    pub fn role(self) -> &'static str {
+        match self {
+            Self::Ownership => "implementation",
+            Self::Dependency => "input",
+        }
+    }
 }
 
 impl Bound {
@@ -91,14 +117,26 @@ impl Bound {
 
     /// Without the file. Says how it belongs to the requirement, and who says so.
     pub fn claim(&self) -> String {
-        let what = match self.relation {
-            Relation::Ownership => "implementation",
-            Relation::Dependency => "input",
-        };
+        let what = self.relation.role();
         format!(
             "is bound as {what} (`{}` in {})",
             self.pattern, self.declared_in
         )
+    }
+}
+
+impl Rebound {
+    pub fn text(&self) -> String {
+        let Self {
+            pattern,
+            declared_in,
+            ..
+        } = self;
+        let what = self.relation.role();
+        match self.change {
+            Side::Added => format!("{declared_in} binds `{pattern}` as {what}, which is new"),
+            Side::Removed => format!("{declared_in} does not bind `{pattern}` as {what} any more"),
+        }
     }
 }
 
@@ -117,7 +155,12 @@ pub fn load(
     Ok(text.map(|text| parse(&project.relative(&path), group, &text)))
 }
 
-fn parse(declared_in: &str, group: &str, text: &str) -> std::result::Result<Vec<Binding>, Problem> {
+/// `group` is that of the feature, and `declared_in` the file with the text.
+pub fn parse(
+    declared_in: &str,
+    group: &str,
+    text: &str,
+) -> std::result::Result<Vec<Binding>, Problem> {
     let line = |span: Range<usize>| text[..span.start].matches('\n').count() + 1;
     let document: Document = toml::from_str(text).map_err(|error| {
         let message = error.message().replace('\n', ", ");
@@ -220,5 +263,39 @@ impl Bindings {
                 })
             })
         })
+    }
+
+    /// What only one of the sides binds, by the key of the requirement. The order
+    /// and the file with the binding do not matter.
+    pub fn differences(before: &Self, after: &Self) -> BTreeMap<String, BTreeSet<Rebound>> {
+        let mut found: BTreeMap<String, BTreeSet<Rebound>> = BTreeMap::new();
+        let (old, new) = (before.claims(), after.claims());
+        for (change, own, other) in [(Side::Removed, &old, &new), (Side::Added, &new, &old)] {
+            for (claim, declared_in) in own.iter().filter(|(claim, _)| !other.contains_key(*claim))
+            {
+                let (key, relation, pattern) = *claim;
+                found.entry(key.to_string()).or_default().insert(Rebound {
+                    change,
+                    relation,
+                    pattern: pattern.to_string(),
+                    declared_in: (*declared_in).to_string(),
+                });
+            }
+        }
+        found
+    }
+
+    /// Each pair of a requirement and a pattern, with the file that has it.
+    fn claims(&self) -> BTreeMap<(&str, Relation, &str), &str> {
+        let claims = self.0.iter().flat_map(|binding| {
+            binding.requirements.iter().flat_map(move |name| {
+                let files = binding.files.iter();
+                files.map(move |(relation, pattern, _)| {
+                    let claim = (name.key.as_str(), *relation, pattern.as_str());
+                    (claim, binding.declared_in.as_str())
+                })
+            })
+        });
+        claims.collect()
     }
 }

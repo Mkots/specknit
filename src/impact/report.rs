@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::bindings::Bound;
+use crate::bindings::{Bound, Rebound};
 use crate::git::Comparison;
 use crate::output::Report;
 use crate::review::Kind;
@@ -70,6 +70,8 @@ pub enum Reason {
     },
     /// A binding says that the file belongs to it.
     Bound(Bound),
+    /// Another binding than before.
+    Binding(Rebound),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -135,6 +137,7 @@ impl Reason {
             Self::Test { id, file } => format!("{id} in {file}"),
             Self::RemovedEvidence { id, file } => format!("{id} was removed from {file}"),
             Self::Bound(bound) => bound.text(),
+            Self::Binding(binding) => binding.text(),
         }
     }
 }

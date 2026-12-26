@@ -86,14 +86,15 @@ Needs: impl, impl:policy-diff/fr-001-approvals, impl:policy-diff/fr-001-paths, t
 
 #### FR-002: Documents
 
-`req:policy-diff/fr-002#2`
+`req:policy-diff/fr-002#3`
 
 The comparison MUST also list as weaker: a scenario or an edge case that applied and is gone or no longer applies, a test or a project less for a
 scenario, a removed review, and a new pattern in `.gitignore`, `.ignore` or `.specknitignore`, or another order of the patterns if
-one of them starts with `!`. A new review, a confirmed editorial change
+one of them starts with `!`. So is a file that `bindings.toml` binds to a requirement no more, because its pattern, its requirement or the whole
+binding is gone. A new binding is stricter, and another relation is only a change. A new review, a confirmed editorial change
 and a new case that was dismissed right away MUST be listed as changed, because nothing shows who did it.
 
-Needs: impl, test
+Needs: impl, test, test:policy-diff/fr-002-bindings
 
 #### FR-003: Files that specknit does not understand
 
