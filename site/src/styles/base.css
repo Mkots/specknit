@@ -3,12 +3,12 @@
 :root {
   color-scheme: dark;
   --ground: #17141a;
-  --raised: #201c25;
+  --raised: #1d1921;
   --sunken: #100e13;
   --line: #3a3342;
   --text: #f4eff5;
   --quiet: #b9afbf;
-  --yarn: #ff86b3;
+  --yarn: #fa2f31;
   --fine: #83d8a8;
   --stale: #f6bd66;
   --display: 'Bricolage Grotesque', system-ui, sans-serif;
@@ -109,6 +109,15 @@ a {
 
 a:hover {
   color: var(--yarn);
+}
+
+/* What has the focus is never behind the banner. */
+html:has([data-consent]:not([hidden])) {
+  scroll-padding-bottom: 15rem;
+}
+
+html:has([data-consent]:not([hidden])) body {
+  padding-bottom: 15rem;
 }
 
 [hidden] {

@@ -37,6 +37,9 @@
 # Measures and proves nothing
 /benches/
 
+# Tests of the scripts in scripts/ci/
+/tests/ci.rs
+
 # Shared parts of the tests
 /tests/common/
 /packages/reporter-core/test/support.ts

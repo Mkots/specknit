@@ -22,7 +22,7 @@ page against specknit itself
 
 **Performance Goals**: below 300 KB in total
 
-**Constraints**: no request to another host, usable without JavaScript
+**Constraints**: no request to another host without consent, usable without JavaScript
 
 **Stack and decisions**: [ADR-0004](../../.specify/memory/adr/0004-build-the-website-with-astro.md),
 [ADR-0002](../../.specify/memory/adr/0002-own-the-format-of-test-reports-and-write-it-with-official.md) for the reporter,
@@ -67,6 +67,12 @@ a color.
 An animation in CSS makes the lines appear one after another. It needs no JavaScript, and with reduced motion there is none. The lines
 take up their space from the start, so nothing moves.
 
+### Google Analytics loads only after consent
+
+Nothing of Google is in the page before the visitor allows it, not even its consent mode, which would send requests without cookies. The
+script `consent.ts` keeps the answer in the local storage, which needs no consent itself, and `analytics.ts` adds the tag. The cookies get the
+path `/specknit/`, because other projects have their pages on the same host. The tests answer for Google, so they count nothing.
+
 ### The site is a package of the workspace
 
 It has one lock file with the reporters and uses the reporter of this commit. The tests run in the jobs `test` and `execution evidence`,
@@ -87,7 +93,7 @@ site/
   playwright.config.ts
   src/content/              # texts, links and the output of the terminal
   src/components/           # the sections
-  src/scripts/              # copy button
+  src/scripts/              # copy button, consent, analytics
   src/styles/
   src/pages/index.astro
   tests/                    # Playwright

@@ -32,17 +32,35 @@ that publish have theirs in `release.yml`, because they check out no code.
 | `mise run benchmark` | nothing. It measures what `specknit gate --base` saves in a generated workspace with 40 packages. Not part of CI |
 | `mise run security` | `secrets`, `dependencies` and `workflows`, which are also tasks |
 | `mise run package x86_64-unknown-linux-musl` | the release archive on Linux. Needs `musl-tools`, or Docker for `x86_64-unknown-linux-gnu` |
-| `mise run reporters-packed` | the packed reporters with the lowest supported and the current runners |
-| `mise run npm` | the npm packages from the archives in `dist/`, on Linux. Needs `mise run package x86_64-unknown-linux-gnu` before |
+| `mise run reporters-packed` | the reporters, packed for npm, with the lowest supported and the current runners |
+| `mise run npm` | the npm packages with the executables from the archives in `dist/`, on Linux. Needs `mise run package x86_64-unknown-linux-gnu` before |
 
 `mise run dogfood` needs results that are newer than the sources, so run `reporters`, `site` and `test` again after each change.
 
 mise is only for the development. `cargo build` and `cargo test --locked` work without it, with the minimum Rust version or a
 newer one. The job `minimum Rust version` checks that.
 
-All checks of CI are required. `[lints.clippy]` in `Cargo.toml` adds single checks to Clippy's default groups. Add another one
+`[lints.clippy]` in `Cargo.toml` adds single checks to Clippy's default groups. Add another one
 when it finds real problems here and few false ones, not a whole group such as `pedantic`. An exception is an
 `#[expect(..., reason = "...")]` at the code it is about.
+
+### Which jobs run
+
+CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint` and `test` always run, because
+`mise run dogfood` and the tests read the whole repository. The job `changes` selects the others with
+`scripts/ci/changes.sh`, and its summary names a file for each job that runs. The script lists the files that need fewer jobs;
+**a file that it does not know needs all of them**. See what a branch needs:
+
+```sh
+scripts/ci/changes.sh origin/main
+```
+
+A new commit of a pull request cancels the run of the last one. A release always runs everything. To do so without a
+release, start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by hand on the branch: it
+publishes nothing.
+
+The job `ci` has the result of all jobs and is the one that `main` requires. It fails if a job failed, was cancelled, or
+was skipped although the change needs it. Add a new job to its `needs`, and to `changes` if it does not always run.
 
 ### Advisory review
 
@@ -223,7 +241,7 @@ not. The Rust library is internal and has no stable interface.
    If users have to look at something, write a guide in `docs/migrations/`. Merge this as a pull request.
 2. Optional dry run: start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by
    hand on `main`. It builds, packages and tests everything for Linux and publishes nothing. The archives are attached to the
-   run. Every pull request does the same in its `package` jobs. The binaries for macOS are only built for a tag. To try
+   run. A pull request does the same in its `package` jobs if it can change the executables. The binaries for macOS are only built for a tag. To try
    those, release a version such as `0.2.0-rc.1`.
 3. Tag the merged commit and push the tag:
 

@@ -7,6 +7,10 @@ on:
   # release.yml runs the same checks before it publishes
   workflow_call:
     inputs:
+      all:
+        description: Run all jobs, whatever changed.
+        type: boolean
+        default: true
       macos:
         description: Build the binaries for macOS, too. Only a release does.
         type: boolean
@@ -15,13 +19,45 @@ on:
 permissions:
   contents: read
 
+# A new commit of a pull request replaces the run of the last one. Runs on main
+# and for a release have a group of their own, so nothing cancels them.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
   # Each job installs only the tools that it names. Their versions are in mise.toml.
   MISE_TASK_RUN_AUTO_INSTALL: false
 
-# The names of the jobs are required by the ruleset of main, see CONTRIBUTING.md.
+# The ruleset of main requires the job `ci`, see CONTRIBUTING.md.
 jobs:
+  # Which of the jobs below a change can affect. There is no filter on the whole
+  # workflow, because a required check that never starts blocks the merge.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      evidence: ${{ steps.changes.outputs.evidence }}
+      example: ${{ steps.changes.outputs.example }}
+      msrv: ${{ steps.changes.outputs.msrv }}
+      package: ${{ steps.changes.outputs.package }}
+      npm: ${{ steps.changes.outputs.npm }}
+      reporters: ${{ steps.changes.outputs.reporters }}
+      macos: ${{ inputs.macos || false }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A push can have more than one commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changes
+        run: scripts/ci/changes.sh "$BASE"
+        env:
+          # HEAD of a pull request is its merge into the base branch. A release
+          # has no base: its event is a push as well, so the input decides.
+          BASE: ${{ !inputs.all && (github.event_name == 'pull_request' && 'HEAD^1' || github.event.before) || '' }}
+
   lint:
     name: lint
     runs-on: ubuntu-latest
@@ -59,6 +95,8 @@ jobs:
   # Which test ran which code, see "Execution evidence" in README.md.
   evidence:
     name: execution evidence
+    needs: changes
+    if: needs.changes.outputs.evidence == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,6 +121,8 @@ jobs:
   # specknit and the reporters of this commit.
   example:
     name: monorepo example
+    needs: changes
+    if: needs.changes.outputs.example == 'true'
     runs-on: ubuntu-latest
     env:
       TURBO_TELEMETRY_DISABLED: 1
@@ -122,6 +162,8 @@ jobs:
   # Without mise, as `cargo test` has to work for everyone who builds specknit.
   msrv:
     name: minimum Rust version
+    needs: changes
+    if: needs.changes.outputs.msrv == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -133,6 +175,8 @@ jobs:
 
   package:
     name: package ${{ matrix.target }}
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -203,8 +247,8 @@ jobs:
   # Without macOS, the packages for it are left out.
   npm:
     name: npm packages
-    needs: [package, macos]
-    if: ${{ !cancelled() && !failure() }}
+    needs: [changes, package, macos]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.npm == 'true' }}
     runs-on: ubuntu-24.04
     env:
       ALL: ${{ inputs.macos && '--all' || '' }}
@@ -225,10 +269,47 @@ jobs:
       - run: sha256sum --check ./*.sha256
         working-directory: dist
       - run: mise run npm $ALL
-      - run: mise run reporters-packed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-packages
           path: dist/npm/*.tgz
           if-no-files-found: error
           retention-days: 7
+
+  # The packages without an executable, published together with the others.
+  reporters:
+    name: reporter packages
+    needs: changes
+    if: needs.changes.outputs.reporters == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.15
+          install_args: node pnpm
+          cache: false
+      - run: mise run reporters-packed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-reporters
+          path: dist/reporters/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only required check of this workflow. `always()`, because a job that is
+  # skipped when another one fails would count as passed.
+  ci:
+    name: ci
+    needs: [changes, lint, test, evidence, example, msrv, package, macos, npm, reporters]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/result.sh
+        env:
+          NEEDS: ${{ toJSON(needs) }}

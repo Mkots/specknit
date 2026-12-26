@@ -28,7 +28,14 @@ test('the first screen says what it is and how to install it', async ({ page }) 
     await page.goto('./');
     const sentence = page.getByText('specknit is spec-driven development for Claude Code in a single binary');
     await expect(sentence).toBeInViewport({ ratio: 1 });
-    await expect(install(page).getByText(command, { exact: true })).toBeInViewport({ ratio: 1 });
+    const line = install(page).getByText(command, { exact: true });
+    await expect(line).toBeInViewport({ ratio: 1 });
+    // The banner that asks for consent leaves both free.
+    const banner = await page.locator('[data-consent]').boundingBox();
+    for (const text of [sentence, line]) {
+      const box = await text.boundingBox();
+      expect((box?.y ?? Infinity) + (box?.height ?? 0)).toBeLessThan(banner?.y ?? 0);
+    }
   }
 });
 
@@ -85,6 +92,25 @@ test.describe('the terminal', () => {
     expect(await shift(page)).toBeGreaterThan(0.01);
   });
 
+  test('is not moved by fonts that come late', async ({ page }) => {
+    // Each system has other fonts of its own. A wide one shows the difference best.
+    await page.route(/\/specknit\/($|.*\.css$)/, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/(ui-monospace|system-ui),\s*[\w-]+/g, 'monospace');
+      await route.fulfill({ response, body });
+    });
+    let late = 0;
+    await page.route(/\.woff2$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      late += 1;
+      await route.continue();
+    });
+    await page.goto('./');
+    await expect.poll(() => late).toBe(3);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await shift(page)).toBeLessThan(0.01);
+  });
+
   test('shows everything at once with reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('./');
@@ -138,8 +164,8 @@ test.describe('without JavaScript', () => {
     const scripted = await browser.newPage({ javaScriptEnabled: true });
     await scripted.goto(baseURL ?? '');
     await expect(scripted.locator('[data-copy]').first()).toBeVisible();
-    // Without the only thing that is allowed to be missing.
-    await scripted.locator('[data-copy]').evaluateAll((all) => all.forEach((button) => button.remove()));
+    // Without what only a script can do.
+    await scripted.locator('[data-copy], [data-consent], [data-consent-change]').evaluateAll((all) => all.forEach((button) => button.remove()));
     const words = async (of: Page) => (await of.locator('body').innerText()).split(/\s+/);
     const expected = await words(scripted);
     await scripted.close();
@@ -147,7 +173,7 @@ test.describe('without JavaScript', () => {
     await page.goto('./');
     expect(await words(page)).toEqual(expected);
     await expect(page.getByRole('button')).toHaveCount(0);
-    for (const text of await page.locator('h1, h2, h3, main p:not([role=status]):not(.space), td, li').all()) {
+    for (const text of await page.locator('main :is(h1, h2, h3), main p:not([role=status]):not(.space), td, li').all()) {
       await expect(text).toBeVisible();
       await expect(text).toHaveCSS('opacity', '1', { timeout: 10_000 });
     }

@@ -65,7 +65,7 @@ description = "Build and test the website in site/"
 run = "scripts/tasks/site.sh"
 
 [tasks.reporters-packed]
-description = "Try the packed reporters with the lowest supported and the current runners"
+description = "Pack the reporters for npm, and try them with the lowest supported and the current runners"
 run = "scripts/tasks/reporters-packed.sh"
 
 [tasks.dogfood]
@@ -101,5 +101,5 @@ description = "Build and try a release archive: mise run package x86_64-unknown-
 run = "scripts/tasks/package.sh"
 
 [tasks.npm]
-description = "Build and try the npm packages from the archives in dist/. With --all, none may be missing"
+description = "Build and try the npm packages with the executables from the archives in dist/. With --all, none may be missing"
 run = "scripts/tasks/npm.sh"

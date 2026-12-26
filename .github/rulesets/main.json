@@ -24,14 +24,7 @@
       "parameters": {
         "strict_required_status_checks_policy": false,
         "required_status_checks": [
-          { "context": "lint", "integration_id": 15368 },
-          { "context": "test", "integration_id": 15368 },
-          { "context": "execution evidence", "integration_id": 15368 },
-          { "context": "minimum Rust version", "integration_id": 15368 },
-          { "context": "package x86_64-unknown-linux-musl", "integration_id": 15368 },
-          { "context": "package x86_64-unknown-linux-gnu", "integration_id": 15368 },
-          { "context": "package aarch64-unknown-linux-musl", "integration_id": 15368 },
-          { "context": "npm packages", "integration_id": 15368 },
+          { "context": "ci", "integration_id": 15368 },
           { "context": "secrets", "integration_id": 15368 },
           { "context": "dependencies", "integration_id": 15368 },
           { "context": "workflows", "integration_id": 15368 }
