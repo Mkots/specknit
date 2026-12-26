@@ -16,6 +16,9 @@ runner = "specknit"
 source = "e2e"
 root = "e2e"
 projects = ["desktop", "phone"]
+# Each linked test has to pass in both. A feature or a scenario can leave one
+# out with a reason.
+coverage = "all-applicable-projects"
 
 [profiles.ci.lint]
 fail_on = "warning"

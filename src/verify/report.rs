@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use super::execution::Execution;
 use super::freshness::Age;
+use super::projects::NotApplicable;
 use super::retries::Flakiness;
 use super::source::Source;
 use crate::approval;
@@ -14,7 +15,7 @@ use crate::codeowners::{self, Codeowners, Ownership};
 use crate::error::Outcome;
 use crate::output::Report;
 use crate::publish::{self, Publish};
-use crate::runners::Status;
+use crate::runners::{Place, Status};
 use crate::trace::TestTag;
 
 #[derive(Debug, Serialize)]
@@ -89,7 +90,8 @@ impl TestCounts {
         let mut counts = Self::default();
         let mut known = HashSet::new();
         for test in tests {
-            if !known.insert((&test.suite, &test.name, &test.context, test.status)) {
+            let place = (&test.suite, test.place, &test.name, &test.context);
+            if !known.insert((place, test.status)) {
                 continue;
             }
             *match test.status {
@@ -114,6 +116,9 @@ pub struct TagReport {
     /// Why no test belongs to the tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// The projects in which it does not have to pass, and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_applicable: Vec<NotApplicable>,
     /// Who owns the source file of an unverified tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ownership: Option<Ownership>,
@@ -126,6 +131,10 @@ pub struct TestReport {
     /// The project or browser, if the runner names one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
+    /// Where it is declared, if the report says so. It tells tests with the
+    /// same name apart.
+    #[serde(skip)]
+    pub place: Option<Place>,
     pub status: Status,
     /// Whether it counts as passed if it is flaky.
     #[serde(skip)]
@@ -287,11 +296,15 @@ impl Report for VerifyReport {
                 .filter(|test| test.status != Status::Passed)
                 .map(|test| format!("    • {}", test.line()))
                 .collect();
-            if report.verified && shown.is_empty() {
+            if report.verified && shown.is_empty() && report.not_applicable.is_empty() {
                 continue;
             }
             let tag = &report.tag;
-            let mark = if report.verified { "⚠" } else { "✘" };
+            let mark = match report.verified {
+                false => "✘",
+                true if shown.is_empty() => "✔",
+                true => "⚠",
+            };
             lines.push(format!("{mark} {}  {}:{}", tag.id, tag.file, tag.line));
             for id in &tag.wanted_by {
                 lines.push(format!("    needed by {id}"));
@@ -300,6 +313,8 @@ impl Report for VerifyReport {
                 lines.push(format!("    • {reason}"));
             }
             lines.extend(shown);
+            let left_out = report.not_applicable.iter();
+            lines.extend(left_out.map(|item| format!("    • {}", item.line())));
             lines.push(String::new());
         }
         let problems: Vec<String> = self.run_problems().collect();

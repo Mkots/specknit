@@ -96,13 +96,22 @@ Needs: impl, test
 
 #### FR-005: Projects
 
-`req:scenarios/fr-005#2`
+`req:scenarios/fr-005#3`
+
+If a scenario names projects of a runner, each of them MUST have a passed result for one of its tests, and only results
+in these projects count. A result of a runner without projects always counts, and so does every result if the scenario
+names no project. A project without a result is named, and a test without a result that counts has none. A scenario that names no project
+inherits those that the settings demand for its tests. If it leaves out one of them without a reason in the column Reason, it is
+unclear.
 
 If a scenario names projects of a runner, each of them MUST have a passed result for one of its tests, and only results
 in these projects count. A result of a runner without projects always counts, and so does every result if the scenario
 names no project. A project without a result is named, and a test without a result that counts has none.
 
-Needs: impl, test
+A scenario that names no project inherits those that the settings demand for its tests. If it leaves out one of them
+without a reason in the column Reason, it is unclear.
+
+Needs: impl, test, test:scenarios/fr-005-inherited
 
 #### FR-006: Passed is not reviewed
 

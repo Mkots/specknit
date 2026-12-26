@@ -349,8 +349,8 @@ impl Context<'_> {
         }
     }
 
-    // [impl:scenarios/fr-005#2]
-    /// The results in each project that the row asks for.
+    // [impl:scenarios/fr-005#3]
+    /// The results in each project that the row asks for, or else the settings.
     fn projects(&self, row: &Row, notes: &mut Notes) -> Vec<ProjectResult> {
         let is_named = |id: &str| {
             let key = id.split_once('#').map_or(id, |(key, _)| key);
@@ -360,9 +360,26 @@ impl Context<'_> {
         };
         let tags = self.inspection.tags.iter();
         let tags = tags.filter(|tag| is_named(&tag.tag.id) && tag.state != TestState::Outdated);
-        let tests: Vec<_> = tags.flat_map(|tag| &tag.tests).collect();
+        let tags: Vec<_> = tags.collect();
+        let demanded: BTreeSet<&String> = tags.iter().flat_map(|tag| &tag.demanded).collect();
+        let left_out: Vec<&str> = demanded
+            .iter()
+            .filter(|project| !row.projects.contains(project))
+            .map(|project| project.as_str())
+            .collect();
+        let named: Vec<&String> = match row.projects.as_slice() {
+            [] => demanded.into_iter().collect(),
+            projects => projects.iter().collect(),
+        };
+        if !row.projects.is_empty() && !left_out.is_empty() && row.reason.is_empty() {
+            notes.unclear.push(format!(
+                "it leaves out {}, which specknit.toml demands; say why in a column Reason",
+                left_out.join(", ")
+            ));
+        }
+        let tests: Vec<_> = tags.iter().flat_map(|tag| &tag.tests).collect();
         let mut results = Vec::new();
-        for project in &row.projects {
+        for project in named {
             let there = tests.iter().filter(|t| t.context.as_ref() == Some(project));
             let there: Vec<_> = there.collect();
             let passed = !there.is_empty() && there.iter().all(|test| test.passed());
@@ -453,8 +470,13 @@ impl Counted {
             let projects: Vec<&str> = projects.into_iter().collect();
             format!("{} in {}", state.as_str(), projects.join(", "))
         });
+        let state = match TestState::of(&tests) {
+            // `verify` refuses them for another reason than their results.
+            TestState::Passed if found.reason.is_some() => TestState::Unresolved,
+            state => state,
+        };
         Self {
-            state: TestState::of(&tests),
+            state,
             places: places.collect(),
         }
     }

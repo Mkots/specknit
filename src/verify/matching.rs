@@ -3,10 +3,12 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use super::projects::{Exceptions, NotApplicable};
 use super::report::{Attempt, TestReport};
 use super::retries::{RetryPolicy, UNTOLD};
 use super::source::Source;
 use crate::runners::{RunError, Selection, Status, Suite, TestCase, Unresolved, real};
+use crate::trace::TestTag;
 
 type Selected<'a> = (&'a Source, Vec<Selection>);
 
@@ -139,6 +141,7 @@ fn failures(selected: &[Selected], root: &Path) -> Vec<TestReport> {
                 context: error.context.clone(),
                 status: Status::Failed,
                 accepts_flaky: true,
+                place: None,
                 attempt: None,
             });
         }
@@ -157,23 +160,44 @@ fn shown(file: &Path, root: &Path) -> String {
     file.display().to_string()
 }
 
+/// What the results say about a tag.
+pub struct Results {
+    pub tests: Vec<TestReport>,
+    /// The projects that were left out, with a reason.
+    pub not_applicable: Vec<NotApplicable>,
+}
+
 /// Every execution of the selected tests, and the tests without one. Files are
 /// shown relative to `root`, which is a path from [`real`].
-pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
+pub fn results(
+    selected: &[Selected],
+    root: &Path,
+    tag: &TestTag,
+    exceptions: &Exceptions,
+) -> Results {
+    let mut not_applicable: Vec<NotApplicable> = Vec::new();
     let mut tests = Vec::new();
     let mut missing = HashSet::new();
     for (source, selections) in selected {
         let name = |path: &[String]| path.join(source.runner.separator());
+        let applicable = exceptions.applicable(source, tag);
         for selection in selections {
             let suite = match &selection.suite {
                 Suite::Name(name) => name.clone(),
                 Suite::File(file) => shown(file, root),
             };
-            let cases = source.cases(&selection.suite, &selection.names);
-            tests.extend(cases.map(|case| TestReport {
+            let cases = || source.cases(&selection.suite, &selection.names);
+            // A test that is skipped where it does not apply is no gap.
+            let counts = |case: &&TestCase| {
+                let is_context =
+                    |item: &NotApplicable| case.context.as_ref() == Some(&item.project);
+                case.status != Status::Skipped || !applicable.left_out.iter().any(is_context)
+            };
+            tests.extend(cases().filter(counts).map(|case| TestReport {
                 suite: suite.clone(),
                 name: name(&case.path),
                 context: case.context.clone(),
+                place: case.place,
                 status: case.status,
                 accepts_flaky: source.retries.policy != RetryPolicy::Fail,
                 attempt: case.passing_attempt.map(|number| Attempt {
@@ -183,6 +207,28 @@ pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
                     number,
                 }),
             }));
+            // [impl:reporters/fr-020#1]
+            for project in &applicable.required {
+                let is_there = |case: &TestCase| case.context.as_ref() == Some(project);
+                let there: HashSet<_> = cases()
+                    .filter(|case| is_there(case))
+                    .map(|case| &case.path)
+                    .collect();
+                let mut known = HashSet::new();
+                for case in cases().filter(|case| !there.contains(&case.path)) {
+                    if known.insert(&case.path) {
+                        tests.push(TestReport {
+                            suite: suite.clone(),
+                            name: name(&case.path),
+                            context: Some(project.clone()),
+                            place: case.place,
+                            status: Status::NotRun,
+                            accepts_flaky: true,
+                            attempt: None,
+                        });
+                    }
+                }
+            }
             for test in &selection.tests {
                 // another report can have the rest, such as that of a shard
                 let found: HashSet<_> = selected
@@ -202,13 +248,22 @@ pub fn results(selected: &[Selected], root: &Path) -> Vec<TestReport> {
                         _ => format!("{name} ({} of {} cases)", test.cases - found, test.cases),
                     },
                     context: None,
+                    place: None,
                     status: Status::NotRun,
                     accepts_flaky: true,
                     attempt: None,
                 });
             }
         }
+        for item in applicable.left_out {
+            if !not_applicable.contains(&item) {
+                not_applicable.push(item);
+            }
+        }
     }
     tests.extend(failures(selected, root));
-    tests
+    Results {
+        tests,
+        not_applicable,
+    }
 }

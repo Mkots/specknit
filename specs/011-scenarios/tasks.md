@@ -13,9 +13,9 @@
 
 ## Phase 2: User Story 1 - See which outcomes have evidence (P2)
 
-- [x] T003 [US1] Test a checkout across packages in tests/scenarios.rs (`req:scenarios/fr-001#1`, `req:scenarios/fr-002#1`, `req:scenarios/fr-003#1`, `req:scenarios/fr-004#3`, `req:scenarios/fr-005#2`, `req:scenarios/fr-006#1`)
+- [x] T003 [US1] Test a checkout across packages in tests/scenarios.rs (`req:scenarios/fr-001#1`, `req:scenarios/fr-002#1`, `req:scenarios/fr-003#1`, `req:scenarios/fr-004#3`, `req:scenarios/fr-005#3`, `req:scenarios/fr-006#1`)
 - [x] T004 [US1] Read the table in src/scenarios/table.rs (`req:scenarios/fr-002#1`)
-- [x] T005 [US1] Join it with the evidence in src/scenarios/mod.rs (`req:scenarios/fr-003#1`, `req:scenarios/fr-004#3`, `req:scenarios/fr-005#2`)
+- [x] T005 [US1] Join it with the evidence in src/scenarios/mod.rs (`req:scenarios/fr-003#1`, `req:scenarios/fr-004#3`, `req:scenarios/fr-005#3`)
 - [x] T006 [US1] Show the view in src/scenarios/report.rs (`req:scenarios/fr-006#1`)
 
 ## Phase 3: Polish

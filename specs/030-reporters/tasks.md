@@ -45,6 +45,13 @@
 - [x] T020 [US2] Refuse shards of different commits in src/verify/reports.rs, and test it in tests/reporters.rs (`req:reporters/fr-010#2`)
 - [x] T021 [US2] Refuse different commits of one run in src/verify/reports.rs, and test it in tests/reporters.rs (`req:reporters/fr-019#1`)
 
+## Phase 7: The matrix (issue 114)
+
+- [x] T022 [US2] Demand each project in src/verify/projects.rs and src/verify/matching.rs, and test it in tests/projects.rs (`req:reporters/fr-020#1`)
+- [x] T023 [US2] Leave projects out with a reason in src/verify/projects.rs, and test it in tests/projects.rs (`req:reporters/fr-021#1`)
+- [x] T024 [US2] Check the matrix in src/config/mod.rs, and test it in tests/projects.rs (`req:reporters/fr-022#1`)
+- [x] T025 [US2] Inherit the projects in src/scenarios/mod.rs, and test it in tests/projects.rs (`req:scenarios/fr-005#3`)
+
 ## Dependencies & Execution Order
 
 Phases run in order. T008 and T009 can run in parallel.

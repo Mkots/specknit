@@ -5,7 +5,7 @@
 //!
 //! `source` loads the reports, `reports` joins those that belong together, `freshness` refuses outdated ones
 //! with the content in `fingerprint`,
-//! `matching` finds the results behind a tag, `evaluation` decides about
+//! `matching` finds the results behind a tag, `projects` knows where it has to have some, `evaluation` decides about
 //! it, `retries` counts the flaky ones, and `report` holds the verdict. `inspection` looks at the same results
 //! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
 //! linked to their requirements. `shared` keeps what is needed several times.
@@ -17,6 +17,7 @@ pub(crate) mod fingerprint;
 mod freshness;
 mod inspection;
 mod matching;
+pub mod projects;
 mod report;
 mod reports;
 pub mod retries;
@@ -31,10 +32,12 @@ use crate::runners::{Registry, real};
 use crate::trace;
 use evaluation::check_tag;
 use freshness::refuse_outdated;
+use projects::Exceptions;
 use source::Source;
 
 pub use declarations::Declarations;
 pub use inspection::{InspectedReport, InspectedTag, Inspection, ReportState, TestState, inspect};
+pub use projects::{Coverage, FeatureProjects, NotApplicable};
 pub use report::{Attempt, SourceReport, Summary, TagReport, TestCounts, TestReport, VerifyReport};
 pub use retries::{Flakiness, Retries, RetryPolicy};
 pub use shared::Shared;
@@ -53,6 +56,7 @@ pub fn verify(
     inputs: &[Input],
 ) -> Result<VerifyReport> {
     let evidence = trace::evidence(project, cwd)?;
+    let exceptions = Exceptions::load(project, inputs)?;
     let sources = inputs
         .iter()
         .map(|input| Source::load(project, runners, input, None))
@@ -66,7 +70,7 @@ pub fn verify(
     let tags = evidence
         .test_tags
         .into_iter()
-        .map(|tag| check_tag(tag, &root, cwd, &sources))
+        .map(|tag| check_tag(tag, &root, cwd, &sources, &exceptions))
         .collect();
     Ok(VerifyReport::new(&sources, ages, tags, evidence.defects))
 }

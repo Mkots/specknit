@@ -131,6 +131,8 @@ pub fn configured_inputs(
         source: report.source.clone(),
         projects: report.projects.clone(),
         shards: report.shards,
+        coverage: report.coverage,
+        matrix: config.verify.matrix.clone(),
         require_fingerprint,
         retries,
     });

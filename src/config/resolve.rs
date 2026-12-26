@@ -57,7 +57,14 @@ impl Config {
                 .map(|names| names.get_ref().clone())
                 .unwrap_or_default(),
             shards: report.shards.as_ref().map(|shards| shards.get_ref().get()),
+            coverage: report
+                .coverage
+                .as_ref()
+                .map(|coverage| *coverage.get_ref())
+                .unwrap_or_default(),
         });
+        let own = selected.verify.matrix.as_ref();
+        let matrix = own.or(file.verify.matrix.as_ref()).into_iter().flatten();
         let (own, shared) = (&selected.verify, &file.verify);
         let require_fingerprint = own.require_fingerprint.or(shared.require_fingerprint);
         // [impl:verify/fr-010#1]
@@ -91,6 +98,7 @@ impl Config {
             },
             verify: Verify {
                 reports: reports.collect(),
+                matrix: matrix.cloned().map(Into::into).collect(),
                 evidence: is_set.then_some(evidence),
                 require_fingerprint: require_fingerprint.unwrap_or(false),
                 retries,

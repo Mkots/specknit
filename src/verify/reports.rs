@@ -130,6 +130,9 @@ pub fn load(
                     origin: Some(whole.origin),
                     ..whole.run
                 },
+                projects: input.projects.clone(),
+                coverage: input.coverage,
+                matrix: input.matrix.clone(),
                 require_fingerprint: input.require_fingerprint,
                 retries: input.retries,
             })
