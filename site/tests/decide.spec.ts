@@ -14,7 +14,7 @@ test('presents features, and compares with Spec Kit without hiding limits', asyn
   expect(count).toBeLessThanOrEqual(6);
   for (const feature of await features.all()) {
     await expect(feature.getByRole('heading')).not.toBeEmpty();
-    await expect(feature.getByRole('link')).toHaveAttribute('href', /^https:\/\/github\.com\/Mkots\/specknit#/);
+    await expect(feature.getByRole('link')).toHaveAttribute('href', /^\/specknit\/docs\/[a-z-]+\/[a-z-]+\/$/);
   }
 
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'specknit and Spec Kit' }) });
@@ -39,11 +39,11 @@ function anchors(path: string): string[] {
   );
 }
 
-// [test:site/fr-008#1]
+// [test:site/fr-008#2]
 test('every link leads somewhere', async ({ page, request }) => {
   await page.goto('./');
   const targets = await page.locator('a[href]').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
-  for (const wanted of [`${repository}/wiki`, 'https://www.npmjs.com/package/specknit', `${repository}/releases`, repository]) {
+  for (const wanted of [new URL('docs/', page.url()).href, 'https://www.npmjs.com/package/specknit', `${repository}/releases`, repository]) {
     expect(targets).toContain(wanted);
   }
 
@@ -53,7 +53,13 @@ test('every link leads somewhere', async ({ page, request }) => {
   for (const target of new Set(targets)) {
     const url = new URL(target);
     if (url.origin === here.origin) {
-      expect(url.pathname, target).toBe('/specknit/');
+      if (url.pathname !== '/specknit/') {
+        expect(url.pathname, target).toMatch(/^\/specknit\/docs\//);
+        const answer = await request.get(url.href);
+        expect(answer.status(), target).toBe(200);
+        if (url.hash) expect(await answer.text(), target).toContain(`id="${url.hash.slice(1)}"`);
+        continue;
+      }
       if (url.hash) await expect(page.locator(url.hash), target).toHaveCount(1);
       continue;
     }
@@ -64,7 +70,7 @@ test('every link leads somewhere', async ({ page, request }) => {
     if (section) expect(anchors(path), target).toContain(section);
     checked += 1;
   }
-  expect(checked).toBeGreaterThan(8);
+  expect(checked).toBeGreaterThan(4);
 
   // What the page loads is below the path, too.
   const files = await page

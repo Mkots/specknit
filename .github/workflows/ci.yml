@@ -92,7 +92,7 @@ jobs:
       # specknit is specified with specknit: specs/
       - run: mise run dogfood
 
-  # Which test ran which code, see "Execution evidence" in README.md.
+  # Which test ran which code, see docs/verification/rust.md.
   evidence:
     name: execution evidence
     needs: changes

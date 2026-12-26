@@ -2,7 +2,7 @@
 
 A single-binary take on [GitHub Spec Kit](https://github.com/github/spec-kit), with every requirement traceable to code
 and tests by [flashtrace](https://flashtrace.github.io/). Built for Claude Code, with no Python. See the
-[documentation](https://github.com/Mkots/specknit#readme) and the
+[documentation](https://mkots.github.io/specknit/docs/) and the
 [example](https://github.com/Mkots/specknit/tree/main/examples/turborepo).
 
 ```sh

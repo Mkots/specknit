@@ -4,16 +4,16 @@ const repository = 'https://github.com/Mkots/specknit';
 const file = (path: string) => `${repository}/blob/main/${path}`;
 const directory = (path: string) => `${repository}/tree/main/${path}`;
 
-/** A section of the README. The tests check that it exists. */
-export const readme = (section: string) => `${repository}#${section}`;
+/** A page of the documentation. The tests check that it exists. */
+export const docs = (page: string) => `${import.meta.env.BASE_URL}docs/${page.replace(/(?<=[^/])$/, '/')}`;
 
-// [impl:site/fr-008#1]
+// [impl:site/fr-008#2]
 export const links = {
   repository,
-  wiki: `${repository}/wiki`,
+  docs: docs(''),
   npm: 'https://www.npmjs.com/package/specknit',
   releases: `${repository}/releases`,
-  start: `${repository}/wiki/Getting-Started`,
+  start: docs('getting-started/workflow'),
   versions: file('CONTRIBUTING.md#versions'),
   license: file('LICENSE'),
   security: file('SECURITY.md'),

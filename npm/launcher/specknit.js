@@ -30,7 +30,7 @@ try {
     'On one of these, optional dependencies were probably left out. Reinstall',
     'specknit without --omit=optional or --no-optional.',
     'Static binaries for Alpine and Linux ARM64, and how to build specknit:',
-    'https://github.com/Mkots/specknit#install',
+    'https://mkots.github.io/specknit/docs/getting-started/installation/',
   ]);
 }
 

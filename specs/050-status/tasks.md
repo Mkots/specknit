@@ -21,7 +21,7 @@
 ## Phase 3: Polish
 
 - [x] T007 Name `specknit status` first in assets/claude-md.md (`req:claude-md/fr-004#2`)
-- [x] T008 Print the status in scripts/tasks/dogfood.sh, and describe both commands in README.md, SECURITY.md and CONTRIBUTING.md
+- [x] T008 Print the status in scripts/tasks/dogfood.sh, and describe both commands in docs/, SECURITY.md and CONTRIBUTING.md
 
 ## Dependencies & Execution Order
 

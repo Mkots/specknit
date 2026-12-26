@@ -1,0 +1,50 @@
+/* The documentation in the colors and fonts of the landing page, which has only a dark appearance. */
+:root {
+  --sl-font: 'Onest';
+  --sl-font-mono: 'JetBrains Mono';
+  --sl-color-white: #fff;
+  --sl-color-gray-1: #f4eff5;
+  --sl-color-gray-2: #dcd4df;
+  --sl-color-gray-3: #b9afbf;
+  --sl-color-gray-4: #6f6478;
+  --sl-color-gray-5: #3a3342;
+  --sl-color-gray-6: #1d1921;
+  --sl-color-black: #17141a;
+  --sl-color-accent-low: #3d1417;
+  --sl-color-accent: #d3201f;
+  --sl-color-accent-high: #ffb3ad;
+}
+
+h1,
+h2,
+h3,
+.site-title {
+  font-family: 'Bricolage Grotesque', var(--__sl-font);
+  letter-spacing: -0.02em;
+}
+
+/* [impl:documentation/fr-008#1] */
+:focus-visible {
+  outline: 3px solid #fa2f31;
+  outline-offset: 2px;
+}
+
+/* A long path or ID breaks instead of widening the page. A table scrolls on its own if it has to. */
+.sl-markdown-content :is(p, li, td, th, h2, h3) code {
+  overflow-wrap: anywhere;
+}
+
+.release {
+  margin-top: 1rem;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+}
+
+.release a {
+  color: inherit;
+}
+
+/* The name of the button is what it shows. The shortcut stays in `aria-keyshortcuts`. */
+button[data-open-modal] kbd {
+  display: none !important;
+}
