@@ -21,6 +21,10 @@ pub fn outputs<R: Publish>(state: State, result: &Result<R>) -> String {
 }
 
 /// Append whole lines, also when the last line of the file is not finished.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "GitHub Actions names the file, and it may be anywhere"
+)]
 pub fn append(path: &Path, text: &str) -> Result<()> {
     let write = || {
         let mut file = OpenOptions::new()

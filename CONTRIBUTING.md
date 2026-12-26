@@ -53,6 +53,9 @@ newer one. The job `minimum Rust version` checks that.
 when it finds real problems here and few false ones, not a whole group such as `pedantic`. An exception is an
 `#[expect(..., reason = "...")]` at the code it is about.
 
+`clippy.toml` forbids direct writes in `src/`, because a link in a project can lead out of it. Use the functions of
+`src/files.rs`, which check the path.
+
 ### Which jobs run
 
 CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint` and `test` always run, because

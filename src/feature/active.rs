@@ -21,6 +21,10 @@ const FEATURE_ENV: &str = "SPECIFY_FEATURE_DIRECTORY";
 /// empty file stays, since removing it would let two callers lock two files.
 pub fn lock(project: &Project) -> Result<File> {
     let path = files::target(project.root(), &project.specify_dir().join("feature.lock"))?;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "`files::target` checked the path"
+    )]
     let file = File::options()
         .create(true)
         .truncate(false)

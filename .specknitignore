@@ -4,6 +4,7 @@
 /.config/
 /.github/dependabot.yml
 /Cargo.toml
+/clippy.toml
 /mise.toml
 /package.json
 /packages/*/package.json

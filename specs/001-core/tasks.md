@@ -156,3 +156,16 @@ implementation. Phase 7 comes last. The smallest useful delivery is user story 1
 ### Implementation
 
 - [x] T074 [US4] Report a failed write to stdout in src/output.rs (`req:core/fr-032#1`)
+
+## Phase 11: Writes of all commands (issue 166)
+
+### Tests
+
+- [x] T075 [US2] Test links that lead out of the project for `fingerprint` and the other commands that write, in tests/files.rs (`req:core/fr-028#2`)
+
+### Implementation
+
+- [x] T076 [US2] Write and remove through src/files.rs in src/verify/fingerprint.rs and src/auto/record.rs (`req:core/fr-028#2`)
+- [x] T077 [US2] Forbid direct writes outside of src/files.rs in clippy.toml, and explain each exception (`req:core/fr-028#2`)
+- [x] T078 Update SECURITY.md, CONTRIBUTING.md and docs/migrations/0.5.md
+- [x] T079 Run the tests and `mise run dogfood` until both pass

@@ -59,49 +59,160 @@ fn snapshot(dir: &Path) -> Vec<(String, Option<Vec<u8>>)> {
     found
 }
 
-// [test:core/fr-028#1]
-#[test]
-fn links_out_of_the_project_are_refused_before_anything_is_written() {
-    let init = &["init", "--force"][..];
-    let new = &["feature", "new", "Export"][..];
-    let plan = &["plan", "setup"][..];
-    let cases = [
-        // links to a file, to a directory, and to nothing yet
-        (init, "outside/file", SPEC_TEMPLATE),
-        (init, "outside/file", "project/.specify/specknit.json"),
-        (init, "outside", "project/.claude"),
-        (init, "outside", "project/.claude/skills/specknit-plan"),
-        (init, "outside", "project/.specify"),
-        (
-            init,
-            "outside/new",
-            "project/.specify/memory/constitution.md",
-        ),
-        (new, "outside/file", FEATURE_JSON),
-        (new, "outside/new", FEATURE_JSON),
-        (new, "outside/new", "project/.specify/feature.lock"),
-        (new, "outside", "project/specs"),
-        (new, "outside", "project/.specify"),
-        (plan, "outside/new", "project/specs/001-login/plan.md"),
-    ];
-    for (args, to, at) in cases {
+// [test:core/fr-028#2]
+mod a_link_out_of_the_project {
+    use super::*;
+
+    #[test]
+    fn is_refused_before_anything_is_written() {
+        let init = &["init", "--force"][..];
+        let new = &["feature", "new", "Export"][..];
+        let plan = &["plan", "setup"][..];
+        let cases = [
+            // links to a file, to a directory, and to nothing yet
+            (init, "outside/file", SPEC_TEMPLATE),
+            (init, "outside/file", "project/.specify/specknit.json"),
+            (init, "outside", "project/.claude"),
+            (init, "outside", "project/.claude/skills/specknit-plan"),
+            (init, "outside", "project/.specify"),
+            (
+                init,
+                "outside/new",
+                "project/.specify/memory/constitution.md",
+            ),
+            (new, "outside/file", FEATURE_JSON),
+            (new, "outside/new", FEATURE_JSON),
+            (new, "outside/new", "project/.specify/feature.lock"),
+            (new, "outside", "project/specs"),
+            (new, "outside", "project/.specify"),
+            (plan, "outside/new", "project/specs/001-login/plan.md"),
+        ];
+        for (args, to, at) in cases {
+            let sandbox = project_and_outside();
+            link(&sandbox, to, at);
+            let before = snapshot(sandbox.path());
+            let result = run(&sandbox, args);
+            assert!(
+                result.assert_code(2).stderr().contains("link"),
+                "{at}: {result}"
+            );
+            assert!(snapshot(sandbox.path()) == before, "{at}: {result}");
+        }
+
+        // `tasks setup` needs a plan first
         let sandbox = project_and_outside();
-        link(&sandbox, to, at);
-        let before = snapshot(sandbox.path());
-        let result = run(&sandbox, args);
-        assert!(
-            result.assert_code(2).stderr().contains("link"),
-            "{at}: {result}"
-        );
-        assert!(snapshot(sandbox.path()) == before, "{at}: {result}");
+        run(&sandbox, plan).assert_code(0);
+        link(&sandbox, "outside/new", "project/specs/001-login/tasks.md");
+        run(&sandbox, &["tasks", "setup"]).assert_code(2);
+        assert!(!sandbox.path().join("outside/new").exists());
     }
 
-    // `tasks setup` needs a plan first
-    let sandbox = project_and_outside();
-    run(&sandbox, plan).assert_code(0);
-    link(&sandbox, "outside/new", "project/specs/001-login/tasks.md");
-    run(&sandbox, &["tasks", "setup"]).assert_code(2);
-    assert!(!sandbox.path().join("outside/new").exists());
+    #[test]
+    fn is_refused_by_the_commands_that_create_a_document() {
+        for (args, at) in [
+            (&["edges", "setup"][..], "specs/001-login/edges.md"),
+            (&["scenarios", "setup"], "specs/001-login/scenarios.md"),
+            (&["stack", "setup"], ".specify/memory"),
+            (&["adr", "new", "Use a queue"], ".specify/memory/adr"),
+            (&["extract", "setup"], ".specify/extraction"),
+        ] {
+            let sandbox = project_and_outside();
+            let to = match at.ends_with(".md") {
+                true => "outside/new",
+                false => "outside",
+            };
+            link(&sandbox, to, &format!("project/{at}"));
+            let before = snapshot(&sandbox.path().join("outside"));
+            let result = run(&sandbox, args);
+            assert!(
+                result.assert_code(2).stderr().contains("link"),
+                "{at}: {result}"
+            );
+            let after = snapshot(&sandbox.path().join("outside"));
+            assert!(after == before, "{at}: {result}");
+        }
+    }
+
+    /// `project/` in a repository with a commit, and what a run left there.
+    fn committed() -> Sandbox {
+        let sandbox = project_and_outside();
+        let git = |args: &[&str]| {
+            let user = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+            let all = [&["-C", "project"], &user[..], args].concat();
+            sandbox.run_program("git", &all).assert_code(0);
+        };
+        git(&["init", "--quiet"]);
+        git(&["add", "--all"]);
+        git(&[
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "-m",
+            "all",
+        ]);
+        // more than are kept, so that the next run removes some
+        for number in 0..30 {
+            sandbox.write(format!("outside/{number}.json"), "{}");
+            sandbox.write(format!("outside/runs/{number}.json"), "{}");
+        }
+        sandbox
+    }
+
+    #[test]
+    fn is_refused_by_fingerprint() {
+        let command = ["fingerprint", "--run-id", "one"];
+        for (to, at) in [
+            ("outside", "project/.specknit"),
+            ("outside/new", "project/.specknit"),
+            ("outside", "project/.specknit/runs"),
+            ("outside/new", "project/.specknit/runs"),
+            ("outside/new", "project/.specknit/runs/one.json"),
+            ("outside/new", "project/.specknit/.gitignore"),
+        ] {
+            let sandbox = committed();
+            link(&sandbox, to, at);
+            let before = snapshot(sandbox.path());
+            let result = run(&sandbox, &command);
+            assert!(
+                result.assert_code(2).stderr().contains("link"),
+                "{to} at {at}: {result}"
+            );
+            assert!(snapshot(sandbox.path()) == before, "{to} at {at}: {result}");
+        }
+
+        // An old run that is a link goes away, and the file behind it stays.
+        let sandbox = committed();
+        for number in 0..30 {
+            let at = format!("project/.specknit/runs/{number}.json");
+            link(&sandbox, format!("outside/{number}.json"), &at);
+        }
+        let before = snapshot(&sandbox.path().join("outside"));
+        run(&sandbox, &command).assert_code(0);
+        assert!(snapshot(&sandbox.path().join("outside")) == before);
+        let runs = fs::read_dir(sandbox.path().join("project/.specknit/runs"));
+        assert_eq!(runs.unwrap().count(), 20);
+    }
+
+    #[test]
+    fn is_refused_when_auto_removes_the_copies_of_the_last_run() {
+        let sandbox = committed();
+        sandbox.write(
+            "project/specs/001-login/tasks.md",
+            "# Tasks\n\n- [ ] T001 Write docs/a.txt\n",
+        );
+        sandbox.write(
+            "project/specs/001-login/spec.md",
+            "# Login\n\n`req:login/fr-001#1`\n\nIt opens.\n\nNeeds: impl\n",
+        );
+        sandbox.write("project/specs/001-login/plan.md", "# Plan\n");
+        run(&sandbox, &["auto", "start"]).assert_code(0);
+        link(&sandbox, "outside", "project/.specify/auto/001-login/files");
+        let before = snapshot(&sandbox.path().join("outside"));
+        let result = run(&sandbox, &["auto", "start", "--discard"]);
+        assert!(result.assert_code(2).stderr().contains("link"), "{result}");
+        assert!(snapshot(&sandbox.path().join("outside")) == before);
+    }
 }
 
 #[test]
