@@ -9,17 +9,18 @@
 **A single-binary take on [GitHub Spec Kit](https://github.com/github/spec-kit), written in Rust, where every requirement
 is traceable to code and tests.**
 
-**[Website](https://mkots.github.io/specknit/) · [Wiki](https://github.com/Mkots/specknit/wiki)**
+Change a requirement and immediately see which code and tests are now stale. One executable. No Python. Built for Claude
+Code.
 
-It keeps the Spec Kit workflow (constitution, specify, clarify, plan, tasks, analyze, implement, converge), and:
+```sh
+npm install -g specknit
+```
 
-- is one executable, with no Python and no uv
-- traces requirements with [flashtrace](https://flashtrace.github.io/): IDs with revisions, tags in code and tests, and
-  impact analysis. An unmodified `flashtrace` can check the result
-- is built for Claude Code and personal use
+**[See the example →](examples/turborepo)** · [Quick start](#quick-start) · [Website](https://mkots.github.io/specknit/) ·
+[Wiki](https://github.com/Mkots/specknit/wiki)
 
-Change the meaning of a requirement, raise its revision from `#1` to `#2`, and `specknit trace` names what is now stale
-(abridged):
+You change what a requirement means and raise its revision from `#1` to `#2`. `specknit trace` names what was made for the
+old one:
 
 ```text
 ✘ impl:greeting/fr-001#1  apps/web/src/index.ts:5
@@ -27,23 +28,95 @@ Change the meaning of a requirement, raise its revision from `#1` to `#2`, and `
 
 ✘ req:greeting/fr-001#2 "FR-001: Greet by name"  specs/001-greeting/spec.md:7
     • uncovered: needs impl:greeting/fr-001#2, which does not exist (revision mismatch: existing revision(s) of impl:greeting/fr-001: 1)
+
+not ok
 ```
 
-**[See the example →](examples/turborepo)**
+*Real output for the [example project](examples/turborepo), abridged: the full one also lists the two stale tests.*
 
-Status: before 1.0, see [Versions](CONTRIBUTING.md#versions). Claude Code is the only supported agent.
+## Why specknit
+
+**The problem.** Coding agents write code quickly, but the requirements and the code drift apart. After a change it is hard to
+know what is still correct, and an agent that you ask twice may give you two answers.
+
+**The solution.** Each requirement has an ID with a revision, and the code and tests made for it carry the same one.
+Two commands compare them, without a model and with the same answer every time, for you and for CI:
+
+- `specknit trace` finds requirements without code or tests, and code and tests without a current requirement.
+- `specknit gate` adds the results of your tests, and gives [one verdict](#one-gate).
+
+The IDs are those of [flashtrace](https://flashtrace.github.io/), and an unmodified `flashtrace` can check the result.
 
 ## Quick start
 
+Five minutes to your first `trace`, in a Git repository of yours:
+
 ```sh
 npm install -g specknit   # or: pnpm add -g specknit
-mkdir demo && cd demo && git init
+cd your-repo
 specknit init
-specknit check
 claude
 ```
 
-Then, in Claude Code:
+Then, in Claude Code: `/specknit-specify <what you want to build>` → `/specknit-plan` → `/specknit-tasks` →
+`/specknit-implement`
+
+Finally, see whether every requirement has its code and its tests:
+
+```sh
+specknit trace
+```
+
+How long the skills take depends on your feature. To see a finished project first, take [the example](#example). For all
+steps, see [the whole workflow](#the-whole-workflow).
+
+There is little to lose:
+
+- **One command installs it** on Linux and macOS, or take [an executable that needs no Node.js](#without-nodejs).
+- **Your project stays a normal Git repository.** `specknit init` adds text files in `.specify/` and `.claude/`, and
+  overwrites none of yours.
+- **You can remove it at any time.** The links in your code are comments, and your project runs without specknit.
+- **You can try it next to Spec Kit**, best on a branch. The skills have names of their own, but both tools keep their
+  documents in `.specify/`.
+
+## Example
+
+[`examples/turborepo`](examples/turborepo) is a finished project to clone and look at: a pnpm workspace with two features,
+where one relies on the other, Vitest and Playwright tests, and a CI workflow. With specknit installed, you can explore its
+requirements without installing anything else:
+
+```sh
+git clone https://github.com/Mkots/specknit && cd specknit/examples/turborepo
+specknit trace                                  # ends with "ok"
+specknit query greeting/fr-001 --downstream     # a requirement, its code and tests, and what relies on it
+specknit impact --requirement greeting/fr-001   # what a change of it can affect
+```
+
+Now change `req:greeting/fr-001#1` to `#2` in `specs/001-greeting/spec.md` and run `specknit trace` again. You get the output
+from the top of this page. `git restore specs` undoes it.
+
+## specknit or Spec Kit
+
+specknit keeps the workflow of Spec Kit: constitution, specify, clarify, plan, tasks, analyze, implement, converge.
+
+- **Take [Spec Kit](https://github.com/github/spec-kit)** if you need another agent than Claude Code, or extensions and
+  presets. It has many of them, and a community.
+- **Take specknit** if you work with Claude Code, and want one executable without Python and a strict trace by revisions.
+
+| | specknit | Spec Kit |
+|---|---|---|
+| Runs on | One executable | Python 3.11 or newer, and uv |
+| Coding agents | Claude Code only | Many |
+| Requirement IDs | With a revision, in the documents, the code and the tests | In the specification and other documents |
+| Finding stale code | A command compares revisions, also in CI | The agent compares the code with the documents |
+| Extensions and presets | None | Yes |
+
+Checked on 25 December 2026. specknit is made for personal use and is before 1.0, see
+[Versions](CONTRIBUTING.md#versions).
+
+## The whole workflow
+
+After `specknit init`, `specknit check` tells whether everything is in place. Then, in Claude Code:
 
 1. `/specknit-constitution` sets the project's principles (optional).
 2. `/specknit-specify <what you want to build>` writes the spec. Each requirement gets an ID.
@@ -83,18 +156,6 @@ allow for a project, and what specknit trusts, runs and writes.
 `specknit trace` shows where you stand at any point. It exits `1` until the code and tests exist. To see how a changed
 requirement is caught, raise the `#1` of one ID in the finished `spec.md` to `#2` and run `specknit trace` or
 `flashtrace` again: both list the code and test written for the old revision.
-
-## Example
-
-[`examples/turborepo`](examples/turborepo) is a finished project: a pnpm workspace with two features, where one relies on
-the other, Vitest and Playwright tests, and a CI workflow. Its requirements can be explored without Node.js:
-
-```sh
-git clone https://github.com/Mkots/specknit && cd specknit/examples/turborepo
-specknit trace
-specknit query greeting/fr-001 --downstream
-specknit impact --requirement greeting/fr-001
-```
 
 ## Install
 
@@ -148,6 +209,15 @@ Without `--tag` you get the current state of `main`.
 templates and skills. Files you edited are kept. What to look at is in the guides for [0.2](docs/migrations/0.2.md) and
 [0.3](docs/migrations/0.3.md).
 
+## How requirements are written
+
+The directory `specs/001-login/` owns the ID group `login`. In its `spec.md`, FR-001 is a heading, followed by its ID
+alone on a line in backticks (`req:login/fr-001#1`), the statement, and a line `Needs: impl, test`. Code and tests carry
+the tags `[impl:login/fr-001#1]` and `[test:login/fr-001#1]` in comments. When the meaning of a requirement changes,
+raise the number after `#`: the trace then lists the code and tests that were written for the old revision.
+
+A tag proves that a test exists, not that it passes. For that, see [Test results](#test-results).
+
 ## Commands
 
 | Command | Purpose |
@@ -192,15 +262,6 @@ text of `specknit trace` for the whole project: flashtrace prints it and ignores
 
 `trace` without `--feature` prints exactly what `flashtrace` prints. With `--feature`, the whole project is still
 analyzed, but the report and the exit code cover one feature; defects elsewhere are only counted.
-
-## How requirements are written
-
-The directory `specs/001-login/` owns the ID group `login`. In its `spec.md`, FR-001 is a heading, followed by its ID
-alone on a line in backticks (`req:login/fr-001#1`), the statement, and a line `Needs: impl, test`. Code and tests carry
-the tags `[impl:login/fr-001#1]` and `[test:login/fr-001#1]` in comments. When the meaning of a requirement changes,
-raise the number after `#`: the trace then lists the code and tests that were written for the old revision.
-
-A tag proves that a test exists, not that it passes. For that, see [Test results](#test-results).
 
 ## Dependencies between features
 
