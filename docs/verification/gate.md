@@ -150,7 +150,8 @@ implementation = ["apps/web/src/registration/**"]       # a part of it
 inputs = ["schemas/bootstrap.json"]                     # it relies on this
 ```
 
-A change of such a file selects the requirement in `gate --base` and `tests`, and counts in `impact`, `review` and `context --brief`. It is
+A change of such a file selects the requirement in `gate --base` and `tests`, and counts in `impact`, `review` and `context --brief`. So does
+another binding (since 0.5.0), and [`specknit policy diff`](../security/weaker-checks.md) lists one that is gone as a weaker check. It is
 a claim and no evidence: the requirement still needs its tags. `specknit lint` finds bindings that lead nowhere.
 
 The `kind` of a reason in the JSON says how sure it is:
@@ -159,5 +160,6 @@ The `kind` of a reason in the JSON says how sure it is:
 |---|---|
 | Link of the trace | `definition`, `removed_link`, `file` with a single step, `relies` |
 | Ownership, a claim | `bound` with the relation `ownership` |
+| Another binding than before | `binding` with `change`, which is `added` or `removed` |
 | Dependency | `file` with a longer way, `package`, `unresolved`, and `bound` with the relation `dependency` |
 | What was executed | never a reason, see [Execution evidence](rust.md#execution-evidence) |

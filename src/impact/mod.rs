@@ -191,6 +191,12 @@ pub fn of_review<'a>(
             reasons.extend(bound.iter().cloned().map(Reason::Bound));
         }
     }
+    for (key, bindings) in &review.rebound {
+        for index in with_key(requirements, key) {
+            let reasons = changed.entry(index).or_default();
+            reasons.extend(bindings.iter().cloned().map(Reason::Binding));
+        }
+    }
     let mut effect = Effect::new(requirements, graph, changed, depth);
     // Tests that a removed requirement or need left behind.
     for change in &review.changes {

@@ -68,9 +68,14 @@ pub fn compare(
         Ok(then) => (then, None),
         Err(error) => (Bindings::default(), Some(error)),
     };
+    let mut rebound = match unknown_bindings {
+        None => Bindings::differences(&then, &now),
+        Some(_) => BTreeMap::new(),
+    };
     let mut bound = bound(&comparison, &[now, then]);
     // A claim about a requirement of neither side leads nowhere.
     bound.retain(|key, _| graph.position(key).is_some());
+    rebound.retain(|key, _| graph.position(key).is_some());
     for change in &mut changes {
         let id = &change.current().id;
         let key = id.split_once('#').map_or(id.as_str(), |(key, _)| key);
@@ -83,7 +88,7 @@ pub fn compare(
         }
     }
     Ok(Compared {
-        review: ReviewReport::new(comparison, changes, bound),
+        review: ReviewReport::new(comparison, changes, bound, rebound),
         graph,
         before: base,
         unknown_bindings,
@@ -91,7 +96,7 @@ pub fn compare(
     })
 }
 
-// [impl:bindings/fr-002#1]
+// [impl:bindings/fr-002#2]
 /// The changed files that a side binds to a requirement, by its key.
 fn bound(comparison: &Comparison, sides: &[Bindings]) -> BTreeMap<String, BTreeSet<Bound>> {
     let mut found: BTreeMap<String, BTreeSet<Bound>> = BTreeMap::new();

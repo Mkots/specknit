@@ -47,6 +47,11 @@ compares it with named implementation items and with the two settings for files 
 A change that repairs the bindings must be able to pass. So the gate evaluates everything, and commands that give advice use the
 bindings of the working tree.
 
+### A changed binding is a reason of its own (issue 169)
+
+The comparison has the bindings of both sides, so it also knows which of them only one side has. That is a reason apart from a changed file, because
+the file may not have changed at all. `specknit policy diff` lists the same as weaker, since it is about what later changes will not find.
+
 ## Project Structure
 
 ```text
