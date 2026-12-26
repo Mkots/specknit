@@ -44,7 +44,7 @@ fn confirm(project: &Sandbox, answer: &str) -> CliResult {
     project.run_program("sh", &["-c", &line])
 }
 
-// [test:revision/fr-001#1]
+// [test:revision/fr-001#2]
 #[test]
 fn only_a_text_that_something_was_made_for_counts() {
     let project = committed("");
@@ -57,7 +57,7 @@ fn only_a_text_that_something_was_made_for_counts() {
     edit(&project, SPEC, "#### FR-003: Help", "#### FR-003: Advice");
     assert_eq!(field(&check(&project, 1)["unraised"], "id"), [HELP]);
 
-    // nothing was linked to it, and nothing will be proven by it
+    // a draft, to which nothing was or is linked
     let project = committed("");
     project.write(
         "docs/more.md",
@@ -66,8 +66,20 @@ fn only_a_text_that_something_was_made_for_counts() {
     commit(&project);
     git(&project, &["branch", "--force", "main"]);
     edit(&project, "docs/more.md", "Text.", "Another text.");
-    project.write("web/more.ts", tag("impl:more#1") + "export {};\n");
     assert_eq!(check(&project, 0)["unraised"], json!([]));
+    // its first code is for a text that nobody agreed on
+    project.write("web/more.ts", tag("impl:more#1") + "export {};\n");
+    assert_eq!(field(&check(&project, 1)["unraised"], "id"), ["req:more#1"]);
+    edit(&project, "docs/more.md", "req:more#1", "req:more#2");
+    edit(&project, "web/more.ts", "impl:more#1", "impl:more#2");
+    check(&project, 0);
+    edit(&project, "docs/more.md", "req:more#2", "req:more#1");
+    edit(&project, "web/more.ts", "impl:more#2", "impl:more#1");
+    // a new requirement with its code has no earlier text
+    let new = "# New\n\n`req:new#1`\n\nText.\n\nNeeds: impl\n";
+    project.write("docs/new.md", new);
+    project.write("web/new.ts", tag("impl:new#1") + "export {};\n");
+    assert_eq!(field(&check(&project, 1)["unraised"], "id"), ["req:more#1"]);
     commit(&project);
     git(&project, &["branch", "--force", "main"]);
     edit(&project, "docs/more.md", "Another text.", "A third text.");
@@ -140,6 +152,28 @@ mod the_gate {
             "impl:shop/fr-003#2",
         );
         results(&project, "passed", "passed");
+        compared(&project, "--revision-base", 0);
+    }
+
+    #[test]
+    fn fails_for_an_open_requirement_with_its_first_code() {
+        let project = committed(RULE);
+        let open = "# More\n\n`req:more#1`\n\nAt least 8.\n\nNeeds: impl\n";
+        project.write("docs/more.md", open);
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        edit(&project, "docs/more.md", "At least 8", "At least 12");
+        project.write("web/more.ts", tag("impl:more#1") + "export {};\n");
+        results(&project, "passed", "passed");
+        for option in ["--base", "--revision-base"] {
+            let report = compared(&project, option, 1);
+            assert_eq!(codes(&report), ["revision.unchanged"], "{option}");
+        }
+        // a person can confirm it like any other one
+        let binary = env!("CARGO_BIN_EXE_specknit");
+        let command = format!("'{binary}' revision confirm more --base main");
+        let line = format!("echo yes | script -qec \"{command}\" /dev/null");
+        project.run_program("sh", &["-c", &line]).assert_code(0);
         compared(&project, "--revision-base", 0);
     }
 

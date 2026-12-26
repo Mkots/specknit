@@ -33,7 +33,7 @@ pub fn compare(snapshot: &Snapshot, base: &str) -> Result<Compared> {
     review::compare(snapshot, comparison, can_be_traced)
 }
 
-// [impl:revision/fr-001#1]
+// [impl:revision/fr-001#2]
 /// The same for a comparison that somebody made already.
 pub fn of(snapshot: &Snapshot, compared: &Compared) -> Result<RevisionReport> {
     let (project, after) = (&snapshot.project, snapshot.requirements()?);
@@ -49,8 +49,12 @@ pub fn of(snapshot: &Snapshot, compared: &Compared) -> Result<RevisionReport> {
             items.iter().position(is_it)
         };
         let before = at(&earlier.items, &old.file, old.line);
-        let has_links = before.is_some_and(|at| !earlier.items[at].links.is_empty());
         let index = at(&after.items, &new.file, new.line);
+        // Who implements a new text at once also changes what was agreed on.
+        let is_linked = |items: &[Requirement], at: Option<usize>| {
+            at.is_some_and(|at| !items[at].links.is_empty())
+        };
+        let has_links = is_linked(&earlier.items, before) || is_linked(&after.items, index);
         let is_design = index.is_some_and(|index| after.graph.is_design(index));
         if !has_links || is_design {
             continue;
