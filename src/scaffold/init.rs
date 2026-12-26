@@ -145,6 +145,10 @@ struct Plan {
 // [impl:core/fr-012#1]
 /// Install [`templates::all`] and the agent's [`skills::Agent::files`] into
 /// `root`, creating it if missing.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the root of the project is what the user names"
+)]
 pub fn init(root: &Path, options: &Options) -> Result<InitReport> {
     let plan = plan(root, options)?;
     // [impl:upgrade-preview/fr-003#1]

@@ -4,7 +4,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
-use std::io::ErrorKind;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -293,6 +292,10 @@ impl Store {
         let path = self.dir.join("lock");
         files::create(&self.root, &path, "")?;
         let path = files::target(&self.root, &path)?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "`files::target` checked the path"
+        )]
         let file = File::options().write(true).open(&path);
         let file = file.map_err(Error::io("open", &path))?;
         file.lock().map_err(Error::io("lock", &path))?;
@@ -339,13 +342,7 @@ impl Store {
         if let Some(text) = files::read_optional(&self.record())? {
             files::replace(&self.root, &self.dir.join("previous.json"), text)?;
         }
-        let copies = files::inside(&self.root, &self.dir.join("files"))?;
-        match std::fs::remove_dir_all(&copies) {
-            Err(error) if error.kind() != ErrorKind::NotFound => {
-                Err(Error::io("remove", &copies)(error))
-            }
-            _ => Ok(()),
-        }
+        files::remove_dir(&self.root, &self.dir.join("files"))
     }
 
     /// Keep a copy of a content.

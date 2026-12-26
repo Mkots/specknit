@@ -18,7 +18,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 
 | Input | Trust |
 |---|---|
-| Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by the commands that write into it |
+| Specs, code, `.specify/` and links in the project | Not trusted to choose where specknit writes. A link out of the project is refused by every command that writes into it |
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
 | `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow. `specknit policy diff` shows what became weaker |
 | `.specknitignore` | Hides files from `specknit untraced` only. Review a change of it like one of `specknit.toml` |
@@ -106,6 +106,7 @@ them.
 | `extract setup` | `.specify/extraction/evidence.md` and `inventory.md`, if they are missing |
 | `baseline create` | `.specify/baselines/NAME.json`, and `NAME.md` if it is missing. An existing baseline is never replaced |
 | `export --out DIR` | `DIR`, which must be outside of the repository and new or empty, after a confirmation. It is filled in a temporary directory next to it. Nothing with `--preview` |
+| `fingerprint` | `.specknit/runs/RUN.json`, and `.specknit/.gitignore` if it is missing. Removes all but the last 20 runs |
 | `approve` | `FILE.minisig` next to each approved file |
 | `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
 | `revision bump` | The document that defines the requirement, only the revision in its ID |

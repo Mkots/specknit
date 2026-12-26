@@ -90,6 +90,10 @@ impl Destinations {
 /// Publish what a command returned and pass on its outcome. A destination that
 /// cannot be written, stdout included, does not affect the others, see
 /// [`conclude`].
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the user names the file, and it may be anywhere"
+)]
 pub fn publish<R: Publish>(
     destinations: &Destinations,
     result: Result<Printed<R>>,

@@ -59,6 +59,8 @@ proptest = { version = "1.12", default-features = false, features = ["std"] }
 cast_possible_truncation = "warn"
 cast_possible_wrap = "warn"
 cast_sign_loss = "warn"
+# Only src/lib.rs turns it on, for clippy.toml.
+disallowed_methods = "allow"
 missing_panics_doc = "warn"
 needless_collect = "warn"
 

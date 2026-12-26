@@ -311,6 +311,10 @@ pub fn check_target(project: &Project, out: &Path) -> Result<()> {
 
 /// Write the documents to a new directory, which appears with all of them or
 /// not at all.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "`check_target` demands a directory outside of the project"
+)]
 pub fn write(project: &Project, handoff: &Handoff, out: &Path) -> Result<Exported> {
     if !handoff.ok {
         return Err(Error::usage(

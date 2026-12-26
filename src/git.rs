@@ -115,6 +115,10 @@ impl Comparison {
     }
 
     /// `.git/info/exclude` is in no commit, but hides files as well.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "this is in a temporary directory"
+    )]
     fn copy_excludes(&self, root: &Path, top: &Path) -> Result<()> {
         let excludes = git(root, &["rev-parse", "--git-path", "info/exclude"])?;
         let excludes = path(excludes.strip_suffix(b"\n").unwrap_or(&excludes));
@@ -663,6 +667,10 @@ fn write_objects(root: &Path, objects: &[(String, PathBuf)]) -> Result<()> {
     Ok(())
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this is in a temporary directory"
+)]
 fn write_object(output: &mut impl BufRead, object: &str, file: &Path) -> Result<()> {
     let failed = |error| Error::io("read an object for", file)(error);
     let mut header = String::new();
@@ -685,6 +693,10 @@ fn write_object(output: &mut impl BufRead, object: &str, file: &Path) -> Result<
     Ok(())
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this is in a temporary directory"
+)]
 fn create_dir(dir: &Path) -> Result<()> {
     std::fs::create_dir_all(dir).map_err(Error::io("create", dir))
 }
