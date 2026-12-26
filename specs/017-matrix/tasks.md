@@ -14,6 +14,7 @@
 
 ## Phase 2: Polish
 
+- [x] T005 Show the kinds of evidence of the gate in src/matrix/ and test them in tests/matrix.rs (`req:matrix/fr-006#1`)
 - [x] T004 Describe the command in README.md, SECURITY.md and CONTRIBUTING.md
 
 ## Dependencies & Execution Order

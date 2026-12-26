@@ -285,7 +285,7 @@ mod a_setting {
     }
 }
 
-// [test:policy-diff/fr-002#1]
+// [test:policy-diff/fr-002#2]
 #[test]
 fn documents_can_ask_for_less() {
     let project = committed("");
@@ -330,6 +330,25 @@ fn documents_can_ask_for_less() {
         shown(&report, "changed"),
         ["edges.dismissed: - → the decision \"dismissed\""]
     );
+
+    // the last pattern that fits decides
+    let ignored = |before: &str, after: &str| {
+        let project = committed("");
+        project.write(".ignore", before);
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        project.write(".ignore", after);
+        diff(&project)
+    };
+    let report = ignored("*.rs\n!new.rs\n", "!new.rs\n*.rs\n");
+    assert_eq!(
+        shown(&report, "weakened"),
+        ["ignored.order: `*.rs`, `!new.rs` → `!new.rs`, `*.rs`"]
+    );
+    let report = ignored("*.rs\n!new.rs\n", "*.rs\n!new.rs\n*.rs\n");
+    assert_eq!(shown(&report, "weakened").len(), 1);
+    let report = ignored("*.rs\n*.ts\n", "*.ts\n*.rs\n");
+    assert_eq!(shown(&report, "weakened"), [""; 0]);
 
     // a document that is gone
     let project = committed("");

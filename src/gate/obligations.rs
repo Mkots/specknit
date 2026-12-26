@@ -20,6 +20,8 @@ pub struct Seen {
     pub unreviewed: BTreeMap<String, Vec<String>>,
     /// Those with a test that ran their code. `None` without any evidence.
     pub executed: Option<BTreeSet<String>>,
+    /// Those with a test that did not run their code.
+    pub missed: BTreeSet<String>,
 }
 
 /// A rule that a requirement does not meet.
@@ -139,12 +141,10 @@ fn gaps(id: &str, seen: &Seen, results: &Results) -> Vec<Gap> {
             notes,
         });
     };
-    let has_tests = !is_absent(Check::Tests);
-    if !has_tests {
+    if is_absent(Check::Tests) {
         add(Exempt::Tests, "it needs no test", Vec::new());
     }
     if let Some(executed) = &seen.executed
-        && has_tests
         && !executed.contains(id)
     {
         let message = "nothing proves that one of its tests ran its code";

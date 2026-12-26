@@ -219,6 +219,28 @@ fn approvals_are_shown_apart_when_enabled() {
     assert_eq!(row(&project)["approval"]["state"], "not-protected");
 }
 
+// [test:matrix/fr-006#1]
+#[test]
+fn each_row_has_the_evidence_of_the_gate() {
+    let project = project();
+    let report = project.run(&["matrix", "--json"]).json();
+    let gate = project.run(&["gate", "--json"]).json();
+    let evidence =
+        json!({"traced": "yes", "tested": "yes", "executed": "not_measured", "reviewed": "no"});
+    assert_eq!(report["rows"][0]["evidence"], evidence);
+    assert_eq!(gate["requirements"][0]["evidence"], evidence);
+    assert_eq!(report["summary"]["evidence"], gate["summary"]["evidence"]);
+
+    let result = project.run(&["matrix", "--html-report", "matrix.html"]);
+    let row = "req:app/fr-001#1  -       linked  linked  passed   not measured  no";
+    assert!(result.assert_code(0).stdout().contains(row), "{result}");
+    let html = project.read("matrix.html");
+    assert!(
+        html.contains("<td>not measured</td>") && html.contains("<td>no</td>"),
+        "{html}"
+    );
+}
+
 // [test:matrix/fr-005#1]
 #[test]
 fn text_json_and_html_show_the_same() {
@@ -226,7 +248,7 @@ fn text_json_and_html_show_the_same() {
     raise(&project);
     let result = project.run(&["matrix", "--html-report", "matrix.html"]);
     let text = result.assert_code(0).stdout();
-    let line = "req:app/fr-001#2  -       outdated  outdated  passed   outdated implementation, outdated test";
+    let line = "req:app/fr-001#2  -       outdated  outdated  passed   not measured  no        outdated implementation, outdated test";
     assert!(text.contains(line), "{result}");
     assert!(text.contains("0 of 1 without gaps."), "{result}");
     let html = project.read("matrix.html");
