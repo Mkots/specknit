@@ -234,15 +234,15 @@ mod tests {
 
     /// Every path of up to three names of up to three letters.
     fn paths() -> Vec<String> {
-        let mut names = vec![String::new()];
-        for from in [0, 1, 3] {
-            for name in names[from..].to_vec() {
-                names.extend(["a", "b"].map(|letter| format!("{name}{letter}")));
-            }
-        }
-        names.retain(|name| !name.is_empty());
-        names.sort();
-        names.dedup();
+        let longer = |names: &[String]| -> Vec<String> {
+            let names = names.iter();
+            names
+                .flat_map(|name| ["a", "b"].map(|letter| format!("{name}{letter}")))
+                .collect()
+        };
+        let one = longer(&[String::new()]);
+        let two = longer(&one);
+        let names = [longer(&two), two, one].concat();
         let mut paths = names.clone();
         for _ in 0..2 {
             let longer = paths.iter().flat_map(|path| {
