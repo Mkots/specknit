@@ -88,6 +88,9 @@ pub enum Command {
     Matrix(MatrixArgs),
     /// List source and test files that lead to no requirement
     Untraced(UntracedArgs),
+    /// Start in a project whose code is older than its requirements: how much is
+    /// covered, and what is recorded as a gap
+    Adoption(AdoptionArgs),
     /// Show where the edge cases of a feature stand: covered by a scenario and
     /// its tests, missing, unresolved, dismissed or not applicable
     Edges(EdgesArgs),
@@ -209,6 +212,28 @@ pub struct MatrixArgs {
     /// Also write the matrix as a standalone HTML file
     #[arg(long, value_name = "FILE")]
     pub html_report: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct AdoptionArgs {
+    #[command(subcommand)]
+    pub command: Option<AdoptionCommand>,
+    #[command(flatten)]
+    pub json: JsonArgs,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AdoptionCommand {
+    /// Write what is not covered today to .specify/adoption.json, and later take
+    /// out what is covered
+    Record {
+        /// Also record gaps that are new since the last time
+        #[arg(long)]
+        accept_new: bool,
+        #[command(flatten)]
+        json: JsonArgs,
+    },
 }
 
 #[derive(Debug, Args)]

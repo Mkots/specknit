@@ -28,6 +28,7 @@ enabled = true
 | `scenarios.require_current_review` | `true` accepts only [recorded reviews](../verification/scenarios.md#reviews-of-scenarios) that are current, not the column Reviewed. The same in both profiles | `false` |
 | `scenarios.inputs` | A list of tables with `of` and `paths`: files that tests rely on although their source does not say so, see [What a test relies on](../verification/scenarios.md#what-a-test-relies-on). The same in both profiles | none |
 | `policy` | *Since 0.4.0.* What `specknit gate` demands of each requirement: `"basic"`, `"standard"`, `"strict"`, or a table with single rules and exemptions, see [Policies](../verification/policies.md) | `"basic"` |
+| `adoption.mode` | *Since 0.4.0.* `"new-and-changed"` or `"new"`: `specknit gate` demands a requirement for each source file that is not a recorded gap, see [An existing project](../guides/existing-project.md). The same in both profiles | not enabled |
 | `impact.documentation`, `impact.runtime_inputs`, `impact.global_inputs` | *Since 0.4.0.* Lists of patterns that say what a change of a file means, see [Only what a change affects](../verification/gate.md#only-what-a-change-affects). The same in both profiles | none |
 | `gate.require_scenarios`, `gate.require_edges` | `true` makes `specknit gate` fail for a feature with requirements and without `scenarios.md` or `edges.md` | `false` |
 | `gate.require_evaluation` | *Since 0.4.0.* A list of patterns, such as `"src/**"`. `gate --base` fails if such a file changed and no requirement was evaluated | none |

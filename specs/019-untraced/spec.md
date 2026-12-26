@@ -58,11 +58,11 @@ A team has old files without a requirement and does not want more of them.
 
 #### FR-001: Files that lead to no requirement
 
-`req:untraced/fr-001#1`
+`req:untraced/fr-001#2`
 
 `specknit untraced` MUST list the source and test files that flashtrace reads and that lead to no requirement, and tell apart
 files without a tag and files with tags none of which fits a requirement. The latter are shown with their tags and lines.
-One tag that fits, whatever its revision, makes a file linked. Documents, `specs/`, `.specify/` and `.claude/` do not count.
+One tag that fits, whatever its revision, makes a file linked. Documents, `specs/`, `.specify/`, `.claude/` and `specknit.toml` do not count.
 `--path` limits the list to files and directories.
 
 Needs: impl, test, req:query/fr-003#*

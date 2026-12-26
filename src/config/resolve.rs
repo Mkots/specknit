@@ -98,6 +98,8 @@ impl Config {
                 require_evaluation: require_evaluation.map(|path| path.0.clone()).collect(),
             },
             policy: policy::resolve(file, profile, text),
+            // [impl:adoption/fr-007#1]
+            adoption: file.adoption.as_ref().map(|adoption| adoption.mode),
             export: Export {
                 aliases: file.export.aliases.clone(),
             },

@@ -8,9 +8,9 @@
 
 ## Phase 1: User Story 1 - Find what nobody asked for (P1)
 
-- [x] T001 [US1] Test the list, the filter and what was left out in tests/untraced.rs (`req:untraced/fr-001#1`, `req:untraced/fr-002#1`, `req:untraced/fr-003#1`)
-- [x] T002 [US1] Share the linked tags in src/trace/requirements.rs with src/query/mod.rs (`req:untraced/fr-001#1`)
-- [x] T003 [US1] Find the gaps in src/untraced/mod.rs (`req:untraced/fr-001#1`)
+- [x] T001 [US1] Test the list, the filter and what was left out in tests/untraced.rs (`req:untraced/fr-001#2`, `req:untraced/fr-002#1`, `req:untraced/fr-003#1`)
+- [x] T002 [US1] Share the linked tags in src/trace/requirements.rs with src/query/mod.rs (`req:untraced/fr-001#2`)
+- [x] T003 [US1] Find the gaps in src/untraced/mod.rs (`req:untraced/fr-001#2`)
 - [x] T004 [US1] Read `.specknitignore` in src/untraced/exclude.rs (`req:untraced/fr-002#1`)
 - [x] T005 [US1] Name what was left out in src/untraced/walk.rs (`req:untraced/fr-003#1`)
 

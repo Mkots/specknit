@@ -17,6 +17,7 @@ quick start, and [`examples/turborepo`](../examples/turborepo) is a finished pro
 | check that in every pull request | [CI](integrations/ci.md) |
 | keep an agent from weakening a requirement | [Approvals](security/approvals.md) |
 | look up a command or a setting | [Commands](reference/commands.md), [Configuration](reference/configuration.md) |
+| start in a repository that has code and no requirements | [An existing project](guides/existing-project.md) |
 | build an existing application again | [From an existing application to a new one](guides/rewrite.md) |
 
 What specknit trusts, runs and writes is in [SECURITY.md](../SECURITY.md), and how to work on specknit itself in

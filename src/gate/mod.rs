@@ -7,8 +7,10 @@
 //! nothing.
 //!
 //! `scope` says which requirements count, `findings` translates, `obligations`
-//! holds the policy against the result, and `report` has the verdict.
+//! holds the policy against the result, `adoption` excuses what is recorded,
+//! and `report` has the verdict.
 
+mod adoption;
 mod findings;
 mod obligations;
 mod report;
@@ -31,6 +33,7 @@ use crate::trace::Requirement;
 use crate::verify::{
     self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, execution,
 };
+use adoption::Recorded;
 use findings::Results;
 use obligations::Seen;
 pub(crate) use obligations::shown_as;
@@ -119,13 +122,17 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     gate.features()?;
     let policy = &request.config.policy;
     let known: BTreeSet<String> = all.iter().map(|item| item.id.clone()).collect();
+    let mode = request.config.adoption;
+    let (mut recorded, closed) = Recorded::load(request.project, mode, &mut gate.results);
     let exemptions = obligations::apply(
         policy,
         &gate.selected,
         &known,
         &gate.seen,
+        &mut recorded,
         &mut gate.results,
     );
+    recorded.closed(closed, policy, &known, &gate.ids, &mut gate.results);
     let Gate {
         selected, results, ..
     } = gate;

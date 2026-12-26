@@ -27,6 +27,7 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](../concepts/dependencies.md) |
 | `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](../verification/matrix.md) |
 | `specknit untraced [--path PATH] [--base REVISION] [--strict]` | List source and test files that lead to no requirement, see [Files without a requirement](../guides/files-without-a-requirement.md) |
+| `specknit adoption`, `specknit adoption record [--accept-new]` | *Since 0.4.0.* Start in a project whose code is older than its requirements, see [An existing project](../guides/existing-project.md) |
 | `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](../verification/scenarios.md) |
 | `specknit scenarios approve --scenario NAME [--preview]` | Record that you reviewed the tests of an outcome, see [Reviews of scenarios](../verification/scenarios.md#reviews-of-scenarios) |
 | `specknit edges [--feature X] [--requirement ID]`, `specknit edges setup` | Show which edge cases are covered, missing or undecided, see [Edge cases](../guides/edge-cases.md) |

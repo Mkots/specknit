@@ -10,7 +10,7 @@ more when you need it.
 | `specknit init --minimal` | Requirements that are linked to code and tests | `specknit trace` |
 | `specknit init --standard` | Also the results of the tests, and the outcomes that the tests have to show | `specknit gate` |
 | `specknit init --strict` | Also edge cases and reviews by a person | `specknit gate` |
-| `specknit init --existing` | A start for a project whose code was there before its requirements | `specknit untraced` |
+| `specknit init --existing` | A start for a project whose code was there before its requirements | `specknit adoption record` |
 
 Without a mode, `specknit init` installs every skill and leaves the settings to you.
 
@@ -45,8 +45,8 @@ What happens at the limits, and did a person look at the tests? `--strict` insta
 
 ## Existing
 
-`--existing` has the skills of `--standard`, and the policy `basic`, which demands nothing for code without a requirement. See which files these are with
-[`specknit untraced`](../guides/files-without-a-requirement.md), and specify the part that you change next.
+`--existing` has the skills of `--standard` and the policy `basic`. You record which files have no requirement yet, and from then on the gate demands one for
+new and changed files only. [An existing project](../guides/existing-project.md) leads you to a required check in CI.
 
 ## Change the mode
 

@@ -13,6 +13,7 @@ use std::path::Path;
 use clap::ValueEnum;
 use serde::Serialize;
 
+use crate::adoption;
 use crate::approval::{Pattern, Policy};
 pub use crate::codeowners::Settings as Codeowners;
 use crate::error::{Error, Result};
@@ -47,6 +48,9 @@ pub struct Config {
     pub gate: Gate,
     /// What the gate demands of each requirement.
     pub policy: Demands,
+    /// Left out unless the project has the table. The same in both profiles.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adoption: Option<adoption::Mode>,
     /// Left out unless something is set. The same in both profiles.
     #[serde(skip_serializing_if = "Export::is_default")]
     pub export: Export,
