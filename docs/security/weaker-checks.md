@@ -54,7 +54,8 @@ deleted, there is nothing to sign: a maintainer looks at it and merges past the 
 
 - **Who wrote a report.** A report that Git tracks is [refused](../verification/test-results.md#reports-in-git), but a job that can write files
   can write a report as well.
-- **What a requirement says** is no setting. `specknit review` and [`specknit revision check`](../guides/revisions.md) show how it changed.
+- **What a requirement says** is no setting. `specknit review` and [`specknit revision check`](../guides/revisions.md) show how it changed. To remove
+  a requirement needs [a record](../guides/history.md#the-gate-demands-a-record).
 - **Files that specknit does not understand.** A smaller test matrix in `playwright.config.ts` is only listed. `projects` and `shards` in
   `verify.reports` make sure that the results are complete, whatever the runner was told.
 - **The workflow** that calls specknit, and the settings of GitHub or GitLab. Require a review of `.github/workflows/`.

@@ -587,6 +587,7 @@ mod the_report {
 FAIL  policy basic not satisfied
 full  3 of 3 requirements evaluated
 Changed texts were not looked for, because there is no --revision-base
+Removed requirements were not looked for, because there is no --revision-base
 
 req:shop/fr-001#1  trace=pass  tests=skipped  scenarios=open  edges=covered  review=current
   ✘ tests.skipped  test:shop/fr-001#1 was skipped  web/shop.test.ts:2
@@ -823,7 +824,8 @@ fn a_result_is_older_than_the_data_of_its_test() {
     data.set_modified(later).unwrap();
     approve(&project, "shop", DECLINED);
     let report = gate(&project, 1);
-    assert_eq!(field(&report["findings"], "code"), ["tests.outdated"]);
+    let codes = field(&report["findings"], "code");
+    assert_eq!(codes, ["tests.outdated", "scenarios.open"]);
     let finding = &report["findings"][0];
     assert_eq!(finding["requirement"], "req:shop/fr-002#1");
     let note = finding["notes"][0].as_str().unwrap();

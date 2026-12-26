@@ -37,15 +37,11 @@ pub fn show(
     }];
     Config::load(&project, Profile::Local, RUNNERS)
         .and_then(|config| {
-            let settings = Settings {
-                declared: &config.scenarios.inputs,
-                ..Settings::default()
-            };
             preview(
-                &Snapshot::new(&project, RUNNERS, &inputs),
+                &Snapshot::new(&project, RUNNERS, &inputs, &config.scenarios.inputs),
                 Some(feature),
                 scenario,
-                settings,
+                Settings::default(),
             )
         })
         .map_err(|error| error.to_string())

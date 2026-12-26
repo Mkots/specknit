@@ -329,7 +329,7 @@ mod the_review {
     }
 }
 
-// [test:lifecycle/fr-004#1]
+// [test:lifecycle/fr-004#2]
 #[test]
 fn a_successor_inherits_no_evidence() {
     let project = repository();
