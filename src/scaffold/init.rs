@@ -9,10 +9,12 @@ use super::claude_md::{self, CLAUDE_MD};
 use super::manifest::Decision;
 pub use super::manifest::{MANIFEST, Manifest, hash};
 pub use super::preview::FileDiff;
+pub use super::setup::Setup;
 use super::{skills, templates};
 use crate::error::{Error, Result};
 use crate::files::{self, read_optional};
 use crate::output::{Report, to_json};
+use crate::project::CONFIG_FILE;
 
 /// Holds the project's own text, so it is created once and never overwritten.
 pub const CONSTITUTION: &str = ".specify/memory/constitution.md";
@@ -28,6 +30,8 @@ pub struct Options {
     pub force: bool,
     /// Also maintain the block in `CLAUDE.md`.
     pub claude_md: bool,
+    /// `None` keeps the mode that was chosen before.
+    pub setup: Option<Setup>,
     pub mode: Mode,
 }
 
@@ -47,6 +51,8 @@ pub enum Mode {
 pub struct InitReport {
     pub root: PathBuf,
     pub agent: String,
+    /// Recorded in the manifest.
+    pub setup: Option<Setup>,
     pub preview: bool,
     pub created: Vec<String>,
     pub updated: Vec<String>,
@@ -55,12 +61,24 @@ pub struct InitReport {
     pub unchanged: Vec<String>,
     /// Edited by the user and therefore left alone.
     pub kept: Vec<String>,
+    /// Skills that the chosen mode does not have, and that were there before.
+    pub extra: Vec<String>,
     pub warnings: Vec<String>,
     /// Set if they were asked for.
     pub diffs: Vec<FileDiff>,
 }
 
 impl InitReport {
+    // [impl:init-modes/fr-005#1]
+    fn notes(&self) -> impl Iterator<Item = String> {
+        let extra = (!self.extra.is_empty()).then(|| {
+            let extra = self.extra.join("\n  ");
+            format!("Not part of the chosen mode, delete what you do not use:\n  {extra}")
+        });
+        let warnings = self.warnings.iter().map(|w| format!("Warning: {w}"));
+        extra.into_iter().chain(warnings)
+    }
+
     fn preview_text(&self) -> String {
         let mut lines = vec![format!(
             "Preview for {}: nothing was written",
@@ -84,7 +102,7 @@ impl InitReport {
                 lines.extend(paths.iter().map(|path| format!("  {path}")));
             }
         }
-        lines.extend(self.warnings.iter().map(|w| format!("Warning: {w}")));
+        lines.extend(self.notes());
         for file in &self.diffs {
             lines.extend([String::new(), file.diff.clone()]);
         }
@@ -107,8 +125,10 @@ impl Report for InitReport {
             lines.push("Kept because they were edited (--force overwrites them):".to_string());
             lines.extend(self.kept.iter().map(|path| format!("  {path}")));
         }
-        lines.extend(self.warnings.iter().map(|w| format!("Warning: {w}")));
-        lines.push("Next: run /specknit-constitution, then /specknit-specify".to_string());
+        lines.extend(self.notes());
+        let next = self.setup.map(Setup::next_steps);
+        let next = next.unwrap_or("run /specknit-constitution, then /specknit-specify");
+        lines.push(format!("Next: {next}"));
         lines.join("\n")
     }
 }
@@ -174,21 +194,39 @@ fn plan(root: &Path, options: &Options) -> Result<Plan> {
         .iter()
         .map(|file| (format!(".specify/templates/{}", file.name), file.content));
     // [impl:upgrade-preview/fr-004#1]
-    let skills = agent
-        .files()
-        .iter()
-        .map(|file| (file.path.to_string(), file.content));
+    // [impl:init-modes/fr-003#1]
+    let previous = manifest.mode;
+    manifest.mode = options.setup.or(previous);
+    let setup = manifest.mode;
+    let mut extra = Vec::new();
+    let mut skills = Vec::new();
+    for file in agent.files() {
+        if !setup.is_none_or(|setup| setup.has(file.tier)) {
+            // One that is there stays up to date.
+            let is_known = manifest.files.contains_key(file.path);
+            if !is_known || read_optional(&root.join(file.path))?.is_none() {
+                manifest.files.remove(file.path);
+                continue;
+            }
+            if options.setup.is_some() {
+                extra.push(file.path.to_string());
+            }
+        }
+        skills.push((file.path.to_string(), file.content));
+    }
 
     let mut plan = Plan {
         report: InitReport {
             root: std::path::absolute(root).map_err(Error::io("resolve", root))?,
             agent: options.agent.clone(),
+            setup,
             preview: options.mode != Mode::Write,
             created: Vec::new(),
             updated: Vec::new(),
             overwritten: Vec::new(),
             unchanged: Vec::new(),
             kept: Vec::new(),
+            extra,
             warnings: Vec::new(),
             diffs: Vec::new(),
         },
@@ -214,6 +252,27 @@ fn plan(root: &Path, options: &Options) -> Result<Plan> {
         if decision != Decision::Keep {
             manifest.files.insert(path, shipped);
         }
+    }
+
+    // [impl:init-modes/fr-007#1]
+    if let Some(setup) = options.setup {
+        let installed = read_optional(&root.join(CONFIG_FILE))?;
+        let text = installed.as_deref().map(std::str::from_utf8).transpose();
+        let text = text.map_err(|_| Error::usage(format!("{CONFIG_FILE} is not UTF-8")))?;
+        let settings = setup.settings(text, previous)?;
+        plan.report.warnings.extend(settings.warning);
+        let (decision, content) = match (&settings.content, text) {
+            (Some(content), _) => (Decision::Write, content.as_str()),
+            (None, text) => (Decision::Unchanged, text.unwrap_or_default()),
+        };
+        plan.add(
+            root,
+            CONFIG_FILE,
+            installed.as_deref(),
+            content.as_bytes(),
+            (decision, false),
+            show_diff,
+        );
     }
 
     // [impl:claude-md/fr-001#1]

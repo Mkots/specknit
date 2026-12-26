@@ -6,6 +6,7 @@ use clap::{ArgGroup, Args, Parser, Subcommand};
 
 use crate::auto::Reviewer;
 use crate::config::Profile;
+use crate::init::Setup;
 use crate::memory::Status;
 use crate::query::Target;
 use crate::verify::execution::Percent;
@@ -558,6 +559,8 @@ pub struct InitArgs {
     /// Project directory, created if missing
     #[arg(default_value = ".")]
     pub dir: PathBuf,
+    #[command(flatten)]
+    pub mode: InitModeArgs,
     /// Agent to install skills for
     #[arg(long, default_value = "claude")]
     pub agent: String,
@@ -574,6 +577,39 @@ pub struct InitArgs {
     /// Like --dry-run, and compare the installed files with the bundled ones
     #[arg(long)]
     pub diff: bool,
+}
+
+/// How much of specknit the project uses. Without one, `init` keeps the mode
+/// that was chosen before, or installs everything.
+#[derive(Debug, Args)]
+#[group(multiple = false)]
+pub struct InitModeArgs {
+    /// Only what links requirements to code and tests
+    #[arg(long, help_heading = "Modes")]
+    pub minimal: bool,
+    /// Also what the tests and the gate need, with the policy "standard"
+    #[arg(long, help_heading = "Modes")]
+    pub standard: bool,
+    /// Everything, with the policy "strict": edge cases and reviews, too
+    #[arg(long, help_heading = "Modes")]
+    pub strict: bool,
+    /// For a project whose code was there before its requirements
+    #[arg(long, help_heading = "Modes")]
+    pub existing: bool,
+}
+
+impl InitModeArgs {
+    // [impl:init-modes/fr-001#1]
+    pub fn setup(&self) -> Option<Setup> {
+        let modes = [
+            (self.minimal, Setup::Minimal),
+            (self.standard, Setup::Standard),
+            (self.strict, Setup::Strict),
+            (self.existing, Setup::Existing),
+        ];
+        let mut chosen = modes.into_iter().filter(|(is_chosen, _)| *is_chosen);
+        chosen.next().map(|(_, setup)| setup)
+    }
 }
 
 #[derive(Debug, Subcommand)]
