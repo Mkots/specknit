@@ -71,11 +71,11 @@ decided by accounts and file permissions, never by specknit. See
 
 ### Programs that specknit runs
 
-`specknit verify`, `gate`, `tests`, `scenarios`, `edges`, `matrix`, `parity` and `context --brief` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
+`specknit status`, `explain`, `verify`, `gate`, `tests`, `scenarios`, `edges`, `matrix`, `parity` and `context --brief` run `cargo metadata --no-deps --offline`, in the root of the workspace, and
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit auto`, `review`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit auto`, `status`, `explain`, `review`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -102,7 +102,7 @@ them.
 | `auto pass`, `reopen`, `resume` | The same, and boxes in the `tasks.md` of the feature |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
 | `auto status`, `auto inspect`, `check`, `feature status`, `context`, `stack`, `adr list`, `adr show`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios`, `extract`, `baseline diff`, `export check`, `parity` | Nothing in the project |
-| `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
+| `status`, `explain`, `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
 The files in the project, except for reports, are written through a temporary file in the same directory. A
 command that is killed can leave one behind, with a name that starts with `.specknit-`. It can be deleted.

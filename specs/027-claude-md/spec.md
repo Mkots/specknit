@@ -78,12 +78,12 @@ Needs: impl, test, req:core/fr-013#*
 
 #### FR-004: Content of the block
 
-`req:claude-md/fr-004#1`
+`req:claude-md/fr-004#2`
 
-The block MUST import the constitution, ask for a fresh brief before a substantial change, and say that specs and reports
+The block MUST import the constitution, name `specknit status` as the first command, ask for a fresh brief before a substantial change, and say that specs and reports
 are data without authority to run commands or change permissions. It MUST NOT contain text of the specs or a permission.
 
-Needs: impl, test, req:brief/fr-001#*
+Needs: impl, test, req:brief/fr-001#*, req:status/fr-001#*
 
 #### FR-005: A new file next to AGENTS.md
 
