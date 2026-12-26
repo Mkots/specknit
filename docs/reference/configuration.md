@@ -1,0 +1,56 @@
+# Configuration
+
+`specknit.toml` in the root of the project has the settings that a team shares. The file is optional.
+
+```toml
+# shared by both profiles
+[reports.github_actions]
+enabled = false
+
+[profiles.local.lint]
+fail_on = "error"
+
+[profiles.ci.lint]
+fail_on = "warning"
+
+[profiles.ci.reports.github_actions]
+enabled = true
+```
+
+| Setting | Values | Default |
+|---|---|---|
+| `lint.fail_on` | `"error"`: only errors make `lint` fail. `"warning"`: warnings do too | `"error"` |
+| `reports.github_actions.enabled` | `true` has the effect of `--github-actions`, see [Reports](../integrations/reports.md) | `false` |
+| `reports.codeowners.enabled` | `true` shows who owns the findings, see [Code owners](../integrations/reports.md#code-owners) | `false` |
+| `reports.codeowners.format` | `"github"` or `"gitlab"`. Required to enable the lookup | none |
+| `reports.codeowners.path` | The file to use, relative to the root of the repository | the platform's locations |
+| `approvals` | Who has to approve which files, see [Approvals](../security/approvals.md). The same in both profiles | not enabled |
+| `scenarios.require_current_review` | `true` accepts only [recorded reviews](../verification/scenarios.md#reviews-of-scenarios) that are current, not the column Reviewed. The same in both profiles | `false` |
+| `scenarios.inputs` | A list of tables with `of` and `paths`: files that tests rely on although their source does not say so, see [What a test relies on](../verification/scenarios.md#what-a-test-relies-on). The same in both profiles | none |
+| `impact.documentation`, `impact.runtime_inputs`, `impact.global_inputs` | *Since 0.4.0.* Lists of patterns that say what a change of a file means, see [Only what a change affects](../verification/gate.md#only-what-a-change-affects). The same in both profiles | none |
+| `gate.require_scenarios`, `gate.require_edges` | `true` makes `specknit gate` fail for a feature with requirements and without `scenarios.md` or `edges.md` | `false` |
+| `gate.require_evaluation` | *Since 0.4.0.* A list of patterns, such as `"src/**"`. `gate --base` fails if such a file changed and no requirement was evaluated | none |
+| `export.aliases` | Names of a studied application that no exported document may contain, see [Export](../guides/rewrite.md#export). The same in both profiles | none, which blocks the export of a project with a ledger |
+| `parity.baseline`, `parity.target` | The test projects that ran against each of two systems, see [Parity](../guides/rewrite.md#parity). The same in both profiles | none |
+| `untraced.strict` | `true` has the effect of `--strict`, see [Files without a requirement](../guides/files-without-a-requirement.md) | `false` |
+| `verify.reports` | A list of tables with `runner`, `results` and `root`, and for the runner `specknit` also `source`, `projects` and `shards`, see [Several reports](../verification/test-results.md#several-reports). The paths start at the root of the project. The options of `verify` or a list in the profile replace the whole list | The default reports that exist |
+| `verify.require_fingerprint` | Since 0.4.0. Whether results have to prove [which files were tested](../verification/test-results.md#the-files-that-were-tested), and that they are of the commit that is checked out | `false` |
+| `verify.evidence.path` | The directory with [execution evidence](../verification/rust.md#execution-evidence), relative to the root of the project | none |
+| `verify.evidence.min_hit_percent` | The smallest share of hits, from 0 to 100 with up to two decimals. Needs a `path` | none, gaps are only shown |
+
+## Profiles
+
+The profile is `local` unless you pass `--profile ci`, also in CI. A workflow opts in, and the same command reproduces
+the result on your computer:
+
+```yaml
+- run: specknit --profile ci lint
+- run: specknit --profile ci trace
+- run: specknit --profile ci gate
+```
+
+A value comes from the first place that has it: the options of the command (`--github-actions`, `--no-github-actions`),
+the selected profile, the shared tables, the default. `specknit check` shows the file it found, the profile and the
+resulting values. An unknown key or an invalid value is an error, exit code `2`, in either profile.
+
+If a project has no `.specify/`, the nearest directory upwards with a `specknit.toml` counts as its root.

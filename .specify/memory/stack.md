@@ -37,6 +37,7 @@ What specknit uses today, and where to verify it. The manifests have the version
 | Area | Technology | Evidence | Decision |
 |---|---|---|---|
 | Static site | Astro | [`astro`](../../site/package.json), [settings](../../site/astro.config.ts) | [ADR-0004](adr/0004-build-the-website-with-astro.md) |
+| Documentation | Starlight | [`@astrojs/starlight`](../../site/package.json), [loader](../../site/src/content.config.ts) | [ADR-0005](adr/0005-publish-the-documentation-with-starlight.md) |
 | Tests of the page | Playwright, axe | [`@axe-core/playwright`](../../site/package.json), [settings](../../site/playwright.config.ts) | — |
 | Analytics, after consent | Google Analytics | [tag](../../site/src/scripts/analytics.ts) | — |
 | Hosting | GitHub Pages | [workflow](../../.github/workflows/site.yml) | [ADR-0004](adr/0004-build-the-website-with-astro.md) |

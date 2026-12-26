@@ -1,0 +1,62 @@
+# Order of tasks
+
+`specknit tasks` works out from `tasks.md` which tasks can start together, so that every session gets the same answer. It
+starts nothing and writes nothing.
+
+```markdown
+## Phase 1: Shop
+
+- [x] T001 Write the contract in contracts/shop.md
+- [ ] T002 [P] Serve it in src/server.rs (depends on T001)
+- [ ] T003 [P] Call it in src/client.rs (depends on T001)
+- [ ] T004 [P] Log errors in src/server.rs (depends on T001)
+- [ ] T005 Try everything in tests/shop.rs (depends on T002, T003)
+```
+
+```sh
+specknit tasks ready --feature shop
+```
+
+```text
+Ready, can start together
+  T002  [P] Serve it in src/server.rs (depends on T001)
+        specs/001-shop/tasks.md:6  src/server.rs
+  T003  [P] Call it in src/client.rs (depends on T001)
+        specs/001-shop/tasks.md:7  src/client.rs
+
+Waiting for a ready task to get out of the way
+  T004  shares src/server.rs with T002
+
+Blocked
+  T005  needs T002 (prerequisite), T003 (prerequisite), T004 (before it in the phase)
+
+Completed
+  T001
+```
+
+A task waits for:
+
+- its **prerequisites**, `(depends on T001, T002)` in its text, exactly in this form
+- the **earlier phases**. Phases of different user stories do not wait for each other
+- in its phase, a task without `[P]` for **all tasks before it**, and a task with `[P]` for those up to the last one without
+
+Of the tasks that need nothing more, those with `[P]` run together if each names its files and they share none. A directory
+shares all files in it. If two are in conflict, the first in the document goes first. A task without `[P]`, or without a
+file, runs alone. The files are those that the text names. That is a planning aid, and no lock.
+
+- `specknit tasks ready` looks at the boxes that are checked now. Ask again after each task.
+- `specknit tasks waves` previews all groups, as if every task succeeds.
+- `specknit tasks graph` shows each task with what it needs. `--mermaid` prints a diagram: solid arrows are
+  prerequisites, dotted ones the order of the document, and lines with crosses are shared files.
+
+The exit code is `0` for a valid plan, also if nothing is left to do, and `2` if there is no `tasks.md`. It is `1` for a
+broken plan: IDs that are used twice, prerequisites that do not exist or cannot be read, cycles, a prerequisite against the
+order, a list without tasks, or samples left from the template. Then there are no ready tasks and no waves, `ok` is `false`
+in the JSON, and `problems` has the lines and the way around a cycle. Points in `review` do not change the exit code: a
+task that is done before one that it needs, a reference to an old or unknown requirement, a prerequisite in words, and a checkbox
+without a task ID.
+
+**Older task lists** work without a change, and mean what they say: without `[P]`, one task after the other. To let more
+run together, add `[P]` and the files, and name prerequisites that the order does not show. Two older forms are refused as
+unreadable: replace a range such as `(depends on T001-T003)` by the list, and put a "depends on T001" in the middle of a
+sentence into parentheses. `specknit init` updates the template and the skills.
