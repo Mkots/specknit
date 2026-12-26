@@ -3,7 +3,8 @@
 //! flashtrace proves that a test exists for a requirement. This command adds
 //! that the test passed. It reads the report of a run and starts none itself.
 //!
-//! `source` loads the reports, `reports` joins those that belong together, `freshness` refuses outdated ones,
+//! `source` loads the reports, `reports` joins those that belong together, `freshness` refuses outdated ones
+//! with the content in `fingerprint`,
 //! `matching` finds the results behind a tag, `evaluation` decides about
 //! it, and `report` holds the verdict. `inspection` looks at the same results
 //! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
@@ -12,6 +13,7 @@
 mod declarations;
 mod evaluation;
 pub mod execution;
+pub(crate) mod fingerprint;
 mod freshness;
 mod inspection;
 mod matching;
@@ -56,7 +58,7 @@ pub fn verify(
     let sources: Vec<Source> = sources.into_iter().flatten().collect();
     let with_origin = sources.iter().filter(|source| source.run.origin.is_some());
     reports::one_run(with_origin.map(|source| (source.results.as_path(), &source.run)))?;
-    refuse_outdated(project, &sources, &evidence.files)?;
+    let ages = refuse_outdated(project, &sources, &evidence.files)?;
 
     let root = real(project.root());
     let tags = evidence
@@ -64,5 +66,5 @@ pub fn verify(
         .into_iter()
         .map(|tag| check_tag(tag, &root, cwd, &sources))
         .collect();
-    Ok(VerifyReport::new(&sources, tags, evidence.defects))
+    Ok(VerifyReport::new(&sources, ages, tags, evidence.defects))
 }

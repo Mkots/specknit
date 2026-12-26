@@ -105,9 +105,10 @@ Needs: impl, test
 
 #### FR-006: Outdated results
 
-`req:verify/fr-006#1`
+`req:verify/fr-006#2`
 
-`specknit verify` MUST refuse results that are older than a source file of the project, and name the file.
+`specknit verify` MUST refuse results of a run that tested another content of a source file of the project, and name the file. If
+the run does not say what it tested, results that are older than a source file are refused.
 
 Needs: impl, test
 
@@ -129,9 +130,9 @@ Needs: impl, test
 
 #### FR-009: Unknown age
 
-`req:verify/fr-009#1`
+`req:verify/fr-009#2`
 
-When `specknit verify` cannot find out whether a source file is newer than the results, it MUST exit with `2` and name
+When `specknit verify` cannot find out whether a source file is what the results are about, it MUST exit with `2` and name
 the file and the reason. A file that a project need not have, such as a lock file, may be missing.
 
 Needs: impl, test

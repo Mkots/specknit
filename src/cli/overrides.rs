@@ -54,6 +54,7 @@ impl VerifyArgs {
                 runner: self.runner.clone(),
                 results: self.results.as_ref().map(|path| cwd.join(path)),
                 root: root.unwrap_or_else(|| project.root().to_path_buf()),
+                require_fingerprint: config.verify.require_fingerprint,
                 ..verify::Input::default()
             }]);
         }
@@ -109,8 +110,13 @@ pub fn configured_inputs(
 ) -> Result<Vec<verify::Input>> {
     let root = project.root();
     let configured = &config.verify.reports;
+    let require_fingerprint = config.verify.require_fingerprint;
     if configured.is_empty() {
-        return discovered(project, runners);
+        let mut inputs = discovered(project, runners)?;
+        for input in &mut inputs {
+            input.require_fingerprint = require_fingerprint;
+        }
+        return Ok(inputs);
     }
     let inputs = configured.iter().map(|report| verify::Input {
         runner: Some(report.runner.clone()),
@@ -122,6 +128,7 @@ pub fn configured_inputs(
         source: report.source.clone(),
         projects: report.projects.clone(),
         shards: report.shards,
+        require_fingerprint,
     });
     Ok(inputs.collect())
 }

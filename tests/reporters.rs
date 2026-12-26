@@ -871,7 +871,7 @@ mod without_settings {
     }
 }
 
-// [test:reporters/fr-013#1]
+// [test:reporters/fr-013#2]
 mod after_a_move {
     use super::*;
 
@@ -902,16 +902,19 @@ mod after_a_move {
     fn a_change_makes_the_report_outdated() {
         let changed = checkout(true);
         changed.write(FILE, changed.read(FILE) + "// new\n");
-        assert_refused(&verify(&changed), &["older than", FILE]);
+        assert_refused(&verify(&changed), &["another content", FILE]);
+        commit(&changed);
+        assert_refused(&verify(&changed), &["another content", FILE]);
 
+        // another commit with the same code
         let next = checkout(true);
         next.write("specs/002-more/spec.md", "More.\n");
         commit(&next);
-        assert_refused(&verify(&next), &["older than"]);
+        assert_verified(&next);
 
         let untracked = checkout(true);
         untracked.write("other.ts", tag("impl:shop/cart#1"));
-        assert_refused(&verify(&untracked), &["older than", "other.ts"]);
+        assert_refused(&verify(&untracked), &["another content", "other.ts"]);
     }
 
     #[test]

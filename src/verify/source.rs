@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::reports;
+use super::{fingerprint, reports};
 use crate::error::{Error, Result};
 use crate::project::Project;
 use crate::runners::{self, Names, Registry, Runner, Suite, TestCase, TestRun, TestSources};
@@ -22,6 +22,8 @@ pub struct Input {
     pub source: Option<String>,
     pub projects: Vec<String>,
     pub shards: Option<usize>,
+    /// Whether the run has to prove which files it tested.
+    pub require_fingerprint: bool,
 }
 
 impl Input {
@@ -58,6 +60,8 @@ pub struct Source {
     pub root: PathBuf,
     pub tests: Box<dyn TestSources>,
     pub run: TestRun,
+    /// As in [`Input`].
+    pub require_fingerprint: bool,
 }
 
 impl Source {
@@ -82,7 +86,11 @@ impl Source {
                 runner.hint()
             ))
         })?;
-        let (_, run) = read(runner, &results, &input.root)?;
+        let (_, mut run) = read(runner, &results, &input.root)?;
+        if let (None, Some(id)) = (&run.tested, &run.id) {
+            let tested = fingerprint::recorded(project, id);
+            run.tested = tested.map_err(|reason| unusable(runner, &results, &reason))?;
+        }
         Ok(vec![Self {
             runner,
             files: vec![results.clone()],
@@ -90,6 +98,7 @@ impl Source {
             root: input.root.clone(),
             tests,
             run,
+            require_fingerprint: input.require_fingerprint,
         }])
     }
 

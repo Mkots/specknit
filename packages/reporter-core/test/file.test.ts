@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -101,24 +101,78 @@ describe('a report file', () => {
     expect(() => new ReportFile({ sourceId: 'cart' }, start())).toThrow('.specify/');
   });
 
-  test('names the commit only if nothing was changed', () => {
-    const git = (...args: string[]) =>
-      execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
-        cwd: root,
-        encoding: 'utf8',
-      }).trim();
-    const commit = () => {
-      new ReportFile({ sourceId: 'cart' }, start());
-      return read().commit;
-    };
-    expect(commit()).toBeUndefined();
+});
+
+// [test:fingerprint/fr-003#1]
+describe('what was tested', () => {
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim();
+  const tested = () => {
+    new ReportFile({ sourceId: 'cart' }, start()).finish(passed());
+    expect(fits(read()), JSON.stringify(fits.errors)).toBe(true);
+    const { commit, workingTree } = read();
+    return { commit, workingTree };
+  };
+  const repository = () => {
     git('init', '--quiet');
-    writeFileSync(join(root, 'a.txt'), '');
+    write('a.txt', 'a');
+    write('b.txt', 'b');
+    write('.gitignore', 'ignored.txt\n');
     git('add', '--all');
     git('commit', '--quiet', '--message', 'a');
-    expect(commit()).toBe(git('rev-parse', 'HEAD'));
-    writeFileSync(join(root, 'b.txt'), '');
-    expect(commit()).toBeUndefined();
+  };
+  const write = (name: string, text: string) => writeFileSync(join(root, name), text);
+
+  test('is the commit if nothing was changed', () => {
+    repository();
+    write('ignored.txt', '');
+    expect(tested()).toEqual({ commit: git('rev-parse', 'HEAD') });
+  });
+
+  test('is each change with the ID of its content', () => {
+    repository();
+    write('a.txt', 'changed');
+    rmSync(join(root, 'b.txt'));
+    write('new.txt', 'new');
+    write('"quoted"\nname.txt', 'odd');
+    symlinkSync('a.txt', join(root, 'link'));
+    const id = (text: string) => execFileSync('git', ['hash-object', '--stdin'], { input: text, encoding: 'utf8' }).trim();
+    expect(tested()).toEqual({
+      workingTree: {
+        commit: git('rev-parse', 'HEAD'),
+        files: {
+          'a.txt': id('changed'),
+          'b.txt': null,
+          'new.txt': id('new'),
+          '"quoted"\nname.txt': id('odd'),
+          link: id('a.txt'),
+        },
+      },
+    });
+  });
+
+  test('has paths from the root of the project, which can be a part of the repository', () => {
+    repository();
+    const top = root;
+    root = join(root, 'packages');
+    mkdirSync(join(root, '.specify'), { recursive: true });
+    write('cart/x.ts', 'x');
+    try {
+      const file = new ReportFile({ sourceId: 'cart' }, { ...start(), workspace: join(root, 'cart') });
+      file.finish(passed(join(root, 'cart/a.test.ts')));
+      expect(Object.keys((read().workingTree as { files: object }).files)).toEqual(['cart/x.ts']);
+    } finally {
+      root = top;
+    }
+  });
+
+  test('is unknown without Git or a commit', () => {
+    expect(tested()).toEqual({});
+    git('init', '--quiet');
+    expect(tested()).toEqual({});
   });
 });
 

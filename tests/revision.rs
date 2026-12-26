@@ -168,7 +168,8 @@ mod the_gate {
     fn only_warns_by_default() {
         let project = changed("");
         let report = compared(&project, "--revision-base", 0);
-        assert_eq!(field(&report["warnings"], "code"), ["revision.unchanged"]);
+        let warnings = field(&report["warnings"], "code");
+        assert!(warnings.contains(&"revision.unchanged"), "{warnings:?}");
         assert!(gate(&project, 0)["revision_base"].is_null());
         let text = project.run(&["gate"]);
         let line = "\nChanged texts were not looked for, because there is no --revision-base\n";

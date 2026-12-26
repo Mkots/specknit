@@ -29,7 +29,7 @@ pub struct GateReport {
     /// The evaluated ones, in the order of their files.
     pub requirements: Vec<Evaluated>,
     pub findings: Vec<Finding>,
-    /// What the policy would like to have. They do not change the verdict.
+    /// What the policy would like to have, and results whose age is only known from times. They do not change the verdict.
     pub warnings: Vec<Finding>,
     /// `None` if the settings cannot be read.
     pub policy: Option<Policy>,
