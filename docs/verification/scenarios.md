@@ -13,7 +13,8 @@ applies, and name the tests by their IDs without a revision:
 
 `specknit scenarios` puts the code and the test results next to each outcome. It is open if a test or its result is
 missing, did not pass or is outdated, or if one of the `Projects` of Vitest or Playwright has no result. Results in other projects
-do not count, unless `Projects` is empty. It is unclear if the requirement does not list the test under `Needs:`, or if
+do not count. If `Projects` is empty, the tests have to pass where they ran, and
+[where the settings demand it](test-results.md#every-project-of-a-runner). It is unclear if the requirement does not list the test under `Needs:`, or if
 one test stands for two outcomes. The exit code is `1` until every outcome that applies has passed.
 
 A passed test does not prove that it checks the outcome. That is what **Reviewed** is for: a person sets it, and the

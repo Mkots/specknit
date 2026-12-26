@@ -12,8 +12,10 @@ use super::evaluation::check_tag;
 use super::fingerprint::Current;
 use super::freshness::{Checked, Ran};
 use super::matching::{Selected, Sources};
+use super::projects::{Exceptions, NotApplicable};
 use super::report::{TagReport, TestReport};
 use super::reports::{Reports, one_run};
+use super::retries::Flakiness;
 use super::source::{Input, Source};
 use crate::error::Result;
 use crate::project::Project;
@@ -30,6 +32,9 @@ pub struct Inspection {
     /// The places in `tags`, by ID without a revision.
     #[serde(skip)]
     by_key: HashMap<String, Vec<usize>>,
+    /// Set when the settings limit flaky tests.
+    #[serde(skip)]
+    pub retries: Option<Flakiness>,
 }
 
 /// A report of a test run. Paths start at the root of the project.
@@ -110,6 +115,12 @@ pub struct InspectedTag {
     pub state: TestState,
     pub tests: Vec<TestReport>,
     pub reason: Option<String>,
+    /// The projects in which it does not have to pass, and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_applicable: Vec<NotApplicable>,
+    /// The projects that the settings demand, whatever a scenario says.
+    #[serde(skip)]
+    pub demanded: BTreeSet<String>,
     /// The current reports that are about it, as [`InspectedReport::results`].
     #[serde(skip)]
     pub results: BTreeSet<String>,
@@ -121,6 +132,8 @@ pub enum TestState {
     /// Every test behind the tag passed in a current run.
     Passed,
     Failed,
+    /// A test passed only when it was repeated, and the settings refuse that.
+    Flaky,
     Skipped,
     /// There are results, but the sources are newer.
     Outdated,
@@ -137,6 +150,11 @@ impl TestState {
             Self::Unresolved
         } else if any(Status::Failed) || any(Status::ExpectedFailure) {
             Self::Failed
+        } else if tests
+            .iter()
+            .any(|test| test.status == Status::Flaky && !test.passed())
+        {
+            Self::Flaky
         } else if any(Status::Skipped) {
             Self::Skipped
         } else if any(Status::NotRun) {
@@ -150,6 +168,7 @@ impl TestState {
         match self {
             Self::Passed => "passed",
             Self::Failed => "failed",
+            Self::Flaky => "flaky",
             Self::Skipped => "skipped",
             Self::Outdated => "outdated",
             Self::NoResult => "no result",
@@ -180,6 +199,7 @@ pub(super) fn inspect_traced(
         files.map(|file| real(&file)).collect()
     });
     let wanted = wanted.as_deref();
+    let exceptions = Exceptions::load(project, inputs)?;
     let mut reports = Reports::new(project, wanted);
     let mut loaded = Vec::new();
     let mut found = Vec::new();
@@ -245,6 +265,7 @@ pub(super) fn inspect_traced(
         }
     }
 
+    let retries = Flakiness::of(&current);
     let evaluation = Evaluation {
         project,
         root: real(project.root()),
@@ -252,6 +273,7 @@ pub(super) fn inspect_traced(
         old: Sources::new(&old),
         old_roots: old.iter().map(|source| source.root.as_path()).collect(),
         unusable,
+        exceptions,
     };
     let tags = evidence.test_tags.iter();
     let tags = tags.filter(|tag| only.is_none_or(|only| only.contains(&tag.file)));
@@ -268,6 +290,7 @@ pub(super) fn inspect_traced(
         by_key,
         reports: found,
         mixed: mixed.map(|error| error.to_string()),
+        retries,
     })
 }
 
@@ -285,6 +308,7 @@ struct Evaluation<'a> {
     old: Sources<'a>,
     old_roots: BTreeSet<&'a Path>,
     unusable: Vec<PathBuf>,
+    exceptions: Exceptions,
 }
 
 impl Evaluation<'_> {
@@ -294,11 +318,18 @@ impl Evaluation<'_> {
         let about = selected.iter().flatten();
         let results = about.map(|(source, _)| self.project.relative(&source.results));
         let results = results.collect();
+        let demanded = selected.iter().flatten();
+        let demanded = demanded.flat_map(|(source, _)| {
+            let applicable = self.exceptions.applicable(source, tag);
+            applicable.demanded
+        });
+        let demanded = demanded.collect();
         let check = |selected: std::result::Result<Vec<Selected>, String>| {
             check_tag(
                 tag.clone(),
                 &self.root,
                 selected.as_deref().map_err(Clone::clone),
+                &self.exceptions,
             )
         };
         let checked = check(selected);
@@ -325,6 +356,8 @@ impl Evaluation<'_> {
             state,
             tests,
             reason,
+            not_applicable: checked.not_applicable,
+            demanded,
             results,
         }
     }

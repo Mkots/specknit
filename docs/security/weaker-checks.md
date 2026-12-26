@@ -19,7 +19,8 @@ POLICY WEAKENED
 It compares the **effective** settings of both profiles with those of the merge base. A value that only moved to another table is no change.
 
 - **Weakened**: a rule demands less, a report, a project or a protected path is gone, an exemption or an ignore pattern is new, a scenario or an
-  edge case is gone or no longer applies.
+  edge case is gone or no longer applies. Another order of ignore patterns counts as well if one of them starts with `!`, because the last one that
+  fits a file decides.
 - **Strengthened**: the other way round.
 - **Changed**: nobody can order the two sides without looking. That is every other setting, a new review, a confirmed editorial change, and
   files that specknit does not understand: workflows, and the configuration of Playwright, Vitest, Vite, Jest and nextest. For these it says only that they changed.

@@ -186,15 +186,7 @@ pub fn load(
             return Err(refused(reason));
         }
     }
-    let mut sources: BTreeMap<&str, Vec<&Part>> = BTreeMap::new();
-    for part in parts {
-        let shards = sources.entry(&part.origin.source).or_default();
-        // a copy of a report says nothing new
-        if shards.iter().all(|other| other.text != part.text) {
-            shards.push(part);
-        }
-    }
-    sources
+    by_source(parts)
         .into_values()
         .map(|shards| {
             let whole = join(shards).map_err(refused)?;
@@ -210,14 +202,56 @@ pub fn load(
                 root: whole.origin.root,
                 cases: Cases::of(&whole.run),
                 run: whole.run,
+                projects: input.projects.clone(),
+                coverage: input.coverage,
+                matrix: input.matrix.clone(),
                 require_fingerprint: input.require_fingerprint,
+                retries: input.retries,
             })
         })
         .collect()
 }
 
+/// The parts of each source. A copy of a report says nothing new.
+fn by_source<'a>(parts: impl IntoIterator<Item = &'a Part>) -> BTreeMap<&'a str, Vec<&'a Part>> {
+    let mut sources: BTreeMap<&str, Vec<&Part>> = BTreeMap::new();
+    for part in parts {
+        let shards = sources.entry(&part.origin.source).or_default();
+        if shards.iter().all(|other| other.text != part.text) {
+            shards.push(part);
+        }
+    }
+    sources
+}
+
+/// The runs of reports that are read already, joined like those of a project.
+/// An error says why they do not belong together.
+pub(crate) fn joined(
+    reports: Vec<(PathBuf, String, TestRun)>,
+) -> std::result::Result<Vec<TestRun>, String> {
+    let runs = reports.iter().map(|(file, _, run)| (file.as_path(), run));
+    one_run(runs).map_err(|error| error.to_string())?;
+    let parts = reports.into_iter().filter_map(|(file, text, run)| {
+        let origin = run.origin.clone()?;
+        Some(Part {
+            file,
+            text,
+            run: Rc::new(run),
+            origin,
+        })
+    });
+    let parts: Vec<Part> = parts.collect();
+    by_source(&parts)
+        .into_values()
+        .map(|parts| {
+            let whole = join(parts)?;
+            Ok(Rc::unwrap_or_clone(whole.run))
+        })
+        .collect()
+}
+
 /// `place` itself, or the reports below it.
-fn files(place: &Path) -> Result<Vec<PathBuf>> {
+pub(crate) fn files(place: &Path) -> Result<Vec<PathBuf>> {
     if !place.is_dir() {
         return Ok(vec![place.to_path_buf()]);
     }

@@ -11,7 +11,7 @@ const out = process.argv[2];
 const tar = (...args) => execFileSync('tar', args, { encoding: 'utf8' });
 
 // The version of Cargo.toml, and all that npm needs. [impl:reporters/fr-018#1]
-for (const name of ['@mkots/specknit-vitest', '@mkots/specknit-playwright']) {
+for (const name of ['@mkots/specknit-vitest', '@mkots/specknit-playwright', '@mkots/specknit-reporter-sdk']) {
   const path = join(out, tarball(name));
   const files = ['LICENSE', 'README.md', 'dist/index.d.mts', 'dist/index.mjs', 'package.json'];
   assert.deepEqual(tar('-tzf', path).trim().split('\n').sort(), files.map((file) => `package/${file}`).sort());
@@ -22,7 +22,7 @@ for (const name of ['@mkots/specknit-vitest', '@mkots/specknit-playwright']) {
   assert.equal(manifest.license, 'MIT');
   // npm compares it with the repository that publishes
   assert.equal(manifest.repository.url, 'git+https://github.com/Mkots/specknit.git');
-  assert.equal(manifest.dependencies, undefined, 'the private package has to be bundled');
+  assert.equal(manifest.dependencies, undefined, 'what a package uses has to be bundled');
   for (const hook of ['preinstall', 'install', 'postinstall']) assert.equal(manifest.scripts?.[hook], undefined);
   console.log(`checked ${name}`);
 }

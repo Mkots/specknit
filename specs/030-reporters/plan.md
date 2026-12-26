@@ -42,6 +42,18 @@ Two npm packages translate what the runners report into one format. One reader i
 
 ## Decisions
 
+### What applies (issue 114)
+
+A project applies if the settings say so. A test that the configuration of Playwright leaves out of a project looks the same to
+the reporter as one that somebody forgot, so it is a gap until a person writes the reason down: for a feature in `verify.matrix`,
+or for single tests in `scenarios.md`. That is also why the format of the reports does not change. `test.skip` with a condition is
+accepted where the project is left out, because then the reason is written already.
+
+One scenario that wants a test in all projects wins over others that leave some out. A table that cannot be read leaves out
+nothing, so a mistake in it cannot hide a gap.
+
+Other dimensions, such as locales, can be projects of the runner today. A field of their own waits until somebody needs it.
+
 ### Exact positions
 
 Both runners take the position of a test from a stack trace, and V8 names one point of a call: the name for `test(...)`, the last

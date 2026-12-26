@@ -1,18 +1,21 @@
 //! The verdict of `specknit verify`, and how it is shown.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
 use super::execution::Execution;
 use super::freshness::Age;
+use super::projects::NotApplicable;
+use super::retries::Flakiness;
 use super::source::Source;
 use crate::approval;
 use crate::codeowners::{self, Codeowners, Ownership};
 use crate::error::Outcome;
 use crate::output::Report;
 use crate::publish::{self, Publish};
-use crate::runners::Status;
+use crate::runners::{Place, Status};
 use crate::trace::TestTag;
 
 #[derive(Debug, Serialize)]
@@ -33,6 +36,9 @@ pub struct VerifyReport {
     /// Set when there is evidence of what the tests executed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub execution: Option<Execution>,
+    /// Set when the settings limit flaky tests.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retries: Option<Flakiness>,
 }
 
 /// A report that the tags were checked against.
@@ -60,6 +66,45 @@ pub struct Summary {
     pub verified: usize,
     /// Defective items and problems that `specknit trace` reports.
     pub trace_defects: usize,
+    /// The tests behind the tags, each counted once.
+    pub tests: TestCounts,
+}
+
+/// How tests ended.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
+pub struct TestCounts {
+    pub passed: usize,
+    /// Passed when they were repeated.
+    pub flaky: usize,
+    pub failed: usize,
+    /// Failed as they were expected to.
+    pub expected_failure: usize,
+    pub skipped: usize,
+    pub not_run: usize,
+}
+
+impl TestCounts {
+    // [impl:verify/fr-014#1]
+    /// A test can be behind several tags.
+    pub fn of<'a>(tests: impl Iterator<Item = &'a TestReport>) -> Self {
+        let mut counts = Self::default();
+        let mut known = HashSet::new();
+        for test in tests {
+            let place = (&test.suite, test.place, &test.name, &test.context);
+            if !known.insert((place, test.status)) {
+                continue;
+            }
+            *match test.status {
+                Status::Passed => &mut counts.passed,
+                Status::Flaky => &mut counts.flaky,
+                Status::Failed => &mut counts.failed,
+                Status::ExpectedFailure => &mut counts.expected_failure,
+                Status::Skipped => &mut counts.skipped,
+                Status::NotRun => &mut counts.not_run,
+            } += 1;
+        }
+        counts
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -71,6 +116,9 @@ pub struct TagReport {
     /// Why no test belongs to the tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// The projects in which it does not have to pass, and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_applicable: Vec<NotApplicable>,
     /// Who owns the source file of an unverified tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ownership: Option<Ownership>,
@@ -83,7 +131,14 @@ pub struct TestReport {
     /// The project or browser, if the runner names one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
+    /// Where it is declared, if the report says so. It tells tests with the
+    /// same name apart.
+    #[serde(skip)]
+    pub place: Option<Place>,
     pub status: Status,
+    /// Whether it counts as passed if it is flaky.
+    #[serde(skip)]
+    pub accepts_flaky: bool,
     /// The attempt that passed, if the runner tells attempts apart.
     #[serde(skip)]
     pub attempt: Option<Attempt>,
@@ -130,11 +185,14 @@ impl VerifyReport {
             tags: tags.len(),
             verified: tags.iter().filter(|tag| tag.verified).count(),
             trace_defects,
+            tests: TestCounts::of(tags.iter().flat_map(|tag| &tag.tests)),
         };
+        let retries = Flakiness::of(sources);
         Self {
             // [impl:verify/fr-002#1]
             ok: summary.verified == summary.tags
                 && summary.trace_defects == 0
+                && retries.as_ref().is_none_or(|retries| retries.ok)
                 && sources.iter().all(|source| source.run.problems.is_empty()),
             results: match sources {
                 [source] => Some(source.results.clone()),
@@ -150,6 +208,7 @@ impl VerifyReport {
             codeowners: None,
             approvals: None,
             execution: None,
+            retries,
         }
     }
 
@@ -191,11 +250,17 @@ impl VerifyReport {
 
 impl TestReport {
     pub fn passed(&self) -> bool {
-        matches!(self.status, Status::Passed | Status::Flaky)
+        // [impl:verify/fr-011#1]
+        self.status == Status::Passed || (self.status == Status::Flaky && self.accepts_flaky)
     }
 
     fn status(&self) -> &'static str {
-        Self::describe(self.status)
+        match self.status {
+            Status::Flaky if !self.accepts_flaky => {
+                "flaky, passed only when repeated, which `verify.retries` refuses"
+            }
+            status => Self::describe(status),
+        }
     }
 
     pub(super) fn describe(status: Status) -> &'static str {
@@ -231,11 +296,15 @@ impl Report for VerifyReport {
                 .filter(|test| test.status != Status::Passed)
                 .map(|test| format!("    • {}", test.line()))
                 .collect();
-            if report.verified && shown.is_empty() {
+            if report.verified && shown.is_empty() && report.not_applicable.is_empty() {
                 continue;
             }
             let tag = &report.tag;
-            let mark = if report.verified { "⚠" } else { "✘" };
+            let mark = match report.verified {
+                false => "✘",
+                true if shown.is_empty() => "✔",
+                true => "⚠",
+            };
             lines.push(format!("{mark} {}  {}:{}", tag.id, tag.file, tag.line));
             for id in &tag.wanted_by {
                 lines.push(format!("    needed by {id}"));
@@ -244,12 +313,17 @@ impl Report for VerifyReport {
                 lines.push(format!("    • {reason}"));
             }
             lines.extend(shown);
+            let left_out = report.not_applicable.iter();
+            lines.extend(left_out.map(|item| format!("    • {}", item.line())));
             lines.push(String::new());
         }
         let problems: Vec<String> = self.run_problems().collect();
         if !problems.is_empty() {
             lines.extend(problems.iter().map(|problem| format!("✘ run  {problem}")));
             lines.push(String::new());
+        }
+        if let Some((_, problem)) = self.retries.as_ref().and_then(Flakiness::problem) {
+            lines.extend([format!("✘ retries  {problem}"), String::new()]);
         }
         let warnings = self.sources.iter().filter_map(|source| {
             let name = source.source.as_deref().unwrap_or(&source.runner);
@@ -275,6 +349,7 @@ impl Report for VerifyReport {
             tags,
             verified,
             trace_defects,
+            ..
         } = self.summary;
         lines.push("Summary".to_string());
         lines.push(format!("  test tags   {tags}"));
@@ -287,6 +362,9 @@ impl Report for VerifyReport {
         }
         if let Some(approvals) = &self.approvals {
             lines.push(format!("  approvals   {}", approvals.summary()));
+        }
+        if let Some(retries) = &self.retries {
+            lines.push(format!("  retries     {}", retries.share()));
         }
         if let Some(execution) = &self.execution {
             lines.push(format!("  execution   {}", execution.share()));
@@ -336,6 +414,8 @@ impl Publish for VerifyReport {
     fn entries(&self) -> Vec<String> {
         let trace = (self.summary.trace_defects > 0)
             .then(|| "The trace has defects. Run `specknit trace` to see them.".to_string());
+        let retries = self.retries.as_ref().and_then(Flakiness::problem);
+        let retries = retries.map(|(_, problem)| publish::prose(&problem));
         let unverified = self.tags.iter().filter(|tag| !tag.verified);
         let approvals = self.approvals.iter();
         let approvals = approvals.flat_map(|approvals| &approvals.problems);
@@ -347,6 +427,7 @@ impl Publish for VerifyReport {
         approvals
             .map(approval::Problem::entry)
             .chain(self.run_problems().map(|problem| publish::prose(&problem)))
+            .chain(retries)
             .chain(trace)
             .chain(execution)
             .chain(unverified.map(TagReport::entry))

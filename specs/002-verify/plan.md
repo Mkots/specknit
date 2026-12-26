@@ -64,6 +64,15 @@ An adapter tells the files that have to exist from those that need not. Only a m
 skipped. Any other failure to read a modification time ends the command, because a file that cannot be looked at could
 be newer than the results.
 
+Times decide only for results without a fingerprint. With one, the contents are compared, as
+[the plan of the fingerprint](../039-fingerprint/plan.md) says.
+
+### Flaky tests (issue 103)
+
+`allow` stays the default. `fail` is about single requirements, so flaky tests without one do not matter. `threshold` is about the
+health of the whole run, so it counts all tests that ran, and says how many. A report without attempts cannot meet a limit. nextest always
+tells them.
+
 ## Project Structure
 
 ### Source Code (repository root)

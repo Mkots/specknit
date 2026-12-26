@@ -105,6 +105,9 @@ pub enum Command {
     /// Show where the requirements of a studied application come from, what is
     /// approved, and what was looked at. For the skill /specknit-extract
     Extract(ExtractArgs),
+    /// Check a reporter for another test runner, and what it writes
+    #[command(subcommand)]
+    Reporter(ReporterCommand),
     /// Freeze reviewed requirements, and show later what became of them
     #[command(subcommand)]
     Baseline(BaselineCommand),
@@ -114,6 +117,32 @@ pub enum Command {
     /// Compare two running systems by the results of tests that ran against
     /// both. Runs no tests
     Parity(ParityArgs),
+}
+
+/// For authors of reporters.
+#[derive(Debug, Subcommand)]
+pub enum ReporterCommand {
+    /// Check that reports are as schemas/README.md says and belong together
+    Validate {
+        /// Reports, or directories with them
+        #[arg(value_name = "PATH", required = true)]
+        reports: Vec<PathBuf>,
+        /// Print JSON instead of text
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare what a reporter wrote about prescribed tests with what happened
+    Conformance {
+        /// Directory with a directory for each case, which has its reports
+        #[arg(value_name = "DIR", required_unless_present = "list")]
+        dir: Option<PathBuf>,
+        /// Show the cases and what to run for each
+        #[arg(long, conflicts_with = "dir")]
+        list: bool,
+        /// Print JSON instead of text
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Args)]

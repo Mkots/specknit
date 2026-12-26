@@ -10,7 +10,8 @@ use specknit::runners::RUNNERS;
 
 use crate::common::Sandbox;
 use crate::common::example::{commit, edit, git};
-use crate::common::workspace::{PACKAGES, gate, result, spec, workspace};
+use crate::common::report::Report;
+use crate::common::workspace::{PACKAGES, gate, result, spec, test_file, workspace};
 use crate::support::codes;
 
 const PASSWORD: &str = "correct horse";
@@ -119,4 +120,100 @@ fn a_base_that_is_not_there_is_no_permission() {
     let report = gate(&project, &["--trusted-base", "gone"]);
     assert_eq!(report["verdict"], "error");
     assert_eq!(codes(&report), ["approval.unusable"]);
+}
+
+/// `main` demands an approval for weaker checks, and has reports of a nightly
+/// run.
+fn demanding() -> Sandbox {
+    let project = workspace();
+    let policy = format!("\n[policy]\nrequire_approved_policy = true\n{NIGHTLY}");
+    project.write(CONFIG, project.read(CONFIG) + &policy);
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    results(&project);
+    project
+}
+
+const REVIEWS: &str = "specs/001-lone/reviews.json";
+const NIGHTLY: &str = "\n[[verify.reports]]\nrunner = \"specknit\"\nsource = \"nightly\"\n\
+                       root = \"packages/lone\"\n";
+
+fn remove(project: &Sandbox, file: &str) {
+    std::fs::remove_file(project.path().join(file)).unwrap();
+}
+
+/// Results that are newer than the files.
+fn results(project: &Sandbox) {
+    PACKAGES
+        .iter()
+        .for_each(|package| result(project, package, "passed"));
+    Report::new("vitest", "nightly", "packages/lone")
+        .test(project, "lone.test.ts", "lone", "passed")
+        .write(project);
+}
+
+#[test]
+fn a_defect_cannot_be_hidden_by_weaker_checks() {
+    type Step = fn(&Sandbox);
+    let stale: Step = |project| {
+        edit(project, &test_file("lone"), "toBe(1)", "toBeTruthy()");
+        results(project);
+    };
+    let no_nightly_run: Step = |project| remove(project, ".specknit/results/nightly.json");
+    // A stale review counts under any setting, so it has to go as well.
+    let no_review_needed: Step = |project| {
+        edit(project, CONFIG, "require_current_review = true\n", "");
+        remove(project, REVIEWS);
+    };
+    let attacks: [(&str, Step, &str, Step); 4] = [
+        ("a weaker setting", stale, "review.stale", no_review_needed),
+        (
+            "a weaker setting without the rule against it",
+            stale,
+            "review.stale",
+            |project| {
+                edit(project, CONFIG, "require_current_review = true\n", "");
+                remove(project, REVIEWS);
+                edit(project, CONFIG, "require_approved_policy = true\n", "");
+            },
+        ),
+        (
+            "a removed scenario with its review",
+            stale,
+            "review.stale",
+            |project| {
+                remove(project, "specs/001-lone/scenarios.md");
+                // An accepted edge case without a scenario is a defect of its own.
+                remove(project, "specs/001-lone/edges.md");
+                remove(project, REVIEWS);
+            },
+        ),
+        (
+            "a removed source of results",
+            no_nightly_run,
+            "reports.unusable",
+            |project| edit(project, CONFIG, NIGHTLY, ""),
+        ),
+    ];
+    let project = demanding();
+    assert_eq!(gate(&project, &TRUSTED)["verdict"], "pass");
+    for (name, defect, code, hide) in attacks {
+        git(&project, &["reset", "--quiet", "--hard", "main"]);
+        results(&project);
+        defect(&project);
+        assert_eq!(codes(&gate(&project, &[])), [code], "{name}");
+        hide(&project);
+        for change in ["uncommitted", "committed"] {
+            if change == "committed" {
+                commit(&project);
+            }
+            // The settings of the branch have nothing against it.
+            let own = gate(&project, &[]);
+            assert_eq!(own["verdict"], "pass", "{name}: {:?}", codes(&own));
+            let report = gate(&project, &TRUSTED);
+            assert_eq!(report["verdict"], "fail", "{name}, {change}");
+            let found = codes(&report);
+            assert!(found.contains(&"policy.weakened"), "{name}: {found:?}");
+        }
+    }
 }

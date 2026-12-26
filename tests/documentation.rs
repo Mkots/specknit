@@ -11,6 +11,7 @@ use common::review::approve;
 use common::rewrite::{remove, target};
 use common::{CliResult, Sandbox, dependency_case, tag};
 use minisign::{KeyAlgorithm, KeyPair};
+use specknit::cli::areas::AREAS;
 use specknit::runners::real;
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
@@ -229,24 +230,88 @@ const OLD_SECTIONS: &[&str] = &[
     "license",
 ];
 
-// [test:documentation/fr-003#1]
+// [test:documentation/fr-003#2]
 #[test]
 fn old_sections_of_the_readme_lead_on() {
     let readme = read("README.md");
-    let now = anchors(&readme);
+    let headings = anchors(&readme);
     for old in OLD_SECTIONS {
-        assert!(now.iter().any(|name| name == old), "{old} is gone");
+        let anchor = format!("<a id=\"{old}\"></a>[");
+        // An anchor belongs to the link after it.
+        let link = readme.split_once(&anchor).and_then(|(_, rest)| {
+            let (_, target) = rest.split_once("](")?;
+            Some(target.starts_with("docs/"))
+        });
+        let heading = headings.iter().any(|name| name == old);
+        assert!(heading || link == Some(true), "{old} is gone");
+        assert!(!heading || link.is_none(), "{old} is there twice");
     }
-    // A heading alone would lead nowhere.
-    let lines: Vec<_> = readme.lines().filter(|line| !line.is_empty()).collect();
-    for pair in lines.windows(2) {
-        let level = |line: &str| line.chars().take_while(|c| *c == '#').count();
-        let (first, second) = (level(pair[0]), level(pair[1]));
-        assert!(
-            first < 2 || second == 0 || second > first,
-            "nothing is below {}",
-            pair[0]
-        );
+}
+
+// [test:documentation/fr-009#1]
+mod the_readme {
+    use super::*;
+
+    #[test]
+    fn is_an_introduction() {
+        let readme = read("README.md");
+        let lines = readme.lines().count();
+        assert!(lines <= 250, "{lines} lines, move the details to docs/");
+        let parts = [
+            "\n## Why specknit\n",
+            "\n## Quick start\n",
+            "\n## Example\n",
+            "\n## Install\n",
+            "\n## Commands\n",
+            "\n## Documentation\n",
+            // What it shows is compared with specknit below.
+            "\n✘ impl:greeting/fr-001#1",
+            "npm install -g specknit",
+            "](docs/README.md)",
+        ];
+        for part in parts {
+            assert!(readme.contains(part), "{part:?} is missing");
+        }
+    }
+
+    #[test]
+    fn lists_every_command_in_its_area() {
+        /// The commands in the tables, with whether their first row says since when.
+        fn rows(text: &str) -> Vec<(&str, bool)> {
+            let mut rows: Vec<(&str, bool)> = Vec::new();
+            for line in text.lines() {
+                let Some(row) = line.strip_prefix("| `specknit ") else {
+                    continue;
+                };
+                let name = row.split([' ', '`']).next().unwrap();
+                let purpose = row.split(" | ").nth(1).unwrap();
+                if !rows.iter().any(|(other, _)| *other == name) {
+                    let new = purpose.trim_start_matches('*').starts_with("Since ");
+                    rows.push((name, new));
+                }
+            }
+            rows
+        }
+        let (readme, reference) = (read("README.md"), read("docs/reference/commands.md"));
+        let marked = rows(&reference);
+        let mut listed = 0;
+        for area in &AREAS {
+            let (_, text) = readme
+                .split_once(&format!("\n**{}**: ", area.name))
+                .unwrap();
+            let text = text.split("\n**").next().unwrap();
+            let shown = rows(text);
+            let names: Vec<_> = shown.iter().map(|(name, _)| *name).collect();
+            assert_eq!(names, area.commands, "{}", area.name);
+            for row in &shown {
+                assert!(marked.contains(row), "{row:?} differs in the reference");
+            }
+            listed += shown.len();
+        }
+        let all = readme
+            .lines()
+            .filter(|line| line.starts_with("| `specknit "));
+        assert_eq!(all.count(), listed, "a command is there twice");
     }
 }
 
@@ -374,6 +439,16 @@ mod the_examples {
                 "Files without",
                 untraced,
             ),
+            (
+                "docs/guides/history.md",
+                "req:auth/fr-001#3 was split",
+                split_review,
+            ),
+            (
+                "docs/guides/history.md",
+                "req:auth/fr-001 does not exist",
+                split_query,
+            ),
             ("docs/guides/order-of-tasks.md", "Ready, can start", ready),
             (
                 "docs/guides/rewrite.md",
@@ -469,6 +544,37 @@ fn changed_text() -> CliResult {
     commit(&project);
     edit(&project, SPEC, "8 characters", "12 characters");
     project.run(&["gate", "--revision-base", "main"])
+}
+
+/// A requirement that was split as the page records it.
+fn divided() -> Sandbox {
+    const SPEC: &str = "specs/001-auth/spec.md";
+    let spec = |ids: &[&str]| {
+        let items = ids.iter().map(|id| {
+            format!("#### FR: Password\n\n`{id}`\n\nThe password MUST be good.\n\nNeeds: impl\n\n")
+        });
+        format!(
+            "# Feature Specification: Auth\n\n{}",
+            items.collect::<String>()
+        )
+    };
+    let project = Sandbox::initialized();
+    project.write(SPEC, spec(&["req:auth/fr-001#3"]));
+    git(&project, &["init", "--quiet", "--initial-branch=main"]);
+    commit(&project);
+    project.write(SPEC, spec(&["req:auth/fr-008#1", "req:auth/fr-009#1"]));
+    let (_, blocks) = split(&read("docs/guides/history.md"));
+    let record = blocks.iter().find(|block| block.language == "toml");
+    project.write("specs/001-auth/changes.toml", &record.unwrap().text);
+    project
+}
+
+fn split_review() -> CliResult {
+    divided().run(&["review", "--base", "main"])
+}
+
+fn split_query() -> CliResult {
+    divided().run(&["query", "auth/fr-001"])
 }
 
 /// Settings that ask for less than those of `main`.

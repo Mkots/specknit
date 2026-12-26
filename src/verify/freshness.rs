@@ -17,6 +17,7 @@ use crate::artifacts::is_html_report;
 use crate::error::{Error, Result};
 use crate::project::Project;
 use crate::runners::Tested;
+use crate::trace::can_be_traced;
 
 /// How old the results of a source are.
 #[derive(Debug, Default)]
@@ -223,7 +224,8 @@ impl<'a> Checked<'a> {
                 ));
             }
         }
-        // A file of a kind that is not looked at would not have counted before.
+        // A file of a kind that is not looked at would not have counted before. It
+        // can have been the last one of its kind.
         let is_known = |kind: &OsStr| {
             let mut own = self.own(source);
             self.kinds.contains(kind) || own.any(|(file, _)| file.extension() == Some(kind))
@@ -231,7 +233,7 @@ impl<'a> Checked<'a> {
         let deleted = ran.deleted()?.into_iter().find(|file| {
             let path = self.project.root().join(file);
             let is_tested = !is_document(self.project, &path) && !self.outputs.contain(&path);
-            is_tested && path.extension().is_some_and(is_known)
+            is_tested && (path.extension().is_some_and(is_known) || can_be_traced(&path))
         });
         age.outdated = deleted.map(|file| Changed::Content.message(&results, &file));
         Ok(age)
@@ -407,9 +409,10 @@ impl Ran {
         if file.is_symlink()
             && let Ok(target) = file.canonicalize()
             && let Ok(root) = project.root().canonicalize()
-            && let Ok(target) = target.strip_prefix(root)
-            && target.is_dir() == file.is_dir()
         {
+            let Ok(target) = target.strip_prefix(root) else {
+                return by_time(Some(name));
+            };
             return self.state(project, &project.root().join(target), required);
         }
         Ok(State::Same)

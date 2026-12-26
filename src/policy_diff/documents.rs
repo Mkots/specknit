@@ -22,7 +22,7 @@ struct Document {
     changes: Vec<Change>,
 }
 
-// [impl:policy-diff/fr-002#1]
+// [impl:policy-diff/fr-002#2]
 /// The files that differ from `commit`.
 pub fn compare(project: &Project, commit: &str) -> Result<Vec<Change>> {
     let mut changes = Vec::new();
@@ -270,6 +270,17 @@ impl Document {
             let sides = [Some(format!("`{pattern}`")), None];
             let direction = direction(pattern).reversed();
             self.add(direction, "ignored", subject.to_string(), sides, None);
+        }
+        // The last pattern that fits a file counts, so with `!` the order matters.
+        let shared = |list: &[(usize, &str)], other: &[(usize, &str)]| -> Vec<String> {
+            let shared = list.iter().filter(|(_, pattern)| has(other, pattern));
+            shared.map(|(_, pattern)| (*pattern).to_string()).collect()
+        };
+        let (old, new) = (shared(&before, &after), shared(&after, &before));
+        if old != new && new.iter().any(|pattern| pattern.starts_with('!')) {
+            let sides = [old, new].map(|patterns| Some(format!("`{}`", patterns.join("`, `"))));
+            let code = "ignored.order";
+            self.add(Weakened, code, subject.to_string(), sides, None);
         }
     }
 }

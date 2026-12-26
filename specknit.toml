@@ -12,6 +12,8 @@ source = "reporters"
 [[verify.reports]]
 runner = "specknit"
 source = "site"
+projects = ["chromium"]
+coverage = "all-applicable-projects"
 
 # What a change of a file means. src/ is in no package, so its changes evaluate
 # everything anyway.
@@ -33,6 +35,9 @@ enabled = true
 
 [profiles.ci.verify]
 require_fingerprint = true
+
+[profiles.ci.verify.retries]
+policy = "fail"
 
 [profiles.ci.untraced]
 strict = true
@@ -69,6 +74,11 @@ reason = "A property of the workflows"
 
 [[policy.exemptions]]
 requirement = "req:reporters/fr-018"
+check = "tests"
+reason = "Only CI and a release show the publication"
+
+[[policy.exemptions]]
+requirement = "req:conformance/fr-007"
 check = "tests"
 reason = "Only CI and a release show the publication"
 

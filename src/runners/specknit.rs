@@ -163,6 +163,16 @@ impl Runner for Specknit {
 
     // [impl:reporters/fr-002#1]
     fn read(&self, report: &str, project: &Path) -> Read<TestRun> {
+        let run = Self::parse(report, project)?;
+        exists(&run)?;
+        Ok(run)
+    }
+}
+
+impl Specknit {
+    /// What a report says, wherever its files are. Refuses what the format does
+    /// not allow or what cannot be true.
+    pub fn parse(report: &str, project: &Path) -> Read<TestRun> {
         let report = match serde_json::from_str::<Report>(report) {
             Ok(found) if found.schema_version == Some(VERSION) => found,
             other => return Err(refusal(report, other.err())),
@@ -194,6 +204,24 @@ fn refusal(report: &str, error: Option<serde_json::Error>) -> String {
         return format!("bad `startedAt`: {error}");
     }
     error.map_or_else(|| foreign(&value), |error| error.to_string())
+}
+
+/// Refuse a report of another project.
+fn exists(run: &TestRun) -> Read<()> {
+    let mut files = run.cases.iter().filter_map(|case| match &case.suite {
+        Suite::File(file) => Some(file),
+        Suite::Name(_) => None,
+    });
+    if let Some(first) = files.next()
+        && !first.exists()
+        && !files.any(|file| file.exists())
+    {
+        return Err(format!(
+            "it is about files such as {}, none of which exists",
+            first.display()
+        ));
+    }
+    Ok(())
 }
 
 /// What a file without a version is.
@@ -316,19 +344,9 @@ impl Report {
                 context: test.project.clone().filter(|name| !name.is_empty()),
                 status: test.outcome(),
                 passing_attempt: None,
+                tells_attempts: test.attempts.is_some(),
                 suites: enclosing(test.suite, test.suite_locations)?,
             });
-        }
-        if let Some(TestCase {
-            suite: Suite::File(first),
-            ..
-        }) = cases.first()
-            && !files.values().any(|file| file.exists())
-        {
-            return Err(format!(
-                "it is about files such as {}, none of which exists",
-                first.display()
-            ));
         }
         let errors = self.errors.into_iter().map(|error| {
             place(error.line, error.column)?;

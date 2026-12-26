@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::lifecycle::Record;
 use crate::memory::Decision;
 use crate::output::Report;
 use crate::trace::{Direction, Edge, Link, Requirement, Resolution, Traversal};
@@ -28,6 +29,10 @@ pub struct QueryReport {
     /// Records that name these requirements, or the one that was asked for.
     pub decisions: Vec<Decision>,
     pub requirements: Vec<Requirement>,
+    /// What the requirements came from and what became of them, the earliest
+    /// first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<Record>,
     /// Set if it was asked for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub upstream: Option<Traversal>,
@@ -140,10 +145,22 @@ impl Report for QueryReport {
             if self.requirements.is_empty() {
                 blocks.push(vec!["It names no requirement that exists.".to_string()]);
             }
+        } else if let (Subject::Item(id), []) = (&self.subject, &self.requirements[..]) {
+            blocks.push(vec![format!("{id} does not exist any more.")]);
         } else if self.requirements.is_empty() && self.file.is_none() {
             blocks.push(vec!["The feature has no requirements.".to_string()]);
         }
         blocks.extend(self.requirements.iter().map(Requirement::text));
+        if !self.history.is_empty() {
+            let records = self.history.iter().flat_map(|record| {
+                let why = record.change.why();
+                let why = why.map(|why| format!("      because: {why}"));
+                let text = format!("  • {}  {}", record.change.text(), record.place());
+                std::iter::once(text).chain(why)
+            });
+            let title = "History, as it was recorded".to_string();
+            blocks.push(std::iter::once(title).chain(records).collect());
+        }
         if !self.decisions.is_empty() && !matches!(self.subject, Subject::Decision(_)) {
             let decisions = self.decisions.iter();
             let decisions = decisions.map(|decision| format!("  • {}", decision.text()));

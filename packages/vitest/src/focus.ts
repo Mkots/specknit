@@ -1,4 +1,4 @@
-import type { Extent } from '@mkots/specknit-reporter-core';
+import type { Extent } from '@mkots/specknit-reporter-sdk';
 
 /**
  * Whether `.only` left out tests of a file. Vitest reports them as skipped. It

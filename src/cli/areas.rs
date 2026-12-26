@@ -42,6 +42,7 @@ pub const AREAS: [Area; 3] = [
             "scenarios",
             "edges",
             "approve",
+            "reporter",
         ],
     },
     Area {

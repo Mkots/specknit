@@ -5,8 +5,8 @@
 //!
 //! `source` loads the reports, `reports` joins those that belong together, `freshness` refuses outdated ones
 //! with the content in `fingerprint`,
-//! `matching` finds the results behind a tag, `evaluation` decides about
-//! it, and `report` holds the verdict. `inspection` looks at the same results
+//! `matching` finds the results behind a tag, `projects` knows where it has to have some, `evaluation` decides about
+//! it, `retries` counts the flaky ones, and `report` holds the verdict. `inspection` looks at the same results
 //! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
 //! linked to their requirements. `shared` keeps what is needed several times.
 
@@ -17,8 +17,10 @@ pub(crate) mod fingerprint;
 mod freshness;
 mod inspection;
 mod matching;
+pub mod projects;
 mod report;
-mod reports;
+pub(crate) mod reports;
+pub mod retries;
 mod shared;
 mod source;
 
@@ -31,12 +33,15 @@ use crate::trace;
 use evaluation::check_tag;
 use freshness::refuse_outdated;
 use matching::Sources;
+use projects::Exceptions;
 use reports::Reports;
 use source::Source;
 
 pub use declarations::Declarations;
 pub use inspection::{InspectedReport, InspectedTag, Inspection, ReportState, TestState, inspect};
-pub use report::{Attempt, SourceReport, Summary, TagReport, TestReport, VerifyReport};
+pub use projects::{Coverage, FeatureProjects, NotApplicable};
+pub use report::{Attempt, SourceReport, Summary, TagReport, TestCounts, TestReport, VerifyReport};
+pub use retries::{Flakiness, Retries, RetryPolicy};
 pub use shared::Shared;
 pub use source::Input;
 
@@ -53,6 +58,7 @@ pub fn verify(
     inputs: &[Input],
 ) -> Result<VerifyReport> {
     let evidence = trace::evidence(project, cwd)?;
+    let exceptions = Exceptions::load(project, inputs)?;
     let mut read = Reports::new(project, None);
     let sources = inputs
         .iter()
@@ -68,7 +74,12 @@ pub fn verify(
     let index = Sources::new(&sources);
     let tags = evidence.test_tags.into_iter().map(|tag| {
         let selected = index.select(&cwd.join(&tag.file), tag.line);
-        check_tag(tag, &root, selected.as_deref().map_err(Clone::clone))
+        check_tag(
+            tag,
+            &root,
+            selected.as_deref().map_err(Clone::clone),
+            &exceptions,
+        )
     });
     let tags = tags.collect();
     Ok(VerifyReport::new(&sources, ages, tags, evidence.defects))

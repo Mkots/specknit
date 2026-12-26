@@ -3,6 +3,7 @@
 //! What has an order is compared by it. Every other setting that differs is
 //! shown as changed, so that a new one cannot be forgotten here.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
@@ -14,11 +15,12 @@ use crate::error::{Error, Result};
 use crate::lint::Severity;
 use crate::policy::{Exempt, Rule, Strength};
 use crate::project::CONFIG_FILE;
+use crate::verify::{Coverage, RetryPolicy};
 use Direction::{Changed, Strengthened, Weakened};
 
 /// The settings in the JSON of a [`Config`] that have a comparison of their
 /// own, or that are none.
-const COMPARED: [&str; 17] = [
+const COMPARED: [&str; 20] = [
     "path",
     "profile",
     "lint.fail_on",
@@ -34,6 +36,9 @@ const COMPARED: [&str; 17] = [
     "policy",
     "verify.reports",
     "verify.evidence",
+    "verify.matrix",
+    "verify.require_fingerprint",
+    "verify.retries",
     "approvals",
     "export.aliases",
 ];
@@ -47,6 +52,7 @@ pub fn compare(before: &Config, after: &Config) -> Result<Vec<Change>> {
     found.lists(before);
     found.exemptions(before);
     found.reports(&before.verify.reports, &after.verify.reports);
+    found.matrix(before);
     found.evidence(
         before.verify.evidence.as_ref(),
         after.verify.evidence.as_ref(),
@@ -101,7 +107,7 @@ impl Found<'_> {
     /// `strictness` orders the values.
     fn level<T: PartialEq, O: Ord>(
         &mut self,
-        code: &'static str,
+        (code, subject): (&'static str, &str),
         [before, after]: [T; 2],
         strictness: impl Fn(&T) -> O,
         show: impl Fn(&T) -> String,
@@ -116,7 +122,7 @@ impl Found<'_> {
         self.add(
             direction,
             code,
-            code,
+            subject,
             Some(show(&before)),
             Some(show(&after)),
         );
@@ -125,7 +131,7 @@ impl Found<'_> {
     fn levels(&mut self, before: &Config) {
         let after = self.after;
         self.level(
-            "lint.fail_on",
+            ("lint.fail_on", "lint.fail_on"),
             [before.lint.fail_on, after.lint.fail_on],
             |fail_on| *fail_on == Severity::Warning,
             |fail_on| format!("{fail_on:?}").to_lowercase(),
@@ -150,9 +156,32 @@ impl Found<'_> {
                     after.scenarios.require_current_review,
                 ],
             ),
+            (
+                "verify.require_fingerprint",
+                [
+                    before.verify.require_fingerprint,
+                    after.verify.require_fingerprint,
+                ],
+            ),
         ] {
-            self.level(code, values, |value| *value, ToString::to_string);
+            self.level((code, code), values, |value| *value, ToString::to_string);
         }
+        self.level(
+            ("verify.retries", "verify.retries"),
+            [before, after].map(|config| config.verify.retries.unwrap_or_default()),
+            |retries| {
+                let policy = match retries.policy {
+                    RetryPolicy::Allow => 0,
+                    RetryPolicy::Threshold => 1,
+                    RetryPolicy::Fail => 2,
+                };
+                (policy, Reverse(retries.max_flaky_percent))
+            },
+            |retries| match retries.max_flaky_percent {
+                Some(max) => format!("{}, at most {max}%", retries.policy.as_str()),
+                None => retries.policy.as_str().to_string(),
+            },
+        );
         for rule in Rule::ALL {
             let values = [before.policy.strength(rule), after.policy.strength(rule)];
             let [old, new] = values.map(Strength::as_str);
@@ -305,6 +334,15 @@ impl Found<'_> {
             let projects = projects.map(Iterator::collect);
             let list = "verify.reports.projects";
             self.list(list, &subject, projects, Weakened, Strengthened);
+            self.level(
+                ("verify.reports.coverage", &format!("{subject}: coverage")),
+                [old.coverage, new.coverage],
+                |coverage| *coverage == Coverage::AllApplicableProjects,
+                |coverage| match coverage {
+                    Coverage::Listed => "only the features in `verify.matrix`".to_string(),
+                    Coverage::AllApplicableProjects => "all-applicable-projects".to_string(),
+                },
+            );
             if old.shards != new.shards {
                 let direction = match new.shards < old.shards {
                     true => Weakened,
@@ -335,6 +373,49 @@ impl Found<'_> {
         }
     }
 
+    /// The projects in which the tests of a feature have to pass. Without an
+    /// entry, they are those that a report demands of every test.
+    fn matrix(&mut self, before: &Config) {
+        let sides = [before, self.after].map(|config| {
+            let reports = config.verify.reports.iter();
+            let all = reports.filter(|report| report.coverage == Coverage::AllApplicableProjects);
+            let all: BTreeSet<&String> = all.flat_map(|report| &report.projects).collect();
+            let entries = config.verify.matrix.iter().flat_map(|entry| {
+                let features = entry.features.iter();
+                features.map(move |feature| (feature, entry))
+            });
+            (all, entries.collect::<BTreeMap<_, _>>())
+        });
+        let features: BTreeSet<&String> = sides
+            .iter()
+            .flat_map(|(_, of)| of.keys())
+            .copied()
+            .collect();
+        for feature in features {
+            let entries = [0, 1].map(|side| sides[side].1.get(feature));
+            let projects = [0, 1].map(|side| {
+                let projects: BTreeSet<&String> = match entries[side] {
+                    Some(entry) => entry.projects.iter().collect(),
+                    None => sides[side].0.clone(),
+                };
+                let projects = projects.iter();
+                projects
+                    .map(|name| format!("the project `{name}`"))
+                    .collect()
+            });
+            let code = "verify.matrix";
+            let subject = format!("{code}: `{feature}`");
+            self.list(code, &subject, projects, Weakened, Strengthened);
+            if let [Some(old), Some(new)] = entries
+                && old.reason != new.reason
+            {
+                let subject = format!("{subject}: reason");
+                let (old, new) = (old.reason.clone(), new.reason.clone());
+                self.add(Changed, "verify.matrix.reason", &subject, old, new);
+            }
+        }
+    }
+
     fn evidence(&mut self, before: Option<&Evidence>, after: Option<&Evidence>) {
         let code = "verify.evidence";
         let path = |side: Option<&Evidence>| side.and_then(|evidence| evidence.path.clone());
@@ -347,15 +428,16 @@ impl Found<'_> {
         if path(before) != path(after) {
             self.add(direction, code, code, path(before), path(after));
         }
+        let code = "verify.evidence.min_hit_percent";
         self.level(
-            "verify.evidence.min_hit_percent",
+            (code, code),
             [least(before), least(after)],
             |least| *least,
             |least| least.map_or("none".to_string(), |least| least.to_string()),
         );
     }
 
-    // [impl:policy-diff/fr-001-approvals#1]
+    // [impl:policy-diff/fr-001-approvals#3]
     fn approvals(&mut self, before: Option<&Approvals>, after: Option<&Approvals>) {
         let code = "approvals.enabled";
         let (old, new) = match (before, after) {

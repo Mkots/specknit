@@ -25,6 +25,8 @@ pass out of it.
 2. **Given** a project that passes, **When** an assertion in a helper of several tests gets weaker, **Then** the review of each of them
    is stale.
 3. **Given** a policy that demands signatures, **When** a branch takes the rule out, **Then** the trusted base still demands them.
+4. **Given** a policy that demands an approval for weaker checks, **When** a branch has a defect and takes out the setting that finds it,
+   **Then** the gate with a trusted base fails.
 
 ---
 
@@ -74,13 +76,14 @@ Needs: test, req:core/fr-026#*, req:gate/fr-008#*, req:query/fr-004#*
 
 #### FR-002: Integrity of evidence
 
-`req:invariants/fr-002#1`
+`req:invariants/fr-002#2`
 
-A result MUST NOT count if it is known to be about another state of the project, about a part of the tests, or about fewer projects of
-the runner than the scenario names. The same is true for a review after a change of what its tests assert, wherever that is
-written.
+A result MUST NOT count if it is about another content of the project, whatever the times of the files are, about a part of the tests,
+or about fewer projects of the runner than the scenario names. Without a record of what was tested, a policy that demands one MUST
+refuse the result. A review MUST NOT count after a change of what its tests assert, wherever that is written, and with a base, neither
+MUST the links and tests of a requirement whose text changed at the same revision, if the policy says so.
 
-Needs: test, req:verify/fr-006#*, req:reporters/fr-007#*, req:reporters/fr-010#*, req:reporters/fr-011#*, req:reporters/fr-019#*, req:scenarios/fr-005#*, req:gate/fr-004#*, req:gate/fr-010#*, req:review-inputs/fr-001#*
+Needs: test, req:verify/fr-006#*, req:fingerprint/fr-002#*, req:fingerprint/fr-006#*, req:revision/fr-001#*, req:revision/fr-003#*, req:reporters/fr-007#*, req:reporters/fr-010#*, req:reporters/fr-011#*, req:reporters/fr-019#*, req:scenarios/fr-005#*, req:gate/fr-004#*, req:gate/fr-010#*, req:review-inputs/fr-001#*
 
 #### FR-003: No silent degradation
 
@@ -101,12 +104,13 @@ Needs: test, req:impact/fr-002#*, req:affected/fr-002#*, req:affected/fr-003#*, 
 
 #### FR-005: Integrity of the policy
 
-`req:invariants/fr-005#1`
+`req:invariants/fr-005#2`
 
 With a trusted base, a change that takes a rule, a signer or the whole policy of approvals away MUST NOT make a protected file pass
-without the approval that the base demands.
+without the approval that the base demands. If the base or the change demands an approval for weaker checks, a weaker setting, a removed
+scenario or a removed source of results MUST NOT hide a defect.
 
-Needs: test, req:approval/fr-005#*, req:approval/fr-007#*, req:approval/fr-008#*
+Needs: test, req:approval/fr-005#*, req:approval/fr-007#*, req:approval/fr-008#*, req:policy-diff/fr-001#*, req:policy-diff/fr-002#*, req:policy-diff/fr-005#*
 
 #### FR-006: Explainability
 
@@ -151,7 +155,6 @@ Needs: test, req:reporters/fr-001#*, req:scenario-review/fr-009#*, req:baseline/
 ## Assumptions
 
 - Nobody protects specknit from a person who can forge the results of CI.
-- These cases are known to give a wrong pass. Each gets its test in this feature with the pull request that repairs it, or right
-  after, and the requirement gets a new revision if its promise grows: a preserved modification time (issue 98), a new
-  text at the same revision (101), weaker settings and removed scenarios without a trusted base (105), and a missing project of a
-  runner that no scenario names (114).
+- One case is known to give a wrong pass: a missing project of a runner that no scenario names (issue 114). It gets its test in this
+  feature with the pull request that repairs it, or right after, and the requirement gets a new revision if its promise grows.
+- Without a trusted base, or without the rule `require_approved_policy`, nobody promises that weaker checks are noticed.

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
+use super::recorded::Recorded;
 use crate::bindings::Bound;
 use crate::codeowners::{self, Codeowners, Ownership};
 use crate::git::Comparison;
@@ -17,6 +18,9 @@ pub struct ReviewReport {
     #[serde(flatten)]
     pub comparison: Comparison,
     pub changes: Vec<RequirementChange>,
+    /// Which of the changes are one, as somebody recorded it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub records: Vec<Recorded>,
     pub summary: BTreeMap<Kind, usize>,
     /// Set when owners were looked up.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -165,6 +169,12 @@ impl RequirementChange {
 
     // [impl:review/fr-006#1]
     fn text(&self, lines: &mut Vec<String>) {
+        self.facts(lines);
+        lines.push(format!("    {}", self.advice()));
+    }
+
+    /// Everything but the advice.
+    pub(super) fn facts(&self, lines: &mut Vec<String>) {
         let current = self.current();
         let title = current.title.as_deref();
         let title = title.map_or(String::new(), |title| format!(" \"{title}\""));
@@ -225,7 +235,6 @@ impl RequirementChange {
         for edge in &self.dependents {
             lines.push(format!("    ← {}", edge.text()));
         }
-        lines.push(format!("    {}", self.advice()));
     }
 }
 
@@ -259,6 +268,7 @@ impl ReviewReport {
         Self {
             comparison,
             changes,
+            records: Vec::new(),
             summary,
             codeowners: None,
             owners: BTreeMap::new(),
@@ -292,7 +302,14 @@ impl ReviewReport {
 impl Report for ReviewReport {
     fn text(&self) -> String {
         let mut lines = vec![self.comparison.heading(), String::new()];
-        for change in &self.changes {
+        for record in &self.records {
+            record.text(&self.changes, &mut lines);
+            lines.push(String::new());
+        }
+        let is_shown = |at: usize| self.records.iter().any(|record| record.has(at));
+        let others = self.changes.iter().enumerate();
+        let others: Vec<_> = others.filter(|(at, _)| !is_shown(*at)).collect();
+        for (_, change) in &others {
             change.text(&mut lines);
             lines.push(String::new());
         }
@@ -305,7 +322,14 @@ impl Report for ReviewReport {
             }
             lines.push(String::new());
         }
-        lines.push(match self.changes.len() {
+        if !self.records.is_empty() {
+            lines.push(match self.records.len() {
+                1 => "1 recorded change to review.".to_string(),
+                count => format!("{count} recorded changes to review."),
+            });
+        }
+        lines.push(match others.len() {
+            0 if !self.records.is_empty() => "No other requirement changed.".to_string(),
             0 => "No requirement changed.".to_string(),
             1 => "1 requirement to review.".to_string(),
             count => format!("{count} requirements to review."),
