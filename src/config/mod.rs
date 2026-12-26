@@ -22,7 +22,7 @@ use crate::lint::Severity;
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::verify::execution::Percent;
-use crate::verify::{Retries, RetryPolicy};
+use crate::verify::{Coverage, FeatureProjects, Retries, RetryPolicy};
 use file::ConfigFile;
 
 /// The settings of one profile, after inheritance and defaults.
@@ -95,6 +95,9 @@ pub struct Verify {
     /// Empty if nothing is configured, which means the default of the
     /// default runner.
     pub reports: Vec<TestReport>,
+    /// The projects of single features.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub matrix: Vec<FeatureProjects>,
     /// Left out unless configured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Evidence>,
@@ -193,6 +196,44 @@ pub struct TestReport {
     pub projects: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shards: Option<usize>,
+    #[serde(skip_serializing_if = "Coverage::is_default")]
+    pub coverage: Coverage,
+}
+
+impl Verify {
+    // [impl:reporters/fr-022#1]
+    /// What is wrong with the matrix, if something is.
+    fn matrix_problem(&self) -> Option<String> {
+        let mut seen: Vec<&String> = Vec::new();
+        for entry in &self.matrix {
+            if entry.features.is_empty() || entry.projects.is_empty() {
+                return Some("an entry needs `features` and `projects`".to_string());
+            }
+            for feature in &entry.features {
+                if seen.contains(&feature) {
+                    return Some(format!("the feature `{feature}` has two entries"));
+                }
+                seen.push(feature);
+            }
+            let known = |name: &&String| self.reports.iter().any(|r| r.projects.contains(name));
+            if let Some(unknown) = entry.projects.iter().find(|name| !known(name)) {
+                return Some(format!(
+                    "no entry in verify.reports has the project `{unknown}`"
+                ));
+            }
+            let all = |report: &&TestReport| report.coverage == Coverage::AllApplicableProjects;
+            let mut covered = self.reports.iter().filter(all).flat_map(|r| &r.projects);
+            if entry.reason.is_none()
+                && let Some(project) = covered.find(|name| !entry.projects.contains(name))
+            {
+                return Some(format!(
+                    "the entry of `{}` leaves out the project `{project}`, which needs a `reason`",
+                    entry.features.join("`, `")
+                ));
+            }
+        }
+        None
+    }
 }
 
 impl Config {
@@ -256,6 +297,16 @@ impl Config {
                 return Err(Error::usage(format!(
                     "{}: verify.retries has the policy \"threshold\" for the profile {} without \
                      `max_flaky_percent`",
+                    path.unwrap_or_default(),
+                    profile.as_str()
+                )));
+            }
+        }
+        for profile in [Profile::Local, Profile::Ci] {
+            let verify = Self::resolve(path.clone(), &file, profile).verify;
+            if let Some(problem) = verify.matrix_problem() {
+                return Err(Error::usage(format!(
+                    "{}: verify.matrix for the profile {}: {problem}",
                     path.unwrap_or_default(),
                     profile.as_str()
                 )));

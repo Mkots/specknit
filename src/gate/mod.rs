@@ -398,6 +398,7 @@ impl Gate<'_> {
                 tag: found.tag.clone(),
                 tests: found.tests.clone(),
                 reason: found.reason.clone(),
+                not_applicable: found.not_applicable.clone(),
                 ownership: None,
             });
         }

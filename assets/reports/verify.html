@@ -83,6 +83,11 @@
 {% for test in tag.tests -%}
 <li><code>{{ test.suite }} {{ test.name }}{% if test.context is defined %} [{{ test.context }}]{% endif %}</code> <span class="{{ test.status }}">{{ test.status | replace("-", " ") }}</span></li>
 {% endfor -%}
+{% if tag.not_applicable is defined -%}
+{% for item in tag.not_applicable -%}
+<li>not applicable in <code>{{ item.project }}</code>: {{ item.reason }} ({{ item.declared }})</li>
+{% endfor -%}
+{% endif -%}
 </ul></td>
 {% if not verified and report.codeowners is defined -%}
 <td>{% set ownership = tag.ownership %}{% set place = tag.file %}{% include "owners.html" %}</td>

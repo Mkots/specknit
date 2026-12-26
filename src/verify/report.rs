@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use super::execution::Execution;
 use super::freshness::Age;
+use super::projects::NotApplicable;
 use super::retries::Flakiness;
 use super::source::Source;
 use crate::approval;
@@ -114,6 +115,9 @@ pub struct TagReport {
     /// Why no test belongs to the tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// The projects in which it does not have to pass, and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_applicable: Vec<NotApplicable>,
     /// Who owns the source file of an unverified tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ownership: Option<Ownership>,
@@ -287,11 +291,15 @@ impl Report for VerifyReport {
                 .filter(|test| test.status != Status::Passed)
                 .map(|test| format!("    • {}", test.line()))
                 .collect();
-            if report.verified && shown.is_empty() {
+            if report.verified && shown.is_empty() && report.not_applicable.is_empty() {
                 continue;
             }
             let tag = &report.tag;
-            let mark = if report.verified { "⚠" } else { "✘" };
+            let mark = match report.verified {
+                false => "✘",
+                true if shown.is_empty() => "✔",
+                true => "⚠",
+            };
             lines.push(format!("{mark} {}  {}:{}", tag.id, tag.file, tag.line));
             for id in &tag.wanted_by {
                 lines.push(format!("    needed by {id}"));
@@ -300,6 +308,8 @@ impl Report for VerifyReport {
                 lines.push(format!("    • {reason}"));
             }
             lines.extend(shown);
+            let left_out = report.not_applicable.iter();
+            lines.extend(left_out.map(|item| format!("    • {}", item.line())));
             lines.push(String::new());
         }
         let problems: Vec<String> = self.run_problems().collect();
