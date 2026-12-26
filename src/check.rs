@@ -70,6 +70,7 @@ pub fn check(
     let mut checks = tools();
     checks.extend(installed_files(project));
     checks.push(settings(&config));
+    checks.extend(policy(&config));
     checks.push(constitution(project)?);
     checks.push(id_groups(project)?);
     checks.push(active_feature(project));
@@ -248,6 +249,24 @@ fn settings(config: &Config) -> Check {
             config.reports.github_actions.enabled
         ),
     )
+}
+
+// [impl:policy/fr-009#1]
+/// The policy of the gate, and where each rule comes from.
+fn policy(config: &Config) -> Vec<Check> {
+    let policy = &config.policy;
+    let level = policy.level.as_str();
+    let mut lines = vec![format!("{level}, from {}", policy.origin)];
+    lines.extend(policy.rules.iter().map(|(rule, effective)| {
+        let strength = effective.strength.as_str();
+        format!("{} = {strength}, from {}", rule.as_str(), effective.origin)
+    }));
+    let exemptions = policy.exemptions.len();
+    if exemptions > 0 {
+        lines.push(format!("{exemptions} of [[policy.exemptions]]"));
+    }
+    let lines = lines.into_iter();
+    lines.map(|line| passed("policy", line)).collect()
 }
 
 fn constitution(project: &Project) -> Result<Check> {

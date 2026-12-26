@@ -33,3 +33,90 @@ enabled = true
 
 [profiles.ci.untraced]
 strict = true
+
+# What `specknit gate` demands, see issue 100 for what is missing for "standard".
+[policy]
+level = "basic"
+require_passing_tests = true
+require_resolved_dependencies = true
+require_exemption_reason = true
+
+[[policy.exemptions]]
+requirement = "req:npm/fr-006"
+check = "tests"
+reason = "Only a real release publishes, so no test can show the order"
+
+[[policy.exemptions]]
+requirement = "req:npm/fr-007"
+check = "tests"
+reason = "A property of the release workflow and of the settings of npm"
+
+[[policy.exemptions]]
+requirement = "req:npm/fr-008"
+check = "tests"
+reason = "Only a real pre-release shows what npm selects"
+
+[[policy.exemptions]]
+requirement = "req:npm/fr-009"
+check = "tests"
+reason = "A property of the workflows"
+
+[[policy.exemptions]]
+requirement = "req:reporters/fr-018"
+check = "tests"
+reason = "Only CI and a release show the publication"
+
+[[policy.exemptions]]
+requirement = "req:site/fr-012"
+check = "tests"
+reason = "Only the workflow itself shows the publication"
+
+[[policy.exemptions]]
+requirement = "req:reporters/fr-001"
+check = "dependencies"
+reason = "The test has a case for each file in schemas/examples/, which only a run can name"
+
+[[policy.exemptions]]
+requirement = "req:reporters/fr-015"
+check = "dependencies"
+reason = "The suite has cases that only a run can name"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-001"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-002"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-003"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-004"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-005"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-006"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-007"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
+
+[[policy.exemptions]]
+requirement = "req:invariants/fr-008"
+check = "dependencies"
+reason = "The tag is on a module in a file of its own, which specknit does not follow"
