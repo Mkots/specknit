@@ -63,6 +63,9 @@ pub struct Records(pub Vec<Record>);
 /// What is wrong with a file, with the line.
 pub type Problem = (usize, String);
 
+/// The records of a file, or what is wrong with it.
+pub type Parsed = std::result::Result<Vec<Record>, Problem>;
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Document {
@@ -205,7 +208,7 @@ impl Record {
 
 // [impl:lifecycle/fr-001#1]
 /// The files of all features, each with its records or with what is wrong.
-pub fn read(project: &Project) -> Result<Vec<(String, std::result::Result<Vec<Record>, Problem>)>> {
+pub fn read(project: &Project) -> Result<Vec<(String, Parsed)>> {
     let mut found = Vec::new();
     for feature in project.features()? {
         let path = feature.dir.join(FILE);
@@ -218,7 +221,7 @@ pub fn read(project: &Project) -> Result<Vec<(String, std::result::Result<Vec<Re
     Ok(found)
 }
 
-fn parse(file: &str, text: &str) -> std::result::Result<Vec<Record>, Problem> {
+fn parse(file: &str, text: &str) -> Parsed {
     let line = |span: Range<usize>| text[..span.start].matches('\n').count() + 1;
     let document: Document = toml::from_str(text).map_err(|error| {
         let message = error.message().replace('\n', ", ");
