@@ -112,7 +112,7 @@ without the approval that the base demands. If the base or the change demands an
 scenario, a removed source of results or another place of them MUST NOT hide a defect. A report that is part of the change itself MUST NOT count
 under any setting.
 
-Needs: test, req:approval/fr-005#*, req:approval/fr-007#*, req:approval/fr-008#*, req:policy-diff/fr-001#*, req:policy-diff/fr-002#*, req:policy-diff/fr-005#*, req:verify/fr-015#*
+Needs: test, req:approval/fr-005#*, req:approval/fr-007#*, req:approval/fr-008#*, req:policy-diff/fr-001#*, req:policy-diff/fr-002#*, req:policy-diff/fr-005#*, req:verify/fr-017#*
 
 #### FR-006: Explainability
 

@@ -183,9 +183,9 @@ not run, each test once.
 
 Needs: impl, test
 
-#### FR-015: Results that Git tracks
+#### FR-017: Results that Git tracks
 
-`req:verify/fr-015#1`
+`req:verify/fr-017#1`
 
 `specknit verify` MUST refuse results in a file that Git tracks, also if a link leads to it, exit with `2` and name the file: whoever makes
 the change can write them, and nothing shows that a test run did. The other commands that look at results MUST NOT count them either. Outside of a

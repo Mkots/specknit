@@ -208,7 +208,7 @@ impl<'a> Checked<'a> {
         Ok(age)
     }
 
-    // [impl:verify/fr-015#1]
+    // [impl:verify/fr-017#1]
     /// The error is about a report that Git tracks. If that is not known, there
     /// is a warning, or also an error if the settings demand a proof.
     fn refuse_tracked(&self, source: &Source) -> std::result::Result<Option<String>, String> {

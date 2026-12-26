@@ -441,7 +441,7 @@ fn unusable_results_are_a_failure_with_a_hint() {
     }
 }
 
-// [test:verify/fr-015#1]
+// [test:verify/fr-017#1]
 mod results_in_git {
     use super::*;
 
