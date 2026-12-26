@@ -205,6 +205,21 @@ fn wording(code: &str) -> Option<(Unit, &'static str, &'static str)> {
             "requirement with a test that the results do not prove",
             "requirements with a test that the results do not prove",
         ),
+        "tests.flaky" => (
+            Requirement,
+            "requirement with a flaky test",
+            "requirements with a flaky test",
+        ),
+        "tests.too_many_flaky" => (
+            Finding,
+            "run with too many flaky tests",
+            "runs with too many flaky tests",
+        ),
+        "tests.attempts_unknown" => (
+            Finding,
+            "run that does not tell which tests were repeated",
+            "runs that do not tell which tests were repeated",
+        ),
         "trace.unwanted-item" => (
             Finding,
             "tag that no requirement needs",
@@ -321,9 +336,13 @@ fn details(code: &str, findings: &[&Finding]) -> String {
     match code {
         code if code.starts_with("trace.") => "trace".to_string(),
         "approval.missing" => "check".to_string(),
-        "tests.failed" | "tests.skipped" | "tests.unproven" | "tests.unresolved" => {
-            "verify".to_string()
-        }
+        "tests.failed"
+        | "tests.skipped"
+        | "tests.flaky"
+        | "tests.too_many_flaky"
+        | "tests.attempts_unknown"
+        | "tests.unproven"
+        | "tests.unresolved" => "verify".to_string(),
         "scenarios.open"
         | "scenarios.unclear"
         | "scenarios.undecided"

@@ -34,6 +34,9 @@ enabled = true
 [profiles.ci.verify]
 require_fingerprint = true
 
+[profiles.ci.verify.retries]
+policy = "fail"
+
 [profiles.ci.untraced]
 strict = true
 

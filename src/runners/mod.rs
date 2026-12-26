@@ -255,6 +255,8 @@ pub struct TestCase {
     pub status: Status,
     /// The number of the attempt that made it pass, from 1, if the report tells.
     pub passing_attempt: Option<usize>,
+    /// Whether the report would tell if the test had been repeated.
+    pub tells_attempts: bool,
 }
 
 /// What a test belongs to, as the runner identifies it.
@@ -266,7 +268,7 @@ pub enum Suite {
     File(PathBuf),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Hash)]
 #[serde(rename_all = "kebab-case")]
 pub enum Status {
     Passed,

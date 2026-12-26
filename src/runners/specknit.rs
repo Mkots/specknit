@@ -295,6 +295,7 @@ impl Report {
                 context: test.project.clone().filter(|name| !name.is_empty()),
                 status: test.outcome(),
                 passing_attempt: None,
+                tells_attempts: test.attempts.is_some(),
                 suites: enclosing(test.suite, test.suite_locations)?,
             });
         }

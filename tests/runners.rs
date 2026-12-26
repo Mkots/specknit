@@ -510,6 +510,7 @@ mod an_adapter {
                         _ => Status::Failed,
                     },
                     passing_attempt: None,
+                    tells_attempts: false,
                 })
             });
             let cases = cases.collect::<std::result::Result<_, _>>()?;

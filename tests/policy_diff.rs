@@ -82,7 +82,7 @@ fn weaker(strict: &str, weak: &str, code: &str) {
     );
 }
 
-// [test:policy-diff/fr-001#1]
+// [test:policy-diff/fr-001#2]
 mod a_setting {
     use super::*;
 
@@ -149,6 +149,26 @@ mod a_setting {
                 "verify.evidence.min_hit_percent",
             ),
             ("verify.evidence.path = \"e\"\n", "", "verify.evidence"),
+            (
+                "verify.require_fingerprint = true\n",
+                "",
+                "verify.require_fingerprint",
+            ),
+            (
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 1 }\n",
+                "verify.retries.policy = \"allow\"\n",
+                "verify.retries",
+            ),
+            (
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 1 }\n",
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 2 }\n",
+                "verify.retries",
+            ),
+            (
+                "verify.retries.policy = \"fail\"\n",
+                "verify.retries = { policy = \"threshold\", max_flaky_percent = 0 }\n",
+                "verify.retries",
+            ),
         ] {
             weaker(strict, weak, code);
         }

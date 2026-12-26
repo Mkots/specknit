@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::retries::Retries;
 use super::{fingerprint, reports};
 use crate::error::{Error, Result};
 use crate::project::Project;
@@ -24,6 +25,8 @@ pub struct Input {
     pub shards: Option<usize>,
     /// Whether the run has to prove which files it tested.
     pub require_fingerprint: bool,
+    /// What to make of flaky tests. The same for all reports.
+    pub retries: Retries,
 }
 
 impl Input {
@@ -62,6 +65,7 @@ pub struct Source {
     pub run: TestRun,
     /// As in [`Input`].
     pub require_fingerprint: bool,
+    pub retries: Retries,
 }
 
 impl Source {
@@ -99,6 +103,7 @@ impl Source {
             tests,
             run,
             require_fingerprint: input.require_fingerprint,
+            retries: input.retries,
         }])
     }
 

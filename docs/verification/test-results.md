@@ -36,6 +36,22 @@ file can be changed and keep its time, so ask for the record in CI:
 require_fingerprint = true
 ```
 
+## Flaky tests
+
+*Since 0.4.0.*
+
+A test that passed only when it was repeated counts, and every report names it. `verify.retries` can be stricter:
+
+```toml
+[profiles.ci.verify.retries]
+policy = "threshold"
+max_flaky_percent = 2
+```
+
+- `allow` is the default.
+- With `fail`, such a test verifies nothing, so its requirement is a defect. So is a test whose report does not tell its attempts.
+- `threshold` limits the share of flaky tests among all tests that ran, whether they have a tag or not.
+
 ## Several reports
 
 specknit reads all reports in `.specknit/results/`, so several packages and runners need no settings. The runners write there from

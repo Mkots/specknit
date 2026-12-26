@@ -24,6 +24,7 @@ use crate::policy::Policy as Demands;
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::verify::execution::Percent;
+use crate::verify::{Retries, RetryPolicy};
 use file::ConfigFile;
 
 /// The settings of one profile, after inheritance and defaults.
@@ -104,6 +105,9 @@ pub struct Verify {
     /// Whether each run has to prove which files it tested.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub require_fingerprint: bool,
+    /// Left out unless configured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retries: Option<Retries>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -251,6 +255,35 @@ impl Config {
                 return Err(Error::usage(format!(
                     "{}: verify.evidence has a `min_hit_percent` for the profile {} without \
                      a `path`, the directory with the evidence",
+                    path.unwrap_or_default(),
+                    profile.as_str()
+                )));
+            }
+        }
+        for profile in [Profile::Local, Profile::Ci] {
+            let retries = Self::resolve(path.clone(), file, content, profile)
+                .verify
+                .retries;
+            let Some(retries) = retries else {
+                let (own, shared) = match profile {
+                    Profile::Local => (&file.profiles.local, &file.verify),
+                    Profile::Ci => (&file.profiles.ci, &file.verify),
+                };
+                let max = own.verify.retries.max_flaky_percent;
+                if max.or(shared.retries.max_flaky_percent).is_some() {
+                    return Err(Error::usage(format!(
+                        "{}: verify.retries has a `max_flaky_percent` for the profile {} without \
+                         `policy = \"threshold\"`",
+                        path.unwrap_or_default(),
+                        profile.as_str()
+                    )));
+                }
+                continue;
+            };
+            if retries.policy == RetryPolicy::Threshold && retries.max_flaky_percent.is_none() {
+                return Err(Error::usage(format!(
+                    "{}: verify.retries has the policy \"threshold\" for the profile {} without \
+                     `max_flaky_percent`",
                     path.unwrap_or_default(),
                     profile.as_str()
                 )));

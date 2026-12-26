@@ -9,6 +9,7 @@ use super::{
 };
 use crate::impact;
 use crate::lint::Severity;
+use crate::verify::{Retries, RetryPolicy};
 
 impl Config {
     // [impl:config/fr-003#1]
@@ -59,6 +60,13 @@ impl Config {
         });
         let (own, shared) = (&selected.verify, &file.verify);
         let require_fingerprint = own.require_fingerprint.or(shared.require_fingerprint);
+        // [impl:verify/fr-010#1]
+        let (own, shared) = (&selected.verify.retries, &file.verify.retries);
+        let max = own.max_flaky_percent.or(shared.max_flaky_percent);
+        let retries = own.policy.or(shared.policy).map(|policy| Retries {
+            policy,
+            max_flaky_percent: max.filter(|_| policy == RetryPolicy::Threshold),
+        });
         let (own, shared) = (&selected.verify.evidence, &file.verify.evidence);
         let evidence = Evidence {
             path: own
@@ -85,6 +93,7 @@ impl Config {
                 reports: reports.collect(),
                 evidence: is_set.then_some(evidence),
                 require_fingerprint: require_fingerprint.unwrap_or(false),
+                retries,
             },
             scenarios: Scenarios {
                 require_current_review: file.scenarios.require_current_review.unwrap_or(false),
