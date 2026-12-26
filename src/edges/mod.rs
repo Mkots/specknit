@@ -7,6 +7,7 @@
 mod report;
 pub(crate) mod table;
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use crate::context::tasks::{self, Task};
@@ -76,24 +77,33 @@ pub(crate) fn of_feature(
     let entries = text.map_or(Ok(Vec::new()), |text| table::parse(&text));
     let entries = entries.map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
     let tasks = read(&status.tasks_file)?.unwrap_or_default();
+    let tasks = tasks::parse(&tasks, &status.group, project.root());
+    let tasks = tasks.iter().map(|task| (normalized(&task.text), task));
     let context = Context {
         requirements,
         group: &status.group,
         dir: &project.root().join(&status.feature_directory),
         root: project.root(),
-        tasks: tasks::parse(&tasks, &status.group, project.root()),
+        quoting: tasks.filter(|(text, _)| text.contains('"')).collect(),
     };
     let mut cases = context.cases(entries, scenarios);
+    let mut positions: HashMap<&str, usize> = HashMap::new();
+    for (position, item) in requirements.items.iter().enumerate() {
+        positions.entry(&item.id).or_insert(position);
+    }
     let position = |case: &Case| {
         let id = case.requirement.as_ref().map(|requirement| &requirement.id);
-        let mut items = requirements.items.iter();
-        id.and_then(|id| items.position(|item| item.id == *id))
-            .unwrap_or(usize::MAX)
+        let position = id.and_then(|id| positions.get(id.as_str()));
+        position.copied().unwrap_or(usize::MAX)
     };
     cases.sort_by_key(position);
     let is_only = |id: &str| only.is_none_or(|only| key(id) == only);
     if only.is_some() {
         cases.retain(|case| case.requirement.as_ref().is_some_and(|r| is_only(&r.id)));
+    }
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for requirement in cases.iter().filter_map(|case| case.requirement.as_ref()) {
+        *counts.entry(&requirement.id).or_default() += 1;
     }
     let prefix = format!("req:{}/", status.group);
     let own = requirements.items.iter();
@@ -101,7 +111,7 @@ pub(crate) fn of_feature(
     let own = own.map(|item| CheckedRequirement {
         requirement: NamedRequirement::of(item),
         fingerprint: fingerprint(item),
-        cases: cases.iter().filter(|case| case.is_for(&item.id)).count(),
+        cases: counts.get(item.id.as_str()).copied().unwrap_or_default(),
     });
     let own = own.collect();
     let file = exists.then_some(file);
@@ -136,17 +146,32 @@ struct Context<'a> {
     /// Of the feature.
     dir: &'a Path,
     root: &'a Path,
-    tasks: Vec<Task>,
+    /// The tasks with a quotation, and their normalized texts.
+    quoting: Vec<(String, &'a Task)>,
+}
+
+/// Where each case is in a list, by its name and the ID of its requirement.
+#[derive(Default)]
+struct Places(HashMap<(String, Option<String>), usize>);
+
+impl Places {
+    /// The place of the case, or `next` if it is new.
+    fn of(&mut self, name: &str, id: Option<&str>, next: usize) -> usize {
+        let case = (normalized(name), id.map(str::to_string));
+        *self.0.entry(case).or_insert(next)
+    }
 }
 
 impl Context<'_> {
     // [impl:edges/fr-004#1]
     fn cases(&self, entries: Vec<Entry>, scenarios: Vec<Scenario>) -> Vec<Case> {
         let mut cases: Vec<Case> = Vec::new();
+        let mut places = Places::default();
         for entry in entries {
             let requirement = self.requirement(&entry.requirement);
             let id = requirement.map(|item| item.id.as_str());
-            if let Some(first) = find(&mut cases, &entry.name, id) {
+            let place = places.of(&entry.name, id, cases.len());
+            if let Some(first) = cases.get_mut(place) {
                 let line = entry.line;
                 first.note(format!("line {line} of edges.md is about the same case"));
                 continue;
@@ -161,7 +186,8 @@ impl Context<'_> {
             if id.is_none() && !is_decided(scenario.evidence) {
                 continue;
             }
-            match find(&mut cases, &scenario.name, id) {
+            let place = places.of(&scenario.name, id, cases.len());
+            match cases.get_mut(place) {
                 Some(case) if case.scenario.is_some() => case.note(format!(
                     "line {} of scenarios.md is about the same case",
                     scenario.line
@@ -345,18 +371,8 @@ impl Context<'_> {
             return Vec::new();
         }
         let quoted = format!("\"{name}\"");
-        let tasks = self.tasks.iter();
-        let tasks = tasks.filter(|task| normalized(&task.text).contains(&quoted));
-        tasks.map(CaseTask::of).collect()
+        let tasks = self.quoting.iter();
+        let tasks = tasks.filter(|(text, _)| text.contains(&quoted));
+        tasks.map(|(_, task)| CaseTask::of(task)).collect()
     }
-}
-
-/// The case with this name for the requirement with this ID.
-fn find<'a>(cases: &'a mut [Case], name: &str, id: Option<&str>) -> Option<&'a mut Case> {
-    let name = normalized(name);
-    let same = |case: &&mut Case| {
-        let other = case.requirement.as_ref().map(|item| item.id.as_str());
-        id == other && normalized(&case.name) == name
-    };
-    cases.iter_mut().find(same)
 }

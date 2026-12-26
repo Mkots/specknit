@@ -27,6 +27,11 @@
 - [x] T008 Describe the command in README.md, SECURITY.md, CONTRIBUTING.md and examples/turborepo/README.md
 - [x] T009 Run the suggested commands in the example
 
+## Phase 5: Large projects (issue 172)
+
+- [x] T010 Test which directories are searched in tests/test_plan.rs (`req:test-plan/fr-007#1`)
+- [x] T011 Follow the patterns in src/workspace.rs (`req:test-plan/fr-007#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order.

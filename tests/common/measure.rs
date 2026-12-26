@@ -3,6 +3,7 @@
 //! real command.
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::ffi::OsString;
 use std::fs::File;
 use std::io::{Read, Seek};
 use std::path::Path;
@@ -137,6 +138,20 @@ pub fn counts(root: &Path, base: Option<&str>) -> (GateReport, Counts) {
         time,
     };
     (report, counts)
+}
+
+/// Run a command in this process and count its allocations and the most memory
+/// in use. What it prints goes to the output of this process.
+pub fn command(root: &Path, args: &[&str]) -> (u64, u64) {
+    let args = std::iter::once("specknit").chain(args.iter().copied());
+    let args: Vec<OsString> = args.map(OsString::from).collect();
+    let allocations = ALLOCATIONS.load(Ordering::Relaxed);
+    let live = LIVE.load(Ordering::Relaxed);
+    PEAK.store(live, Ordering::Relaxed);
+    specknit::cli::run_with(args, root, RUNNERS).expect("the command can run");
+    let heap = PEAK.load(Ordering::Relaxed) - live;
+    let allocations = ALLOCATIONS.load(Ordering::Relaxed) - allocations;
+    (allocations, heap.unsigned_abs())
 }
 
 /// By this process so far. Only Linux says it.

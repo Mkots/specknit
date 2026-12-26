@@ -15,7 +15,7 @@ mod report;
 mod review;
 mod snapshot;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 
 use crate::approval::{self, Policy};
@@ -99,12 +99,12 @@ pub(crate) fn of_feature(
     let rows = rows.filter(|row| settings.only.is_none_or(|only| context.is_about(row, only)));
     let scenarios: Vec<Scenario> = rows.map(|row| context.scenario(row)).collect();
     let prefix = format!("req:{}/", status.group);
-    let named = |item: &Requirement| {
-        let mut considered = scenarios
-            .iter()
-            .filter(|s| s.evidence != Evidence::NotApplicable);
-        considered.any(|s| s.requirement.as_ref().is_some_and(|r| r.id == item.id))
-    };
+    let considered = scenarios
+        .iter()
+        .filter(|s| s.evidence != Evidence::NotApplicable);
+    let considered = considered.filter_map(|s| s.requirement.as_ref());
+    let considered: HashSet<&str> = considered.map(|r| r.id.as_str()).collect();
+    let named = |item: &Requirement| considered.contains(item.id.as_str());
     let items = context.requirements.items.iter();
     let without = items.filter(|item| item.key.starts_with(&prefix) && !named(item));
     let without = without.map(NamedRequirement::of).collect();
@@ -134,6 +134,8 @@ struct Context<'a> {
     /// `scenarios.md`, from the root of the project like every path here.
     file: String,
     rows: Vec<Row>,
+    /// The places in `rows` that name a test, by the test.
+    rows_of_test: HashMap<String, Vec<usize>>,
     requirements: &'a Requirements,
     inspection: &'a Inspection,
     declarations: &'a Declarations,
@@ -161,6 +163,12 @@ impl<'a> Context<'a> {
         };
         let rows = documents::scenarios(&text)
             .map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
+        let mut rows_of_test: HashMap<String, Vec<usize>> = HashMap::new();
+        for (place, row) in rows.iter().enumerate() {
+            for test in &row.tests {
+                rows_of_test.entry(test.clone()).or_default().push(place);
+            }
+        }
         let reviews_file = reviews_file(status);
         let records = match settings.ignore_records {
             true => None,
@@ -184,6 +192,7 @@ impl<'a> Context<'a> {
             status,
             file,
             rows,
+            rows_of_test,
             reviews_file,
             records,
             not_approved,
@@ -394,7 +403,13 @@ impl Context<'_> {
 
     /// One test for two outcomes may check only one of them.
     fn shared_tests(&self, row: &Row, notes: &mut Notes) {
-        for other in self.rows.iter().filter(|other| other.line != row.line) {
+        let others = row
+            .tests
+            .iter()
+            .filter_map(|test| self.rows_of_test.get(test));
+        let others: BTreeSet<usize> = others.flatten().copied().collect();
+        let others = others.into_iter().map(|place| &self.rows[place]);
+        for other in others.filter(|other| other.line != row.line) {
             let applies = other.applies.eq_ignore_ascii_case("yes");
             if !applies || other.projects != row.projects {
                 continue;

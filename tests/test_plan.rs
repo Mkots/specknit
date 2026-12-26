@@ -93,6 +93,39 @@ mod the_workspace {
     }
 }
 
+// [test:test-plan/fr-007#1]
+#[test]
+fn packages_are_searched_where_the_patterns_lead() {
+    let project = changed();
+    // Whoever reads this fails.
+    project.write("generated/deep/x/package.json", "{");
+    // The plan has it because of what it depends on.
+    let made = "{\"name\": \"made\", \"dependencies\": {\"@example/greeting\": \"workspace:*\"}}";
+    project.write("packages/made/package.json", made);
+    project.write(".gitignore", "generated/\npackages/made/\n");
+    let dirs = |patterns: &str| {
+        project.write("pnpm-workspace.yaml", format!("packages: [{patterns}]\n"));
+        let plan = plan(&project);
+        let packages = plan["packages"].as_array().unwrap().iter();
+        let dirs = packages.map(|package| package["dir"].as_str().unwrap().to_string());
+        dirs.collect::<Vec<_>>().join(" ")
+    };
+    // pnpm does not ask Git, so a pattern that names a place is followed
+    assert_eq!(dirs("'packages/*'"), "packages/greeting packages/made");
+    let named = dirs("packages/greeting, packages/made");
+    assert_eq!(named, "packages/greeting packages/made");
+    assert_eq!(dirs("'**'"), "apps/web e2e packages/greeting");
+    assert_eq!(
+        dirs("'apps/**', '**/greeting', '!e2e'"),
+        "apps/web packages/greeting"
+    );
+
+    project.write("pnpm-workspace.yaml", "packages: ['generated/**']\n");
+    let result = project.run(&["tests", "--base", "main"]);
+    let error = result.assert_code(2).stderr();
+    assert!(error.contains("generated/deep/x/package.json"), "{error}");
+}
+
 // [test:test-plan/fr-002#3]
 #[test]
 fn packages_are_selected_with_their_reasons() {

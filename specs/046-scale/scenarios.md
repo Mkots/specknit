@@ -14,5 +14,7 @@ this repository demands at least one scenario for each requirement.
 | Stop a run at its limit: the result says that it was not completed and why | failure | yes | FR-005 | | test:scale/fr-005 | | no |
 | Measure a project of four times the size: the work grows no faster than the project | success | yes | FR-006 | | test:scale/fr-006 | | no |
 | Tag several tests with one ID, and one test with several: all of them count | success | yes | FR-007 | | test:scale/fr-007 | | no |
+| Change every requirement of a feature four times as large: the work grows no faster than the feature | success | yes | FR-008 | | test:scale/fr-008 | | no |
+| Plan four times as many tasks that wait for each other: the work grows no faster than the plan | success | yes | FR-009 | | test:scale/fr-009 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

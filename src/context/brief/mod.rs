@@ -8,7 +8,7 @@
 mod limit;
 mod report;
 
-use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use serde::Serialize;
 
@@ -251,11 +251,9 @@ pub fn brief(
     impact.affected.sort_by_key(|affected| affected.basis);
 
     let position = |node: &Node| {
-        let mut items = requirements.items.iter();
-        let same = items.position(|item| {
-            (&node.id, &node.file, node.line) == (&item.id, &item.file, item.line)
-        });
-        same.filter(|_| !node.removed)
+        let graph = &requirements.graph;
+        let same = graph.defined_at(&node.id, &node.file, node.line);
+        same.filter(|&index| index < requirements.items.len() && !node.removed)
     };
     let own: Vec<usize> = impact
         .changed
@@ -274,12 +272,13 @@ pub fn brief(
     for node in nodes {
         names.entry(key(&node.id)).or_insert(&node.id);
     }
+    let ways = Ways::new(&impact.links);
     let goals = |wanted: &dyn Fn(Basis) -> bool| -> Goals {
         let changed = impact.changed.iter();
         let changed = changed.filter(|changed| {
             wanted(changed.basis) && changed.reasons.iter().any(Reason::has_effect)
         });
-        with_design(&impact.links, changed.map(|changed| key(&changed.node.id)))
+        with_design(&ways, changed.map(|changed| key(&changed.node.id)))
     };
     let (explicit, any) = (goals(&|basis| basis == Basis::Explicit), goals(&|_| true));
     let affected = impact.affected.iter().map(|affected| {
@@ -291,22 +290,18 @@ pub fn brief(
             item: Item::new(&affected.node),
             basis: affected.basis,
             depth: affected.depth,
-            path: path(&impact.links, &affected.node.id, goals, true, &names),
+            path: path(&ways, &affected.node.id, goals, true, &names),
         }
     });
     let affected: Vec<Affected> = affected.collect();
     let focus_keys = impact.changed.iter().map(|c| (key(&c.node.id), None));
     let focus_keys: Goals = focus_keys.collect();
+    let is_own: HashSet<usize> = own.iter().copied().collect();
+    let ways = Ways::new(&upstream.edges);
     let reached = upstream.nodes.iter();
-    let reached = reached.filter(|reached| !own.contains(&reached.index));
+    let reached = reached.filter(|reached| !is_own.contains(&reached.index));
     let dependencies = reached.map(|reached| {
-        let mut path = path(
-            &upstream.edges,
-            &reached.node.id,
-            &focus_keys,
-            false,
-            &names,
-        );
+        let mut path = path(&ways, &reached.node.id, &focus_keys, false, &names);
         path.reverse();
         Dependency {
             item: Item::new(&reached.node),
@@ -316,8 +311,9 @@ pub fn brief(
     });
     let dependencies: Vec<Dependency> = dependencies.collect();
     let mut links = impact.links.clone();
+    let mut known: HashSet<&Edge> = impact.links.iter().collect();
     for edge in upstream.edges.iter().chain(&impact.removed_links) {
-        if !links.contains(edge) {
+        if known.insert(edge) {
             links.push(edge.clone());
         }
     }
@@ -520,16 +516,42 @@ fn key(id: &str) -> &str {
 /// it, one step closer to the item that the path is about.
 type Goals<'a> = BTreeMap<&'a str, Option<&'a str>>;
 
+/// Links by the items at both ends, in their order.
+struct Ways<'a> {
+    from: HashMap<&'a str, Vec<&'a Edge>>,
+    to: HashMap<&'a str, Vec<&'a Edge>>,
+}
+
+impl<'a> Ways<'a> {
+    fn new(links: &'a [Edge]) -> Self {
+        let (mut from, mut to) = (HashMap::new(), HashMap::new());
+        for link in links {
+            let add = |ways: &mut HashMap<_, Vec<_>>, id: &'a str| {
+                ways.entry(key(id)).or_default().push(link);
+            };
+            add(&mut from, &link.from);
+            add(&mut to, &link.reference);
+        }
+        Self { from, to }
+    }
+
+    /// Where the references of an item lead, or with `forward` unset, what
+    /// refers to it.
+    fn next(&self, at: &str, forward: bool) -> impl Iterator<Item = &'a Edge> {
+        let ways = if forward { &self.from } else { &self.to };
+        ways.get(at).into_iter().flatten().copied()
+    }
+}
+
 /// The items `keys` and their own design: as in the impact, what relies on the
 /// design of an item relies on the item.
-fn with_design<'a>(links: &'a [Edge], keys: impl Iterator<Item = &'a str>) -> Goals<'a> {
+fn with_design<'a>(ways: &Ways<'a>, keys: impl Iterator<Item = &'a str>) -> Goals<'a> {
     let mut goals: Goals = keys.map(|key| (key, None)).collect();
     let mut queue: VecDeque<&str> = goals.keys().copied().collect();
     while let Some(at) = queue.pop_front() {
-        for link in links {
+        for link in ways.next(at, true) {
             let to = key(&link.reference);
-            if key(&link.from) == at
-                && link.relation != Relation::Dependency
+            if link.relation != Relation::Dependency
                 && !to.starts_with("req:")
                 && !goals.contains_key(to)
             {
@@ -541,10 +563,10 @@ fn with_design<'a>(links: &'a [Edge], keys: impl Iterator<Item = &'a str>) -> Go
     goals
 }
 
-/// A shortest way along `links` from `start` to one of `goals`, both included.
+/// A shortest way along links from `start` to one of `goals`, both included.
 /// `forward` follows the references, otherwise the way goes against them.
 fn path(
-    links: &[Edge],
+    ways: &Ways,
     start: &str,
     goals: &Goals,
     forward: bool,
@@ -563,10 +585,9 @@ fn path(
             path.extend(owners.map(name));
             return path;
         }
-        for link in links {
-            let (from, to) = (key(&link.from), key(&link.reference));
-            let (from, to) = if forward { (from, to) } else { (to, from) };
-            if from == at && !before.contains_key(to) {
+        for link in ways.next(at, forward) {
+            let to = key(if forward { &link.reference } else { &link.from });
+            if !before.contains_key(to) {
                 before.insert(to, Some(at));
                 queue.push_back(to);
             }

@@ -1,7 +1,8 @@
 //! Who waits for whom. Tasks are known by their index in the document.
 
-use std::cmp::Reverse;
-use std::collections::{BTreeMap, BinaryHeap, HashMap, VecDeque};
+use std::cell::OnceCell;
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use serde::Serialize;
 
@@ -19,16 +20,31 @@ pub enum Because {
     Sequence,
 }
 
+/// What the document says about the place of a task, which decides whom it
+/// waits for besides its prerequisites. Equal numbers are equal names.
+struct Rank {
+    phase: Option<usize>,
+    story: Option<usize>,
+    parallel: bool,
+    /// The last task before it in its phase that has no `[P]`.
+    barrier: Option<usize>,
+    /// The first of the tasks with `[P]` right before it in its phase, or
+    /// itself. It waits for none of them because of its place.
+    start: usize,
+}
+
+/// Most tasks wait for all that come before them, so these pairs are not kept,
+/// but found out from the ranks.
 pub struct Order {
-    /// For each task everything that it waits for, not only its neighbours.
-    needs: Vec<BTreeMap<usize, Because>>,
+    ranks: Vec<Rank>,
+    /// For each task its prerequisites, sorted.
+    prerequisites: Vec<Vec<usize>>,
     /// For each task the prerequisites that do not exist.
     pub missing: Vec<Vec<String>>,
-    /// The tasks so that each comes after those it needs. In a plan with a
-    /// cycle, this is the order of the document.
-    sequence: Vec<usize>,
-    /// `reach[a][b]`: `a` waits for `b`, directly or not.
-    reach: Vec<Vec<bool>>,
+    /// The tasks so that each comes after those it needs. `None` if there is a
+    /// cycle.
+    sequence: Option<Vec<usize>>,
+    reach: OnceCell<Reach>,
 }
 
 /// Whether the task may run next to others, as far as its marker goes. A
@@ -39,79 +55,206 @@ pub fn is_parallel(task: &Task) -> bool {
 
 impl Order {
     // [impl:task-graph/fr-002#1]
+    // [impl:scale/fr-009#1]
     pub fn new(tasks: &[Task]) -> Self {
         let mut by_id: HashMap<&str, Vec<usize>> = HashMap::new();
         for (index, task) in tasks.iter().enumerate() {
             by_id.entry(&task.id).or_default().push(index);
         }
-        let mut needs = Vec::new();
+        let (mut phases, mut stories) = (HashMap::new(), HashMap::new());
+        let mut barriers = HashMap::new();
+        let mut ranks = Vec::new();
+        let mut prerequisites = Vec::new();
         let mut missing = Vec::new();
         for (index, task) in tasks.iter().enumerate() {
-            let before = &tasks[..index];
-            let same_phase = |other: &Task| other.phase == task.phase;
-            let barrier = before
-                .iter()
-                .rposition(|other| same_phase(other) && !is_parallel(other));
-            let mut own = BTreeMap::new();
-            for (other_index, other) in before.iter().enumerate() {
-                if task.comes_after_phase_of(other) {
-                    own.insert(other_index, Because::Phase);
-                } else if same_phase(other)
-                    && (!is_parallel(task) || barrier.is_some_and(|last| other_index <= last))
-                {
-                    own.insert(other_index, Because::Sequence);
-                }
+            let phase = number(&mut phases, task.phase.as_deref());
+            let parallel = is_parallel(task);
+            let start = match ranks.last() {
+                Some(Rank {
+                    phase: before,
+                    parallel: true,
+                    start,
+                    ..
+                }) if parallel && *before == phase => *start,
+                _ => index,
+            };
+            ranks.push(Rank {
+                phase,
+                story: number(&mut stories, task.story.as_deref()),
+                parallel,
+                barrier: barriers.get(&phase).copied(),
+                start,
+            });
+            if !parallel {
+                barriers.insert(phase, index);
             }
+            let mut own = Vec::new();
             let mut unknown = Vec::new();
             for id in task.prerequisites.iter().filter(|id| **id != task.id) {
                 match by_id.get(id.as_str()) {
-                    Some(found) => {
-                        own.extend(found.iter().map(|&found| (found, Because::Prerequisite)));
-                    }
+                    Some(found) => own.extend(found),
                     None => unknown.push(id.clone()),
                 }
             }
-            needs.push(own);
+            own.sort_unstable();
+            prerequisites.push(own);
             missing.push(unknown);
         }
-        let sequence = sorted(&needs).unwrap_or_else(|| (0..tasks.len()).collect());
-        let reach = reach(&needs, &sequence);
-        Self {
-            needs,
+        let mut order = Self {
+            ranks,
+            prerequisites,
             missing,
-            sequence,
-            reach,
+            sequence: None,
+            reach: OnceCell::new(),
+        };
+        order.sequence = order.sorted();
+        order
+    }
+
+    pub fn has_cycle(&self) -> bool {
+        self.sequence.is_none()
+    }
+
+    /// The tasks that it names, in the order of the document.
+    pub fn prerequisites(&self, task: usize) -> &[usize] {
+        &self.prerequisites[task]
+    }
+
+    /// Why the task itself waits for the other one, if it does.
+    pub fn because(&self, task: usize, other: usize) -> Option<Because> {
+        if self.prerequisites[task].binary_search(&other).is_ok() {
+            return Some(Because::Prerequisite);
+        }
+        self.because_of_place(task, other)
+    }
+
+    fn because_of_place(&self, task: usize, other: usize) -> Option<Because> {
+        if other >= task {
+            return None;
+        }
+        let (own, before) = (&self.ranks[task], &self.ranks[other]);
+        if own.phase != before.phase {
+            // different stories do not wait for each other
+            let independent =
+                own.story.is_some() && before.story.is_some() && own.story != before.story;
+            (!independent).then_some(Because::Phase)
+        } else {
+            let waits = !own.parallel || own.barrier.is_some_and(|last| other <= last);
+            waits.then_some(Because::Sequence)
         }
     }
 
-    pub fn needs(&self, task: usize) -> &BTreeMap<usize, Because> {
-        &self.needs[task]
+    /// Something open that the task waits for. The last one, because that is
+    /// usually also the last to be done. Nothing before `first_open` is open.
+    pub fn blocker(&self, task: usize, done: &[bool], first_open: usize) -> Option<usize> {
+        let named = self.prerequisites[task].iter().copied();
+        let before = (first_open..self.ranks[task].start).rev();
+        let before = before.filter(|&other| !done[other]);
+        let mut before = before.filter(|&other| self.because_of_place(task, other).is_some());
+        named
+            .filter(|&other| !done[other])
+            .next_back()
+            .or_else(|| before.next())
+    }
+
+    /// The last tasks that it waits for because of its place. All others that
+    /// it waits for because of that follow from them.
+    fn last_before(&self, task: usize) -> Vec<usize> {
+        let own = &self.ranks[task];
+        let mut last = Vec::new();
+        for other in (0..own.start).rev() {
+            if self.because_of_place(task, other).is_none() {
+                continue;
+            }
+            last.push(other);
+            // without `[P]`, it waits for everything before it that `task` waits for
+            let rank = &self.ranks[other];
+            let is_near = rank.phase == own.phase && rank.story == own.story;
+            if !rank.parallel && (rank.story.is_none() || is_near) {
+                break;
+            }
+        }
+        last
+    }
+
+    /// Tasks that lead to everything that the given one waits for.
+    fn nearest(&self, task: usize) -> Vec<usize> {
+        let mut nearest = self.last_before(task);
+        nearest.extend(&self.prerequisites[task]);
+        nearest
+    }
+
+    /// Each task after what it needs. `None` if there is a cycle.
+    fn sorted(&self) -> Option<Vec<usize>> {
+        let count = self.ranks.len();
+        let mut named = self.prerequisites.iter().enumerate();
+        // only a prerequisite can point forward
+        if named.all(|(task, named)| named.last().is_none_or(|&last| last < task)) {
+            return Some((0..count).collect());
+        }
+        let mut sorted = Vec::with_capacity(count);
+        let (mut started, mut finished) = (vec![false; count], vec![false; count]);
+        for start in 0..count {
+            if started[start] {
+                continue;
+            }
+            started[start] = true;
+            let mut way = vec![(start, self.nearest(start))];
+            while let Some((task, open)) = way.last_mut() {
+                let Some(next) = open.pop() else {
+                    finished[*task] = true;
+                    sorted.push(*task);
+                    way.pop();
+                    continue;
+                };
+                if !started[next] {
+                    started[next] = true;
+                    way.push((next, self.nearest(next)));
+                } else if !finished[next] {
+                    return None;
+                }
+            }
+        }
+        Some(sorted)
+    }
+
+    fn reach(&self) -> &Reach {
+        self.reach.get_or_init(|| Reach::new(self))
     }
 
     /// Whether one of them has to wait for the other one.
     pub fn ordered(&self, a: usize, b: usize) -> bool {
-        self.reach[a][b] || self.reach[b][a]
+        let reach = self.reach();
+        contains(reach.of(a), b) || contains(reach.of(b), a)
     }
 
     /// What the task needs, reduced to what matters to a person: all of its
     /// prerequisites, and else only what does not follow from the rest. Only
     /// tasks for which `counts` is true are taken into account.
     pub fn direct(&self, task: usize, counts: impl Fn(usize) -> bool) -> BTreeMap<usize, Because> {
-        let needs = &self.needs[task];
-        let mut follows = vec![false; self.needs.len()];
-        let mut direct = BTreeMap::new();
-        // the last ones first, so that nothing later can lead to a kept one
-        let last_first = self.sequence.iter().rev();
-        for &other in last_first.filter(|&&other| counts(other)) {
-            let Some(&because) = needs.get(&other) else {
-                continue;
-            };
-            if because == Because::Prerequisite || !follows[other] {
-                direct.insert(other, because);
-                merge(&mut follows, &self.reach[other]);
-            }
+        let mut needs = self.last_before(task);
+        if !needs.iter().all(|&other| counts(other)) {
+            // what follows from one that does not count can still matter
+            let before = (0..self.ranks[task].start).filter(|&other| counts(other));
+            let before = before.filter(|&other| self.because_of_place(task, other).is_some());
+            needs = before.collect();
         }
-        direct
+        let named = self.prerequisites[task].iter().copied();
+        needs.extend(named.filter(|&other| counts(other)));
+        if needs.is_empty() {
+            return BTreeMap::new();
+        }
+        let reach = self.reach();
+        let mut follows = vec![0; reach.width];
+        for &other in &needs {
+            merge(&mut follows, reach.of(other));
+        }
+        let needs = needs.into_iter().filter_map(|other| {
+            let because = self.because(task, other)?;
+            let is_kept = because == Because::Prerequisite || !contains(&follows, other);
+            is_kept.then_some((other, because))
+        });
+        needs.collect()
     }
 
     /// The shortest way from one task to another one along what they need, with
@@ -120,73 +263,173 @@ impl Order {
         let mut previous: HashMap<usize, usize> = HashMap::new();
         let mut queue = VecDeque::from([from]);
         while let Some(task) = queue.pop_front() {
-            for (&next, &because) in &self.needs[task] {
-                let skipped = only_prerequisites && because != Because::Prerequisite;
-                if skipped || previous.contains_key(&next) {
-                    continue;
+            let needs = |next: usize| match self.because(task, next) {
+                Some(because) => !only_prerequisites || because == Because::Prerequisite,
+                None => false,
+            };
+            if needs(to) {
+                let mut path = vec![to];
+                let mut last = task;
+                while last != from {
+                    path.push(last);
+                    last = previous[&last];
                 }
-                previous.insert(next, task);
-                if next == to {
-                    let mut path = vec![to];
-                    let mut last = task;
-                    while last != from {
-                        path.push(last);
-                        last = previous[&last];
-                    }
-                    path.push(from);
-                    path.reverse();
-                    return Some(path);
+                path.push(from);
+                path.reverse();
+                return Some(path);
+            }
+            let next: Vec<usize> = if only_prerequisites {
+                self.prerequisites[task].clone()
+            } else {
+                (0..self.ranks.len()).filter(|&next| needs(next)).collect()
+            };
+            for next in next {
+                if let Entry::Vacant(entry) = previous.entry(next) {
+                    entry.insert(task);
+                    queue.push_back(next);
                 }
-                queue.push_back(next);
             }
         }
         None
     }
 }
 
-fn merge(into: &mut [bool], from: &[bool]) {
+/// Equal names get equal numbers.
+fn number<'a>(numbers: &mut HashMap<&'a str, usize>, name: Option<&'a str>) -> Option<usize> {
+    let next = numbers.len();
+    name.map(|name| *numbers.entry(name).or_insert(next))
+}
+
+/// Which tasks each one waits for, directly or not: a bit for each pair.
+struct Reach {
+    /// The numbers in a row.
+    width: usize,
+    rows: Vec<u64>,
+}
+
+impl Reach {
+    /// In a plan with a cycle, what points forward in the document is left out.
+    fn new(order: &Order) -> Self {
+        let count = order.ranks.len();
+        let width = count.div_ceil(64);
+        let mut reach = Self {
+            width,
+            rows: vec![0; width * count],
+        };
+        let in_document: Vec<usize>;
+        let sequence = if let Some(sequence) = &order.sequence {
+            sequence
+        } else {
+            in_document = (0..count).collect();
+            &in_document
+        };
+        let mut finished = vec![false; count];
+        let mut own = vec![0; width];
+        for &task in sequence {
+            own.fill(0);
+            for other in order.nearest(task) {
+                if finished[other] {
+                    own[other / 64] |= 1 << (other % 64);
+                    merge(&mut own, reach.of(other));
+                }
+            }
+            reach.rows[task * width..][..width].copy_from_slice(&own);
+            finished[task] = true;
+        }
+        reach
+    }
+
+    fn of(&self, task: usize) -> &[u64] {
+        &self.rows[task * self.width..][..self.width]
+    }
+}
+
+fn contains(row: &[u64], task: usize) -> bool {
+    row[task / 64] & (1 << (task % 64)) != 0
+}
+
+fn merge(into: &mut [u64], from: &[u64]) {
     for (into, from) in into.iter_mut().zip(from) {
         *into |= from;
     }
 }
 
-/// Each task after what it needs, and otherwise as in the document. `None` if
-/// there is a cycle.
-fn sorted(needs: &[BTreeMap<usize, Because>]) -> Option<Vec<usize>> {
-    let mut open: Vec<usize> = needs.iter().map(BTreeMap::len).collect();
-    let mut needed_by = vec![Vec::new(); needs.len()];
-    for (task, needs) in needs.iter().enumerate() {
-        for &other in needs.keys() {
-            needed_by[other].push(task);
-        }
-    }
-    let free = (0..needs.len()).filter(|&task| open[task] == 0);
-    let mut free: BinaryHeap<_> = free.map(Reverse).collect();
-    let mut sorted = Vec::new();
-    while let Some(Reverse(task)) = free.pop() {
-        sorted.push(task);
-        for &next in &needed_by[task] {
-            open[next] -= 1;
-            if open[next] == 0 {
-                free.push(Reverse(next));
-            }
-        }
-    }
-    (sorted.len() == needs.len()).then_some(sorted)
-}
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
 
-/// In a plan with a cycle, what points forward in the document is left out.
-fn reach(needs: &[BTreeMap<usize, Because>], sequence: &[usize]) -> Vec<Vec<bool>> {
-    let mut reach: Vec<Vec<bool>> = vec![Vec::new(); needs.len()];
-    for &task in sequence {
-        let mut own = vec![false; needs.len()];
-        for &other in needs[task].keys() {
-            if !reach[other].is_empty() {
-                own[other] = true;
-                merge(&mut own, &reach[other]);
+    use super::*;
+    use crate::context::tasks::parse;
+
+    /// Everything that each task waits for, directly or not, without any
+    /// shortcut. `None` if there is a cycle.
+    fn closure(order: &Order) -> Option<Vec<Vec<bool>>> {
+        let all = 0..order.ranks.len();
+        let row = |a| all.clone().map(|b| order.because(a, b).is_some()).collect();
+        let mut reach: Vec<Vec<bool>> = all.clone().map(row).collect();
+        for via in all.clone() {
+            for a in all.clone().filter(|&a| a != via) {
+                if reach[a][via] {
+                    let next = reach[via].clone();
+                    reach[a].iter_mut().zip(next).for_each(|(a, b)| *a |= b);
+                }
             }
         }
-        reach[task] = own;
+        all.clone().all(|a| !reach[a][a]).then_some(reach)
     }
-    reach
+
+    /// Four tasks in every mixture of two phases, three stories and `[P]`,
+    /// with a prerequisite that points backwards, forwards or nowhere.
+    #[test]
+    fn the_shortcuts_lose_nothing() {
+        const TASKS: usize = 4;
+        const RANKS: usize = 2 * 3 * 2;
+        const PLANS: usize = RANKS * RANKS * RANKS * RANKS;
+        let samples = "- [ ] T000 x\n- [ ] T001 x\n- [ ] T002 x\n- [ ] T003 x\n";
+        let samples = parse(samples, "a", Path::new("/nowhere"));
+        for plan in 0..PLANS * 3 {
+            let mut tasks = samples.clone();
+            let mut rest = plan / 3;
+            for task in &mut tasks {
+                task.phase = Some(["Phase 1", "Phase 2"][rest % 2].to_string());
+                task.story = [None, Some("US1"), Some("US2")][rest / 2 % 3].map(str::to_string);
+                task.parallel = rest / 6 % 2 == 0;
+                rest /= RANKS;
+            }
+            match plan % 3 {
+                0 => {}
+                1 => tasks[3].prerequisites.push("T000".to_string()),
+                _ => tasks[0].prerequisites.push("T002".to_string()),
+            }
+            let order = Order::new(&tasks);
+            let reach = closure(&order);
+            assert_eq!(order.has_cycle(), reach.is_none(), "{tasks:?}");
+            let Some(reach) = reach else {
+                continue;
+            };
+            for done in 0..1 << TASKS {
+                let done: Vec<bool> = (0..TASKS).map(|task| done >> task & 1 == 1).collect();
+                let first_open = done.iter().position(|done| !done).unwrap_or(TASKS);
+                for task in 0..TASKS {
+                    let open = |other: &usize| !done[*other];
+                    let needs = (0..TASKS).filter(open);
+                    let needs = needs.filter_map(|b| Some((b, order.because(task, b)?)));
+                    let needs: BTreeMap<_, _> = needs.collect();
+                    let blocker = order.blocker(task, &done, first_open);
+                    assert_eq!(blocker.is_some(), !needs.is_empty(), "{tasks:?} {done:?}");
+                    assert!(blocker.is_none_or(|b| needs.contains_key(&b)));
+                    let mut direct = needs.clone();
+                    direct.retain(|b, because| {
+                        *because == Because::Prerequisite || !needs.keys().any(|&a| reach[a][*b])
+                    });
+                    let found = order.direct(task, |other| !done[other]);
+                    assert_eq!(found, direct, "{task} of {tasks:?} {done:?}");
+                    for other in (0..TASKS).filter(|&other| other != task) {
+                        let ordered = reach[task][other] || reach[other][task];
+                        assert_eq!(order.ordered(task, other), ordered, "{tasks:?}");
+                    }
+                }
+            }
+        }
+    }
 }

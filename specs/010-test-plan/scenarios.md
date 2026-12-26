@@ -13,5 +13,6 @@ this repository demands at least one scenario for each requirement.
 | Plan the tests with pnpm and with Turborepo: the commands have the real names and scripts | success | yes | FR-004 | | test:test-plan/fr-004 | | no |
 | Run only a part of the tests: the plan shows which ones have no result or an outdated one | success | yes | FR-005 | | test:test-plan/fr-005 | | no |
 | Pass every selected test: the plan still calls itself partial and refers to `specknit verify` | success | yes | FR-006 | | test:test-plan/fr-006 | | no |
+| Keep build output that Git ignores next to the packages: it is not searched, and a package that a pattern names is found | success | yes | FR-007 | | test:test-plan/fr-007 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

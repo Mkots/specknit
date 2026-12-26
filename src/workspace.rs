@@ -1,8 +1,10 @@
 //! The packages of a pnpm workspace, as far as their manifests describe them.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::path::Path;
 
+use ignore::WalkBuilder;
 use regex::Regex;
 use serde::Deserialize;
 
@@ -72,8 +74,7 @@ impl Workspace {
         };
         let patterns = patterns(&text)
             .map_err(|reason| Error::usage(format!("{}: {reason}", file.display())))?;
-        let mut dirs = Vec::new();
-        find_manifests(root, "", &mut dirs)?;
+        let dirs = patterns.find_manifests(root)?;
         let mut manifests = Vec::new();
         for dir in dirs.into_iter().filter(|dir| patterns.contain(dir)) {
             if let Some(manifest) = Manifest::load(root, &dir)? {
@@ -121,47 +122,115 @@ fn aliased(version: &str) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
-/// Directories below `dir` with a `package.json`, sorted.
-fn find_manifests(root: &Path, dir: &str, found: &mut Vec<String>) -> Result<()> {
-    let path = root.join(dir);
-    let entries = std::fs::read_dir(&path).map_err(Error::io("read", &path))?;
-    let mut dirs = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(Error::io("read", &path))?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let kind = entry.file_type().map_err(Error::io("read", &path))?;
-        if kind.is_dir() && !matches!(name.as_str(), "node_modules" | ".git" | ".turbo") {
-            dirs.push(name);
-        } else if name == "package.json" && !dir.is_empty() {
-            found.push(dir.to_string());
-        }
-    }
-    dirs.sort();
-    for name in dirs {
-        let dir = if dir.is_empty() {
-            name
-        } else {
-            format!("{dir}/{name}")
-        };
-        find_manifests(root, &dir, found)?;
-    }
-    if dir.is_empty() {
-        found.sort();
-    }
-    Ok(())
-}
-
 #[derive(Debug, Default)]
 struct Patterns {
-    included: Vec<Regex>,
-    excluded: Vec<Regex>,
+    included: Vec<Pattern>,
+    excluded: Vec<Pattern>,
+}
+
+#[derive(Debug)]
+struct Pattern {
+    /// For each part of the path. `None` for `**`.
+    parts: Vec<Option<Regex>>,
+    whole: Regex,
 }
 
 impl Patterns {
     fn contain(&self, dir: &str) -> bool {
-        let matches = |patterns: &[Regex]| patterns.iter().any(|pattern| pattern.is_match(dir));
+        let matches =
+            |patterns: &[Pattern]| patterns.iter().any(|pattern| pattern.whole.is_match(dir));
         matches(&self.included) && !matches(&self.excluded)
     }
+
+    // [impl:test-plan/fr-007#1]
+    /// Directories with a `package.json` to which the patterns can lead,
+    /// sorted.
+    fn find_manifests(&self, root: &Path) -> Result<Vec<String>> {
+        let mut found = BTreeSet::new();
+        for pattern in &self.included {
+            let mut dirs = vec![String::new()];
+            for part in &pattern.parts {
+                let mut next = Vec::new();
+                for dir in &dirs {
+                    match part {
+                        Some(name) => next.extend(children(root, dir, name)?),
+                        None => next.extend(everything_below(root, dir)?),
+                    }
+                }
+                dirs = next;
+                if part.is_none() {
+                    // It has whatever the rest of the pattern can match.
+                    break;
+                }
+            }
+            found.extend(dirs);
+        }
+        found.remove("");
+        let has_manifest = |dir: &String| {
+            let manifest = root.join(dir).join("package.json").symlink_metadata();
+            manifest.is_ok_and(|manifest| !manifest.is_dir())
+        };
+        Ok(found.into_iter().filter(has_manifest).collect())
+    }
+}
+
+/// Never a part of the way to a package.
+fn is_skipped(name: &OsStr) -> bool {
+    ["node_modules", ".git", ".turbo"]
+        .iter()
+        .any(|skipped| name == *skipped)
+}
+
+/// The directories in `dir` with such a name, whether or not Git ignores them:
+/// the pattern leads right there. Links are not followed.
+fn children(root: &Path, dir: &str, wanted: &Regex) -> Result<Vec<String>> {
+    let path = root.join(dir);
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(&path).map_err(Error::io("read", &path))? {
+        let entry = entry.map_err(Error::io("read", &path))?;
+        let kind = entry.file_type().map_err(Error::io("read", &path))?;
+        let name = entry.file_name();
+        if !kind.is_dir() || is_skipped(&name) {
+            continue;
+        }
+        let name = name.to_string_lossy();
+        if wanted.is_match(&name) {
+            found.push(if dir.is_empty() {
+                name.into_owned()
+            } else {
+                format!("{dir}/{name}")
+            });
+        }
+    }
+    Ok(found)
+}
+
+/// `dir` and all directories below it that Git does not ignore.
+fn everything_below(root: &Path, dir: &str) -> Result<Vec<String>> {
+    let project = Project::at(root);
+    let start = root.join(dir);
+    let walker = WalkBuilder::new(&start)
+        .hidden(false)
+        .require_git(false)
+        .filter_entry(|entry| {
+            let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
+            is_dir && !is_skipped(entry.file_name())
+        })
+        .build();
+    let mut found = Vec::new();
+    for entry in walker {
+        let entry = entry.map_err(|error| {
+            let reason = error.to_string();
+            let error = error.into_io_error();
+            Error::io("read", &start)(error.unwrap_or_else(|| std::io::Error::other(reason)))
+        })?;
+        found.push(if entry.depth() == 0 {
+            dir.to_string()
+        } else {
+            project.relative(entry.path())
+        });
+    }
+    Ok(found)
 }
 
 /// The list `packages` of `pnpm-workspace.yaml`. Only the two ways to write a
@@ -187,8 +256,8 @@ fn patterns(text: &str) -> std::result::Result<Patterns, String> {
             return Err(format!("cannot read the entry {entry} of `packages`"));
         }
         match value.strip_prefix('!') {
-            Some(value) => patterns.excluded.push(glob(value)),
-            None => patterns.included.push(glob(value)),
+            Some(value) => patterns.excluded.push(Pattern::new(value)),
+            None => patterns.included.push(Pattern::new(value)),
         }
         Ok(())
     };
@@ -221,9 +290,20 @@ fn patterns(text: &str) -> std::result::Result<Patterns, String> {
     Ok(patterns)
 }
 
+impl Pattern {
+    fn new(pattern: &str) -> Self {
+        let pattern = pattern.trim_start_matches("./").trim_end_matches('/');
+        let parts = pattern.split('/');
+        let parts = parts.map(|part| (part != "**").then(|| glob(part)));
+        Self {
+            parts: parts.collect(),
+            whole: glob(pattern),
+        }
+    }
+}
+
 /// `*` is a part of a name, and `**` any number of directories.
 fn glob(pattern: &str) -> Regex {
-    let pattern = pattern.trim_start_matches("./").trim_end_matches('/');
     let mut regex = String::from("^");
     for (index, part) in pattern.split('/').enumerate() {
         if part == "**" {
