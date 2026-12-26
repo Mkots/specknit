@@ -14,7 +14,9 @@ mod junit;
 mod nextest;
 pub(crate) mod rust_tests;
 mod specknit;
+mod tested;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -24,6 +26,7 @@ use crate::error::Result;
 
 pub use nextest::Nextest;
 pub use specknit::Specknit;
+pub use tested::{Fingerprint, WorkingTree};
 
 /// The runners that a project can name. The first one is the default.
 pub const RUNNERS: &Registry = &[&Nextest, &Specknit];
@@ -70,6 +73,11 @@ pub trait Runner: Sync {
 
     /// How to produce a report. Shown when there is no usable one.
     fn hint(&self) -> &'static str;
+
+    /// Why a report does not say which files were tested, and what to do.
+    fn fingerprint_hint(&self) -> &'static str {
+        "the report does not say which files were tested"
+    }
 
     /// What is between the parts of a test's path when it is shown.
     fn separator(&self) -> &'static str;
@@ -160,6 +168,19 @@ pub struct TestRun {
     pub problems: Vec<String>,
     /// Set if the report says where it comes from.
     pub origin: Option<Origin>,
+    /// Set if it is known which files the run tested.
+    pub tested: Option<Tested>,
+}
+
+/// The fingerprint of the files that a run tested, taken when it started:
+/// what Git needs to tell the content of each file that it does not ignore.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tested {
+    pub commit: String,
+    /// Files that differed from the commit, from the root of the project, with
+    /// the IDs of their content. `None` for one that was gone.
+    /// Without a map, nothing differed in the whole repository.
+    pub files: Option<BTreeMap<String, Option<String>>>,
 }
 
 impl TestRun {
@@ -173,6 +194,7 @@ impl TestRun {
             partial: None,
             problems: Vec::new(),
             origin: None,
+            tested: None,
         }
     }
 }
@@ -189,8 +211,6 @@ pub struct Origin {
     pub shards: usize,
     /// The workspace.
     pub root: PathBuf,
-    /// The commit that was tested, if nothing else was in the working tree.
-    pub commit: Option<String>,
 }
 
 /// An error in a hook, in a file or in the whole run.

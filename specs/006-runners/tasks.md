@@ -47,13 +47,13 @@
 
 - [x] T018 [US2] Test the list, profiles and mistakes in tests/runners.rs (`req:runners/fr-002#1`)
 - [x] T019 [US2] Test equal names in two packages in tests/runners.rs (`req:runners/fr-007#1`)
-- [x] T020 [US2] Test an old report and one without a start in tests/runners.rs (`req:runners/fr-008#1`)
+- [x] T020 [US2] Test an old report and one without a start in tests/runners.rs (`req:runners/fr-008#2`)
 
 ### Implementation
 
 - [x] T021 [US2] Add `verify.reports` in src/config.rs (`req:runners/fr-002#1`)
 - [x] T022 [US2] Choose the reports for a tag in src/verify.rs (`req:runners/fr-007#1`)
-- [x] T023 [US2] Check the age of every report in src/verify.rs (`req:runners/fr-008#1`)
+- [x] T023 [US2] Check the age of every report in src/verify.rs (`req:runners/fr-008#2`)
 
 ## Phase 5: User Story 3 - Add another runner (P2)
 

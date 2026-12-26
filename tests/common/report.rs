@@ -46,6 +46,21 @@ impl Report {
         self
     }
 
+    /// Say which files the run tests: those that are there now.
+    #[track_caller]
+    pub fn tested(mut self, sandbox: &Sandbox) -> Self {
+        let result = sandbox.run(&["fingerprint", "--run-id", "of-a-reporter"]);
+        result.assert_code(0);
+        let tested: Value =
+            serde_json::from_str(&sandbox.read(".specknit/runs/of-a-reporter.json")).unwrap();
+        for field in ["commit", "workingTree"] {
+            if let Some(value) = tested.get(field) {
+                self.value[field] = value.clone();
+            }
+        }
+        self
+    }
+
     /// A test in `file`, which starts at the root of the report. `status` is
     /// what `specknit verify` calls it.
     #[track_caller]

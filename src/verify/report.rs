@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::execution::Execution;
+use super::freshness::Age;
 use super::source::Source;
 use crate::approval;
 use crate::codeowners::{self, Codeowners, Ownership};
@@ -48,6 +49,9 @@ pub struct SourceReport {
     /// Why the run proves less than its tests say.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub problems: Vec<String>,
+    /// Why the results need not be about the present files. No defect.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warning: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -97,7 +101,7 @@ pub struct Attempt {
 }
 
 impl SourceReport {
-    fn new(source: &Source) -> Self {
+    fn new(source: &Source, age: Age) -> Self {
         Self {
             runner: source.producer().to_string(),
             results: source.results.clone(),
@@ -109,13 +113,19 @@ impl SourceReport {
                 .as_ref()
                 .map(|origin| origin.source.clone()),
             problems: source.run.problems.clone(),
+            warning: age.warning,
         }
     }
 }
 
 impl VerifyReport {
     /// The verdict on the tags, together with the defects of the trace.
-    pub(super) fn new(sources: &[Source], tags: Vec<TagReport>, trace_defects: usize) -> Self {
+    pub(super) fn new(
+        sources: &[Source],
+        ages: Vec<Age>,
+        tags: Vec<TagReport>,
+        trace_defects: usize,
+    ) -> Self {
         let summary = Summary {
             tags: tags.len(),
             verified: tags.iter().filter(|tag| tag.verified).count(),
@@ -130,7 +140,11 @@ impl VerifyReport {
                 [source] => Some(source.results.clone()),
                 _ => None,
             },
-            sources: sources.iter().map(SourceReport::new).collect(),
+            sources: sources
+                .iter()
+                .zip(ages)
+                .map(|(source, age)| SourceReport::new(source, age))
+                .collect(),
             tags,
             summary,
             codeowners: None,
@@ -235,6 +249,15 @@ impl Report for VerifyReport {
         let problems: Vec<String> = self.run_problems().collect();
         if !problems.is_empty() {
             lines.extend(problems.iter().map(|problem| format!("✘ run  {problem}")));
+            lines.push(String::new());
+        }
+        let warnings = self.sources.iter().filter_map(|source| {
+            let name = source.source.as_deref().unwrap_or(&source.runner);
+            Some(format!("⚠ run  {name}: {}", source.warning.as_ref()?))
+        });
+        let warnings: Vec<String> = warnings.collect();
+        if !warnings.is_empty() {
+            lines.extend(warnings);
             lines.push(String::new());
         }
         if let Some(approvals) = &self.approvals {

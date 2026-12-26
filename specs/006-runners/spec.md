@@ -120,10 +120,10 @@ Needs: impl, test
 
 #### FR-008: Age of each report
 
-`req:runners/fr-008#1`
+`req:runners/fr-008#2`
 
-Every report MUST be newer than the sources, by the start of the run that it records. A report without a usable start is
-refused.
+Every report MUST be about the present sources, by the content that its run tested, or by the start of the run if the content is
+unknown. A report without a usable start is refused.
 
 Needs: impl, test
 

@@ -71,8 +71,8 @@ jobs:
 - A missing shard, two different reports for the same part, and reports of different runs are errors. The ID of the run comes from
   GitHub Actions or GitLab CI. Elsewhere, set `SPECKNIT_RUN_ID` to the same value in all jobs, and to another
   one for each run.
-- Reports in another job count although the checkout made every file new, if the commit is the same and the tests ran without local
-  changes. Install with a frozen lock file, and ignore what the build generates.
+- Reports in another job count if the checkout has [the content that was tested](../verification/test-results.md#the-files-that-were-tested).
+  Ignore what the build generates. For nextest, bring `.specknit/runs/` along with the JUnit file.
 - Keep the raw reports of all shards. A report that Playwright merged does not say what ran.
 - Do not cache reports, such as those of a Turborepo task: a restored report is as old as its run.
 

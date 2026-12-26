@@ -10,7 +10,8 @@ use serde_json::Value;
 
 use super::js_tests::{self, JsTests};
 use super::{
-    Enclosing, Origin, Place, RunError, Runner, Status, Suite, TestCase, TestRun, TestSources, real,
+    Enclosing, Fingerprint, Origin, Place, RunError, Runner, Status, Suite, TestCase, TestRun,
+    TestSources, real,
 };
 use crate::error::Result;
 
@@ -27,7 +28,8 @@ struct Report {
     run_id: String,
     source_id: String,
     root: String,
-    commit: Option<String>,
+    #[serde(flatten)]
+    tested: Fingerprint,
     started_at: Timestamp,
     finished_at: Option<Timestamp>,
     scope: Scope,
@@ -142,6 +144,12 @@ impl Runner for Specknit {
     fn hint(&self) -> &'static str {
         "Add the reporter @mkots/specknit-vitest or @mkots/specknit-playwright to the configuration \
          of the test runner, and run the tests"
+    }
+
+    fn fingerprint_hint(&self) -> &'static str {
+        "the report does not say which files were tested. Raise the reporter \
+         @mkots/specknit-vitest or @mkots/specknit-playwright to the version of this specknit, \
+         and run the tests in a Git repository that has a commit"
     }
 
     fn separator(&self) -> &'static str {
@@ -325,8 +333,8 @@ impl Report {
                 shard: self.shard.index,
                 shards: self.shard.total,
                 root,
-                commit: self.commit,
             }),
+            tested: self.tested.read()?,
             ..TestRun::new(Some(self.run_id), self.started_at, cases)
         })
     }
@@ -377,7 +385,7 @@ impl Test {
 }
 
 /// A path that stays below the place it starts from.
-fn relative(path: &str) -> Read<PathBuf> {
+pub(super) fn relative(path: &str) -> Read<PathBuf> {
     let drive = path.as_bytes().get(1) == Some(&b':');
     let leaves = path.split('/').any(|part| part == "..");
     if path.is_empty() || path.starts_with('/') || path.contains('\\') || drive || leaves {
