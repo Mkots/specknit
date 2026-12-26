@@ -7,7 +7,7 @@ this repository demands at least one scenario for each requirement.
 
 | Scenario | Kind | Applies | Requirement | Contract | Tests | Projects | Reviewed |
 |----------|------|---------|-------------|----------|-------|----------|----------|
-| Change the text of a requirement with code, and of one without: only the first needs a new revision | change | yes | FR-001 | | test:revision/fr-001 | | no |
+| Change the text of a requirement that has code or gets its first, and of one without any: only the last one needs no new revision | change | yes | FR-001 | | test:revision/fr-001 | | no |
 | Check a branch with a changed text: the old and the new lines are shown, and the exit code is 1 | change | yes | FR-002 | | test:revision/fr-002 | | no |
 | Change a text at the same revision: the gate fails and shows both texts | failure | yes | FR-003 | | test:revision/fr-003 | | no |
 | Raise a revision: only the ID in the document changes, and what still has the old one is listed | success | yes | FR-004 | | test:revision/fr-004 | | no |

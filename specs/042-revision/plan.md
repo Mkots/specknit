@@ -4,7 +4,7 @@
 
 ## Summary
 
-`src/revision/` takes the edited requirements from the comparison of `src/review/` and leaves out what nothing was linked to and what a
+`src/revision/` takes the edited requirements from the comparison of `src/review/` and leaves out what nothing is linked to and what a
 person confirmed. The gate turns the rest into findings of a rule of the policy.
 
 ## Technical Context
@@ -52,6 +52,7 @@ stays green: a person who just runs `specknit gate` need not know what to compar
 ### Free until something is linked
 
 A text that no code and no test was made for proves nothing yet. Otherwise each edit of a draft would raise the revision.
+Both sides count (issue 170): a branch that rewrites an open requirement and implements it at once shows its reviewers only an implementation.
 
 ## Project Structure
 
