@@ -32,6 +32,7 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | `edges.md` | Its column **Decided by** is a statement of whoever changed the file, like **Reviewed** in `scenarios.md` |
 | `scenarios.md` | Its column **Reviewed** is a statement of whoever changed the file. Check who that was in Git |
 | `reviews.json` | Its fingerprints show whether something changed since a review, not who made it. Whoever can change the file can claim a review. Protect it with `approvals` if that matters |
+| `editorial.json` | Its fingerprints show which change of a text was confirmed as editorial, not who did it. Whoever can change the file can claim that. Protect it with `approvals` if that matters |
 | `tasks.md` | Not trusted. `specknit tasks` computes an order from it and runs nothing. The files that a task names are its own statement, and nobody enforces them |
 | `.specify/auto/` | The record of a run is a local file that every agent can write. What it says about checks and reviews is a statement. It is no approval and no proof for others |
 | `stack.md` and the records in `adr/` | Not trusted. A status is a statement of whoever changed the file, check who that was in Git. A link in `stack.md` can name a word in a file, and the line with it becomes part of the output and of the brief, but only if the file is in the repository |
@@ -60,7 +61,8 @@ project as it is, like `flashtrace`. The values in the run summary and in HTML r
 
 **Reviews of scenarios.** `specknit scenarios approve` asks on the terminal, not on the standard input, and shows control and
 invisible characters of the project as escapes. That keeps an agent without a terminal from recording a review by accident.
-It does not stop a program that simulates a terminal or writes `reviews.json` itself. Only a signature does.
+The same is true for `specknit revision confirm`.
+It does not stop a program that simulates a terminal or writes `reviews.json` or `editorial.json` itself. Only a signature does.
 
 **Specifications without their history.** `specknit export` searches for the names that you list and for those in the ledger, and
 lets through only known parts of the documents. It does not recognize a paraphrase, a copied text of the interface or a name that nobody
@@ -74,7 +76,7 @@ decided by accounts and file permissions, never by specknit. See "From an existi
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit auto`, `review`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit auto`, `review`, `revision check`, `revision confirm`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
@@ -96,12 +98,14 @@ them.
 | `export --out DIR` | `DIR`, which must be outside of the repository and new or empty, after a confirmation. It is filled in a temporary directory next to it. Nothing with `--preview` |
 | `approve` | `FILE.minisig` next to each approved file |
 | `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
-| `lint`, `trace`, `verify`, `gate`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names. `gate --base` uses a temporary directory |
+| `revision bump` | The document that defines the requirement, only the revision in its ID |
+| `revision confirm` | `editorial.json` next to that document, after a confirmation on the terminal. Nothing with `--preview` |
+| `lint`, `trace`, `verify`, `gate`, `untraced` | Nothing without options. `--html-report FILE` replaces `FILE`. `--github-actions`, or the setting in `specknit.toml`, appends to the two files that GitHub Actions names. `gate --base` and `gate --revision-base` use a temporary directory |
 | `auto start`, `begin`, `widen`, `keep`, `fail`, `converge`, `finish` | Files in `.specify/auto/`, which has its own `.gitignore`: the record, a lock, the number of the controller, and copies of files that are not committed, also of untracked ones. A new run removes the copies of the last one |
 | `auto pass`, `reopen`, `resume` | The same, and boxes in the `tasks.md` of the feature |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
 | `auto status`, `auto inspect`, `check`, `feature status`, `context`, `stack`, `adr list`, `adr show`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios`, `extract`, `baseline diff`, `export check`, `parity` | Nothing in the project |
-| `review`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
+| `review`, `revision check`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
 The files in the project, except for reports, are written through a temporary file in the same directory. A
 command that is killed can leave one behind, with a name that starts with `.specknit-`. It can be deleted.
