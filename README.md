@@ -1046,8 +1046,9 @@ jobs:
       - run: specknit --profile ci verify
 ```
 
-- A missing shard, two different reports for the same part, and reports of different runs are errors. The ID of the run comes from
-  GitHub Actions or GitLab CI. Elsewhere, set `SPECKNIT_RUN_ID` to the same value in all jobs.
+- A missing shard, two different reports for the same part, shards of different commits, and reports of different runs are
+  errors. So is a shard that ran with local changes next to one without. The ID of the run comes from GitHub
+  Actions or GitLab CI. Elsewhere, set `SPECKNIT_RUN_ID` to the same value in all jobs, and to another one for each run.
 - Reports in another job count although the checkout made every file new, if the commit is the same and the tests ran without local
   changes. Install with a frozen lock file, and ignore what the build generates.
 - Keep the raw reports of all shards. A report that Playwright merged does not say what ran.
