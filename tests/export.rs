@@ -521,24 +521,10 @@ fn only_a_person_confirms_it() {
     let project = target();
     let parent = Sandbox::new();
     let out = parent.path().join("handoff");
-    // In a session of its own, the command has no terminal, like an agent.
-    let binary = env!("CARGO_BIN_EXE_specknit");
-    let args = [
-        binary,
-        "export",
-        "--spec-only",
-        "--out",
-        out.to_str().unwrap(),
-    ];
-    if std::process::Command::new("setsid")
-        .arg("true")
-        .status()
-        .is_ok()
-    {
-        let result = project.run_program("setsid", &[&["--wait"][..], &args].concat());
-        result.assert_code(2);
-        assert!(result.stderr().contains("a person has to run"), "{result}");
-    }
+    let args = ["export", "--spec-only", "--out", out.to_str().unwrap()];
+    let result = project.run_without_terminal(&args);
+    result.assert_code(2);
+    assert!(result.stderr().contains("a person has to run"), "{result}");
     assert!(files(parent.path()).is_empty());
     project
         .run(&["export", "--spec-only", "--out", "x", "--yes"])
