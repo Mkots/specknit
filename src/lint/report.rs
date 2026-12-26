@@ -27,6 +27,8 @@ pub enum Rule {
     Replacement,
     BrokenLink,
     StackTable,
+    BrokenBinding,
+    DeadPattern,
 }
 
 impl Rule {
@@ -48,6 +50,8 @@ impl Rule {
             Self::Replacement => "replacement",
             Self::BrokenLink => "broken-link",
             Self::StackTable => "stack-table",
+            Self::BrokenBinding => "broken-binding",
+            Self::DeadPattern => "dead-pattern",
         }
     }
 }
