@@ -249,7 +249,6 @@ jobs:
       - run: mise run test
 
   # The job `npm` checks these binaries without running them.
-  # [impl:npm/fr-009#2]
   macos:
     name: package ${{ matrix.target }}
     if: inputs.macos
