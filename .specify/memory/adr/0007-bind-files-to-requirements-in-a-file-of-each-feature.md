@@ -1,6 +1,6 @@
 # ADR-0007 — Bind files to requirements in a file of each feature
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-26
 
