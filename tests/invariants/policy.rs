@@ -248,3 +248,42 @@ fn a_failed_test_cannot_be_hidden_by_another_report() {
         }
     }
 }
+
+#[test]
+fn a_new_signer_cannot_approve_the_rule_that_names_them() {
+    let project = protected();
+    let policy = "\n[policy]\nrequire_approved_policy = true\n";
+    edit(
+        &project,
+        CONFIG,
+        "\n[approvals]\n",
+        &format!("{policy}\n[approvals]\n"),
+    );
+    let own = "paths = [\"";
+    edit(&project, CONFIG, own, &format!("{own}{CONFIG}\", \""));
+    sign(&project, &ADA, CONFIG);
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    PACKAGES
+        .iter()
+        .for_each(|package| result(&project, package, "passed"));
+    assert_eq!(gate(&project, &TRUSTED)["verdict"], "pass");
+
+    // A rule for more, with another signer, who signs it.
+    let mallory = key();
+    let named = format!(
+        "[approvals.keys]\nmallory = \"{}\"\n",
+        mallory.pk.to_base64()
+    );
+    edit(&project, CONFIG, "[approvals.keys]\n", &named);
+    let rule =
+        "\n[[approvals.rules]]\npaths = [\"*.toml\", \"specs/**\"]\nsigners = [\"mallory\"]\n";
+    project.write(CONFIG, project.read(CONFIG) + rule);
+    sign(&project, &mallory, CONFIG);
+    let report = gate(&project, &TRUSTED);
+    assert_eq!(report["verdict"], "fail");
+    let found = codes(&report);
+    for code in ["approval.missing", "policy.weakened"] {
+        assert!(found.contains(&code), "{found:?}");
+    }
+}
