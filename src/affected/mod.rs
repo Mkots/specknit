@@ -20,10 +20,10 @@ use crate::error::Result;
 use crate::feature;
 use crate::files::read_text_optional;
 use crate::git::Comparison;
-use crate::impact;
+use crate::impact::{self, FileKind, Settings};
 use crate::inputs::{Declared, Files};
 use crate::project::Project;
-use crate::review::{self, Compared, Kind, is_document};
+use crate::review::{self, Compared, Kind};
 use crate::scenarios;
 use crate::trace::{Direction, Graph, Requirements};
 use crate::workspace::Workspace;
@@ -45,7 +45,12 @@ pub struct Selection {
     pub requirements: BTreeMap<String, Vec<Reason>>,
     /// Why everything has to be looked at instead, if it has.
     pub fallback: Vec<String>,
+    /// The changed files that are no documents.
+    pub sources: Sources,
 }
+
+/// Changed files with what the settings say about them.
+pub type Sources = BTreeMap<String, FileKind>;
 
 /// Why a requirement is selected.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -62,7 +67,13 @@ pub enum Reason {
     File { way: Vec<String> },
     /// Its code or a test is in a changed package, or in one that depends on
     /// it. The way ends at the changed package.
-    Package { way: Vec<String>, file: String },
+    Package {
+        way: Vec<String>,
+        file: String,
+        /// The setting that makes the file count.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        declared: Option<String>,
+    },
     /// Code or a test leads to an import that nobody can resolve.
     Unresolved { way: Vec<String> },
     /// The test is outside of all packages, so any of them can matter.
@@ -79,14 +90,19 @@ impl Reason {
             Self::Document { file } => format!("{file} changed"),
             Self::File { way } if way.len() == 1 => format!("{} changed", way[0]),
             Self::File { way } => format!("relies on a changed file: {}", way.join(" → ")),
-            Self::Package { way, file } if way.len() == 1 => {
-                format!("{file} changed in its package {}", way[0])
-            }
-            Self::Package { way, file } => {
-                format!(
-                    "depends on a package with a change: {} ({file})",
-                    way.join(" → ")
-                )
+            Self::Package {
+                way,
+                file,
+                declared,
+            } => {
+                let declared = declared.iter().map(|declared| format!(", {declared}"));
+                let declared: String = declared.collect();
+                if let [package] = &way[..] {
+                    format!("{file} changed in its package {package}{declared}")
+                } else {
+                    let way = way.join(" → ");
+                    format!("depends on a package with a change: {way} ({file}{declared})")
+                }
             }
             Self::Unresolved { way } => {
                 format!("has an import that cannot be resolved: {}", way.join(" → "))
@@ -111,42 +127,46 @@ pub fn compare(
 }
 
 /// What the change of `compared` can affect. `files` are those of the project,
-/// and `declared` is what the settings say about them.
+/// `declared` is what the settings say about their inputs, and `settings` what a
+/// change of them means.
 pub fn select(
     project: &Project,
     requirements: &Requirements,
     compared: &Compared,
     files: &Files,
     declared: &[Declared],
+    settings: &Settings,
 ) -> Result<Selection> {
     let changed = &compared.review.comparison.changed_files;
-    let sources: BTreeSet<&str> = changed
-        .keys()
-        .map(String::as_str)
-        .filter(|file| !is_document(file))
-        .collect();
     let packages = Packages::load(project, &compared.base.project)?;
+    let sources = changed.keys().filter_map(|file| {
+        let kind = settings.kind(file, || packages.of(file).is_some());
+        (kind != FileKind::Document).then(|| (file.clone(), kind))
+    });
+    let sources: Sources = sources.collect();
     let mut selection = Selection {
         fallback: fallback(&packages, &sources),
+        sources,
         ..Selection::default()
     };
     if !selection.fallback.is_empty() {
         return Ok(selection);
     }
 
+    let sources = &selection.sources;
     let mut seeds = Seeds::default();
     seeds.add_links(requirements, compared);
     let linked = linked_files(project, requirements)?;
     seeds.add_documents(requirements, compared, &linked);
 
-    // [impl:affected/fr-002#1]
+    // [impl:affected/fr-002#2]
     let base = Files::new(&compared.base.project, &compared.before, declared);
     let starts = linked.values().flat_map(|linked| linked.files.keys());
     let starts: BTreeSet<&str> = starts.map(String::as_str).collect();
     let reach = Reach::new(files, &base, &starts);
     let to_change = reach.ways(changed.keys().map(String::as_str));
     let to_doubt = reach.ways(reach.doubtful());
-    let affected = packages.affected(&sources);
+    let affected = packages.affected(sources);
     for (index, linked) in &linked {
         for (file, test) in &linked.files {
             if let Some(way) = to_change.way(file) {
@@ -155,8 +175,12 @@ pub fn select(
             match packages.of(file) {
                 Some(package) => {
                     if let Some((way, file)) = affected.get(package) {
-                        let (way, file) = (way.clone(), file.clone());
-                        seeds.add(*index, Reason::Package { way, file });
+                        let reason = Reason::Package {
+                            way: way.clone(),
+                            file: file.clone(),
+                            declared: sources[file].declaration(),
+                        };
+                        seeds.add(*index, reason);
                     }
                 }
                 None if !sources.is_empty() => {
@@ -167,7 +191,7 @@ pub fn select(
                 }
                 None => {}
             }
-            // [impl:affected/fr-005#1]
+            // [impl:affected/fr-005#2]
             if !sources.is_empty()
                 && let Some(way) = to_doubt.way(file)
             {
@@ -187,22 +211,35 @@ pub fn select(
 }
 
 /// Why nothing bounds the change.
-fn fallback(packages: &Packages, sources: &BTreeSet<&str>) -> Vec<String> {
-    if sources.is_empty() {
-        return Vec::new();
+fn fallback(packages: &Packages, sources: &Sources) -> Vec<String> {
+    let mut reasons = Vec::new();
+    // [impl:impact-inputs/fr-003#1]
+    for (file, kind) in sources {
+        if matches!(kind, FileKind::GlobalInput(_)) {
+            reasons.push(with_declaration(format!("{file} changed"), kind));
+        } else if !packages.is_empty() && packages.of(file).is_none() {
+            reasons.push(in_no_package(file, kind));
+        }
     }
-    if packages.is_empty() {
-        return vec![NO_PACKAGES.to_string()];
+    if packages.is_empty() && !sources.is_empty() {
+        reasons.push(NO_PACKAGES.to_string());
     }
-    let outside = sources.iter().filter(|file| packages.of(file).is_none());
-    outside.map(|file| in_no_package(file)).collect()
+    reasons
 }
 
 pub const NO_PACKAGES: &str =
     "the project is no pnpm workspace, so there are no packages to select";
 
-pub fn in_no_package(file: &str) -> String {
-    format!("{file} changed and is in no package")
+pub fn in_no_package(file: &str, kind: &FileKind) -> String {
+    with_declaration(format!("{file} changed and is in no package"), kind)
+}
+
+// [impl:impact-inputs/fr-004#1]
+fn with_declaration(reason: String, kind: &FileKind) -> String {
+    match kind.declaration() {
+        Some(declaration) => format!("{reason}, {declaration}"),
+        None => reason,
+    }
 }
 
 /// The files behind a requirement.
@@ -431,11 +468,11 @@ impl Packages {
     }
 
     /// The packages with a change and those that depend on them, nearest first.
-    fn affected(&self, changed: &BTreeSet<&str>) -> BTreeMap<String, Cause> {
+    fn affected(&self, changed: &Sources) -> BTreeMap<String, Cause> {
         let mut affected: BTreeMap<String, Cause> = BTreeMap::new();
         let mut open = VecDeque::new();
         // A file can have been in another package before.
-        for file in changed {
+        for file in changed.keys() {
             for package in self.sides().filter_map(|side| side.package_of(file)) {
                 affected.entry(package.name.clone()).or_insert_with(|| {
                     open.push_back(package.name.clone());

@@ -213,8 +213,15 @@ pub fn run_with(
                     None => brief::About::Requirements(options.requirements),
                 };
                 let policy = config.approvals.as_ref();
-                let brief =
-                    brief::brief(&project, &subject, options.depth, runners, &inputs, policy)?;
+                let brief = brief::brief(
+                    &project,
+                    &subject,
+                    options.depth,
+                    runners,
+                    &inputs,
+                    policy,
+                    &config.impact,
+                )?;
                 let json = args.feature.json;
                 return emit(&brief.within(options.max_bytes, json)?, json);
             }
@@ -239,6 +246,7 @@ pub fn run_with(
                 runners,
                 &inputs,
                 &config.scenarios.inputs,
+                &config.impact,
             )?;
             emit(&report, args.json)
         }
@@ -258,13 +266,14 @@ pub fn run_with(
         }
         Command::Impact(args) => {
             let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners)?;
             let change = match args.base {
                 Some(base) => impact::Change::Since(base),
                 None if args.files.is_empty() => impact::Change::Requirements(args.requirements),
                 None => impact::Change::Files(args.files),
             };
             emit(
-                &impact::impact(&project, cwd, &change, args.depth)?,
+                &impact::impact(&project, cwd, &change, args.depth, &config.impact)?,
                 args.json,
             )
         }
