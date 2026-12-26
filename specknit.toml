@@ -39,8 +39,10 @@ require_fingerprint = true
 [profiles.ci.verify.retries]
 policy = "fail"
 
-[profiles.ci.untraced]
-strict = true
+# The files without a requirement are recorded in .specify/adoption.json. The gate
+# accepts no other ones, and old ones may change.
+[adoption]
+mode = "new"
 
 # What `specknit gate` demands, see issue 100 for what is missing for "standard".
 [policy]

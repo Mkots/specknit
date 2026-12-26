@@ -155,6 +155,7 @@ The skills call these commands for you, and you can call them yourself. Core wor
 | `specknit query` | Look up requirements by ID, feature or file, with their code, tests and links to other requirements |
 | `specknit matrix` | Show one row for each requirement, with its design, code, tests and their results |
 | `specknit untraced` | List source and test files that lead to no requirement |
+| `specknit adoption` | *Since 0.4.0.* Start in a project whose code is older than its requirements |
 | `specknit scenarios` | Show the outcomes in a feature's scenarios.md with their evidence |
 | `specknit edges` | Show which edge cases of a feature are covered, missing or undecided |
 | `specknit approve` | Sign files that specknit.toml protects, after you reviewed them |

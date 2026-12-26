@@ -3,9 +3,12 @@
 //! A mode chooses the skills, the policy in `specknit.toml` and the next steps.
 //! It is recorded in the manifest, so that an update keeps it.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use toml::Spanned;
 
+use crate::adoption;
 use crate::error::{Error, Result};
 use crate::policy::Level;
 use crate::project::CONFIG_FILE;
@@ -82,16 +85,30 @@ impl Setup {
                  demands scenarios, edge cases and reviews, and `specknit gate` gives the verdict"
             }
             Self::Existing => {
-                "`specknit untraced` lists the files without a requirement. Run /specknit-discover \
+                "`specknit adoption record` writes down which files have no requirement yet, and \
+                 `specknit gate` demands one for new and changed files. Run /specknit-discover \
                  --path <directory> for the part that you change next, then /specknit-specify"
             }
         }
     }
 
+    /// The settings with everything that the mode needs.
+    pub fn settings(self, text: Option<&str>, previous: Option<Self>) -> Result<Settings> {
+        let mut settings = self.with_policy(text, previous)?;
+        // [impl:adoption/fr-008#1]
+        let now = settings.content.as_deref().or(text).unwrap_or_default();
+        if self == Self::Existing && !read(now)?.contains_key("adoption") {
+            let newline = newline(now);
+            let mode = adoption::Mode::default().as_str();
+            settings.content = Some(format!("adoption.mode = \"{mode}\"{newline}{now}"));
+        }
+        Ok(settings)
+    }
+
     // [impl:init-modes/fr-004#1]
     /// Bring the policy of the mode into the settings. One that differs from the
     /// `previous` mode belongs to the user.
-    pub fn settings(self, text: Option<&str>, previous: Option<Self>) -> Result<Settings> {
+    fn with_policy(self, text: Option<&str>, previous: Option<Self>) -> Result<Settings> {
         let wanted = self.policy().as_str();
         let line = format!("policy = \"{wanted}\"");
         let Some(text) = text else {
@@ -102,8 +119,8 @@ impl Setup {
                 warning: None,
             });
         };
-        let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
-        let content = match policy(text)? {
+        let newline = newline(text);
+        let content = match read(text)?.get("policy") {
             None => format!("{line}{newline}{newline}{text}"),
             Some(found) if level(found.get_ref()) == Some(wanted) => return Ok(Settings::default()),
             Some(found) => {
@@ -130,14 +147,13 @@ impl Setup {
     }
 }
 
-fn policy(text: &str) -> Result<Option<Spanned<toml::Value>>> {
-    #[derive(Deserialize)]
-    struct File {
-        policy: Option<Spanned<toml::Value>>,
-    }
-    let file: File =
-        toml::from_str(text).map_err(|error| Error::usage(format!("{CONFIG_FILE}: {error}")))?;
-    Ok(file.policy)
+/// The keys at the top of the file.
+fn read(text: &str) -> Result<BTreeMap<String, Spanned<toml::Value>>> {
+    toml::from_str(text).map_err(|error| Error::usage(format!("{CONFIG_FILE}: {error}")))
+}
+
+fn newline(text: &str) -> &'static str {
+    if text.contains("\r\n") { "\r\n" } else { "\n" }
 }
 
 /// The policy is a name or a table.
@@ -182,5 +198,18 @@ mod tests {
             assert!(found.warning.unwrap().contains("\"strict\""), "{text}");
         }
         assert!(Setup::Strict.settings(Some("policy ="), None).is_err());
+    }
+
+    #[test]
+    fn an_existing_project_looks_at_its_record() {
+        let settings = |text| Setup::Existing.settings(Some(text), None).unwrap().content;
+        assert_eq!(
+            settings("[lint]\n").unwrap(),
+            "adoption.mode = \"new-and-changed\"\npolicy = \"basic\"\n\n[lint]\n"
+        );
+        assert_eq!(
+            settings("policy = \"basic\"\n[adoption]\nmode = \"new\"\n"),
+            None
+        );
     }
 }

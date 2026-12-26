@@ -39,6 +39,7 @@ pub const AREAS: [Area; 3] = [
             "query",
             "matrix",
             "untraced",
+            "adoption",
             "scenarios",
             "edges",
             "approve",

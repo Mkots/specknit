@@ -48,7 +48,7 @@ fn gaps(project: &Sandbox, args: &[&str]) -> Vec<String> {
     files.map(str::to_string).collect()
 }
 
-// [test:untraced/fr-001#1]
+// [test:untraced/fr-001#2]
 mod the_gaps {
     use super::*;
 
@@ -94,6 +94,7 @@ mod the_gaps {
         ] {
             project.write(file, "text\n");
         }
+        project.write("specknit.toml", "[lint]\n");
         assert_eq!(gaps(&project, &[]), [LEGACY]);
     }
 

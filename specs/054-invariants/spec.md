@@ -76,14 +76,15 @@ Needs: test, req:core/fr-026#*, req:gate/fr-008#*, req:query/fr-004#*
 
 #### FR-002: Integrity of evidence
 
-`req:invariants/fr-002#2`
+`req:invariants/fr-002#3`
 
 A result MUST NOT count if it is about another content of the project, whatever the times of the files are, about a part of the tests,
-or about fewer projects of the runner than the scenario names. Without a record of what was tested, a policy that demands one MUST
-refuse the result. A review MUST NOT count after a change of what its tests assert, wherever that is written, and with a base, neither
-MUST the links and tests of a requirement whose text changed at the same revision, if the policy says so.
+or about fewer projects of the runner than the scenario names. If the settings demand every project, a test MUST NOT count without a
+result in each project that applies to it. Without a record of what was tested, a policy that demands one MUST refuse the result. A
+review MUST NOT count after a change of what its tests assert, wherever that is written, and with a base, neither MUST the links and
+tests of a requirement whose text changed at the same revision, if the policy says so.
 
-Needs: test, req:verify/fr-006#*, req:fingerprint/fr-002#*, req:fingerprint/fr-006#*, req:revision/fr-001#*, req:revision/fr-003#*, req:reporters/fr-007#*, req:reporters/fr-010#*, req:reporters/fr-011#*, req:reporters/fr-019#*, req:scenarios/fr-005#*, req:gate/fr-004#*, req:gate/fr-010#*, req:review-inputs/fr-001#*
+Needs: test, req:verify/fr-006#*, req:fingerprint/fr-002#*, req:fingerprint/fr-006#*, req:revision/fr-001#*, req:revision/fr-003#*, req:reporters/fr-007#*, req:reporters/fr-010#*, req:reporters/fr-011#*, req:reporters/fr-019#*, req:reporters/fr-020#*, req:reporters/fr-021#*, req:scenarios/fr-005#*, req:gate/fr-004#*, req:gate/fr-010#*, req:review-inputs/fr-001#*
 
 #### FR-003: No silent degradation
 
@@ -155,6 +156,6 @@ Needs: test, req:reporters/fr-001#*, req:scenario-review/fr-009#*, req:baseline/
 ## Assumptions
 
 - Nobody protects specknit from a person who can forge the results of CI.
-- One case is known to give a wrong pass: a missing project of a runner that no scenario names (issue 114). It gets its test in this
-  feature with the pull request that repairs it, or right after, and the requirement gets a new revision if its promise grows.
-- Without a trusted base, or without the rule `require_approved_policy`, nobody promises that weaker checks are noticed.
+- No case is known to give a wrong pass. A new one gets its attack in this feature with the pull request that repairs it, or right after.
+- Without a trusted base, or without the rule `require_approved_policy`, nobody promises that weaker checks are noticed, and without
+  `coverage` in `verify.reports`, a test counts where it ran.

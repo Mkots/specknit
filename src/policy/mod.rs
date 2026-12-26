@@ -151,6 +151,15 @@ impl Rule {
 }
 
 impl Exempt {
+    pub const ALL: [Self; 6] = [
+        Self::Tests,
+        Self::Scenarios,
+        Self::Edges,
+        Self::Review,
+        Self::Dependencies,
+        Self::Execution,
+    ];
+
     pub fn rule(self) -> Rule {
         match self {
             Self::Tests => Rule::RequirePassingTests,

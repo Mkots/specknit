@@ -238,6 +238,9 @@ fn settings(config: &Config) -> Check {
     if config.untraced.strict {
         tests += ", untraced.strict = true";
     }
+    if let Some(mode) = config.adoption {
+        tests += &format!(", adoption.mode = \"{}\"", mode.as_str());
+    }
     if config.gate.require_scenarios {
         tests += ", gate.require_scenarios = true";
     }

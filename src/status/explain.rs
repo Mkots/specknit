@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use super::report::VERSION;
 use super::{Compared, Request};
+use crate::adoption::RECORD;
 use crate::cli::review_settings;
 use crate::config::Profile;
 use crate::edges;
@@ -238,6 +239,7 @@ impl<'a> Collected<'a> {
         let mut reasons = own(&gate.findings);
         if reasons.is_empty() {
             reasons = self.of_policy(gate, check);
+            reasons.extend(self.of_record(checked));
             reasons.extend(own(&gate.warnings));
             // What the policy says about something absent is the whole reason.
             let is_absent = matches!(checked.state, State::NotApplicable | State::NotConfigured);
@@ -268,6 +270,17 @@ impl<'a> Collected<'a> {
             Why::new(message, CONFIG_FILE, exemption.line)
         });
         exemptions.collect()
+    }
+
+    /// The gap is older than specknit in this project.
+    fn of_record(&self, checked: &Checked) -> Option<Why> {
+        let is_recorded = checked.detail == Some("recorded");
+        is_recorded.then(|| Why {
+            message: "it was missing before, and is a recorded gap".to_string(),
+            file: RECORD.to_string(),
+            line: None,
+            notes: Vec::new(),
+        })
     }
 
     fn here(&self, message: impl Into<String>) -> Why {
