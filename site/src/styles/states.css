@@ -1,0 +1,22 @@
+/* The states of a feature. Radio buttons hold the step. Where scripts are
+   turned off, the steps are gone and all states follow each other. A browser
+   that does not know `scripting` shows them this way, too. */
+/* [impl:site/fr-022-page#1] */
+.states .steps {
+  display: none;
+}
+
+@media (scripting: enabled) {
+  .states .steps {
+    display: flex;
+  }
+
+  .states:not(:has(#state-1:checked)) [data-state='1'],
+  .states:not(:has(#state-2:checked)) [data-state='2'],
+  .states:not(:has(#state-3:checked)) [data-state='3'],
+  .states:not(:has(#state-4:checked)) [data-state='4'],
+  .states:not(:has(#state-5:checked)) [data-state='5'],
+  .states:not(:has(#state-6:checked)) [data-state='6'] {
+    display: none;
+  }
+}

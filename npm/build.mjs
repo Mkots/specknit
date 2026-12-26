@@ -74,9 +74,9 @@ for (const target of targets) {
 writePackage(
   {
     name: 'specknit',
-    description: 'Spec-driven development with requirements traceable by flashtrace',
+    description: 'Requirements verification for AI-assisted development',
     ...common,
-    keywords: ['spec-driven-development', 'requirements', 'traceability', 'flashtrace', 'cli'],
+    keywords: ['ai-agents', 'verification', 'spec-driven-development', 'requirements', 'traceability', 'flashtrace', 'cli'],
     bin: { specknit: 'bin/specknit.js' },
     files: ['bin/', 'LICENSE-spec-kit'],
     engines: { node: '>=18' },

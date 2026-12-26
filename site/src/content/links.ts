@@ -14,6 +14,7 @@ export const links = {
   npm: 'https://www.npmjs.com/package/specknit',
   releases: `${repository}/releases`,
   start: docs('getting-started/workflow'),
+  byHand: docs('guides/without-the-skills'),
   versions: file('CONTRIBUTING.md#versions'),
   license: file('LICENSE'),
   security: file('SECURITY.md'),
