@@ -51,6 +51,7 @@ The maintainer pushes a tag, and the same version appears on GitHub and on npm f
 - The executable is ended by a signal.
 - The executable needs a newer system than the documentation says.
 - npm has the version already, with other contents.
+- A test passes on Linux and fails on macOS.
 
 ## Requirements *(mandatory)*
 
@@ -130,10 +131,11 @@ Needs: impl
 
 #### FR-009: macOS only for releases
 
-`req:npm/fr-009#1`
+`req:npm/fr-009#2`
 
-Machines with macOS MUST be used only to build and package a tagged release. All tests run on Linux. This is a property of
-the workflow and has no automated test.
+Machines with macOS MUST be used only for a tagged release, or if a maintainer asks for them when starting the release workflow by
+hand. Such a run MUST check the code with Clippy and run the Rust tests on macOS, too, and nothing is published unless they pass. A test
+that cannot run on macOS MUST be left out in the code, with the reason. This is a property of the workflow and has no automated test.
 
 Needs: impl
 
