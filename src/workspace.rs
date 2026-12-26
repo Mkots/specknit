@@ -212,6 +212,8 @@ fn everything_below(root: &Path, dir: &str) -> Result<Vec<String>> {
     let walker = WalkBuilder::new(&start)
         .hidden(false)
         .require_git(false)
+        // `.ignore` is for search tools, and pnpm finds what it hides
+        .ignore(false)
         .filter_entry(|entry| {
             let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
             is_dir && !is_skipped(entry.file_name())

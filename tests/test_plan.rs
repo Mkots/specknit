@@ -114,7 +114,10 @@ fn packages_are_searched_where_the_patterns_lead() {
     assert_eq!(dirs("'packages/*'"), "packages/greeting packages/made");
     let named = dirs("packages/greeting, packages/made");
     assert_eq!(named, "packages/greeting packages/made");
+    // only Git counts, and not what is hidden from search tools
+    project.write(".ignore", "packages/greeting/\n");
     assert_eq!(dirs("'**'"), "apps/web e2e packages/greeting");
+    std::fs::remove_file(project.path().join(".ignore")).unwrap();
     assert_eq!(
         dirs("'apps/**', '**/greeting', '!e2e'"),
         "apps/web packages/greeting"
