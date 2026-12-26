@@ -75,10 +75,11 @@ Needs: impl, impl:policy-diff/fr-001-approvals, test, req:config/fr-003#*
 
 #### FR-002: Documents
 
-`req:policy-diff/fr-002#1`
+`req:policy-diff/fr-002#2`
 
 The comparison MUST also list as weaker: a scenario or an edge case that applied and is gone or no longer applies, a test or a project less for a
-scenario, a removed review, and a new pattern in `.gitignore`, `.ignore` or `.specknitignore`. A new review, a confirmed editorial change
+scenario, a removed review, and a new pattern in `.gitignore`, `.ignore` or `.specknitignore`, or another order of the patterns if
+one of them starts with `!`. A new review, a confirmed editorial change
 and a new case that was dismissed right away MUST be listed as changed, because nothing shows who did it.
 
 Needs: impl, test

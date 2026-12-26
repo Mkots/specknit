@@ -8,9 +8,9 @@
 
 ## Phase 1: User Story 1 - See what a change does to the checks (P1)
 
-- [x] T001 [US1] Test the comparison in tests/policy_diff.rs (`req:policy-diff/fr-001#2`, `req:policy-diff/fr-002#1`, `req:policy-diff/fr-003#1`, `req:policy-diff/fr-004#1`)
+- [x] T001 [US1] Test the comparison in tests/policy_diff.rs (`req:policy-diff/fr-001#2`, `req:policy-diff/fr-002#2`, `req:policy-diff/fr-003#1`, `req:policy-diff/fr-004#1`)
 - [x] T002 [US1] Compare the settings in src/policy_diff/settings.rs (`req:policy-diff/fr-001#2`)
-- [x] T003 [US1] Compare the documents in src/policy_diff/documents.rs (`req:policy-diff/fr-002#1`, `req:policy-diff/fr-003#1`)
+- [x] T003 [US1] Compare the documents in src/policy_diff/documents.rs (`req:policy-diff/fr-002#2`, `req:policy-diff/fr-003#1`)
 - [x] T004 [US1] Show the result in src/policy_diff/report.rs (`req:policy-diff/fr-004#1`)
 
 ## Phase 2: User Story 2 - Nobody weakens the checks alone (P1)
