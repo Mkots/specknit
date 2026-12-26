@@ -112,7 +112,6 @@ impl Results {
             let tag = &found.tag;
             let old = outdated(found);
             let (code, detail) = match found.state {
-                TestState::Passed if old.is_some() => ("outdated", "outdated"),
                 TestState::Passed if found.reason.is_none() => {
                     self.mark(id, Check::Tests, State::Pass, None);
                     continue;

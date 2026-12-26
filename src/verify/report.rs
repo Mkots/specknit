@@ -113,12 +113,17 @@ pub struct TagReport {
     pub tag: TestTag,
     pub verified: bool,
     pub tests: Vec<TestReport>,
-    /// Why no test belongs to the tag.
+    /// Why no test belongs to the tag, or why its result is outdated.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// The projects in which it does not have to pass, and why.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_applicable: Vec<NotApplicable>,
+    // [impl:verify/fr-016#1]
+    /// Why it is not known what the tests rely on, so that a change of it can go
+    /// unnoticed. No defect.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unknown_inputs: Vec<String>,
     /// Who owns the source file of an unverified tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ownership: Option<Ownership>,
@@ -220,6 +225,19 @@ impl VerifyReport {
             let problems = source.problems.iter();
             problems.map(move |problem| format!("{name}: {problem} ({place})"))
         })
+    }
+
+    /// How many verified tags have tests of which nobody knows all that they rely
+    /// on. The JSON has every reason.
+    fn unknown_inputs(&self) -> Option<String> {
+        let verified = self.tags.iter().filter(|report| report.verified);
+        let mut reasons = verified.filter_map(|report| report.unknown_inputs.first());
+        let first = reasons.next()?;
+        let count = reasons.count() + 1;
+        Some(format!(
+            "⚠ inputs  it is not known what the tests of {count} of the tags rely on, so a change \
+             there goes unnoticed; `scenarios.inputs` can name it. The first: {first}"
+        ))
     }
 
     /// Missing approvals count as defects.
@@ -329,7 +347,7 @@ impl Report for VerifyReport {
             let name = source.source.as_deref().unwrap_or(&source.runner);
             Some(format!("⚠ run  {name}: {}", source.warning.as_ref()?))
         });
-        let warnings: Vec<String> = warnings.collect();
+        let warnings: Vec<String> = warnings.chain(self.unknown_inputs()).collect();
         if !warnings.is_empty() {
             lines.extend(warnings);
             lines.push(String::new());
