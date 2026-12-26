@@ -97,6 +97,15 @@ fn assert_refused(result: &CliResult, parts: &[&str]) {
     }
 }
 
+/// The same for `verify` or `gate`, which has its reasons in the output.
+#[track_caller]
+fn assert_no_verdict(result: &CliResult, parts: &[&str]) {
+    let all = format!("{}{}", result.assert_code(2).stdout(), result.stderr());
+    for part in parts {
+        assert!(all.contains(part), "{part} is missing\n{result}");
+    }
+}
+
 /// The published examples of one kind, by name.
 fn examples(kind: &str) -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -589,18 +598,26 @@ const TWO: &str =
 
 /// Each shard has one of two tests.
 fn sharded() -> Sandbox {
+    sharded_at([None, None])
+}
+
+/// The same with the commits that the shards name.
+fn sharded_at(commits: [Option<&str>; 2]) -> Sandbox {
     let project = project(TWO);
     for (index, title) in [(1, "adds"), (2, "empties")] {
         let mut report = Report::new("vitest", "unit", ".").test(&project, FILE, title, "passed");
         let test = &mut report.value["tests"][0];
         test["suite"] = json!(["cart"]);
         test["suiteLocations"] = json!([{ "line": 2, "column": 1 }]);
+        if let Some(commit) = commits[index - 1] {
+            report = report.with("commit", commit);
+        }
         shard(&project, report, index, 2);
     }
     project
 }
 
-// [test:reporters/fr-010#1]
+// [test:reporters/fr-010#2]
 mod a_set_of_reports {
     use super::*;
 
@@ -667,6 +684,63 @@ mod a_set_of_reports {
              [[verify.reports]]\nrunner = \"specknit\"\nresults = \"other.json\"\n",
         );
         assert_refused(&verify(&project), &["`github-1`", "`local`"]);
+    }
+
+    #[test]
+    fn has_shards_of_one_commit() {
+        let (a, b) = ("a".repeat(40), "b".repeat(40));
+        assert_verified(&sharded_at([Some(&a), Some(&a)]));
+
+        let files = ["unit.1-of-2.json", "unit.2-of-2.json"];
+        let project = sharded_at([Some(&a), Some(&b)]);
+        for result in [verify(&project), project.run(&["gate"])] {
+            assert_no_verdict(&result, &[files[0], files[1], &a, &b]);
+        }
+        // Changes are another state of the code, whichever shard had them.
+        for commits in [[Some(a.as_str()), None], [None, Some(a.as_str())]] {
+            let project = sharded_at(commits);
+            for result in [verify(&project), project.run(&["gate"])] {
+                assert_no_verdict(&result, &[files[0], files[1], &a, "with changes"]);
+            }
+        }
+    }
+}
+
+// [test:reporters/fr-019#1]
+mod the_sources_of_a_run {
+    use super::*;
+
+    fn sources(run: &str, commits: [Option<&str>; 3]) -> Sandbox {
+        let project = project(ADDS);
+        for (source, commit) in ["one", "two", "three"].into_iter().zip(commits) {
+            let mut report = adds(&project, "passed").with("runId", run);
+            report = report.with("sourceId", source);
+            if let Some(commit) = commit {
+                report = report.with("commit", commit);
+            }
+            project.write(format!("{RESULTS}/{source}.json"), report.text());
+        }
+        project
+    }
+
+    #[test]
+    fn name_one_commit() {
+        let (a, b) = ("a".repeat(40), "b".repeat(40));
+        // The one without a commit does not hide the difference.
+        let project = sources("github-1", [Some(&a), None, Some(&b)]);
+        for result in [verify(&project), project.run(&["gate"])] {
+            assert_no_verdict(
+                &result,
+                &["one.json", "three.json", &a, &b, "SPECKNIT_RUN_ID"],
+            );
+        }
+        assert_verified(&sources("github-1", [Some(&a), None, Some(&a)]));
+    }
+
+    #[test]
+    fn are_the_last_runs_outside_of_ci() {
+        let (a, b) = ("a".repeat(40), "b".repeat(40));
+        assert_verified(&sources("local", [Some(&a), None, Some(&b)]));
     }
 }
 

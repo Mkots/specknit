@@ -24,7 +24,7 @@
 
 ## Phase 3: User Story 2 - Trust a green result (P1)
 
-- [x] T011 [US2] Refuse incoherent sets in src/verify/reports.rs, and test them in tests/reporters.rs (`req:reporters/fr-010#1`, `req:reporters/fr-011#1`)
+- [x] T011 [US2] Refuse incoherent sets in src/verify/reports.rs, and test them in tests/reporters.rs (`req:reporters/fr-010#2`, `req:reporters/fr-011#1`)
 - [x] T012 [US2] Count partial runs as defects in src/verify/report.rs, and test it in tests/reporters.rs (`req:reporters/fr-007#1`)
 - [x] T013 [US2] Compare the commit in src/verify/freshness.rs, and test it in tests/reporters.rs (`req:reporters/fr-013#1`)
 - [x] T014 [US2] Find reports without settings in src/cli/overrides.rs, and test it in tests/reporters.rs (`req:reporters/fr-012#1`)
@@ -39,6 +39,11 @@
 - [x] T017 Build, check and publish the packages in npm/verify-reporters.mjs, npm/bootstrap.sh, scripts/tasks/ and .github/workflows/ (`req:reporters/fr-018#1`)
 - [x] T018 Record the technologies in .specify/memory/stack.md
 - [x] T019 Raise the version to 0.2.0 in Cargo.toml and the packages, and run the tests, `specknit lint`, `specknit trace` and `specknit verify`
+
+## Phase 6: One commit (issue 99)
+
+- [x] T020 [US2] Refuse shards of different commits in src/verify/reports.rs, and test it in tests/reporters.rs (`req:reporters/fr-010#2`)
+- [x] T021 [US2] Refuse different commits of one run in src/verify/reports.rs, and test it in tests/reporters.rs (`req:reporters/fr-019#1`)
 
 ## Dependencies & Execution Order
 
