@@ -8,7 +8,8 @@ specknit gate --revision-base origin/main
 ```
 
 ```text
-FAIL  full  1 of 1 requirements evaluated
+FAIL  policy basic not satisfied
+full  1 of 1 requirements evaluated
 
 req:auth/fr-001#1  trace=text_changed  tests=not_applicable  scenarios=not_configured  edges=not_configured  review=not_configured
   ✘ revision.unchanged  the text changed, and the revision did not  specs/001-auth/spec.md:5
