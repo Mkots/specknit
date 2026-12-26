@@ -20,6 +20,10 @@ specknit --profile ci gate --revision-base "origin/${GITHUB_BASE_REF:-main}" \
 specknit --profile ci gate --base "origin/${GITHUB_BASE_REF:-main}"
 specknit --profile ci status --base "origin/${GITHUB_BASE_REF:-main}"
 flashtrace
+# What the reporters wrote about real runs.
+for reporter in vitest playwright node-test; do
+  specknit reporter conformance ".specknit/conformance/$reporter"
+done
 # No new files without a requirement. The old ones are listed by `specknit untraced`.
 specknit --profile ci untraced --base "origin/${GITHUB_BASE_REF:-main}"
 

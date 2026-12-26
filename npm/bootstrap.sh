@@ -19,7 +19,7 @@ fi
 
 if [ $# -eq 0 ]; then
   set -- @mkots/specknit-linux-x64 @mkots/specknit-darwin-x64 @mkots/specknit-darwin-arm64 \
-    @mkots/specknit-vitest @mkots/specknit-playwright specknit
+    @mkots/specknit-vitest @mkots/specknit-playwright @mkots/specknit-reporter-sdk specknit
 fi
 for name in "$@"; do
   if [ -z "$(npm view "$name" name 2> /dev/null || true)" ]; then

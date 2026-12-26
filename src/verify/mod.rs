@@ -19,7 +19,7 @@ mod inspection;
 mod matching;
 pub mod projects;
 mod report;
-mod reports;
+pub(crate) mod reports;
 pub mod retries;
 mod shared;
 mod source;

@@ -52,6 +52,9 @@
 /packages/reporter-core/src/environment.ts
 /packages/reporter-core/src/index.ts
 
+# A sample, which a tagged test runs
+/packages/reporter-core/examples/
+
 # The written form of a fingerprint. The code that uses it has the tags
 /src/runners/tested.rs
 

@@ -5,7 +5,9 @@ all fields, and [`examples/`](examples) has reports that a reader has to accept 
 (`malformed/`), and that fit the schema and cannot be true (`contradictory/`).
 
 `@mkots/specknit-vitest` and `@mkots/specknit-playwright` write it, and `specknit verify` reads it. Another reporter can write it,
-too. To find the test at a tag, specknit reads the source, which it can do for JavaScript and TypeScript.
+too, see [Writing a reporter](../docs/guides/writing-a-reporter.md). To find the test at a tag, specknit reads the source, which it can
+do for JavaScript and TypeScript. [`conformance/`](conformance) has the reports of each case of `specknit reporter conformance`, as they
+should be (`valid/`) and with a mistake (`broken/`).
 
 ## One report
 

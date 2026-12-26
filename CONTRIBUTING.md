@@ -147,6 +147,7 @@ directory is the entry point, and its submodules are private unless another modu
 | `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), what is known about each requirement (`evidence`), and how it is shown (`report`) |
 | `status/` | what `gate`, `matrix`, `review` and `query` say, in one place: the numbers (`mod.rs`), the problems and the next steps (`problems`), one requirement with the reasons for its state (`explain`), and how both are shown (`report`) |
 | `verify/` | test reports (`source`), which of them make a whole (`reports`), whether they are about the present files (`freshness`), whose content is in `fingerprint`, the results behind a tag (`matching`), the verdict on it (`evaluation`), what a retry means (`retries`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
+| `reporter/` | `specknit reporter`: checks for authors of a reporter, with the cases of the conformance suite (`cases`) |
 | `runners/` | the adapters of test runners, see below |
 | `codeowners/` | lookup of owners, with one module for each dialect |
 | `output.rs` | text and JSON on stdout |
@@ -192,7 +193,7 @@ CI evaluates specknit on two runners, in the jobs `test` and `execution evidence
 | Directory | Holds |
 |---|---|
 | `schemas/` | the format of a report: schema, specification and examples |
-| `packages/reporter-core/` | what both reporters share. It is bundled in them and not published |
+| `packages/reporter-core/` | what both reporters share, published as `@mkots/specknit-reporter-sdk` for [other reporters](docs/guides/writing-a-reporter.md) and bundled in both. `examples/node-test.mjs` is the example of the guide |
 | `packages/vitest/`, `packages/playwright/` | the reporters |
 | `src/runners/specknit.rs`, `src/runners/js_tests/` | the reader, and the way from a tag to the position of its test |
 
@@ -322,7 +323,7 @@ not. The Rust library is internal and has no stable interface.
 
    The workflow checks that the tag fits `Cargo.toml` and is on `main`, repeats all checks of CI, builds for macOS,
    and publishes the archives with checksums, release notes and provenance attestations. Then it publishes the
-   reporters and the same executables to npm, with `specknit` as the last package. A version such as `0.2.0-rc.1` becomes a pre-release, and
+   reporters and the same executables to npm, with `specknit` after all that it needs, and the SDK for reporters at the end. A version such as `0.2.0-rc.1` becomes a pre-release, and
    gets the tag `next` on npm instead of `latest`.
 4. In `examples/turborepo/`, raise the reporters in the `package.json` files and specknit in `.github/workflows/verify.yml`, and run
    `pnpm install` to update the lock file.
@@ -352,7 +353,8 @@ days. There is no npm token in GitHub: npm trusts the workflow `release.yml` in 
    ```
 
 3. Reserve the names with an empty version `0.0.0`, and register the workflow for them. For a new package
-   later, name it: `npm/bootstrap.sh @mkots/specknit-vitest @mkots/specknit-playwright`.
+   later, name it. Release 0.4.0 needs `npm/bootstrap.sh @mkots/specknit-reporter-sdk` before its tag. Without it, only that package is
+   missing on npm, and the job can run again afterwards.
 
    ```sh
    npm login
