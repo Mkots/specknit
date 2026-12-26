@@ -4,4 +4,6 @@
 # Usage: scripts/ci/evaluation.sh FILE
 set -euo pipefail
 
-cargo run --locked --quiet -- --profile ci gate --json --no-github-actions > "$1"
+cargo run --locked --quiet -- --profile ci gate --json --no-github-actions \
+  --revision-base "origin/${GITHUB_BASE_REF:-main}" \
+  --trusted-base "origin/${GITHUB_BASE_REF:-main}" > "$1"

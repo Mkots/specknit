@@ -22,6 +22,8 @@ pub const AREAS: [Area; 3] = [
         name: "Core",
         purpose: "check requirements, code and tests",
         commands: &[
+            "status",
+            "explain",
             "init",
             "check",
             "lint",
