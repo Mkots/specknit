@@ -88,11 +88,12 @@ Needs: test, req:verify/fr-006#*, req:fingerprint/fr-002#*, req:fingerprint/fr-0
 
 #### FR-003: No silent degradation
 
-`req:invariants/fr-003#1`
+`req:invariants/fr-003#2`
 
-An input that cannot be read MUST NOT lead to a pass, and neither MUST a decision or a review whose subject has disappeared.
+An input that cannot be read MUST NOT lead to a pass, and neither MUST a decision or a review
+whose subject has disappeared. With a base in CI, a requirement MUST NOT disappear without a record of what became of it, unless the policy says so.
 
-Needs: test, req:core/fr-030#*, req:verify/fr-008#*, req:config/fr-006#*, req:gate/fr-002#*, req:gate/fr-006#*, req:gate/fr-007#*
+Needs: test, req:core/fr-030#*, req:verify/fr-008#*, req:config/fr-006#*, req:gate/fr-002#*, req:gate/fr-006#*, req:gate/fr-007#*, req:lifecycle/fr-009#*, req:lifecycle/fr-010#*
 
 #### FR-004: Incremental correctness
 

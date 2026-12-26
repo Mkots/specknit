@@ -5,12 +5,12 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::scope::{Extent, Scope};
-use super::{Known, Proven};
+use super::{Known, Proven, Removed};
 use crate::affected::Reason;
 use crate::config::Profile;
 use crate::error::{Error, Outcome};
 use crate::output::Report;
-use crate::policy::{Exemption, Policy};
+use crate::policy::{Exemption, Policy, Rule, Strength};
 use crate::publish::{self, Publish};
 use crate::scenarios::Change;
 use crate::verify::TestCounts;
@@ -37,16 +37,19 @@ pub struct GateReport {
     pub policy: Option<Policy>,
     /// The exemptions of the policy that were needed.
     pub exemptions: Vec<Exemption>,
-    /// What the texts of the requirements were compared with.
+    /// What the requirements and their texts were compared with.
     pub revision_base: Compared,
+    /// What the base has and the project does not. `None` if nobody asked or
+    /// there is nothing to compare with.
+    pub removed: Option<Vec<Removed>>,
 }
 
-/// Whether changed texts were looked for.
+/// Whether changed texts and removed requirements were looked for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum Compared {
     With(String),
-    /// The policy asks for it, and nobody named a revision.
+    /// The policy asks for one of them, and nobody named a revision.
     WithoutBase,
     NotAsked,
 }
@@ -68,6 +71,8 @@ pub enum Evaluation {
     Evaluated,
     /// The change affects none.
     NoImpact,
+    /// The change removes requirements and affects no other one.
+    OnlyRemoved,
     /// The project has none.
     NoRequirements,
     /// Something kept it from starting.
@@ -191,6 +196,7 @@ impl Evaluation {
         match self {
             Self::Evaluated => "evaluated",
             Self::NoImpact => "no_impact",
+            Self::OnlyRemoved => "only_removed",
             Self::NoRequirements => "no_requirements",
             Self::NotStarted => "not_started",
         }
@@ -200,6 +206,7 @@ impl Evaluation {
     fn label(self) -> Option<&'static str> {
         match self {
             Self::NoImpact => Some("no impact"),
+            Self::OnlyRemoved => Some("only removed"),
             Self::NoRequirements => Some("no requirements"),
             Self::Evaluated | Self::NotStarted => None,
         }
@@ -358,7 +365,7 @@ impl GateReport {
                 (0, _) => Verdict::Fail,
                 _ => Verdict::Error,
             },
-            // [impl:affected/fr-006#2]
+            // [impl:affected/fr-006#3]
             evaluation: match (total, requirements.len()) {
                 (0, _) => Evaluation::NoRequirements,
                 (_, 0) => Evaluation::NoImpact,
@@ -383,12 +390,26 @@ impl GateReport {
             policy: None,
             exemptions: Vec::new(),
             revision_base: Compared::NotAsked,
+            removed: None,
         }
     }
 
-    pub fn comparing(mut self, compared: Compared) -> Self {
+    // [impl:lifecycle/fr-011#1]
+    pub fn comparing(mut self, compared: Compared, removed: Option<Vec<Removed>>) -> Self {
+        let is_affected = removed.as_ref().is_some_and(|removed| !removed.is_empty());
+        if is_affected {
+            self.scope.no_impact = false;
+            if self.evaluation == Evaluation::NoImpact {
+                self.evaluation = Evaluation::OnlyRemoved;
+            }
+        }
         self.revision_base = compared;
+        self.removed = removed;
         self
+    }
+
+    fn removed(&self) -> &[Removed] {
+        self.removed.as_deref().unwrap_or_default()
     }
 
     // [impl:policy/fr-008#1]
@@ -454,8 +475,26 @@ impl Report for GateReport {
         let changed = policies.filter(|policy| policy.name() != policy.level.as_str());
         lines.extend(changed.map(|policy| format!("Policy {}", policy.name())));
         if self.revision_base == Compared::WithoutBase {
-            let line = "Changed texts were not looked for, because there is no --revision-base";
-            lines.push(line.to_string());
+            for (rule, what) in [
+                (Rule::RequireRevisionOnChange, "Changed texts"),
+                (Rule::RequireRemovalRecord, "Removed requirements"),
+            ] {
+                let policy = self.policy.as_ref();
+                if policy.is_some_and(|policy| policy.strength(rule) != Strength::Off) {
+                    let why = "because there is no --revision-base";
+                    lines.push(format!("{what} were not looked for, {why}"));
+                }
+            }
+        }
+        for (at, removed) in self.removed().iter().enumerate() {
+            if at == 0 {
+                lines.extend([String::new(), "Removed requirements".to_string()]);
+            }
+            let mut indent = "  ";
+            for line in removed.lines() {
+                lines.push(format!("{indent}{line}"));
+                indent = "      ";
+            }
         }
         let mut shown = Vec::new();
         for requirement in &self.requirements {
@@ -490,10 +529,12 @@ impl Report for GateReport {
             }
         }
         for id in others {
-            lines.extend([
-                String::new(),
-                format!("{id}  only its links were evaluated"),
-            ]);
+            let is_removed = self.removed().iter().any(|removed| removed.id == id);
+            let state = match is_removed {
+                true => "removed",
+                false => "only its links were evaluated",
+            };
+            lines.extend([String::new(), format!("{id}  {state}")]);
             self.of(Some(id)).for_each(|found| found.lines(&mut lines));
         }
         if self.of(None).next().is_some() {
@@ -573,13 +614,14 @@ impl Publish for GateReport {
     }
 
     fn details(&self) -> Vec<String> {
-        if self.requirements.is_empty() {
-            return Vec::new();
+        let removed = self.removed().iter();
+        let removed = removed.map(|removed| format!("removed: {}", removed.lines().join(", ")));
+        let mut details: Vec<String> = removed.collect();
+        if !self.requirements.is_empty() {
+            let kinds = self.summary.evidence.lines().into_iter();
+            details.extend(kinds.map(|(kind, counts)| format!("{kind}: {counts}")));
         }
-        let kinds = self.summary.evidence.lines().into_iter();
-        kinds
-            .map(|(kind, counts)| format!("{kind}: {counts}"))
-            .collect()
+        details
     }
 
     fn counts(&self) -> Vec<(&'static str, usize)> {
