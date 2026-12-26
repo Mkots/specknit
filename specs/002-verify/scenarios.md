@@ -21,5 +21,7 @@ this repository demands at least one scenario for each requirement.
 | Exceed the allowed share of flaky tests: `verify` reports a defect with both numbers | failure | yes | FR-012 | | test:verify/fr-012 | | no |
 | Limit flaky tests with a report that does not tell the attempts: the limit is not met, and the output says why | failure | yes | FR-013 | | test:verify/fr-013 | | no |
 | Link one test to several requirements: the counts have it once | success | yes | FR-014 | | test:verify/fr-014 | | no |
+| Change a JSON file that one test imports: only this test is outdated, in every command | change | yes | FR-015 | | test:verify/fr-015 | | no |
+| Let a test read a file whose name is computed: `verify` says that a change of it goes unnoticed | validation | yes | FR-016 | | test:verify/fr-016 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

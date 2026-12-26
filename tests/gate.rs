@@ -823,7 +823,8 @@ fn a_result_is_older_than_the_data_of_its_test() {
     data.set_modified(later).unwrap();
     approve(&project, "shop", DECLINED);
     let report = gate(&project, 1);
-    assert_eq!(field(&report["findings"], "code"), ["tests.outdated"]);
+    let codes = field(&report["findings"], "code");
+    assert_eq!(codes, ["tests.outdated", "scenarios.open"]);
     let finding = &report["findings"][0];
     assert_eq!(finding["requirement"], "req:shop/fr-002#1");
     let note = finding["notes"][0].as_str().unwrap();

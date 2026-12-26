@@ -183,6 +183,25 @@ not run, each test once.
 
 Needs: impl, test
 
+#### FR-015: What a test relies on
+
+`req:verify/fr-015#1`
+
+`specknit verify` MUST NOT take a test for passed if something that it relies on (`req:review-inputs/fr-001`), such as test data, is another
+one than in the run. The tag is unverified with the file as the reason, and the exit code is `1`, because the results of the other
+tests still count.
+
+Needs: impl, test, req:review-inputs/fr-001#*
+
+#### FR-016: What nobody knows about a test
+
+`req:verify/fr-016#1`
+
+If it is not known what a verified test relies on, the text of `specknit verify` MUST say for how many tags, and its JSON the reasons for
+each of them. That is no defect.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Test tag**: a tag of the kind `test` in code. It stands for one test or for a module of tests.

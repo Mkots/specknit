@@ -36,6 +36,7 @@ pub fn check_tag(
         tests,
         reason,
         not_applicable,
+        unknown_inputs: Vec::new(),
         ownership: None,
     }
 }
