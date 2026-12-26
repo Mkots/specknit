@@ -16,7 +16,7 @@ use crate::adoption::RECORD;
 use crate::config::{Config, Profile};
 use crate::error::Result;
 use crate::files;
-use crate::git::{Snapshot, TrustedBase};
+use crate::git::{self, Snapshot, TrustedBase};
 use crate::project::{CONFIG_FILE, Project};
 
 pub use report::{Change, Direction, PolicyDiff};
@@ -73,8 +73,8 @@ impl<'a> Base<'a> {
                 Config::of_text(&path, text.as_deref(), Profile::Local)?.adoption,
             ];
             let records = [
-                commit.read_text(RECORD)?,
-                files::read_text_optional(&self.project.root().join(RECORD))?,
+                git::content_in(self.project, &commit.commit, RECORD)?,
+                files::read_optional(&self.project.root().join(RECORD))?,
             ];
             found.extend(adoption::compare(modes, &records));
             // A history can have several merge bases, and none may hide something.

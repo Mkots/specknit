@@ -40,14 +40,14 @@ impl Default for Record {
 
 impl Record {
     pub fn load(project: &Project) -> Result<Option<Self>> {
-        let text = files::read_text_optional(&project.root().join(RECORD))?;
+        let text = files::read_optional(&project.root().join(RECORD))?;
         text.map(|text| Self::parse(&text)).transpose()
     }
 
-    pub fn parse(text: &str) -> Result<Self> {
+    pub fn parse(text: &[u8]) -> Result<Self> {
         let refused = |message: String| Error::usage(format!("{RECORD}: {message}"));
         let record: Self =
-            serde_json::from_str(text).map_err(|error| refused(error.to_string()))?;
+            serde_json::from_slice(text).map_err(|error| refused(error.to_string()))?;
         if record.version != VERSION {
             let version = record.version;
             return Err(refused(format!(

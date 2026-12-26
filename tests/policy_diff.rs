@@ -545,6 +545,16 @@ mod the_record_of_the_gaps {
         let [weakened, _, changed] = between((ON, &empty), (ON, "{"));
         assert!(weakened.is_empty());
         assert_eq!(changed, ["file: - → -"]);
+
+        // Also if it is no text, on either side.
+        let project = committed(ON);
+        project.write(RECORD, b"\xff");
+        let unreadable = ["file: - → -"];
+        assert_eq!(shown(&diff(&project), "changed"), unreadable);
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        project.write(RECORD, &empty);
+        assert_eq!(shown(&diff(&project), "changed"), unreadable);
     }
 
     #[test]

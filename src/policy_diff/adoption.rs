@@ -10,7 +10,7 @@ use Direction::{Changed, Strengthened, Weakened};
 // [impl:policy-diff/fr-007#1]
 /// The modes and the texts of the record are those of the base and of the
 /// working tree.
-pub fn compare(modes: [Option<Mode>; 2], texts: &[Option<String>; 2]) -> Vec<Change> {
+pub fn compare(modes: [Option<Mode>; 2], texts: &[Option<Vec<u8>>; 2]) -> Vec<Change> {
     // Nobody reads the record without the setting, so it excuses nothing.
     let read = |side: usize| match (modes[side], &texts[side]) {
         (Some(_), Some(text)) => Record::parse(text),
