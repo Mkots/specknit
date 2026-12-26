@@ -1,0 +1,6 @@
+.checksum string
+.commit string
+.created string
+.documents.* string
+.name string
+.version number

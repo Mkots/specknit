@@ -54,3 +54,6 @@
 
 # The written form of a fingerprint. The code that uses it has the tags
 /src/runners/tested.rs
+
+# Their tags are at the list of modules in main.rs
+/tests/invariants/
