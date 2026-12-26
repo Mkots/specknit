@@ -21,7 +21,7 @@ those of the files that are there now. The modification times stay for reports t
 
 ## Stack and decisions
 
-- [ADR-0005](../../.specify/memory/adr/0005-tell-what-a-run-tested-with-git.md), proposed: a commit and the changes, and no
+- [ADR-0006](../../.specify/memory/adr/0006-tell-what-a-run-tested-with-git.md), proposed: a commit and the changes, and no
   digest of our own.
 
 ## Constitution Check

@@ -1,4 +1,4 @@
-# ADR-0005 — Tell what a run tested with Git
+# ADR-0006 — Tell what a run tested with Git
 
 **Status** Proposed
 
