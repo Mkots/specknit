@@ -35,6 +35,16 @@ pub trait Publish: Serialize {
         None
     }
 
+    /// Says more than the name of the outcome, if there is more to say.
+    fn label(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// Step outputs besides those that every command has.
+    fn outputs(&self) -> Vec<(&'static str, &'static str)> {
+        Vec::new()
+    }
+
     fn counts(&self) -> Vec<(&'static str, usize)>;
 
     /// What needs attention, the most important first. One line of Markdown
@@ -98,7 +108,7 @@ pub fn publish<R: Publish>(
             State::Clean if !failures.is_empty() => State::Error,
             state => state,
         };
-        failures.extend(github::append(path, &github::outputs(state)).err());
+        failures.extend(github::append(path, &github::outputs(state, &result)).err());
     }
 
     conclude(result.map(|report| report.outcome()), failures)
@@ -137,6 +147,12 @@ impl State {
             Self::Error => "could not run",
         }
     }
+}
+
+/// The outcome in words.
+fn label<R: Publish>(result: &Result<R>) -> &'static str {
+    let own = result.as_ref().ok().and_then(Publish::label);
+    own.unwrap_or_else(|| State::of(result).label())
 }
 
 /// `specknit trace`, or `specknit trace --feature login`.

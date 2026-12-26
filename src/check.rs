@@ -234,6 +234,10 @@ fn settings(config: &Config) -> Check {
     if config.gate.require_edges {
         tests += ", gate.require_edges = true";
     }
+    match config.gate.require_evaluation.len() {
+        0 => {}
+        count => tests += &format!(", {count} of gate.require_evaluation"),
+    }
     passed(
         "config",
         format!(

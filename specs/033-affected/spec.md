@@ -25,7 +25,8 @@ requirements and check these requirements in full, without the reports of the ot
    stale, and the third package needs no report.
 2. **Given** the plan of `specknit tests --base main`, **When** its commands have run, **Then** the gate has every report that it
    needs.
-3. **Given** a corrected sentence in a README, **When** the gate runs, **Then** it passes and says that nothing is affected.
+3. **Given** a corrected sentence in a README, **When** the gate runs, **Then** it passes and its first word says that nothing is
+   affected.
 
 ---
 
@@ -104,12 +105,15 @@ Needs: impl, test, req:impact-inputs/fr-002#*, req:impact-inputs/fr-003#*
 
 #### FR-006: Nothing affected
 
-`req:affected/fr-006#1`
+`req:affected/fr-006#2`
 
-If the change affects no requirement and the links are sound, the gate MUST pass with the reason `no_impact`, which differs from
-every reason to evaluate more.
+If the change affects no requirement and the links are sound, the gate MUST pass and exit with `0`, and every form of the report MUST
+tell this from a pass with evaluated requirements: the first line begins with `NO IMPACT` instead of `PASS`, and the HTML file and the
+run summary say "no impact" instead of "clean". The JSON and the step outputs have the field `evaluation` with `evaluated`, `no_impact`,
+`no_requirements` for a project without any, or `not_started`. The verdict keeps its three values. No impact differs from every reason
+to evaluate more.
 
-Needs: impl, test
+Needs: impl, test, req:gate/fr-009#*
 
 #### FR-007: One selection for plan and gate
 
@@ -137,6 +141,16 @@ Imports MUST be followed from the code and the tests of all requirements, in the
 deleted, renamed or replaced still leads to what relied on it. Each file is read at most once on each side.
 
 Needs: impl, test
+
+#### FR-010: No empty evaluation for chosen files
+
+`req:affected/fr-010#1`
+
+If a file that `gate.require_evaluation` names changed since the base and no requirement was evaluated, the gate MUST fail with the finding
+`scope.nothing_evaluated`, which names each such file and its pattern. The setting is a list of patterns, shared or in a profile, and
+is empty by default. Other changes and an evaluation of at least one requirement are not concerned.
+
+Needs: impl, test, req:config/fr-003#*
 
 ### Key Entities
 
