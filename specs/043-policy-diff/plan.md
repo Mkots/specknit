@@ -49,12 +49,18 @@ for `--trusted-base` elsewhere. With several merge bases, all are compared.
 
 The rule needs `--trusted-base`, and approval needs keys. Only `strict` asks for that.
 
+### The record counts by its effect
+
+`.specify/adoption.json` is compared as what it excuses with the mode of its side, and not line by line. So a project that turns `[adoption]` on is not
+told that each of its old files is a weakening, and one that turns it off is told so once, by the setting.
+
 ## Project Structure
 
 ```text
 src/policy_diff/mod.rs        # the sides
 src/policy_diff/settings.rs   # what is weaker
 src/policy_diff/documents.rs
+src/policy_diff/adoption.rs   # what the record of the gaps excuses
 src/policy_diff/report.rs
 src/gate/mod.rs               # the rule
 docs/security/weaker-checks.md

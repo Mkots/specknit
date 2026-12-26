@@ -82,7 +82,7 @@ fn weaker(strict: &str, weak: &str, code: &str) {
     );
 }
 
-// [test:policy-diff/fr-001#3]
+// [test:policy-diff/fr-001#4]
 mod a_setting {
     use super::*;
 
@@ -133,6 +133,9 @@ mod a_setting {
                 "export.aliases = [\"a\"]\n",
                 "export.aliases",
             ),
+            ("[adoption]\n", "", "adoption.mode"),
+            ("[adoption]\n", "adoption.mode = \"new\"\n", "adoption.mode"),
+            ("adoption.mode = \"new\"\n", "", "adoption.mode"),
             (
                 "policy = \"strict\"\n",
                 "policy = \"standard\"\n",
@@ -444,6 +447,121 @@ fn documents_can_ask_for_less() {
         report["changed"].as_array().unwrap().last().unwrap()["code"],
         "file"
     );
+}
+
+// [test:policy-diff/fr-007#1]
+mod the_record_of_the_gaps {
+    use super::*;
+
+    const RECORD: &str = ".specify/adoption.json";
+    const ON: &str = "[adoption]\n";
+    const NEW: &str = "adoption.mode = \"new\"\n";
+
+    fn record(files: &Value, requirements: &Value) -> String {
+        json!({ "version": 1, "files": files, "requirements": requirements }).to_string()
+    }
+
+    /// The weakened, strengthened and changed entries of the record between two
+    /// sides, each with its settings and its record.
+    #[track_caller]
+    fn between(before: (&str, &str), after: (&str, &str)) -> [Vec<String>; 3] {
+        let project = committed(before.0);
+        git(&project, &["switch", "--quiet", "main"]);
+        project.write(RECORD, before.1);
+        commit(&project);
+        git(&project, &["switch", "--quiet", "--force-create", "work"]);
+        project.write(CONFIG, after.0);
+        project.write(RECORD, after.1);
+        let report = diff(&project);
+        ["weakened", "strengthened", "changed"].map(|list| {
+            let mut lines = shown(&report, list);
+            lines.retain(|line| !line.starts_with("adoption.mode: "));
+            lines
+        })
+    }
+
+    const NOTHING: [Vec<String>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+
+    #[test]
+    fn is_weaker_with_an_entry_more() {
+        let small = record(
+            &json!({ "a.ts": "1" }),
+            &json!({ "req:a/fr-001#1": ["tests"] }),
+        );
+        let large = record(
+            &json!({ "a.ts": "1", "b.ts": "2" }),
+            &json!({ "req:a/fr-001#1": ["tests", "edges"], "req:a/fr-002#1": ["tests"] }),
+        );
+        for mode in [ON, NEW] {
+            let [weakened, strengthened, changed] = between((mode, &small), (mode, &large));
+            assert_eq!(
+                weakened,
+                [
+                    "adoption.files: - → `b.ts`",
+                    "adoption.requirements: - → `req:a/fr-001#1` from edges",
+                    "adoption.requirements: - → `req:a/fr-002#1` from tests",
+                ]
+            );
+            assert!(strengthened.is_empty() && changed.is_empty());
+
+            let [weakened, strengthened, changed] = between((mode, &large), (mode, &small));
+            assert_eq!(strengthened.len(), 3, "{strengthened:?}");
+            assert!(weakened.is_empty() && changed.is_empty());
+        }
+    }
+
+    #[test]
+    fn is_weaker_with_another_text_only_if_that_counts() {
+        let [old, new] = ["1", "2"].map(|hash| record(&json!({ "a.ts": hash }), &json!({})));
+        let [weakened, strengthened, changed] = between((ON, &old), (ON, &new));
+        assert_eq!(
+            weakened,
+            ["adoption.changed_file: as it was recorded → recorded again"]
+        );
+        assert!(strengthened.is_empty() && changed.is_empty());
+        for (before, after) in [(NEW, NEW), (NEW, ON), (ON, NEW)] {
+            assert_eq!(between((before, &old), (after, &new)), NOTHING);
+        }
+    }
+
+    #[test]
+    fn counts_only_with_the_setting() {
+        let empty = record(&json!({}), &json!({}));
+        let gaps = record(
+            &json!({ "a.ts": "1" }),
+            &json!({ "req:a/fr-001#1": ["tests"] }),
+        );
+        assert_eq!(between(("", &empty), ("", &gaps)), NOTHING);
+
+        // Nobody demanded a requirement for a file, but the tests were demanded.
+        let excused = "adoption.requirements: - → `req:a/fr-001#1` from tests";
+        let [weakened, ..] = between(("", &gaps), (ON, &gaps));
+        assert_eq!(weakened, [excused]);
+    }
+
+    #[test]
+    fn is_only_changed_if_it_cannot_be_read() {
+        let empty = record(&json!({}), &json!({}));
+        let [weakened, _, changed] = between((ON, &empty), (ON, "{"));
+        assert!(weakened.is_empty());
+        assert_eq!(changed, ["file: - → -"]);
+    }
+
+    #[test]
+    fn needs_the_approval_that_the_gate_demands() {
+        let settings = format!("{RULE}{ON}");
+        let project = committed(&settings);
+        git(&project, &["switch", "--quiet", "main"]);
+        project.write(RECORD, record(&json!({}), &json!({})));
+        commit(&project);
+        git(&project, &["switch", "--quiet", "--force-create", "work"]);
+        project.write(RECORD, record(&json!({ "web/new.ts": "1" }), &json!({})));
+        let findings = gate(&project, 1, "findings");
+        assert!(
+            findings.iter().any(|line| line.contains("`web/new.ts`")),
+            "{findings:?}"
+        );
+    }
 }
 
 // [test:policy-diff/fr-003#1]
