@@ -46,6 +46,13 @@ test stays in the spec, where flashtrace checks it.
 A cell that has only a full ID in backticks is a problem for flashtrace. Without the revision it is text, and it does not
 become outdated.
 
+### Every test with the ID
+
+A scenario names a test without its revision, and several tests can have this ID. Taking the first one made the answer depend on the names of
+the files (issue 174). Now each of them is shown and has to pass. One that was made for another revision keeps the scenario open and is
+named as such, but its result is left out: it says nothing about the present text. The review of such a scenario is `unverifiable`, in whatever order the
+tests come.
+
 ### Exit code 1 for an open scenario
 
 The author has agreed on the scenarios that apply, so an open one is a defect, unlike the hints of the review.

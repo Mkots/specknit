@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::Plan;
 use super::order::Because;
 use super::problems::{Finding, Place};
-use super::schedule::{Conflict, State, Wave, group_beside, next_group, shared_path, waves};
+use super::schedule::{Conflict, Paths, State, Wave, group_beside, next_group, shared_path, waves};
 use crate::context::tasks::Task;
 use crate::error::Outcome;
 use crate::output::Report;
@@ -138,9 +138,10 @@ impl Plan {
             let (running, aside) = (indexes(running), indexes(aside));
             let group = group_beside(&self.tasks, &self.order, &done, &running, &aside);
             let mut blocked = Vec::new();
-            for (index, task) in self.tasks.iter().enumerate() {
+            let open = self.tasks.iter().enumerate();
+            for (index, task) in open.filter(|(_, task)| !task.done) {
                 let needs = self.order.direct(index, |other| !done[other]);
-                if !task.done && !needs.is_empty() {
+                if !needs.is_empty() {
                     blocked.push(Unready {
                         place: Place::of(task),
                         needs: self.dependencies(needs),
@@ -198,12 +199,16 @@ impl Plan {
             files: task.files.clone(),
             needs: self.dependencies(self.order.direct(index, |_| true)),
         });
+        let open = || self.tasks.iter().enumerate().filter(|(_, task)| !task.done);
+        let mut paths = Paths::default();
+        for (index, task) in open() {
+            paths.add(index, task);
+        }
         let mut conflicts = Vec::new();
-        for (index, task) in self.tasks.iter().enumerate() {
-            for (other_index, other) in self.tasks.iter().enumerate().skip(index + 1) {
-                if task.done || other.done || self.order.ordered(index, other_index) {
-                    continue;
-                }
+        for (index, task) in open() {
+            let near = paths.near(task).into_iter();
+            for other in near.filter(|&other| other > index && !self.order.ordered(index, other)) {
+                let other = &self.tasks[other];
                 if let Some(path) = shared_path(task, other) {
                     let tasks = [Place::of(task), Place::of(other)];
                     conflicts.push(Pair { tasks, path });

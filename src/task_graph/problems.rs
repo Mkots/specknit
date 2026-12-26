@@ -115,6 +115,9 @@ pub fn problems(tasks: &[Task], order: &Order, is_sample: impl Fn(&Task) -> bool
 /// The order of the document only points backwards, so each cycle has a
 /// prerequisite that points forward.
 fn cycles(tasks: &[Task], order: &Order, findings: &mut Vec<Finding>) {
+    if !order.has_cycle() {
+        return;
+    }
     let on_a_cycle =
         |a: usize, b: usize| order.path(a, b, true).is_some() && order.path(b, a, true).is_some();
     let mut reported: Vec<usize> = Vec::new();
@@ -135,22 +138,21 @@ fn cycles(tasks: &[Task], order: &Order, findings: &mut Vec<Finding>) {
         }
     }
     for (index, task) in tasks.iter().enumerate() {
-        let forward = order.needs(index).range(index + 1..);
-        let forward = forward.filter(|(_, because)| **because == Because::Prerequisite);
-        for (&other, _) in forward {
+        let forward = order.prerequisites(index).iter().copied();
+        for other in forward.filter(|&other| other > index) {
             if on_a_cycle(index, other) {
                 continue;
             }
             let Some(back) = order.path(other, index, false) else {
                 continue;
             };
-            let steps = back.windows(2).map(|step| {
+            let steps = back.windows(2).filter_map(|step| {
                 let (from, to) = (&tasks[step[0]].id, &tasks[step[1]].id);
-                match order.needs(step[0])[&step[1]] {
+                Some(match order.because(step[0], step[1])? {
                     Because::Prerequisite => format!("{from} depends on {to}"),
                     Because::Phase => format!("{from} is in a later phase than {to}"),
                     Because::Sequence => format!("{from} comes after {to}, and not both have [P]"),
-                }
+                })
             });
             let steps: Vec<_> = steps.collect();
             let message = format!(

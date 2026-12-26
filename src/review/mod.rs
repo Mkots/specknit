@@ -9,7 +9,7 @@
 mod recorded;
 mod report;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -17,7 +17,7 @@ use crate::bindings::{Bindings, Bound};
 use crate::error::{Error, Result};
 use crate::git::{BaseTree, Comparison};
 use crate::snapshot::Snapshot;
-use crate::trace::{Graph, Link, Requirement, Requirements, can_be_traced, same_id};
+use crate::trace::{Graph, Link, Requirement, can_be_traced, same_id};
 
 pub use report::{ChangedNeed, Evidence, Kind, RequirementChange, ReviewReport, State, Version};
 
@@ -56,9 +56,14 @@ pub fn compare(
     let tree = Rc::new(tree);
     let base = snapshot.beside(&tree);
     let before = base.requirements()?;
+    // The first tag with each ID.
+    let mut tags: HashMap<&str, &Link> = HashMap::new();
+    for tag in &after.tags {
+        tags.entry(tag.key()).or_insert(tag);
+    }
     let mut changes = Vec::new();
     for (old, new) in pairs(&before.items, &after.items) {
-        changes.extend(change(old, new, &comparison, after));
+        changes.extend(change(old, new, &comparison, &tags));
     }
     changes.sort_by(|a, b| a.place().cmp(&b.place()));
     let graph = after.graph.with_base(&before.graph);
@@ -162,7 +167,7 @@ fn change(
     old: Option<&Requirement>,
     new: Option<&Requirement>,
     comparison: &Comparison,
-    after: &Requirements,
+    tags: &HashMap<&str, &Link>,
 ) -> Option<RequirementChange> {
     let old_links = old.map_or(&[][..], |old| &old.links);
     let new_links = new.map_or(&[][..], |new| &new.links);
@@ -190,8 +195,7 @@ fn change(
         if new_links.iter().any(|new| new.key() == link.key()) {
             continue;
         }
-        let mut left = after.tags.iter().filter(|tag| tag.key() == link.key());
-        match left.next() {
+        match tags.get(link.key()) {
             Some(tag) => found.push(evidence(tag, State::Unlinked)),
             None => removed.push(evidence(link, State::Removed)),
         }

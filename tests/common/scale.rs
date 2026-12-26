@@ -231,6 +231,86 @@ fn test_file(module: usize) -> String {
     format!("test/module-{module}.test.ts")
 }
 
+/// How many tasks are in a phase of [`one_feature`].
+const PHASE: usize = 50;
+
+/// One feature with this many requirements, and as many edge cases, scenarios
+/// and tasks. Since `main`, every text and revision changed, and one in three
+/// requirements lost its code.
+pub fn one_feature(count: usize) -> Sandbox {
+    let project = Sandbox::initialized();
+    let dir = "specs/001-big";
+    let write = |revision: usize| {
+        let mut spec = "# Feature Specification: big\n".to_string();
+        let (mut code, mut tests) = (String::new(), String::new());
+        for number in 0..count {
+            // short chains, so that a change reaches some others
+            let relies_on = match number % CHAIN {
+                0 => String::new(),
+                _ => format!(", req:big/fr-{}#*", number - 1),
+            };
+            let _ = write!(
+                spec,
+                "\n#### FR-{number}: Work\n\n`req:big/fr-{number}#{revision}`\n\nIt MUST work {revision}.\n\nNeeds: impl, test{relies_on}\n"
+            );
+            if revision == 1 || number % 3 > 0 {
+                code += &tag(&format!("impl:big/fr-{number}#{revision}"));
+            }
+            tests += &tag(&format!("test:big/fr-{number}#{revision}"));
+        }
+        project.write(format!("{dir}/spec.md"), spec);
+        project.write("src/big.js", code);
+        project.write("test/big.test.js", tests);
+    };
+    let mut edges = "# Edge cases\n\n\
+         | Case | Requirement | Decision | Expected | Source | Reason | Decided by | Checked against |\n\
+         |---|---|---|---|---|---|---|---|\n"
+        .to_string();
+    let mut scenarios = "# Scenarios\n\n\
+         | Scenario | Kind | Applies | Requirement | Contract | Tests | Projects | Reviewed |\n\
+         |---|---|---|---|---|---|---|---|\n"
+        .to_string();
+    let mut tasks = "# Tasks: big\n".to_string();
+    for number in 0..count {
+        let _ = writeln!(
+            edges,
+            "| Case {number} | FR-{number} | accepted | It works | spec.md | | | |"
+        );
+        let _ = writeln!(
+            scenarios,
+            "| Case {number} | success | yes | FR-{number} | | test:big/fr-{number} | | no |"
+        );
+        if number % PHASE == 0 {
+            let _ = write!(tasks, "\n## Phase {}: Work\n\n", number / PHASE + 1);
+        }
+        let parallel = if number % 5 == 0 { "" } else { "[P] " };
+        let _ = writeln!(
+            tasks,
+            "- [ ] T{number:03} {parallel}Write src/part-{number}/work.js"
+        );
+    }
+    project.write(format!("{dir}/edges.md"), edges);
+    project.write(format!("{dir}/scenarios.md"), scenarios);
+    project.write(format!("{dir}/tasks.md"), tasks);
+    write(1);
+    git(&project, &["init", "--quiet", "--initial-branch=main"]);
+    commit(&project);
+    write(2);
+    project
+}
+
+/// The commands whose work depends on the size of one feature or change.
+pub const COMMANDS: [&[&str]; 8] = [
+    &["review", "--base", "main", "--json"],
+    &["impact", "--base", "main", "--json"],
+    &["context", "--base", "main", "--brief", "--json"],
+    &["scenarios", "--feature", "big", "--json"],
+    &["edges", "--feature", "big", "--json"],
+    &["tasks", "ready", "--feature", "big", "--json"],
+    &["tasks", "waves", "--feature", "big", "--json"],
+    &["tasks", "graph", "--feature", "big", "--json"],
+];
+
 /// The reports of these packages, as if only their tests had run.
 pub fn keep_reports(project: &Sandbox, shape: &Shape, packages: &[usize]) {
     let results = project.path().join(".specknit/results");

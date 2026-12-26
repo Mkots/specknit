@@ -6,7 +6,8 @@
 
 **Status**: Implemented
 
-**Input**: User description: "Benchmark specknit on large repositories" (issue 107), and "Remove quadratic lookups in the gate" (issue 108)
+**Input**: User description: "Benchmark specknit on large repositories" (issue 107), "Remove quadratic lookups in the gate" (issue 108), and "Remove
+the quadratic loops outside of the gate" (issue 172)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -55,8 +56,26 @@ A team has a package with its own report for each of its 200 services. The gate 
    about four.
 2. **Given** the same project, **When** it is evaluated by this version and by the one before, **Then** the verdict and the findings are the same.
 
+### User Story 4 - A large change (Priority: P2)
+
+A team changes a feature with hundreds of requirements at once, or lets an agent work through a plan with thousands of tasks. The answer
+should come as fast as for a small one.
+
+**Why this priority**: Only the order of tasks was slow, and only for plans far larger than usual.
+
+**Independent Test**: Run the commands for a feature, and for one with four times as many requirements, cases and tasks, and compare the counts.
+
+**Acceptance Scenarios**:
+
+1. **Given** a change of every requirement of a feature, **When** the feature is four times as large, **Then** `review`, `impact` and
+   `context --brief` do about four times the work.
+2. **Given** a plan in which each task waits for all before it, **When** `specknit tasks waves` runs, **Then** 2,000 tasks take less than a
+   second.
+
 ### Edge Cases
 
+- Every task names the same file, or none names a file.
+- A prerequisite points forward, or a plan has a cycle.
 - One ID tags tests at several places, or one place has the tags of several requirements.
 - Several entries of the settings lead to the same report, and it is broken.
 - The size has no such name, and is no project either.
@@ -142,6 +161,24 @@ one place has the tags of several requirements, the test MUST count for each of 
 
 Needs: impl, test
 
+#### FR-008: Large changes
+
+`req:scale/fr-008#1`
+
+The work of `review`, `impact`, `context --brief`, `scenarios` and `edges` for a requirement, a link, a tag or an edge case MUST NOT grow with the
+number of the others, so a change of four times the size needs about four times the bytes and allocations.
+
+Needs: impl, test
+
+#### FR-009: Large plans
+
+`req:scale/fr-009#1`
+
+The commands of `specknit tasks` MUST NOT keep or compare all pairs of tasks that wait for each other, so a plan with four times as many
+tasks needs about four times the memory and allocations. What the output lists for each pair, such as a shared file, still takes its place.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Size**: the number of packages, and of requirements and tests in each.
@@ -160,5 +197,7 @@ Needs: impl, test
 
 - Time is measured, published and not checked, because the computers of CI differ.
 - A generated workspace is uniform. Real projects have fewer, larger and stranger files, which is why two of them are measured as well.
-- Comparisons in memory are not counted, because that needs a counter in each search. The profile in `benches/README.md` shows them.
+- A bit for each pair of tasks is left in `ready` and `graph`: 8 MB for 8,000 tasks. It is far below the text of the tasks.
+- Comparisons in memory are not counted, because that needs a counter in each search. The profile in `benches/README.md` shows them, and
+  the benchmark times every command for a large change.
 - What is read is kept only until the end of the command. Keeping it for the next one is a question of its own (issue 110).
