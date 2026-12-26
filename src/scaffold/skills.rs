@@ -3,6 +3,7 @@
 //! The rule for templates applies here too: no valid ID on a line of its own,
 //! because flashtrace scans `.claude/` as well.
 
+use super::setup::Tier;
 use crate::error::{Error, Result};
 
 /// A file to install, relative to the project root.
@@ -11,6 +12,7 @@ pub struct SkillFile {
     /// e.g. `.claude/skills/specknit-specify/SKILL.md`
     pub path: &'static str,
     pub content: &'static str,
+    pub tier: Tier,
 }
 
 /// A coding agent that skills can be installed for.
@@ -23,10 +25,11 @@ pub trait Agent: Sync {
 pub struct Claude;
 
 macro_rules! claude_skills {
-    ($($name:literal),+ $(,)?) => {
+    ($($name:literal: $tier:ident),+ $(,)?) => {
         &[$(SkillFile {
             path: concat!(".claude/skills/specknit-", $name, "/SKILL.md"),
             content: include_str!(concat!("../../assets/skills/specknit-", $name, "/SKILL.md")),
+            tier: Tier::$tier,
         }),+]
     };
 }
@@ -48,24 +51,26 @@ macro_rules! claude_skills {
 // [impl:project-memory/fr-015#1]
 // [impl:extract/fr-001#1]
 // [impl:extract/fr-002#1]
+// [impl:init-modes/fr-002#1]
 /// The core skills in workflow order, and then those for special occasions.
+/// Each has the first mode that needs it.
 const CLAUDE_SKILLS: &[SkillFile] = claude_skills![
-    "constitution",
-    "specify",
-    "edges",
-    "clarify",
-    "plan",
-    "tasks",
-    "analyze",
-    "implement",
-    "review-tests",
-    "converge",
-    "auto",
-    "checklist",
-    "discover",
-    "stack",
-    "adr",
-    "extract",
+    "constitution": Checked,
+    "specify": Core,
+    "edges": Everything,
+    "clarify": Core,
+    "plan": Core,
+    "tasks": Core,
+    "analyze": Checked,
+    "implement": Core,
+    "review-tests": Everything,
+    "converge": Checked,
+    "auto": Everything,
+    "checklist": Checked,
+    "discover": Core,
+    "stack": Everything,
+    "adr": Everything,
+    "extract": Everything,
 ];
 
 impl Agent for Claude {
