@@ -14,7 +14,7 @@ export const sidebar = [
   group('Guides', 'guides', ['edge-cases', 'stack-and-decisions', 'brief', 'order-of-tasks', 'implementation-loop', 'tagging-vitest-and-playwright', 'changes', 'revisions', 'files-without-a-requirement', 'rewrite']),
   group('Verification', 'verification', ['status', 'gate', 'policies', 'test-results', 'rust', 'vitest-and-playwright', 'focused-test-runs', 'matrix', 'scenarios', 'review-of-assertions']),
   group('Integrations', 'integrations', ['ci', 'reports', 'monorepos']),
-  group('Security', 'security', ['approvals']),
+  group('Security', 'security', ['approvals', 'weaker-checks']),
   group('Reference', 'reference', ['commands', 'configuration']),
   group('Architecture', 'architecture', ['overview']),
   group('Migrations', 'migrations', ['0.3', '0.2']),

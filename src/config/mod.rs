@@ -205,15 +205,35 @@ impl Config {
             Some(text) => file::parse(&path, text, runners)?,
             None => ConfigFile::default(),
         };
-        let approvals = file.approvals.policy(&path)?;
-        let inputs = file.scenarios.inputs(&path)?;
-        let impact = file.impact.settings(&path)?;
-        policy::check(&path, &file)?;
-        let content = text.as_deref().unwrap_or_default();
-        let path = text.as_ref().map(|_| path.display().to_string());
+        Self::of_file(&path, &file, text.as_deref(), profile)
+    }
+
+    /// The same for the text of a file in another revision, or without one.
+    /// `path` is its name in messages. It can name a runner that was removed
+    /// since.
+    pub fn of_text(path: &Path, text: Option<&str>, profile: Profile) -> Result<Self> {
+        let file = match text {
+            Some(text) => file::read(path, text)?,
+            None => ConfigFile::default(),
+        };
+        Self::of_file(path, &file, text, profile)
+    }
+
+    fn of_file(
+        path: &Path,
+        file: &ConfigFile,
+        text: Option<&str>,
+        profile: Profile,
+    ) -> Result<Self> {
+        let approvals = file.approvals.policy(path)?;
+        let inputs = file.scenarios.inputs(path)?;
+        let impact = file.impact.settings(path)?;
+        policy::check(path, file)?;
+        let content = text.unwrap_or_default();
+        let path = text.map(|_| path.display().to_string());
         // a mistake in the other profile counts as well
         for profile in [Profile::Local, Profile::Ci] {
-            let config = Self::resolve(path.clone(), &file, content, profile);
+            let config = Self::resolve(path.clone(), file, content, profile);
             let codeowners = &config.reports.codeowners;
             if codeowners.enabled && codeowners.format.is_none() {
                 return Err(Error::usage(format!(
@@ -225,7 +245,7 @@ impl Config {
             }
         }
         for profile in [Profile::Local, Profile::Ci] {
-            let config = Self::resolve(path.clone(), &file, content, profile);
+            let config = Self::resolve(path.clone(), file, content, profile);
             let evidence = config.verify.evidence;
             if evidence.is_some_and(|evidence| evidence.path.is_none()) {
                 return Err(Error::usage(format!(
@@ -236,7 +256,7 @@ impl Config {
                 )));
             }
         }
-        let mut config = Self::resolve(path, &file, content, profile);
+        let mut config = Self::resolve(path, file, content, profile);
         config.approvals = approvals;
         config.scenarios.inputs = inputs;
         config.impact = impact;
