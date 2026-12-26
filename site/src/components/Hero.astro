@@ -12,8 +12,8 @@ import Terminal from './Terminal.astro';
       <p class="intro">{hero.sentence}</p>
       <Install />
       <p class="next">
-        <a class="button" href={links.start}>Get started</a>
-        <a href={links.repository}>View on GitHub</a>
+        <a class="button" href={links.example}>See the example</a>
+        <a href={links.releases}>Download an executable</a>
       </p>
     </div>
     <Terminal />
@@ -23,7 +23,7 @@ import Terminal from './Terminal.astro';
 <style>
   .hero {
     position: relative;
-    padding-block: clamp(2rem, 7vw, 6rem) clamp(3rem, 8vw, 6rem);
+    padding-block: clamp(2rem, 4vw, 3.5rem) clamp(3rem, 8vw, 6rem);
   }
 
   /* knitted fabric: rows of V-shaped stitches */
@@ -40,7 +40,7 @@ import Terminal from './Terminal.astro';
   .split {
     display: grid;
     gap: clamp(2.5rem, 5vw, 4rem);
-    align-items: center;
+    align-items: start;
   }
 
   h1 {

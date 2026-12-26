@@ -1,0 +1,60 @@
+---
+import { problems } from '../content/problems';
+import Marked from './Marked.astro';
+---
+
+<section class="section" aria-labelledby="problems">
+  <div class="wide">
+    <h2 id="problems">Agents write fast. Who keeps track?</h2>
+    <ul>
+      {
+        problems.map((entry) => (
+          <li data-problem>
+            <div>
+              <h3>{entry.problem}</h3>
+              <p class="pain">{entry.text}</p>
+            </div>
+            <p class="answer"><Marked text={entry.answer} /></p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  ul {
+    margin-top: clamp(2rem, 5vw, 3rem);
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    gap: 1rem 4rem;
+    padding-block: 1.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .pain {
+    max-width: 34rem;
+    margin-top: 0.5rem;
+    color: var(--quiet);
+  }
+
+  .answer {
+    padding-left: 1.4rem;
+    border-left: 3px solid var(--yarn);
+    font-size: 1.125rem;
+  }
+
+  code {
+    font-size: 0.9em;
+  }
+
+  @media (min-width: 56rem) {
+    li {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+    }
+  }
+</style>

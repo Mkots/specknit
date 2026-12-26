@@ -18,6 +18,7 @@ export const links = {
   license: file('LICENSE'),
   security: file('SECURITY.md'),
   example: directory('examples/turborepo'),
+  exampleSpec: file('examples/turborepo/specs/001-greeting/spec.md'),
   specification: file('specs/038-site/spec.md'),
   specKit: 'https://github.com/github/spec-kit',
   flashtrace: 'https://flashtrace.github.io/',

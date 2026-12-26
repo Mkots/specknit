@@ -1,0 +1,60 @@
+---
+/** Commands to run one after another. With `copy`, a button copies all of them. */
+const { commands, copy } = Astro.props as { commands: string[]; copy?: string };
+---
+
+<div class="commands" data-install>
+  <div class="box">
+    <pre><code>{commands.join('\n')}</code></pre>
+    {copy && <button type="button" data-copy hidden>Copy<span class="unseen"> {copy}</span></button>}
+  </div>
+  {copy && <p class="status" role="status" />}
+</div>
+
+<style>
+  .box {
+    display: flex;
+    align-items: start;
+    gap: 0.6rem;
+    padding: 0.7rem 0.7rem 0.7rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--sunken);
+  }
+
+  pre {
+    flex: 1;
+    padding-block: 0.3rem;
+    font-size: clamp(0.78rem, 3.2vw, 0.9rem);
+    line-height: 1.8;
+  }
+
+  /* On a phone, the commands get the whole width. */
+  @media (max-width: 35.99rem) {
+    .box:has(button) {
+      flex-direction: column;
+    }
+  }
+
+  button {
+    padding: 0.5rem 0.9rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--line);
+    color: var(--text);
+    font: 600 0.9rem var(--body);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--yarn);
+    color: var(--ground);
+  }
+
+  .status {
+    min-height: 1.5rem;
+    margin-top: 0.35rem;
+    color: var(--quiet);
+    font-size: 0.9rem;
+  }
+</style>

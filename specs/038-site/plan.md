@@ -49,13 +49,23 @@ the tag there. The components only arrange it.
 
 ### Samples in files that flashtrace does not read
 
-The output in the terminal is `src/content/trace.txt`, and the sample code is in the component. So the IDs in them are no items of this
+The output in the terminal is `src/content/trace-linked.txt` and `src/content/trace.txt`, and the sample code is in the components. So the IDs in them are no items of this
 repository, without a rule that hides `site/` from the trace.
 
 ### The terminal is held against specknit
 
-`tests/site.rs` copies `examples/turborepo`, raises the revision and runs `specknit trace`. Each line of `trace.txt` has to be in the output, in
-the same order. The test needs no browser and no Node.js, so it also runs with `cargo test`.
+`tests/site.rs` copies `examples/turborepo` and runs `specknit trace` before and after it raises the revision. Each line of
+`trace-linked.txt` and `trace.txt` has to be in the output of its run, in the same order. The test needs no browser and no Node.js, so it also runs with `cargo test`.
+
+### The terminal instead of a recording
+
+A recording of the terminal would weigh more than the page, and nothing would notice when it is out of date. The two runs in the terminal
+tell the same story, as text.
+
+### The example comes with the way to the first trace
+
+Only the example project is sure to give a result within minutes, because in a repository of the visitor the time depends on the feature. So
+the page shows both ways side by side.
 
 ### The revision is switched without JavaScript
 

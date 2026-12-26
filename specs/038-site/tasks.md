@@ -14,11 +14,11 @@
 
 ## Phase 2: User Story 1 - Understand specknit within a minute (P1)
 
-- [X] T004 [US1] Test the first screen, copying, the animation, the switch and the page without JavaScript in site/tests/first-minute.spec.ts (`req:site/fr-001#1` (tag), `req:site/fr-002#1` (tag), `req:site/fr-004#1` (tag), `req:site/fr-005#1` (tag), `req:site/fr-006#1` (tag))
-- [X] T005 [US1] Test the terminal and the samples against specknit in tests/site.rs (`req:site/fr-003#1` (tag), `req:site/fr-013#1` (tag))
-- [X] T006 [US1] Write the first screen in site/src/content/hero.ts and site/src/components/Hero.astro (`req:site/fr-001#1` (tag))
+- [X] T004 [US1] Test the first screen, copying, the animation, the switch and the page without JavaScript in site/tests/first-minute.spec.ts (`req:site/fr-001#2` (tag), `req:site/fr-002#1` (tag), `req:site/fr-004#1` (tag), `req:site/fr-005#1` (tag), `req:site/fr-006#1` (tag))
+- [X] T005 [US1] Test the terminal and the samples against specknit in tests/site.rs (`req:site/fr-003#2` (tag), `req:site/fr-013#1` (tag))
+- [X] T006 [US1] Write the first screen in site/src/content/hero.ts and site/src/components/Hero.astro (`req:site/fr-001#2` (tag))
 - [X] T007 [US1] Copy the command in site/src/scripts/copy.ts (`req:site/fr-002#1` (tag), `req:site/fr-006#1` (tag))
-- [X] T008 [US1] Show the output of site/src/content/trace.txt with site/src/content/terminal.ts and site/src/styles/terminal.css (`req:site/fr-003#1` (tag), `req:site/fr-004#1` (tag))
+- [X] T008 [US1] Show the output of site/src/content/trace.txt with site/src/content/terminal.ts and site/src/styles/terminal.css (`req:site/fr-003#2` (tag), `req:site/fr-004#1` (tag))
 - [X] T009 [US1] Switch the revision in site/src/styles/thread.css and site/src/components/Thread.astro (`req:site/fr-005#1` (tag), `req:site/fr-006#1`)
 
 ## Phase 3: User Story 2 - Decide whether it fits (P2)
@@ -41,7 +41,7 @@
 
 ## Phase 6: Convergence
 
-- [X] T019 Close the gaps that the review of the tests found: the terminal on the page, the shift of the layout, texts without a script, more widths and the focus, in site/tests/first-minute.spec.ts, site/tests/decide.spec.ts, site/tests/everyone.spec.ts and tests/site.rs (`req:site/fr-003#1`, `req:site/fr-004#1`, `req:site/fr-006#1`, `req:site/fr-009#1`, `req:site/fr-010#1`, `req:site/fr-013#1`)
+- [X] T019 Close the gaps that the review of the tests found: the terminal on the page, the shift of the layout, texts without a script, more widths and the focus, in site/tests/first-minute.spec.ts, site/tests/decide.spec.ts, site/tests/everyone.spec.ts and tests/site.rs (`req:site/fr-003#2`, `req:site/fr-004#1`, `req:site/fr-006#1`, `req:site/fr-009#1`, `req:site/fr-010#1`, `req:site/fr-013#1`)
 - [X] T020 Run tests/site.rs before the publication in .github/workflows/site.yml (`req:site/fr-012#1`)
 
 ## Phase 7: Analytics, icon and accent color
@@ -52,6 +52,15 @@
 - [X] T024 Use the color and the icon of the owner in site/src/styles/base.css and site/public/ (`req:site/fr-010#1`)
 - [X] T025 Describe the data in site/src/content/privacy.ts and test it in site/tests/consent.spec.ts (`req:site/fr-016#1` (tag))
 - [X] T026 Add the code of Google Search Console in site/src/content/privacy.ts and test it in site/tests/consent.spec.ts (`req:site/fr-017#1` (tag))
+
+## Phase 8: A page that convinces (issue 93)
+
+- [X] T027 Test the first screen, both runs in the terminal, the problems, the way to the first trace and the barrier in site/tests/first-minute.spec.ts, site/tests/decide.spec.ts and tests/site.rs (`req:site/fr-001#2` (tag), `req:site/fr-003#2` (tag), `req:site/fr-018#1` (tag), `req:site/fr-019#1` (tag), `req:site/fr-020#1` (tag))
+- [X] T028 Say what the visitor gains in site/src/content/hero.ts, and link the example and the releases in site/src/components/Hero.astro (`req:site/fr-001#2` (tag))
+- [X] T029 Show the run before the change from site/src/content/trace-linked.txt in site/src/content/terminal.ts and site/src/components/Terminal.astro (`req:site/fr-003#2` (tag), `req:site/fr-004#1`)
+- [X] T030 Name the problems and the answers in site/src/content/problems.ts and site/src/components/Problems.astro (`req:site/fr-018#1` (tag))
+- [X] T031 Move the way to the first trace up, with the example and the barrier, in site/src/content/start.ts and site/src/components/Start.astro (`req:site/fr-019#1` (tag), `req:site/fr-020#1` (tag))
+- [X] T032 Word the features by what they are good for in site/src/content/fit.ts (`req:site/fr-007#1`)
 
 ## Dependencies & Execution Order
 

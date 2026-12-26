@@ -1,17 +1,45 @@
 ---
-import { terminal } from '../content/terminal';
+// The IDs in this file are samples. flashtrace reads no .astro files, so they are no items of specknit.
+import { terminal, type Line } from '../content/terminal';
+
+/** When each line appears, in seconds after the page opened. */
+const typing = 0.8;
+const pause = 0.28;
+const first = { typed: 0.4, lines: 1.4 };
+const change = first.lines + terminal.linked.length * pause + 0.6;
+const second = { typed: change + 1.2, lines: change + 1.2 + typing + 0.2 };
+
+const runs: { name: string; typed: number; at: number; lines: Line[] }[] = [
+  { name: 'linked', typed: first.typed, at: first.lines, lines: terminal.linked },
+  { name: 'stale', typed: second.typed, at: second.lines, lines: terminal.stale },
+];
+const at = (seconds: number) => `--at: ${seconds.toFixed(2)}s`;
 ---
 
 <figure class="terminal">
   <div class="window">
-    <p class="command"><span class="prompt" aria-hidden="true">$ </span><code data-typed>{terminal.command}</code></p>
-    <div class="output" data-output>
-      {
-        terminal.lines.map((line, index) => (
-          <p class={line.kind} data-step style={`--step: ${index}`}>{line.text}</p>
-        ))
-      }
-    </div>
+    {
+      runs.map((run) => (
+        <>
+          {run.name === 'stale' && (
+            <div class="change" data-step data-change style={at(change)}>
+              <p>{terminal.change.text}</p>
+              <p class="file">{terminal.change.file}</p>
+              <p><code>req:greeting/fr-001<del>#1</del> <ins>#2</ins></code></p>
+            </div>
+          )}
+          <p class="command">
+            <span class="prompt" aria-hidden="true" data-step style={at(run.typed)}>$ </span>
+            <code data-typed style={at(run.typed)}>{terminal.command}</code>
+          </p>
+          <div class="output" data-output={run.name}>
+            {run.lines.map((line, index) => (
+              <p class={line.kind} data-step style={at(run.at + index * pause)}>{line.text}</p>
+            ))}
+          </div>
+        </>
+      ))
+    }
   </div>
   <figcaption>{terminal.note}</figcaption>
 </figure>
@@ -23,17 +51,17 @@ import { terminal } from '../content/terminal';
   }
 
   .window {
-    padding: 1.4rem clamp(1rem, 3vw, 1.6rem) 1.6rem;
+    padding: 1.2rem clamp(1rem, 3vw, 1.6rem) 1.4rem;
     border: 1px solid var(--line);
     border-radius: 1rem;
     background: var(--sunken);
     box-shadow: 0 2rem 5rem -2rem #000;
-    font: 400 0.84rem/1.65 var(--code);
+    font: 400 0.8rem/1.6 var(--code);
     overflow-wrap: anywhere;
   }
 
   .command {
-    margin-bottom: 1rem;
+    margin-bottom: 0.5rem;
     font-size: 0.95rem;
   }
 
@@ -49,6 +77,10 @@ import { terminal } from '../content/terminal';
     white-space: pre-wrap;
   }
 
+  .count {
+    color: var(--quiet);
+  }
+
   .item {
     color: var(--stale);
     font-weight: 600;
@@ -60,11 +92,49 @@ import { terminal } from '../content/terminal';
   }
 
   .space {
-    height: 0.9rem;
+    height: 0.6rem;
   }
 
-  .verdict {
+  .good,
+  .bad {
+    font-size: 0.95rem;
     font-weight: 700;
+  }
+
+  .good {
+    color: var(--fine);
+  }
+
+  .bad {
+    color: var(--stale);
+  }
+
+  /* What the visitor does between the runs is no output, so it has another font and a frame. */
+  .change {
+    margin-block: 1rem;
+    padding: 0.7rem 0.9rem;
+    border-radius: 0.6rem;
+    background: var(--line);
+    font: 500 0.9rem/1.5 var(--body);
+  }
+
+  .change .file {
+    color: var(--quiet);
+    font-size: 0.85rem;
+  }
+
+  .change code {
+    font-size: 0.85rem;
+  }
+
+  del {
+    color: var(--quiet);
+  }
+
+  ins {
+    color: var(--fine);
+    font-weight: 700;
+    text-decoration: none;
   }
 
   figcaption {
