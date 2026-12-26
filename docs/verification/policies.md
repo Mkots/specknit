@@ -1,7 +1,5 @@
 # Policies
 
-*Since 0.4.0.*
-
 A policy says what `specknit gate` demands of each requirement. One word in `specknit.toml` selects it:
 
 ```toml
@@ -10,6 +8,8 @@ policy = "standard"
 [profiles.ci]
 policy = "strict"
 ```
+
+*Since 0.4.0.*
 
 | Rule | `basic` | `standard` | `strict` |
 |---|---|---|---|
