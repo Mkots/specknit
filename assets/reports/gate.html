@@ -6,7 +6,7 @@
 <tbody>
 {% for finding in entries -%}
 <tr>
-<td><span class="{% if finding.kind == "error" %}warning{% else %}error{% endif %}"><code>{{ finding.code }}</code></span></td>
+<td><span class="{% if finding.kind == "defect" %}error{% else %}warning{% endif %}"><code>{{ finding.code }}</code></span></td>
 <td>{% if finding.requirement is not none %}<code>{{ finding.requirement }}</code>{% else %}<span class="muted">project</span>{% endif %}</td>
 <td>{{ finding.message }}{% if finding.notes is defined or finding.changes is defined %}<ul>
 {% if finding.notes is defined %}{% for note in finding.notes -%}
@@ -23,9 +23,23 @@
 </table>
 {% endif %}{% endmacro %}
 {% block details -%}
-<p class="muted">Scope: {{ report.scope.effective }}, profile <code>{{ report.profile }}</code></p>
+<p class="muted">Scope: {{ report.scope.effective }}, profile <code>{{ report.profile }}</code>{% if report.policy is not none %}, policy <code>{{ report.policy.level }}</code>{% endif %}</p>
 {{ findings("Could not be evaluated", report.findings | selectattr("kind", "eq", "error") | list) }}
 {{ findings("Defects", report.findings | selectattr("kind", "eq", "defect") | list) }}
+{{ findings("Warnings", report.warnings) }}
+{% for exemption in report.exemptions -%}
+{% if loop.first -%}
+<h2>Exemptions</h2>
+<table>
+<thead><tr><th>Requirement</th><th>Check</th><th>Reason</th></tr></thead>
+<tbody>
+{% endif -%}
+<tr><td><code>{{ exemption.requirement }}</code></td><td>{{ exemption.check }}</td><td>{% if exemption.reason is not none %}{{ exemption.reason }}{% else %}<span class="muted">none given</span>{% endif %}</td></tr>
+{% if loop.last -%}
+</tbody>
+</table>
+{% endif -%}
+{% endfor -%}
 {% for requirement in report.requirements -%}
 {% if loop.first -%}
 <h2>Evaluated requirements</h2>

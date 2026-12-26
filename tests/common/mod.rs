@@ -2,10 +2,12 @@
 #![allow(dead_code)]
 
 pub mod adapter;
+pub mod evidence;
 pub mod example;
 pub mod report;
 pub mod review;
 pub mod rewrite;
+pub mod shop;
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
