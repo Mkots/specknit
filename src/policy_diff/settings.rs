@@ -368,15 +368,29 @@ impl Found<'_> {
                 let code = "verify.reports.shards";
                 self.add(direction, code, &subject, Some(before), Some(after));
             }
-            for (key, before, after) in [
-                ("runner", Some(&old.runner), Some(&new.runner)),
-                ("results", old.results.as_ref(), new.results.as_ref()),
-                ("root", old.root.as_ref(), new.root.as_ref()),
+            // Another file counts as the proof from now on, whatever is in it.
+            for (key, before, after, default) in [
+                ("runner", Some(&old.runner), Some(&new.runner), ""),
+                (
+                    "results",
+                    old.results.as_ref(),
+                    new.results.as_ref(),
+                    "the default place",
+                ),
+                (
+                    "root",
+                    old.root.as_ref(),
+                    new.root.as_ref(),
+                    "the root of the project",
+                ),
             ] {
                 if before != after {
                     let subject = format!("{subject}: {key}");
                     let code = "verify.reports.place";
-                    self.add(Changed, code, &subject, before.cloned(), after.cloned());
+                    let sides = [before, after];
+                    let [before, after] =
+                        sides.map(|side| Some(side.map_or(default, String::as_str).to_string()));
+                    self.add(Weakened, code, &subject, before, after);
                 }
             }
         }
@@ -433,9 +447,9 @@ impl Found<'_> {
         let path = |side: Option<&Evidence>| side.and_then(|evidence| evidence.path.clone());
         let least = |side: Option<&Evidence>| side.and_then(|evidence| evidence.min_hit_percent);
         let direction = match (path(before), path(after)) {
-            (Some(_), None) => Weakened,
             (None, Some(_)) => Strengthened,
-            _ => Changed,
+            // It is gone, or another file counts as the proof.
+            _ => Weakened,
         };
         if path(before) != path(after) {
             self.add(direction, code, code, path(before), path(after));
@@ -449,7 +463,7 @@ impl Found<'_> {
         );
     }
 
-    // [impl:policy-diff/fr-001-approvals#4]
+    // [impl:policy-diff/fr-001-approvals#5]
     fn approvals(&mut self, before: Option<&Approvals>, after: Option<&Approvals>) {
         let code = "approvals.enabled";
         let (old, new) = match (before, after) {

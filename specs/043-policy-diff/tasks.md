@@ -8,8 +8,8 @@
 
 ## Phase 1: User Story 1 - See what a change does to the checks (P1)
 
-- [x] T001 [US1] Test the comparison in tests/policy_diff.rs (`req:policy-diff/fr-001#4`, `req:policy-diff/fr-002#2`, `req:policy-diff/fr-003#1`, `req:policy-diff/fr-004#1`)
-- [x] T002 [US1] Compare the settings in src/policy_diff/settings.rs (`req:policy-diff/fr-001#4`)
+- [x] T001 [US1] Test the comparison in tests/policy_diff.rs (`req:policy-diff/fr-001#5`, `req:policy-diff/fr-002#2`, `req:policy-diff/fr-003#1`, `req:policy-diff/fr-004#1`)
+- [x] T002 [US1] Compare the settings in src/policy_diff/settings.rs (`req:policy-diff/fr-001#5`)
 - [x] T003 [US1] Compare the documents in src/policy_diff/documents.rs (`req:policy-diff/fr-002#2`, `req:policy-diff/fr-003#1`)
 - [x] T004 [US1] Show the result in src/policy_diff/report.rs (`req:policy-diff/fr-004#1`)
 
@@ -24,9 +24,15 @@
 
 ## Phase 4: The record of the gaps
 
-- [x] T008 Test the mode and the record in tests/policy_diff.rs (`req:policy-diff/fr-001#4`, `req:policy-diff/fr-007#1`)
-- [x] T009 Compare the mode in src/policy_diff/settings.rs, and the record in src/policy_diff/adoption.rs (`req:policy-diff/fr-001#4`, `req:policy-diff/fr-007#1`)
+- [x] T008 Test the mode and the record in tests/policy_diff.rs (`req:policy-diff/fr-001#5`, `req:policy-diff/fr-007#1`)
+- [x] T009 Compare the mode in src/policy_diff/settings.rs, and the record in src/policy_diff/adoption.rs (`req:policy-diff/fr-001#5`, `req:policy-diff/fr-007#1`)
 - [x] T010 Describe it in docs/security/weaker-checks.md
+
+## Phase 5: Another place of the results
+
+- [x] T011 Test `results`, `root`, `runner` and the path of the evidence in tests/policy_diff.rs, and the attack in tests/invariants/policy.rs (`req:policy-diff/fr-001#5`, `req:invariants/fr-005#3`)
+- [x] T012 List them as weaker in src/policy_diff/settings.rs (`req:policy-diff/fr-001#5`)
+- [x] T013 Describe it in docs/security/weaker-checks.md, SECURITY.md and docs/migrations/0.5.md
 
 ## Dependencies & Execution Order
 

@@ -54,6 +54,11 @@ The rule needs `--trusted-base`, and approval needs keys. Only `strict` asks for
 `.specify/adoption.json` is compared as what it excuses with the mode of its side, and not line by line. So a project that turns `[adoption]` on is not
 told that each of its old files is a weakening, and one that turns it off is told so once, by the setting.
 
+### Another place of the results is weaker
+
+Nobody can tell whether the new file is written by the tests, so a trusted person has to look. An alternative was a list of places that are allowed
+without that, such as `.specknit/results/`. It does not fit nextest, whose report is in `target/`, and each runner would need a list of its own.
+
 ## Project Structure
 
 ```text

@@ -38,8 +38,9 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | `stack.md` and the records in `adr/` | Not trusted. A status is a statement of whoever changed the file, check who that was in Git. A link in `stack.md` can name a word in a file, and the line with it becomes part of the output and of the brief, but only if the file is in the repository |
 | Templates and skills in the project, `CLAUDE.md` | Trusted by the agent that reads them. Review changes to `.claude/`, `.specify/` and `CLAUDE.md` like code. With `init --claude-md`, the constitution is loaded into every session |
 
-**Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is newer than the sources, but
-whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
+**Test results.** `specknit verify` believes the reports of the test runners. It checks that each report is about the present sources, and refuses
+one that Git tracks, because a change could bring it along. `specknit policy diff` lists another place of the results as a weaker check, for which
+[`require_approved_policy`](docs/security/weaker-checks.md) demands an approval. Still, whoever can write the file can claim that every test passed. In CI, run the tests and `specknit verify` in the same job,
 and do not take the report from a job that you trust less.
 
 **A part of the project.** `specknit gate --base` follows the source and the manifests. Whoever writes the change can hide a dependency from it, for
@@ -86,7 +87,8 @@ decided by accounts and file permissions, never by specknit. See
 only for the runner `nextest`, which is the default. A project can
 choose its toolchain with `rust-toolchain.toml`, so run them only in projects whose code you would also build.
 
-`specknit auto`, `status`, `explain`, `review`, `revision check`, `revision confirm`, `policy diff`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. They do not fetch, and they
+`specknit auto`, `status`, `explain`, `review`, `revision check`, `revision confirm`, `policy diff`, `tests`, `gate --base`, `impact --base`, `untraced --base` and `context --brief --base`, and `check`, `verify` and `gate` with `--trusted-base`, run `git` to read commits and the names of changed files. So do the commands that read test results,
+to find out which files were tested and whether Git tracks the results. They do not fetch, and they
 change neither the repository nor its index. `git` follows your configuration and that in `.git/config`, which can name
 filters to run, as for `git diff`. The old files are copied to a temporary directory, which is removed at the end.
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run

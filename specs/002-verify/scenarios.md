@@ -23,5 +23,6 @@ this repository demands at least one scenario for each requirement.
 | Link one test to several requirements: the counts have it once | success | yes | FR-014 | | test:verify/fr-014 | | no |
 | Change a JSON file that one test imports: only this test is outdated, in every command | change | yes | FR-015 | | test:verify/fr-015 | | no |
 | Let a test read a file whose name is computed: `verify` says that a change of it goes unnoticed | validation | yes | FR-016 | | test:verify/fr-016 | | no |
+| Commit a report of passed tests: `verify` and `gate` refuse it and name the file | failure | yes | FR-017 | | test:verify/fr-017 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

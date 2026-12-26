@@ -44,7 +44,7 @@ impl<'a> Base<'a> {
         config_in(&self.git.tip, profile)
     }
 
-    // [impl:policy-diff/fr-001#4]
+    // [impl:policy-diff/fr-001#5]
     pub fn diff(&self) -> Result<PolicyDiff> {
         let path = self.project.config_file();
         let text = files::read_text_optional(&path)?;

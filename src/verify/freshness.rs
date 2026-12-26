@@ -1,7 +1,7 @@
 //! Whether results still say something about the code.
 
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::OsStr;
 use std::fmt::Display;
 use std::io::{self, ErrorKind};
@@ -15,6 +15,7 @@ use super::fingerprint::{Commit, Current};
 use super::source::Source;
 use crate::artifacts::is_html_report;
 use crate::error::{Error, Result};
+use crate::git;
 use crate::project::Project;
 use crate::runners::Tested;
 use crate::trace::can_be_traced;
@@ -77,6 +78,8 @@ pub struct Checked<'a> {
     kinds: BTreeSet<&'a OsStr>,
     /// What became of the traced files since a run of certain content.
     states: RefCell<Vec<(Option<Tested>, States)>>,
+    /// Whether Git tracks each report, or why that is not known.
+    tracked: BTreeMap<PathBuf, std::result::Result<bool, String>>,
 }
 
 type States = Rc<Vec<(usize, State)>>;
@@ -111,6 +114,7 @@ impl<'a> Checked<'a> {
             outputs,
             traced,
             states: RefCell::default(),
+            tracked: git::tracked(sources.iter().flat_map(|source| &source.files)),
         }
     }
 
@@ -184,8 +188,58 @@ impl<'a> Checked<'a> {
 
     // [impl:verify/fr-006#2]
     // [impl:runners/fr-008#2]
-    /// Hold the report of `source`, which is one of all, against the files.
+    /// Hold the report of `source`, which is one of all, against the files. One
+    /// that Git tracks says nothing about them.
     pub fn age(&self, source: &'a Source, ran: &mut Ran) -> Result<Age> {
+        let unknown = match self.refuse_tracked(source) {
+            Ok(unknown) => unknown,
+            Err(reason) => {
+                return Ok(Age {
+                    unproven: Some(reason),
+                    ..Age::default()
+                });
+            }
+        };
+        let mut age = self.compared(source, ran)?;
+        if let Some(unknown) = unknown {
+            age.warning = Some(match age.warning {
+                Some(warning) => format!("{warning}; {unknown}"),
+                None => unknown,
+            });
+        }
+        Ok(age)
+    }
+
+    // [impl:verify/fr-017#1]
+    /// The error is about a report that Git tracks. If that is not known, there
+    /// is a warning, or also an error if the settings demand a proof.
+    fn refuse_tracked(&self, source: &Source) -> std::result::Result<Option<String>, String> {
+        let files = || {
+            let files = source.files.iter();
+            files.filter_map(|file| Some((file, self.tracked.get(file)?)))
+        };
+        if let Some((file, _)) = files().find(|(_, is_tracked)| **is_tracked == Ok(true)) {
+            return Err(format!(
+                "{} is tracked by Git, so nothing shows that a test run wrote it; remove it with \
+                 `git rm --cached`, and let Git ignore it",
+                file.display()
+            ));
+        }
+        let unknown = files().find_map(|(file, is_tracked)| {
+            let reason = is_tracked.as_ref().err()?;
+            let file = file.display();
+            Some(format!(
+                "it is not known whether Git tracks {file}: {reason}"
+            ))
+        });
+        match unknown {
+            Some(unknown) if source.require_fingerprint => Err(unknown),
+            unknown => Ok(unknown),
+        }
+    }
+
+    /// The age without a look at Git.
+    fn compared(&self, source: &'a Source, ran: &mut Ran) -> Result<Age> {
         let results = source.results.display().to_string();
         let mut age = Age::default();
         let required = source.require_fingerprint;

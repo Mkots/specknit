@@ -161,7 +161,8 @@ const BUDGET: Counts = Counts {
     reports: 5,
     // 20 test files, and the shared helper with its index
     files: 22,
-    read: Some(428_000),
+    // `git ls-files` reads some of it, to find out whether Git tracks the reports.
+    read: Some(438_000),
     allocations: 135_000,
     // The parsed files are kept, so that none is parsed twice.
     heap: 1_487_000,
