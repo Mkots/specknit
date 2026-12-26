@@ -161,9 +161,9 @@ const BUDGET: Counts = Counts {
     reports: 5,
     // 20 test files, and the shared helper with its index
     files: 22,
-    read: Some(1_525_000),
-    allocations: 603_000,
-    heap: 1_065_000,
+    read: Some(713_000),
+    allocations: 510_000,
+    heap: 975_000,
     // Not checked, because it depends on the computer.
     time: Duration::ZERO,
 };
