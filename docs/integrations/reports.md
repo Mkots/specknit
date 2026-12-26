@@ -17,6 +17,7 @@ provides:
   |---|---|
   | `ok` | `true` when the outcome is `clean`, otherwise `false` |
   | `outcome` | `clean`, `defects` or `error`, equal to the exit codes `0`, `1` and `2` |
+  | `evaluation` | *Since 0.4.0.* Only of `gate`: `evaluated`, [`no_impact`](../verification/gate.md#only-what-a-change-affects), `no_requirements` or `not_started` |
 
 A destination whose variable is not set is skipped. If a destination cannot be written, the command names it, writes the
 others, and exits with `2` unless it found defects. Wrong arguments are rejected before anything is published.

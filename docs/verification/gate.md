@@ -80,6 +80,11 @@ If several lists have a file, the lowest one here counts. The reasons in the out
 An import that cannot be resolved selects its requirement with every change that is not only one of documents. If a change affects
 nothing, such as a corrected README, the gate passes and says `no_impact`.
 
+*Since 0.4.0.*
+
+The gate then begins with `NO IMPACT` instead of `PASS`. In the JSON and the step outputs, `evaluation` is `no_impact` and not
+`evaluated`. Set `gate.require_evaluation` to refuse that for files that always need a requirement.
+
 **A part is not the whole.** The output gives the number of requirements that were left out, and what nobody declares is not found: a test
 that needs another package without an import or a dependency in `package.json`. Run all tests and `specknit gate` without `--base`
 on `main`, on a schedule and before a release. The [example](../../examples/turborepo#in-ci) has a workflow with both.
