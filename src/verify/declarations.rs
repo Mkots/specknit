@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use super::matching::Workspaces;
 use super::source::Input;
-use super::workspaces::Workspaces;
 use crate::error::Result;
 use crate::project::Project;
 use crate::runners::{Declaration, Registry, TestSources, Unresolved, real};

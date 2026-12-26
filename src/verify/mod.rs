@@ -5,7 +5,7 @@
 //!
 //! `source` loads the reports, `reports` joins those that belong together, `freshness` refuses outdated ones
 //! with the content in `fingerprint`,
-//! `matching` finds the results behind a tag among the sources that `workspaces` names, `evaluation` decides about
+//! `matching` finds the results behind a tag, `evaluation` decides about
 //! it, and `report` holds the verdict. `inspection` looks at the same results
 //! without a verdict, and `declarations` at the source of the tests. `execution` adds whether the tests ran the code that is
 //! linked to their requirements. `shared` keeps what is needed several times.
@@ -21,7 +21,6 @@ mod report;
 mod reports;
 mod shared;
 mod source;
-mod workspaces;
 
 use std::path::Path;
 
