@@ -73,6 +73,12 @@ Times decide only for results without a fingerprint. With one, the contents are 
 health of the whole run, so it counts all tests that ran, and says how many. A report without attempts cannot meet a limit. nextest always
 tells them.
 
+### Results in Git (issue 162)
+
+A report in a commit was written by whoever made the commit, so it is refused for everybody and not only by a policy: nobody has a use for a
+verdict from it, and a project with reports as fixtures does not name them as its own results. Git is asked for the directories of the
+reports, once for all of them. Without `.git` above a directory, Git is not asked, so a project without it needs no program.
+
 ## Project Structure
 
 ### Source Code (repository root)

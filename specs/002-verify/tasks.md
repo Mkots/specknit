@@ -74,6 +74,11 @@
 - [x] T027 [US1] Read the policy in src/config/, and count and judge in src/verify/retries.rs (`req:verify/fr-010#1`, `req:verify/fr-011#1`, `req:verify/fr-012#1`, `req:verify/fr-013#1`)
 - [x] T028 [US1] Count the tests in src/verify/report.rs and src/gate/report.rs (`req:verify/fr-014#1`)
 
+## Phase 8: Results that Git tracks (issue 162)
+
+- [x] T029 [US1] Test reports in Git, behind a link and without a repository in tests/verify.rs (`req:verify/fr-015#1`)
+- [x] T030 [US1] Refuse them in src/verify/freshness.rs with src/git.rs (`req:verify/fr-015#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order. Within a story, the tests come before the implementation.

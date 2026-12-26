@@ -4,6 +4,7 @@ mod common;
 
 use std::time::{Duration, UNIX_EPOCH};
 
+use common::example::{commit, git};
 use common::{CliResult, Sandbox};
 use serde_json::Value;
 
@@ -437,6 +438,71 @@ fn unusable_results_are_a_failure_with_a_hint() {
     ] {
         project.write(REPORT, content);
         refused(&["verify"]);
+    }
+}
+
+// [test:verify/fr-015#1]
+mod results_in_git {
+    use super::*;
+
+    const RESULTS: [(&str, &str, &str); 1] = [("app::it", "works", PASSED)];
+
+    /// In a repository that ignores the output of Cargo.
+    fn repository() -> Sandbox {
+        let project = one_test();
+        project.write(".gitignore", "target/\n");
+        git(&project, &["init", "--quiet"]);
+        commit(&project);
+        verify(&project, &RESULTS).assert_code(0);
+        project
+    }
+
+    #[track_caller]
+    fn refused(project: &Sandbox, options: &[&str], file: &str) {
+        let result = project.run(&[&["verify"], options].concat());
+        let message = result.assert_code(2).stderr();
+        assert!(message.contains(file), "{result}");
+        assert!(message.contains("is tracked by Git"), "{result}");
+        let result = project.run(&[&["gate", "--json"], options].concat());
+        let report = result.assert_code(2).json();
+        assert_eq!(report["findings"][0]["code"], "reports.unusable");
+    }
+
+    #[test]
+    fn are_refused() {
+        let project = repository();
+        git(&project, &["add", "--force", REPORT]);
+        refused(&project, &[], REPORT);
+        git(&project, &["commit", "--quiet", "--message", "results"]);
+        refused(&project, &[], REPORT);
+        git(&project, &["rm", "--quiet", "--cached", REPORT]);
+        project.run(&["verify"]).assert_code(0);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn are_refused_behind_a_link() {
+        let project = repository();
+        project.write("kept/ü 1.xml", project.read(REPORT));
+        commit(&project);
+        let link = project.path().join(REPORT);
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(project.path().join("kept/ü 1.xml"), &link).unwrap();
+        refused(&project, &[], REPORT);
+    }
+
+    #[test]
+    fn are_uncertain_if_git_cannot_say_it() {
+        let project = one_test();
+        project.write(".git", "gitdir: nowhere\n");
+        report(&project, "2999-01-01T00:00:00.000+00:00", &RESULTS);
+        let unknown = "it is not known whether Git tracks";
+        let result = project.run(&["verify"]);
+        let output = result.assert_code(0).stdout().to_string() + result.stderr();
+        assert!(output.contains(unknown), "{result}");
+        project.write("specknit.toml", "verify.require_fingerprint = true\n");
+        let result = project.run(&["verify"]);
+        assert!(result.assert_code(2).stderr().contains(unknown), "{result}");
     }
 }
 

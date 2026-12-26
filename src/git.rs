@@ -2,7 +2,7 @@
 //! and names, and nothing in the repository or its index is written.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, Write};
 use std::path::{Component, Path, PathBuf};
@@ -308,6 +308,31 @@ pub fn visible(project: &Project) -> Result<BTreeSet<String>> {
     let names = names.split(|byte| *byte == 0);
     let names = names.map(|name| String::from_utf8_lossy(name).into_owned());
     Ok(names.filter(|name| !name.is_empty()).collect())
+}
+
+/// Those of `files` that a repository tracks, wherever links lead. Outside of a
+/// repository, nothing is tracked.
+pub fn tracked<'a>(files: impl Iterator<Item = &'a PathBuf>) -> Result<BTreeSet<PathBuf>> {
+    let mut by_dir: BTreeMap<PathBuf, Vec<(OsString, &PathBuf)>> = BTreeMap::new();
+    for file in files {
+        let real = file.canonicalize().map_err(Error::io("read", file))?;
+        if let (Some(dir), Some(name)) = (real.parent(), real.file_name()) {
+            let names = by_dir.entry(dir.to_path_buf()).or_default();
+            names.push((name.to_os_string(), file));
+        }
+    }
+    let mut found = BTreeSet::new();
+    for (dir, files) in by_dir {
+        if !dir.ancestors().any(|dir| dir.join(".git").exists()) {
+            continue;
+        }
+        let names = git(&dir, &["ls-files", "-z"])?;
+        let names: BTreeSet<PathBuf> = names.split(|byte| *byte == 0).map(path).collect();
+        let files = files.into_iter();
+        let files = files.filter(|(name, _)| names.contains(Path::new(name)));
+        found.extend(files.map(|(_, file)| file.clone()));
+    }
+    Ok(found)
 }
 
 /// What the history of `HEAD` has.

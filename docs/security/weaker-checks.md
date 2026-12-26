@@ -19,7 +19,8 @@ POLICY WEAKENED
 It compares the **effective** settings of both profiles with those of the merge base. A value that only moved to another table is no change.
 
 - **Weakened**: a rule demands less, a report, a project or a protected path is gone, an exemption or an ignore pattern is new, a scenario or an
-  edge case is gone or no longer applies. Another order of ignore patterns counts as well if one of them starts with `!`, because the last one that
+  edge case is gone or no longer applies. A source of test results has another `results`, `root` or `runner`, or the evidence another path
+  (since 0.5.0): from then on, another file counts as the proof. Another order of ignore patterns counts as well if one of them starts with `!`, because the last one that
   fits a file decides. `[adoption]` is gone or has the mode `new` instead of `new-and-changed`, or
   `.specify/adoption.json` excuses a gap that it did not excuse before, see [An existing project](../guides/existing-project.md).
 - **Strengthened**: the other way round.
@@ -51,6 +52,8 @@ deleted, there is nothing to sign: a maintainer looks at it and merges past the 
 
 ## What stays unprotected
 
+- **Who wrote a report.** A report that Git tracks is [refused](../verification/test-results.md#reports-in-git), but a job that can write files
+  can write a report as well.
 - **What a requirement says** is no setting. `specknit review` and [`specknit revision check`](../guides/revisions.md) show how it changed.
 - **Files that specknit does not understand.** A smaller test matrix in `playwright.config.ts` is only listed. `projects` and `shards` in
   `verify.reports` make sure that the results are complete, whatever the runner was told.

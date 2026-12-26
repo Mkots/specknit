@@ -36,6 +36,17 @@ file can be changed and keep its time, so ask for the record in CI:
 require_fingerprint = true
 ```
 
+## Reports in Git
+
+*Since 0.5.0.*
+
+A report that Git tracks was written by whoever made the commit, and nothing shows that a test run did. So it is refused with exit code `2`, under
+any settings. Let the runner write its report to a place that Git ignores, and remove the old one:
+
+```sh
+git rm --cached path/to/report.xml
+```
+
 ## Flaky tests
 
 *Since 0.4.0.*

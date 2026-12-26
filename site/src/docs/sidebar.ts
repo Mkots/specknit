@@ -17,5 +17,5 @@ export const sidebar = [
   group('Security', 'security', ['approvals', 'weaker-checks']),
   group('Reference', 'reference', ['commands', 'configuration']),
   group('Architecture', 'architecture', ['overview']),
-  group('Migrations', 'migrations', ['0.4', '0.3', '0.2']),
+  group('Migrations', 'migrations', ['0.5', '0.4', '0.3', '0.2']),
 ];

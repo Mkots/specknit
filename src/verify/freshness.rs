@@ -15,6 +15,7 @@ use super::fingerprint::{Commit, Current};
 use super::source::Source;
 use crate::artifacts::is_html_report;
 use crate::error::{Error, Result};
+use crate::git;
 use crate::project::Project;
 use crate::runners::Tested;
 use crate::trace::can_be_traced;
@@ -75,6 +76,8 @@ pub struct Checked<'a> {
     kinds: BTreeSet<&'a OsStr>,
     /// What became of the traced files since a run of certain content.
     states: RefCell<Vec<(Option<Tested>, States)>>,
+    /// The reports that Git tracks, or why that is not known.
+    tracked: std::result::Result<BTreeSet<PathBuf>, String>,
 }
 
 type States = Rc<Vec<(usize, State)>>;
@@ -109,6 +112,8 @@ impl<'a> Checked<'a> {
             outputs,
             traced,
             states: RefCell::default(),
+            tracked: git::tracked(sources.iter().flat_map(|source| &source.files))
+                .map_err(|error| error.to_string()),
         }
     }
 
@@ -180,10 +185,49 @@ impl<'a> Checked<'a> {
         Ok(None)
     }
 
+    // [impl:verify/fr-015#1]
+    /// Hold the report of `source`, which is one of all, against the files. One
+    /// that Git tracks says nothing about them.
+    pub fn age(&self, source: &'a Source, ran: &mut Ran) -> Result<Age> {
+        let results = source.results.display();
+        let unknown = match &self.tracked {
+            Ok(tracked) => {
+                if let Some(file) = source.files.iter().find(|file| tracked.contains(*file)) {
+                    let file = file.display();
+                    let reason = format!(
+                        "{file} is tracked by Git, so nothing shows that a test run wrote it; \
+                         remove it with `git rm --cached`, and let Git ignore it"
+                    );
+                    return Ok(Age {
+                        unproven: Some(reason),
+                        ..Age::default()
+                    });
+                }
+                None
+            }
+            Err(reason) => Some(format!(
+                "it is not known whether Git tracks {results}: {reason}"
+            )),
+        };
+        if source.require_fingerprint && unknown.is_some() {
+            return Ok(Age {
+                unproven: unknown,
+                ..Age::default()
+            });
+        }
+        let mut age = self.compared(source, ran)?;
+        if let Some(unknown) = unknown {
+            age.warning = Some(match age.warning {
+                Some(warning) => format!("{warning}; {unknown}"),
+                None => unknown,
+            });
+        }
+        Ok(age)
+    }
+
     // [impl:verify/fr-006#2]
     // [impl:runners/fr-008#2]
-    /// Hold the report of `source`, which is one of all, against the files.
-    pub fn age(&self, source: &'a Source, ran: &mut Ran) -> Result<Age> {
+    fn compared(&self, source: &'a Source, ran: &mut Ran) -> Result<Age> {
         let results = source.results.display().to_string();
         let mut age = Age::default();
         let required = source.require_fingerprint;
