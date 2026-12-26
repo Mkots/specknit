@@ -19,7 +19,7 @@ use std::path::Path;
 
 use crate::affected;
 use crate::approval;
-use crate::config::Config;
+use crate::config::{Config, Profile};
 use crate::edges;
 use crate::error::Result;
 use crate::feature::{self, FeatureReport};
@@ -241,7 +241,8 @@ impl Gate<'_> {
             return Compared::NotAsked;
         }
         let Some(base) = self.request.revision_base.or(self.request.base) else {
-            if strength == Strength::Error {
+            // The report says so in any case.
+            if strength == Strength::Error && self.request.config.profile == Profile::Ci {
                 let mut finding = Finding::new(
                     "revision.no_base",
                     Check::Trace,

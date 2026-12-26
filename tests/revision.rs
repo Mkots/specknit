@@ -146,9 +146,17 @@ mod the_gate {
     #[test]
     fn needs_something_to_compare_with() {
         let project = changed(RULE);
-        let report = gate(&project, 2);
+        let result = project.run(&["--profile", "ci", "gate", "--json"]);
+        let report = result.assert_code(2).json();
         assert_eq!(codes(&report), ["revision.no_base"]);
         assert_eq!(finding(&report, "revision.no_base")["kind"], "error");
+        // Only a check that others rely on has to be complete.
+        let result = project.run(&["gate"]);
+        let text = result.assert_code(0).stdout();
+        assert!(
+            text.contains("\nChanged texts were not looked for"),
+            "{result}"
+        );
         let report = compared(&project, "--revision-base", 1);
         assert_eq!(codes(&report), ["revision.unchanged"]);
         let result = project.run(&["gate", "--json", "--revision-base", "nothing"]);

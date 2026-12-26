@@ -44,9 +44,10 @@ This is what `specknit scenarios approve` does. An agent has no terminal, so it 
 
 `--base` limits what is evaluated. A full evaluation needs something to compare with, too, so the texts have an option of their own.
 
-### An error without a base, if the rule is demanded
+### An error without a base in CI, if the rule is demanded
 
-Otherwise a workflow that forgot the option would look clean. In `basic` the report has a line about it and stays green.
+Otherwise a workflow that forgot the option would look clean. With the profile `local`, and in `basic`, the report has a line about it and
+stays green: a person who just runs `specknit gate` need not know what to compare with.
 
 ### Free until something is linked
 

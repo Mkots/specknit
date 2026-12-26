@@ -20,7 +20,8 @@ req:auth/fr-001#1  trace=text_changed  tests=not_applicable  scenarios=not_confi
 
 This is a defect with the rule `require_revision_on_change` of the [policy](../verification/policies.md), and a warning in `basic`. The rule needs something to
 compare with: `--revision-base`, or `--base`, which also limits what is evaluated. In a pull request that is its target branch, and on `main` the commit
-before (`HEAD^1`) or the last release. A demanded rule without a base is an error.
+before (`HEAD^1`) or the last release. Without a base the report
+says that texts were not compared, and with `--profile ci` a demanded rule is then an error.
 
 What counts is the title and the text, not whitespace. While nothing is linked to a requirement, its text can change freely.
 
