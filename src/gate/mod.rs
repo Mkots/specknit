@@ -6,9 +6,11 @@
 //! gate only turns their answers into findings. It writes nothing and runs
 //! nothing.
 //!
-//! `scope` says which requirements count, `findings` translates, and `report` holds the verdict.
+//! `scope` says which requirements count, `findings` translates, `obligations`
+//! holds the policy against the result, and `report` has the verdict.
 
 mod findings;
+mod obligations;
 mod report;
 mod scope;
 
@@ -21,15 +23,17 @@ use crate::config::Config;
 use crate::edges;
 use crate::error::Result;
 use crate::feature::{self, FeatureReport};
+use crate::inputs::{Doubt, Inputs};
 use crate::project::Project;
 use crate::runners::Registry;
-use crate::scenarios::{self, Settings};
+use crate::scenarios::{self, Evidence, Settings};
 use crate::trace::Requirement;
 use crate::verify::{
     self, Input, InspectedReport, InspectedTag, ReportState, Shared, TagReport, TestCounts,
     execution,
 };
 use findings::Results;
+use obligations::Seen;
 pub use report::{
     Check, Checked, Evaluated, Evaluation, Finding, GateReport, Kind, State, Summary, Verdict, Work,
 };
@@ -55,8 +59,10 @@ pub struct Request<'a> {
 /// Evaluate the project. What cannot be evaluated is a finding too, so there is
 /// always a report.
 pub fn gate(request: &Request) -> GateReport {
-    evaluate(request)
-        .unwrap_or_else(|error| GateReport::failed(request.config.profile, request.base, &error))
+    evaluate(request).unwrap_or_else(|error| {
+        let report = GateReport::failed(request.config.profile, request.base, &error);
+        report.with_policy(&request.config.policy, Vec::new(), Vec::new())
+    })
 }
 
 /// An error means that not even the links are known.
@@ -95,7 +101,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         ids: selected.iter().map(|item| item.id.clone()).collect(),
         selected,
         results: Results::default(),
-        warnings: Vec::new(),
+        seen: Seen::default(),
         tests: TestCounts::default(),
     };
     for item in &gate.selected {
@@ -112,18 +118,28 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     gate.approvals();
     let reports = gate.tests()?;
     gate.features()?;
+    let policy = &request.config.policy;
+    let known: BTreeSet<String> = all.iter().map(|item| item.id.clone()).collect();
+    let exemptions = obligations::apply(
+        policy,
+        &gate.selected,
+        &known,
+        &gate.seen,
+        &mut gate.results,
+    );
     let Gate {
         selected,
         results,
-        warnings,
         tests,
         ..
     } = gate;
     let Results {
         mut states,
         mut findings,
+        mut warnings,
     } = results;
     sort(&mut findings, &all);
+    sort(&mut warnings, &all);
     let evaluated = selected.into_iter().filter_map(|item| {
         Some(Evaluated {
             checks: states.remove(&item.id)?,
@@ -138,7 +154,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         })
     });
     let evaluated: Vec<Evaluated> = evaluated.collect();
-    let report = GateReport::new(
+    Ok(GateReport::new(
         request.config.profile,
         scope,
         distinct(&all),
@@ -149,8 +165,8 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         },
         evaluated,
         findings,
-    );
-    Ok(GateReport { warnings, ..report })
+    )
+    .with_policy(policy, exemptions, warnings))
 }
 
 /// Requirements by ID, because one can be defined twice.
@@ -182,7 +198,7 @@ struct Gate<'a> {
     selected: Vec<&'a Requirement>,
     ids: BTreeSet<String>,
     results: Results,
-    warnings: Vec<String>,
+    seen: Seen,
     tests: TestCounts,
 }
 
@@ -294,9 +310,14 @@ impl Gate<'_> {
         }
         let tests = selected.iter().flat_map(|(_, tags)| tags.iter());
         self.tests = TestCounts::of(tests.flat_map(|found| &found.tests));
-        let warned = inspection.reports.iter().filter(is_about);
-        self.warnings
-            .extend(warned.filter_map(|report| report.about_its_age()));
+        for report in inspection.reports.iter().filter(is_about) {
+            if let Some(warning) = &report.warning {
+                let mut finding = Finding::new("reports.not_fingerprinted", Check::Tests, warning);
+                finding.kind = Kind::Warning;
+                finding.file.clone_from(&report.results);
+                self.results.warnings.push(finding);
+            }
+        }
         let is_lost = |found: &InspectedTag| {
             let file = Path::new(&found.tag.file);
             none || unusable.iter().any(|report| file.starts_with(&report.root))
@@ -311,9 +332,20 @@ impl Gate<'_> {
                 .filter(|_| found.state == verify::TestState::Outdated)
                 .and_then(|report| report.reason.clone())
         };
-        let passed = selected.iter().flat_map(|(_, tags)| tags.iter().copied());
-        let passed = passed.filter(|found| found.state == verify::TestState::Passed);
-        let too_old = self.older_than_inputs(passed)?;
+        let linked = selected.iter().flat_map(|(_, tags)| tags.iter().copied());
+        let relied_on = self.relied_on(linked.clone())?;
+        for (item, tags) in &selected {
+            let places = tags
+                .iter()
+                .map(|found| (found.tag.file.as_str(), found.tag.line));
+            let doubts = places.flat_map(|place| relied_on[&place].doubts.iter().map(Doubt::text));
+            let doubts: BTreeSet<String> = doubts.collect();
+            if !doubts.is_empty() {
+                self.seen.doubts.insert(item.id.clone(), doubts);
+            }
+        }
+        let passed = linked.filter(|found| found.state == verify::TestState::Passed);
+        let too_old = self.older_than_inputs(passed, &relied_on)?;
         for (item, tags) in &selected {
             self.results.tests(item, tags, is_lost, |found| {
                 let place = (found.tag.file.as_str(), found.tag.line);
@@ -326,16 +358,44 @@ impl Gate<'_> {
         Ok(read.count())
     }
 
+    /// What each test relies on, by the place of its tag.
+    fn relied_on<'t>(
+        &self,
+        tags: impl Iterator<Item = &'t InspectedTag>,
+    ) -> Result<BTreeMap<(&'t str, usize), Inputs>> {
+        let files = self.shared.files(&self.request.config.scenarios.inputs)?;
+        let declarations = self.shared.declarations()?;
+        let mut found = BTreeMap::new();
+        for InspectedTag { tag, .. } in tags {
+            found
+                .entry((tag.file.as_str(), tag.line))
+                .or_insert_with(|| {
+                    let path = self.request.project.root().join(&tag.file);
+                    match declarations.at(&path, tag.line) {
+                        Ok(declaration) => files.of_test(&tag.file, declaration.first_line),
+                        Err(reason) => Inputs {
+                            list: Vec::new(),
+                            doubts: vec![Doubt {
+                                file: tag.file.clone(),
+                                line: tag.line,
+                                message: format!("its source is not certain, because {reason}"),
+                            }],
+                        },
+                    }
+                });
+        }
+        Ok(found)
+    }
+
     // [impl:gate/fr-010#1]
     /// The tests, by the place of their tags, that rely on something newer than
     /// their results, such as test data that has no part in the trace.
     fn older_than_inputs<'t>(
         &self,
         tags: impl Iterator<Item = &'t InspectedTag>,
+        relied_on: &BTreeMap<(&'t str, usize), Inputs>,
     ) -> Result<BTreeMap<(&'t str, usize), String>> {
         let project = self.request.project;
-        let files = self.shared.files(&self.request.config.scenarios.inputs)?;
-        let declarations = self.shared.declarations()?;
         let mut reports = self.shared.inspection()?.reports.clone();
         // by report
         let mut known: Vec<BTreeMap<String, Option<String>>> = vec![BTreeMap::new(); reports.len()];
@@ -343,20 +403,12 @@ impl Gate<'_> {
         let mut wanted = Vec::new();
         for InspectedTag { tag, results, .. } in tags {
             let place = (tag.file.as_str(), tag.line);
-            let path = project.root().join(&tag.file);
-            let Ok(declaration) = declarations.at(&path, tag.line) else {
-                continue;
-            };
-            let inputs = files.of_test(&tag.file, declaration.first_line);
-            let inputs: BTreeSet<String> = inputs
-                .list
-                .iter()
-                .flat_map(|input| input.file.clone())
-                .collect();
+            let inputs = relied_on[&place].list.iter();
+            let inputs: BTreeSet<&String> = inputs.flat_map(|input| &input.file).collect();
             wanted.push((place, results, inputs));
         }
-        let all = wanted.iter().flat_map(|(.., inputs)| inputs).cloned();
-        let all: BTreeSet<String> = all.collect();
+        let all = wanted.iter().flat_map(|(.., inputs)| inputs);
+        let all: BTreeSet<String> = all.map(|file| (*file).clone()).collect();
         for report in &reports {
             report.read(project, &all)?;
         }
@@ -369,7 +421,7 @@ impl Gate<'_> {
                 if !report.results.as_ref().is_some_and(is_about) {
                     continue;
                 }
-                for file in inputs {
+                for &file in inputs {
                     if !known.contains_key(file) {
                         let reason = report.is_older_than(project, file)?;
                         known.insert(file.clone(), reason);
@@ -403,7 +455,13 @@ impl Gate<'_> {
         }
         let project = self.request.project;
         match execution::measure(project, project.root(), &reports, settings.clone()) {
-            Ok(execution) if !execution.ok => {
+            Ok(execution) => {
+                let hits = execution.pairs.iter();
+                let hits = hits.filter(|pair| pair.result == execution::Hit::Hit);
+                self.seen.executed = Some(hits.map(|pair| pair.requirement.clone()).collect());
+                if execution.ok {
+                    return;
+                }
                 let finding = Finding::new(
                     "tests.not_executed",
                     Check::Tests,
@@ -414,7 +472,6 @@ impl Gate<'_> {
                 );
                 self.results.add(finding, None);
             }
-            Ok(_) => {}
             Err(error) => {
                 let finding = Finding::error("execution.unusable", Check::Tests, &error);
                 self.results.add(finding, None);
@@ -440,7 +497,7 @@ impl Gate<'_> {
         Ok(())
     }
 
-    // [impl:gate/fr-007#1]
+    // [impl:gate/fr-007#2]
     fn feature(&mut self, status: FeatureReport) {
         let dir = status.feature_directory.clone();
         let prefix = format!("req:{}/", status.group);
@@ -510,6 +567,17 @@ impl Gate<'_> {
         };
         for scenario in found.iter().flat_map(|report| &report.scenarios) {
             self.results.scenario(&file, scenario);
+            let is_recorded = scenario
+                .review
+                .as_ref()
+                .is_some_and(|review| review.recorded);
+            if let Some(item) = &scenario.requirement
+                && scenario.evidence != Evidence::NotApplicable
+                && !is_recorded
+            {
+                let unreviewed = self.seen.unreviewed.entry(item.id.clone()).or_default();
+                unreviewed.push(scenario.name.clone());
+            }
             if let Some(review) = scenario
                 .review
                 .as_ref()

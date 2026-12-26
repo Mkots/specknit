@@ -5,6 +5,7 @@
 //! [`Config`], in which each setting has its effective value.
 
 mod file;
+mod policy;
 mod resolve;
 
 use std::path::Path;
@@ -19,6 +20,7 @@ use crate::files;
 use crate::impact;
 use crate::inputs::Declared;
 use crate::lint::Severity;
+use crate::policy::Policy as Demands;
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::verify::execution::Percent;
@@ -44,6 +46,8 @@ pub struct Config {
     /// Left out unless something is set.
     #[serde(skip_serializing_if = "Gate::is_default")]
     pub gate: Gate,
+    /// What the gate demands of each requirement.
+    pub policy: Demands,
     /// Left out unless something is set. The same in both profiles.
     #[serde(skip_serializing_if = "Export::is_default")]
     pub export: Export,
@@ -208,10 +212,12 @@ impl Config {
         let approvals = file.approvals.policy(&path)?;
         let inputs = file.scenarios.inputs(&path)?;
         let impact = file.impact.settings(&path)?;
-        let path = text.map(|_| path.display().to_string());
+        policy::check(&path, &file)?;
+        let content = text.as_deref().unwrap_or_default();
+        let path = text.as_ref().map(|_| path.display().to_string());
         // a mistake in the other profile counts as well
         for profile in [Profile::Local, Profile::Ci] {
-            let config = Self::resolve(path.clone(), &file, profile);
+            let config = Self::resolve(path.clone(), &file, content, profile);
             let codeowners = &config.reports.codeowners;
             if codeowners.enabled && codeowners.format.is_none() {
                 return Err(Error::usage(format!(
@@ -223,7 +229,7 @@ impl Config {
             }
         }
         for profile in [Profile::Local, Profile::Ci] {
-            let config = Self::resolve(path.clone(), &file, profile);
+            let config = Self::resolve(path.clone(), &file, content, profile);
             let evidence = config.verify.evidence;
             if evidence.is_some_and(|evidence| evidence.path.is_none()) {
                 return Err(Error::usage(format!(
@@ -235,7 +241,7 @@ impl Config {
             }
         }
         for profile in [Profile::Local, Profile::Ci] {
-            let retries = Self::resolve(path.clone(), &file, profile).verify.retries;
+            let retries = Self::resolve(path.clone(), &file, content, profile).verify.retries;
             let Some(retries) = retries else {
                 let (own, shared) = match profile {
                     Profile::Local => (&file.profiles.local, &file.verify),
@@ -261,7 +267,7 @@ impl Config {
                 )));
             }
         }
-        let mut config = Self::resolve(path, &file, profile);
+        let mut config = Self::resolve(path, &file, content, profile);
         config.approvals = approvals;
         config.scenarios.inputs = inputs;
         config.impact = impact;

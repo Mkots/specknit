@@ -2,6 +2,7 @@
 //! first, then the shared tables, then the default.
 
 use super::file::ConfigFile;
+use super::policy;
 use super::{
     Codeowners, Config, Evidence, Export, Gate, GithubActions, Lint, Parity, Profile, Reports,
     Scenarios, TestReport, Untraced, Verify,
@@ -14,11 +15,13 @@ impl Config {
     // [impl:config/fr-003#1]
     /// The settings that depend on the profile. The caller adds the approvals,
     /// the declared inputs and the kinds of files.
-    pub(super) fn resolve(path: Option<String>, file: &ConfigFile, profile: Profile) -> Self {
-        let selected = match profile {
-            Profile::Local => &file.profiles.local,
-            Profile::Ci => &file.profiles.ci,
-        };
+    pub(super) fn resolve(
+        path: Option<String>,
+        file: &ConfigFile,
+        text: &str,
+        profile: Profile,
+    ) -> Self {
+        let selected = file.profiles.of(profile);
         let fail_on = selected.lint.fail_on.or(file.lint.fail_on);
         let github_actions = selected.reports.github_actions.enabled;
         let github_actions = github_actions.or(file.reports.github_actions.enabled);
@@ -93,7 +96,7 @@ impl Config {
                 retries,
             },
             scenarios: Scenarios {
-                require_current_review: file.scenarios.require_current_review,
+                require_current_review: file.scenarios.require_current_review.unwrap_or(false),
                 inputs: Vec::new(),
             },
             impact: impact::Settings::default(),
@@ -106,6 +109,7 @@ impl Config {
                 require_edges: require_edges.unwrap_or(false),
                 require_evaluation: require_evaluation.map(|path| path.0.clone()).collect(),
             },
+            policy: policy::resolve(file, profile, text),
             export: Export {
                 aliases: file.export.aliases.clone(),
             },

@@ -665,7 +665,7 @@ fn the_column_reviewed_counts_unless_current_reviews_are_required() {
     assert_eq!(evidence(), "passed");
     let check = project.run(&["check"]);
     assert!(
-        !check.stdout().contains("require_current_review"),
+        !check.stdout().contains("scenarios.require_current_review"),
         "{check}"
     );
 
