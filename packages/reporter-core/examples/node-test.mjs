@@ -1,5 +1,5 @@
 // A reporter for the test runner of Node.js. The guide "Writing a reporter" explains it.
-import { basename } from 'node:path';
+import { resolve } from 'node:path';
 import { message, ReportFile } from '@mkots/specknit-reporter-sdk';
 
 /** Which options of `node --test` leave tests out. */
@@ -33,8 +33,10 @@ export function nodeTest(options) {
       const { error, type: kind } = data.details;
       const around = open.slice(0, data.nesting);
       const outside = { suite: around.map(({ name }) => name), suiteLocations: around.map(position) };
-      // The process of a file ends like a test, but is none.
-      const isFile = data.name === data.file || (data.nesting === 0 && data.name === basename(data.file ?? ''));
+      // The process of a file ends like a test, but is none. A test can have its name, but not its place.
+      const isStart = data.nesting === 0 && data.line === 1 && data.column === 1;
+      // The whole path is also the name of a hook outside of a suite that fails.
+      const isFile = data.name === data.file || (isStart && resolve(data.name) === data.file);
       if (isFile || kind === 'suite') {
         // What failed in a test is told there.
         if (type === 'test:fail' && error?.failureType !== 'subtestsFailed') {
