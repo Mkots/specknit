@@ -3,6 +3,7 @@
 //! What has an order is compared by it. Every other setting that differs is
 //! shown as changed, so that a new one cannot be forgotten here.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
@@ -14,11 +15,12 @@ use crate::error::{Error, Result};
 use crate::lint::Severity;
 use crate::policy::{Exempt, Rule, Strength};
 use crate::project::CONFIG_FILE;
+use crate::verify::RetryPolicy;
 use Direction::{Changed, Strengthened, Weakened};
 
 /// The settings in the JSON of a [`Config`] that have a comparison of their
 /// own, or that are none.
-const COMPARED: [&str; 17] = [
+const COMPARED: [&str; 19] = [
     "path",
     "profile",
     "lint.fail_on",
@@ -34,6 +36,8 @@ const COMPARED: [&str; 17] = [
     "policy",
     "verify.reports",
     "verify.evidence",
+    "verify.require_fingerprint",
+    "verify.retries",
     "approvals",
     "export.aliases",
 ];
@@ -150,9 +154,32 @@ impl Found<'_> {
                     after.scenarios.require_current_review,
                 ],
             ),
+            (
+                "verify.require_fingerprint",
+                [
+                    before.verify.require_fingerprint,
+                    after.verify.require_fingerprint,
+                ],
+            ),
         ] {
             self.level(code, values, |value| *value, ToString::to_string);
         }
+        self.level(
+            "verify.retries",
+            [before, after].map(|config| config.verify.retries.unwrap_or_default()),
+            |retries| {
+                let policy = match retries.policy {
+                    RetryPolicy::Allow => 0,
+                    RetryPolicy::Threshold => 1,
+                    RetryPolicy::Fail => 2,
+                };
+                (policy, Reverse(retries.max_flaky_percent))
+            },
+            |retries| match retries.max_flaky_percent {
+                Some(max) => format!("{}, at most {max}%", retries.policy.as_str()),
+                None => retries.policy.as_str().to_string(),
+            },
+        );
         for rule in Rule::ALL {
             let values = [before.policy.strength(rule), after.policy.strength(rule)];
             let [old, new] = values.map(Strength::as_str);
@@ -355,7 +382,7 @@ impl Found<'_> {
         );
     }
 
-    // [impl:policy-diff/fr-001-approvals#1]
+    // [impl:policy-diff/fr-001-approvals#2]
     fn approvals(&mut self, before: Option<&Approvals>, after: Option<&Approvals>) {
         let code = "approvals.enabled";
         let (old, new) = match (before, after) {
