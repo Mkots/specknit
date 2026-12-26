@@ -180,6 +180,36 @@ missing in the reports, there is no verdict, and the message names it.
 
 Needs: impl, test
 
+#### FR-020: Every applicable project
+
+`req:reporters/fr-020#1`
+
+With `coverage = "all-applicable-projects"`, an entry in `[[verify.reports]]` MUST demand a result of each case of each linked test
+in each of its `projects`. A case without one is a defect that names the test and the project, also in the gate. Without
+`coverage`, a test counts where it ran.
+
+Needs: impl, test, req:reporters/fr-011#*
+
+#### FR-021: Projects that do not apply
+
+`req:reporters/fr-021#1`
+
+An entry in `[[verify.matrix]]` replaces the projects for the tests of its features, and is inherited by their requirements and
+scenarios. Scenarios that apply can leave out some for the tests that they name, if each of them names projects and a reason. In a
+project that is left out, a missing or skipped result MUST NOT be a defect, but a failed one is. The report says which projects
+were left out, why, and where that is written. What the runner is configured to leave out is no reason.
+
+Needs: impl, test, req:reporters/fr-020#*
+
+#### FR-022: A matrix without gaps
+
+`req:reporters/fr-022#1`
+
+There MUST be no verdict but a message if the matrix names a feature or a project that does not exist, has two entries for a
+feature, or leaves out a project that `coverage` demands without a `reason`.
+
+Needs: impl, test
+
 #### FR-012: Verification without settings
 
 `req:reporters/fr-012#1`

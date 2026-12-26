@@ -36,6 +36,7 @@ node_modules/
 
 # Projects that the tests of the reporters make
 /packages/*/test/.projects/
+/packages/*/test/conformance/
 
 # Reports of tests
 /.specknit/

@@ -3,6 +3,8 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::io::ErrorKind;
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -10,15 +12,18 @@ use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use super::javascript::Module;
+use super::javascript::settings::Runner;
 use super::rust::{Crate, Source, Trees};
 use super::{Doubt, Node, Step};
 use crate::approval::Pattern;
+use crate::error::Result;
 use crate::files::{list_files, normalize};
-use crate::project::Project;
-use crate::runners::js_tests;
-use crate::trace::{Requirements, is_test};
-use crate::workspace::Workspace;
+use crate::snapshot::Snapshot;
+pub use crate::sources::fingerprint;
+use crate::sources::javascript::language;
+use crate::sources::javascript::module::Module;
+use crate::sources::{SourceFile, Sources, named};
+use crate::trace::is_test;
 
 /// Languages with imports that nobody follows here.
 const NOT_FOLLOWED: [&str; 5] = ["vue", "svelte", "astro", "mdx", "coffee"];
@@ -34,7 +39,7 @@ pub struct Declared {
 
 /// What a file has for the walk.
 pub(super) enum Content {
-    JavaScript(Box<Module>),
+    JavaScript(Script),
     Rust(Source),
     /// Nothing leads on from it. With its fingerprint.
     Data(String),
@@ -45,10 +50,26 @@ pub(super) enum Content {
     },
 }
 
+/// The configurations for the tests in a directory.
+type Configs = HashMap<(String, Runner), Rc<[String]>>;
+
+/// A file that could be parsed.
+pub(super) struct Script(Rc<SourceFile>);
+
+impl Deref for Script {
+    type Target = Module;
+
+    fn deref(&self) -> &Module {
+        let script = self.0.script();
+        &script.expect("it could be parsed").module
+    }
+}
+
 /// The files of one state of a project. Paths start at its root and have `/`
 /// between their parts.
 pub struct Files {
     root: PathBuf,
+    sources: Rc<Sources>,
     /// Files with a tag for something else than a test.
     code: BTreeSet<String>,
     declared: Vec<Declared>,
@@ -57,35 +78,43 @@ pub struct Files {
     listed: OnceCell<Vec<String>>,
     read: RefCell<HashMap<String, Rc<Content>>>,
     json: RefCell<HashMap<String, Option<Rc<Value>>>>,
+    /// Whether there is a file, for each path that was looked for.
+    known: RefCell<HashMap<String, bool>>,
+    /// Of the runners, by the directory of the tests.
+    pub(super) configs: RefCell<Configs>,
     pub(super) crates: OnceCell<Vec<Crate>>,
     pub(super) trees: RefCell<Trees>,
 }
 
 impl Files {
-    pub fn new(project: &Project, requirements: &Requirements, declared: &[Declared]) -> Self {
-        let code = requirements.tags.iter().filter(|tag| !is_test(&tag.id));
+    pub fn new(snapshot: &Snapshot, declared: &[Declared]) -> Result<Self> {
+        let tags = snapshot.requirements()?.tags.iter();
+        let code = tags.filter(|tag| !is_test(&tag.id));
         let mut files = Self {
-            root: project.root().to_path_buf(),
+            root: snapshot.project.root().to_path_buf(),
+            sources: snapshot.sources.clone(),
             code: code.map(|tag| tag.file.clone()).collect(),
             declared: declared.to_vec(),
             packages: BTreeMap::new(),
             listed: OnceCell::new(),
             read: RefCell::default(),
             json: RefCell::default(),
+            known: RefCell::default(),
+            configs: RefCell::default(),
             crates: OnceCell::new(),
             trees: RefCell::default(),
         };
-        files.packages = files.find_packages(project);
-        files
+        files.packages = files.find_packages(snapshot);
+        Ok(files)
     }
 
     /// Those of the workspace. Without one, every manifest is one of a package,
     /// as with npm and Yarn.
-    fn find_packages(&self, project: &Project) -> BTreeMap<String, String> {
-        if let Ok(Some(workspace)) = Workspace::load(project) {
-            let packages = workspace.packages.into_iter();
+    fn find_packages(&self, snapshot: &Snapshot) -> BTreeMap<String, String> {
+        if let Ok(Some(workspace)) = snapshot.workspace() {
+            let packages = workspace.packages.iter();
             return packages
-                .map(|package| (package.name, package.dir))
+                .map(|package| (package.name.clone(), package.dir.clone()))
                 .collect();
         }
         let manifests = self.listed().iter();
@@ -118,7 +147,12 @@ impl Files {
     }
 
     pub(crate) fn exists(&self, file: &str) -> bool {
-        self.root.join(file).is_file()
+        if let Some(exists) = self.known.borrow().get(file) {
+            return *exists;
+        }
+        let exists = self.root.join(file).is_file();
+        self.known.borrow_mut().insert(file.to_string(), exists);
+        exists
     }
 
     /// Every file that Git does not ignore, sorted.
@@ -143,15 +177,14 @@ impl Files {
             line,
             message: format!("{file} cannot be understood: {reason}"),
         };
-        let bytes = match std::fs::read(self.root.join(file)) {
-            Ok(bytes) => bytes,
-            Err(error) => return unknown(1, &error.to_string()),
-        };
         let path = Path::new(file);
         let extension = path.extension().unwrap_or_default().to_string_lossy();
         let is_rust = extension == "rs";
-        let language = js_tests::language(path);
-        if !is_rust && language.is_none() {
+        if !is_rust && language(path).is_none() {
+            let bytes = match std::fs::read(self.root.join(file)) {
+                Ok(bytes) => bytes,
+                Err(error) => return unknown(1, &error.to_string()),
+            };
             if NOT_FOLLOWED.contains(&extension.as_ref()) {
                 return unknown(
                     1,
@@ -160,17 +193,28 @@ impl Files {
             }
             return Content::Data(data(&extension, &bytes));
         }
-        let text = match String::from_utf8(bytes) {
-            Ok(text) => text,
-            Err(_) => return unknown(1, "it is not UTF-8"),
-        };
-        let parsed = match language {
-            Some(language) => Module::parse(&text, language)
-                .map(Box::new)
-                .map(Content::JavaScript),
-            None => Source::parse(&text).map(Content::Rust),
-        };
-        parsed.unwrap_or_else(|reason| unknown(1, &reason))
+        let source = self.source(file);
+        match source.text() {
+            Err(error) if error.kind() == ErrorKind::InvalidData => {
+                return unknown(1, "it is not UTF-8");
+            }
+            Err(error) => return unknown(1, &error.to_string()),
+            Ok(_) => {}
+        }
+        if is_rust {
+            return match source.rust() {
+                Ok(rust) => Content::Rust(Source::new(&rust.tree)),
+                Err(error) => unknown(1, &error.to_string()),
+            };
+        }
+        match source.script() {
+            Ok(_) => Content::JavaScript(Script(source.clone())),
+            Err(reason) => unknown(1, reason),
+        }
+    }
+
+    pub(super) fn source(&self, file: &str) -> Rc<SourceFile> {
+        self.sources.file(&self.root.join(file))
     }
 
     pub(super) fn text(&self, file: &str) -> Option<String> {
@@ -264,22 +308,6 @@ pub(super) fn below(dir: &str, name: &str) -> String {
 /// `dir` and the directories around it, up to the root.
 pub(super) fn ancestors(dir: &str) -> impl Iterator<Item = &str> {
     std::iter::successors(Some(dir), |dir| (!dir.is_empty()).then(|| parent(dir)))
-}
-
-/// No part contains the character that separates them.
-pub fn fingerprint<'a>(parts: impl Iterator<Item = &'a str>) -> String {
-    let mut hasher = Sha256::new();
-    for part in parts {
-        hasher.update(part.as_bytes());
-        hasher.update(b"\0");
-    }
-    named(hasher)
-}
-
-fn named(hasher: Sha256) -> String {
-    let hash = hasher.finalize();
-    let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
-    format!("sha256:{hash}")
 }
 
 /// Fingerprint of a file that is no source code. White space between the

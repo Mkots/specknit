@@ -2,19 +2,18 @@
 //! that it is about.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use flashtrace::report_json::ItemDocument;
 
-use super::analysis;
+use super::analysis::Analysis;
 use super::evidence::{self, Evidence};
 use super::requirements::Requirements;
-use crate::error::Result;
 use crate::project::Project;
 
-/// What one run of flashtrace says. Paths start at the root of the project.
+/// The tags of tests and the defects. Paths start at the root of the project.
 pub struct Traced {
-    pub requirements: Requirements,
-    pub evidence: Evidence,
+    pub evidence: Rc<Evidence>,
     pub defects: Vec<Defect>,
 }
 
@@ -33,12 +32,10 @@ pub struct Defect {
 }
 
 impl Traced {
-    pub fn load(project: &Project) -> Result<Self> {
-        let traced = analysis::run(project)?;
+    pub fn new(traced: &Analysis, project: &Project, requirements: &Requirements) -> Self {
         let document = traced.document(project.root());
-        let requirements = Requirements::of(&traced, project);
-        let evidence = evidence::of(&traced, &document);
-        let owners = owners(&requirements);
+        let evidence = Rc::new(evidence::of(traced, &document));
+        let owners = owners(requirements);
         let mut defects = Vec::new();
         for item in document.items.iter().filter(|item| item.defective) {
             defects.extend(defects_of(item, &owners));
@@ -51,11 +48,7 @@ impl Traced {
             file: slashes(&problem.location.file),
             line: problem.location.line,
         }));
-        Ok(Self {
-            requirements,
-            evidence,
-            defects,
-        })
+        Self { evidence, defects }
     }
 }
 

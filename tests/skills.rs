@@ -1,7 +1,7 @@
 //! The embedded agent skills, checked with the parser that flashtrace uses.
 
 use flashtrace::parse_markdown::parse_markdown;
-use specknit::skills::agent;
+use specknit::testing::scaffold::agent;
 
 const NAMES: [&str; 16] = [
     "constitution",
@@ -271,7 +271,7 @@ fn existing_code_is_looked_up_before_a_change() {
 // [test:task-graph/fr-010#1]
 #[test]
 fn the_order_of_tasks_is_explained_checked_and_used() {
-    let template = specknit::templates::TASKS.content;
+    let template = specknit::testing::scaffold::TASKS.content;
     for text in [template, skill("tasks")] {
         assert!(text.contains("(depends on T0"));
         assert!(text.contains("waits for all tasks before it in its phase"));

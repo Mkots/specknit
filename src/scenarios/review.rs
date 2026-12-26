@@ -3,8 +3,8 @@
 use serde::Serialize;
 
 use super::snapshot::{Change, Snapshot, Subject, Test};
-use super::table::Row;
 use super::{Context, requirement};
+use crate::documents::Row;
 use crate::inputs::{Input as Dependency, Inputs};
 
 #[derive(Debug, Clone, Serialize)]
@@ -166,8 +166,8 @@ impl Context<'_> {
     }
 
     fn subject_test(&self, id: &str) -> Test {
-        let tags = self.inspection.tags.iter().map(|inspected| &inspected.tag);
-        let mut tags = tags.filter(|tag| tag.id.split('#').next() == Some(id));
+        let tags = self.inspection.with_key(id);
+        let mut tags = tags.map(|inspected| &inspected.tag);
         let tag = tags.next();
         let declaration = match (tag, tags.next()) {
             (None, _) => Err("does not exist".to_string()),

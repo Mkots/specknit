@@ -27,12 +27,14 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit revision check`, `bump`, `confirm` | *Since 0.4.0.* Find texts that changed without a new revision, and raise or confirm them, see [Changed texts](../guides/revisions.md) |
 | `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](../guides/changes.md) |
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](../verification/focused-test-runs.md) |
-| `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, see [Dependencies](../concepts/dependencies.md) |
+| `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, and *since 0.4.0* [what became of them](../guides/history.md), see [Dependencies](../concepts/dependencies.md) |
 | `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](../verification/matrix.md) |
 | `specknit untraced [--path PATH] [--base REVISION] [--strict]` | List source and test files that lead to no requirement, see [Files without a requirement](../guides/files-without-a-requirement.md) |
+| `specknit adoption`, `specknit adoption record [--accept-new]` | *Since 0.4.0.* Start in a project whose code is older than its requirements, see [An existing project](../guides/existing-project.md) |
 | `specknit scenarios [--feature X]`, `specknit scenarios setup` | Show the outcomes that a visitor can see, with their tests, see [Scenarios](../verification/scenarios.md) |
 | `specknit scenarios approve --scenario NAME [--preview]` | Record that you reviewed the tests of an outcome, see [Reviews of scenarios](../verification/scenarios.md#reviews-of-scenarios) |
 | `specknit edges [--feature X] [--requirement ID]`, `specknit edges setup` | Show which edge cases are covered, missing or undecided, see [Edge cases](../guides/edge-cases.md) |
+| `specknit reporter validate PATH...`, `specknit reporter conformance DIR` or `--list` | *Since 0.4.0.* Check a reporter for another test runner, see [Writing a reporter](../guides/writing-a-reporter.md) |
 | `specknit approve FILE... [--secret-key FILE]` | Sign protected files after a review, see [Approvals](../security/approvals.md) |
 
 ## Delivery

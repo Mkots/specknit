@@ -153,5 +153,5 @@ Needs: impl, test
 - specknit still starts no test runner and does not evaluate configuration files of the runners.
 - Existing uses of `verify` with nextest keep their options, exit codes and JSON fields.
 - The existing policy applies: skipped is not passed, also if a test is skipped in only one Playwright project.
-- How results of Vitest and Playwright are read is described in `specs/030-reporters/`, which replaced FR-003, FR-004 and FR-009
-  on 2026-12-24. Their numbers are not used again.
+- How results of Vitest and Playwright are read is described in `specs/030-reporters/`. `changes.toml` says what became of FR-003,
+  FR-004 and FR-009.

@@ -127,14 +127,14 @@ impl TestPlan {
         commands: Vec<SuggestedCommand>,
         unlinked_changes: Vec<String>,
         full_suite: FullSuite,
-        inspection: Inspection,
+        inspection: &Inspection,
         workspace: Option<&Workspace>,
     ) -> Self {
         let mut summary = Summary {
             selected: BTreeMap::new(),
             outside: BTreeMap::new(),
         };
-        let tags = inspection.tags.into_iter();
+        let tags = inspection.tags.iter().cloned();
         let checks = tags.map(|test| {
             let package = workspace.and_then(|w| w.package_of(&test.tag.file));
             let package = package.map(|package| package.name.clone());
@@ -161,7 +161,7 @@ impl TestPlan {
             commands,
             unlinked_changes,
             full_suite,
-            reports: inspection.reports,
+            reports: inspection.reports.clone(),
             checks,
             summary,
         }

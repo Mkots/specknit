@@ -259,7 +259,7 @@ mod the_evidence {
     }
 }
 
-// [test:scenarios/fr-005#2]
+// [test:scenarios/fr-005#3]
 mod the_projects {
     use super::*;
 

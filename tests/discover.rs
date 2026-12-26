@@ -5,7 +5,7 @@ mod common;
 use common::example::{commit, edit, git};
 use common::{Sandbox, field};
 use serde_json::{Value, json};
-use specknit::skills::agent;
+use specknit::testing::scaffold::agent;
 
 fn skill(name: &str) -> &'static str {
     let path = format!(".claude/skills/specknit-{name}/SKILL.md");

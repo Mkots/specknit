@@ -82,7 +82,7 @@ no area.
 
 | Area | Modules in `src/` | Priority |
 |---|---|---|
-| **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `approval`, `config`, `check`, `status`, `scaffold` | Highest |
+| **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `lifecycle`, `approval`, `config`, `check`, `status`, `scaffold`, `adoption` | Highest |
 | **Delivery**: specify, plan and build with an agent | `feature`, `context`, `task_graph`, `auto`, `memory`, and the skills in `assets/` | High |
 | **Migration**: from an existing application to a new one | `extract`, `baseline`, `export`, `parity` | Maintained, without extensions |
 
@@ -107,51 +107,91 @@ A command goes through the same steps: `cli` parses the arguments, finds the `pr
 command computes a report. `output` prints it, and `publish` writes it to the other destinations. The `mod.rs` of a
 directory is the entry point, and its submodules are private unless another module needs them.
 
+A command that evaluates requirements, code or tests makes one `Snapshot` and gives it to the evaluators. They ask it for all facts and load nothing
+themselves, see [ADR-0009](.specify/memory/adr/0009-ask-one-snapshot-for-everything-about-a-project.md).
+
+The modules are in layers. One uses only those of its own layer and of the layers below it, and `tests/layers.rs` checks that. A new module gets
+its place in `src/lib.rs`. All of them are private: what a test needs is named in `src/testing.rs`, see
+[ADR-0010](.specify/memory/adr/0010-order-the-modules-in-layers-and-keep-them-private.md). From the top to the bottom:
+
+**Presentation**, the command line:
+
 | Module in `src/` | Responsibility |
 |---|---|
 | `cli/` | arguments (`args`), the areas of the commands (`areas`), options that override settings (`overrides`), dispatch and exit codes |
-| `project/` | root of the project and the repository, fixed paths, the features in `specs/` |
-| `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`) |
-| `policy/` | the rules that a policy of the gate has, and their strength for each level. `config/policy` reads the settings |
-| `policy_diff/` | what a change does to the checks themselves: the settings (`settings`), the documents (`documents`), and how it is shown (`report`) |
-| `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the modes with their skills and policy (`setup`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
-| `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
-| `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
-| `workspace.rs` | the packages of a pnpm workspace |
-| `ident.rs` | the grammar of IDs and group names |
-| `check.rs` | `specknit check`, which asks the other modules |
-| `approval/` | who may approve what (`policy`), the protected files (`scan`), one signature (`signature`), `specknit approve` (`sign`), the comparison with a trusted base, findings (`report`) |
-| `memory/` | links and what they lead to (`links`), `stack.md` (`stack`), one decision (`adr`), all of them and `specknit adr` (`register`), what belongs to a piece of work (`relevant`) |
-| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) for the bindings (`bindings`) and for the stack and decisions (`memory`), findings (`report`) |
-| `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
-| `review/` | requirements that changed since a revision, and how it is shown (`report`) |
-| `revision/` | texts that changed while the revision stayed the same (`mod.rs`), a new revision in the document (`bump`), what a person confirms (`confirm`) and its file (`record`), and how it is shown (`report`) |
-| `bindings/` | `bindings.toml` of a feature: which files someone bound to a requirement. A claim and no evidence |
+
+**Application**, the commands:
+
+| Module in `src/` | Responsibility |
+|---|---|
+| `adoption/` | what an existing project has recorded as not covered: the file and what it excuses (`record`), the numbers (`report`). `gate/adoption.rs` makes findings of the rest |
 | `affected/` | the requirements that a change affects, with the reasons (`mod.rs`), and the files that lead to them on both sides (`reach`). For `gate` and `tests` |
-| `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
-| `impact/` | what follows from a change, what a change of a file means (`settings`), and how it is shown (`report`) |
-| `untraced/` | files that lead to no requirement, the filter `.specknitignore` (`exclude`), what flashtrace does not see (`walk`), and how it is shown (`report`) |
-| `matrix/` | the gaps of each requirement, and how they are shown (`report`) |
-| `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`). The brief of a change (`brief/`), its size (`limit`) and its Markdown (`report`) |
-| `task_graph/` | who waits for whom (`order`), broken plans and points to review (`problems`), groups and waves (`schedule`), and how they are shown (`report`, `mermaid`). The parser is in `context/tasks` |
 | `auto/` | the record of an implementation loop (`record`), what stands in the way of it (`preflight`), the working tree (`snapshot`) and what a task may change (`scope`), attempts (`attempts`), outdated acceptances (`stale`), going on (`resume`), the end (`closing`), and the next step (`status`, `report`) |
-| `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
-| `edges/` | the table in `edges.md` (`table`), the state of each case, and how it is shown (`report`) |
-| `extract/` | the private ledger and inventory (`ledger`) held against the requirements, and how that is shown (`report`) |
 | `baseline/` | the file of a baseline (`snapshot`), the private table of what was removed, renamed or split (`decisions`), the comparison, and how it is shown (`report`) |
+| `check.rs` | `specknit check`, which asks the other modules |
+| `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`), and what they mean for `verify` and `scenarios` (`evaluators`) |
+| `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`). The brief of a change (`brief/`), its size (`limit`) and its Markdown (`report`) |
+| `edges/` | the table in `edges.md` (`table`), the state of each case, and how it is shown (`report`) |
 | `export/` | what can be handed over (`collect`), without its history (`clean`) and with new numbers (`rewrite`), the search for private names (`private`), what a document may consist of (`form`), the check without other sources (`check`), and how it is shown (`report`) |
-| `parity/` | the results of two environments held against a baseline and the target, and how they are shown (`report`) |
-| `scenarios/` | the table in `scenarios.md` (`table`), its evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
-| `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what one leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
+| `extract/` | the private ledger and inventory (`ledger`) held against the requirements, and how that is shown (`report`) |
+| `feature/` | names and ID groups (`naming`), the active feature and its lock (`active`), new documents (`documents`), status and next step (`workflow`) |
 | `gate/` | one verdict from the evaluators of the other modules, which it does not repeat: the part to evaluate (`scope`), their answers as findings (`findings`), what the policy demands (`obligations`), what is known about each requirement (`evidence`), and how it is shown (`report`) |
+| `impact/` | what follows from a change, what a change of a file means (`settings`), and how it is shown (`report`) |
+| `lint/` | files and their items (`document`), what a line is (`syntax`), rules for a document (`rules`), for the project (`groups`) for the bindings (`bindings`), for the history of requirements (`changes`) and for the stack and decisions (`memory`), findings (`report`) |
+| `matrix/` | the gaps of each requirement, and how they are shown (`report`) |
+| `memory/` | links and what they lead to (`links`), `stack.md` (`stack`), one decision (`adr`), all of them and `specknit adr` (`register`), what belongs to a piece of work (`relevant`) |
+| `parity/` | the results of two environments held against a baseline and the target, and how they are shown (`report`) |
+| `policy_diff/` | what a change does to the checks themselves: the settings (`settings`), the documents (`documents`), and how it is shown (`report`) |
+| `query/` | the answer to `specknit query`, and how it is shown (`report`, `mermaid`) |
+| `reporter/` | `specknit reporter`: checks for authors of a reporter, with the cases of the conformance suite (`cases`) |
+| `review/` | requirements that changed since a revision, which of them are one recorded change (`recorded`), and how it is shown (`report`) |
+| `revision/` | texts that changed while the revision stayed the same (`mod.rs`), a new revision in the document (`bump`), what a person confirms (`confirm`) and its file (`record`), and how it is shown (`report`) |
+| `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the modes with their skills and policy (`setup`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
+| `scenarios/` | the scenarios of a feature and their evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
 | `status/` | what `gate`, `matrix`, `review` and `query` say, in one place: the numbers (`mod.rs`), the problems and the next steps (`problems`), one requirement with the reasons for its state (`explain`), and how both are shown (`report`) |
-| `verify/` | test reports (`source`), which of them make a whole (`reports`), whether they are about the present files (`freshness`), whose content is in `fingerprint`, the results behind a tag (`matching`), the verdict on it (`evaluation`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
-| `runners/` | the adapters of test runners, see below |
+| `task_graph/` | who waits for whom (`order`), broken plans and points to review (`problems`), groups and waves (`schedule`), and how they are shown (`report`, `mermaid`). The parser is in `context/tasks` |
+| `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
+| `untraced/` | files that lead to no requirement, the filter `.specknitignore` (`exclude`), what flashtrace does not see (`walk`), and how it is shown (`report`) |
+
+**Engine**, one view of a project:
+
+| Module in `src/` | Responsibility |
+|---|---|
+| `inputs/` | what a test relies on: the walk through the files (`mod.rs`), their content and fingerprints (`files`), and what a parsed file leads to in Rust (`rust`) and in JavaScript and TypeScript (`javascript/`) |
+| `snapshot.rs` | one state of the project for all evaluators: its trace, the results, the tests and what they rely on, each loaded on first use |
+| `trace/` | running flashtrace (`analysis`), the limits of a feature (`scope`), its text and JSON (`view`), what `verify` needs (`evidence`), requirements with their text and links (`requirements`), the references between them (`graph`), finding them by name or file (`lookup`), findings (`report`) |
+| `verify/` | test reports (`source`), which of them make a whole (`reports`), whether they are about the present files (`freshness`), whose content is in `fingerprint`, the results behind a tag (`matching`), the verdict on it (`evaluation`), what a retry means (`retries`), findings (`report`), the state of each tag without a verdict (`inspection`), the source of each test (`declarations`), what each test executed (`execution/`) |
+
+**Domain**, what a project can write down:
+
+| Module in `src/` | Responsibility |
+|---|---|
+| `approval/` | who may approve what (`policy`), the protected files (`scan`), one signature (`signature`), `specknit approve` (`sign`), the comparison with a trusted base, findings (`report`) |
+| `bindings/` | `bindings.toml` of a feature: which files someone bound to a requirement. A claim and no evidence |
+| `documents.rs` | how documents are written: lines that are no text, tables, and the table in `scenarios.md` |
+| `lifecycle/` | what became of requirements that were split, merged, moved, replaced or withdrawn: the model that `baseline` shares, `changes.toml`, and the way through the records |
+| `policy/` | the rules that a policy of the gate has, and their strength for each level. `config/policy` reads the settings |
+
+**Adapters**, the world outside:
+
+| Module in `src/` | Responsibility |
+|---|---|
 | `codeowners/` | lookup of owners, with one module for each dialect |
-| `output.rs` | text and JSON on stdout |
+| `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
 | `publish/` | HTML files (`html`), GitHub Actions (`github`), safe Markdown (`markdown`) |
+| `runners/` | the adapters of test runners, see below |
+| `sources/` | the source files as they are parsed, each once: Rust (`rust`), JavaScript and TypeScript with their tests, modules and the configurations of runners (`javascript/`), and what was parsed, for a test (`observe`) |
+| `workspace.rs` | the packages of a pnpm workspace |
+
+**Foundation**, errors, names, files:
+
+| Module in `src/` | Responsibility |
+|---|---|
 | `artifacts.rs` | recognizing files that specknit generated |
 | `files.rs`, `error.rs` | safe file operations; errors, outcomes and exit codes |
+| `ident.rs` | the grammar of IDs and group names |
+| `output.rs` | text and JSON on stdout |
+| `project/` | root of the project and the repository, fixed paths, the features in `specs/` |
 
 Where a change goes:
 
@@ -161,6 +201,7 @@ Where a change goes:
   in `scenarios/record.rs`, because they become stale otherwise.
 - **A check of the gate**: a finding in `gate/findings.rs`, from the evaluator that has the rule. The gate decides nothing by itself.
 - **A rule of the policies**: a variant of `Rule` in `policy/`, its key in `config/policy.rs`, and what is absent in `gate/obligations.rs`.
+- **A fact that several commands need**: a part of `Snapshot`. An evaluator takes the snapshot and never loads the project by itself.
 - **A test runner**: an adapter in `runners/`, as described in the next section.
 - **A report destination**: a module in `publish/`, a field of `Destinations`, a call in `publish()`, and the option in
   `cli/args.rs`. The commands do not change: they describe their findings with `Publish`.
@@ -191,7 +232,7 @@ CI evaluates specknit on two runners, in the jobs `test` and `execution evidence
 | Directory | Holds |
 |---|---|
 | `schemas/` | the format of a report: schema, specification and examples |
-| `packages/reporter-core/` | what both reporters share. It is bundled in them and not published |
+| `packages/reporter-core/` | what both reporters share, published as `@mkots/specknit-reporter-sdk` for [other reporters](docs/guides/writing-a-reporter.md) and bundled in both. `examples/node-test.mjs` is the example of the guide |
 | `packages/vitest/`, `packages/playwright/` | the reporters |
 | `src/runners/specknit.rs`, `src/runners/js_tests/` | the reader, and the way from a tag to the position of its test |
 
@@ -303,7 +344,7 @@ executables are built with it.
 
 Releases follow [Semantic Versioning](https://semver.org). The interface is what a script can rely on: commands, options,
 exit codes, JSON output, and the files in `.specify/`. Before 1.0, a minor version may break it, and a patch version does
-not. The Rust library is internal and has no stable interface.
+not. The Rust library is internal and has no stable interface: only `src/lib.rs` says what can be used from outside.
 
 ## Release
 
@@ -325,7 +366,7 @@ not. The Rust library is internal and has no stable interface.
 
    The workflow checks that the tag fits `Cargo.toml` and is on `main`, repeats all checks of CI, builds for macOS,
    and publishes the archives with checksums, release notes and provenance attestations. Then it publishes the
-   reporters and the same executables to npm, with `specknit` as the last package. A version such as `0.2.0-rc.1` becomes a pre-release, and
+   reporters and the same executables to npm, with `specknit` after all that it needs, and the SDK for reporters at the end. A version such as `0.2.0-rc.1` becomes a pre-release, and
    gets the tag `next` on npm instead of `latest`.
 4. In `examples/turborepo/`, raise the reporters in the `package.json` files and specknit in `.github/workflows/verify.yml`, and run
    `pnpm install` to update the lock file.
@@ -355,7 +396,8 @@ days. There is no npm token in GitHub: npm trusts the workflow `release.yml` in 
    ```
 
 3. Reserve the names with an empty version `0.0.0`, and register the workflow for them. For a new package
-   later, name it: `npm/bootstrap.sh @mkots/specknit-vitest @mkots/specknit-playwright`.
+   later, name it. Release 0.4.0 needs `npm/bootstrap.sh @mkots/specknit-reporter-sdk` before its tag. Without it, only that package is
+   missing on npm, and the job can run again afterwards.
 
    ```sh
    npm login

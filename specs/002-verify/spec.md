@@ -114,9 +114,10 @@ Needs: impl, test
 
 #### FR-007: Flaky tests
 
-`req:verify/fr-007#1`
+`req:verify/fr-007#2`
 
-A test that passed only after it was repeated MUST count as passed, and `specknit verify` MUST name it as flaky.
+`specknit verify` MUST name a test that passed only after it was repeated as flaky. It counts as passed unless the settings say
+otherwise.
 
 Needs: impl, test
 
@@ -134,6 +135,51 @@ Needs: impl, test
 
 When `specknit verify` cannot find out whether a source file is what the results are about, it MUST exit with `2` and name
 the file and the reason. A file that a project need not have, such as a lock file, may be missing.
+
+Needs: impl, test
+
+#### FR-010: Policy for flaky tests
+
+`req:verify/fr-010#1`
+
+`verify.retries.policy` MUST decide about tests that passed only when they were repeated: `allow`, the default, `fail` or
+`threshold`. It can be set for each profile. `threshold` without `max_flaky_percent`, or this limit without a policy, is refused.
+
+Needs: impl, test
+
+#### FR-011: No flaky test for a requirement
+
+`req:verify/fr-011#1`
+
+With the policy `fail`, a flaky test MUST NOT verify a requirement. `specknit verify` and `gate` report it as flaky, with a code of
+its own in the gate, and scenarios and the other commands do not take it for passed. Flaky tests without a requirement do not matter.
+
+Needs: impl, test
+
+#### FR-012: A limited share of flaky tests
+
+`req:verify/fr-012#1`
+
+With the policy `threshold`, a share of flaky tests above `max_flaky_percent` MUST be a defect. The share is that of all tests that ran in
+the reports that count, whether or not they belong to a requirement, and the output has both numbers.
+
+Needs: impl, test
+
+#### FR-013: Unknown attempts
+
+`req:verify/fr-013#1`
+
+If a report does not tell the attempts of a passed test, the policies `fail` and `threshold` MUST NOT be satisfied by it, and the
+output says what is unknown.
+
+Needs: impl, test
+
+#### FR-014: Counts
+
+`req:verify/fr-014#1`
+
+The JSON of `verify` and `gate` MUST count the tests behind the requirements as passed, flaky, failed, failed as expected, skipped and
+not run, each test once.
 
 Needs: impl, test
 

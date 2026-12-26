@@ -6,9 +6,9 @@ use clap::{ArgGroup, Args, Parser, Subcommand};
 
 use crate::auto::Reviewer;
 use crate::config::Profile;
-use crate::init::Setup;
 use crate::memory::Status;
 use crate::query::Target;
+use crate::scaffold::init::Setup;
 use crate::verify::execution::Percent;
 
 #[derive(Debug, Parser)]
@@ -97,6 +97,9 @@ pub enum Command {
     Matrix(MatrixArgs),
     /// List source and test files that lead to no requirement
     Untraced(UntracedArgs),
+    /// Start in a project whose code is older than its requirements: how much is
+    /// covered, and what is recorded as a gap
+    Adoption(AdoptionArgs),
     /// Show where the edge cases of a feature stand: covered by a scenario and
     /// its tests, missing, unresolved, dismissed or not applicable
     Edges(EdgesArgs),
@@ -105,6 +108,9 @@ pub enum Command {
     /// Show where the requirements of a studied application come from, what is
     /// approved, and what was looked at. For the skill /specknit-extract
     Extract(ExtractArgs),
+    /// Check a reporter for another test runner, and what it writes
+    #[command(subcommand)]
+    Reporter(ReporterCommand),
     /// Freeze reviewed requirements, and show later what became of them
     #[command(subcommand)]
     Baseline(BaselineCommand),
@@ -114,6 +120,32 @@ pub enum Command {
     /// Compare two running systems by the results of tests that ran against
     /// both. Runs no tests
     Parity(ParityArgs),
+}
+
+/// For authors of reporters.
+#[derive(Debug, Subcommand)]
+pub enum ReporterCommand {
+    /// Check that reports are as schemas/README.md says and belong together
+    Validate {
+        /// Reports, or directories with them
+        #[arg(value_name = "PATH", required = true)]
+        reports: Vec<PathBuf>,
+        /// Print JSON instead of text
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare what a reporter wrote about prescribed tests with what happened
+    Conformance {
+        /// Directory with a directory for each case, which has its reports
+        #[arg(value_name = "DIR", required_unless_present = "list")]
+        dir: Option<PathBuf>,
+        /// Show the cases and what to run for each
+        #[arg(long, conflicts_with = "dir")]
+        list: bool,
+        /// Print JSON instead of text
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Args)]
@@ -229,6 +261,28 @@ pub struct MatrixArgs {
     /// Also write the matrix as a standalone HTML file
     #[arg(long, value_name = "FILE")]
     pub html_report: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct AdoptionArgs {
+    #[command(subcommand)]
+    pub command: Option<AdoptionCommand>,
+    #[command(flatten)]
+    pub json: JsonArgs,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AdoptionCommand {
+    /// Write what is not covered today to .specify/adoption.json, and later take
+    /// out what is covered
+    Record {
+        /// Also record gaps that are new since the last time
+        #[arg(long)]
+        accept_new: bool,
+        #[command(flatten)]
+        json: JsonArgs,
+    },
 }
 
 #[derive(Debug, Args)]

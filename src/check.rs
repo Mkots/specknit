@@ -9,10 +9,11 @@ use crate::approval;
 use crate::codeowners::Format;
 use crate::config::Config;
 use crate::error::{Error, Outcome, Result};
-use crate::init::Manifest;
 use crate::output::Report;
 use crate::project::Project;
-use crate::{feature, init, templates, trace};
+use crate::scaffold::init::Manifest;
+use crate::scaffold::{init, templates};
+use crate::{feature, trace};
 
 /// Directories that specknit's reporters, Turborepo and Playwright write to. Playwright copies
 /// source code, and with it tags, into the Markdown files there.
@@ -209,6 +210,12 @@ fn settings(config: &Config) -> Check {
             tests += &format!(", verify.evidence.min_hit_percent = {minimum}");
         }
     }
+    if let Some(retries) = config.verify.retries {
+        tests += &format!(", verify.retries.policy = \"{}\"", retries.policy.as_str());
+        if let Some(max) = retries.max_flaky_percent {
+            tests += &format!(", verify.retries.max_flaky_percent = {max}");
+        }
+    }
     if config.verify.require_fingerprint {
         tests += ", verify.require_fingerprint = true";
     }
@@ -231,6 +238,9 @@ fn settings(config: &Config) -> Check {
     }
     if config.untraced.strict {
         tests += ", untraced.strict = true";
+    }
+    if let Some(mode) = config.adoption {
+        tests += &format!(", adoption.mode = \"{}\"", mode.as_str());
     }
     if config.gate.require_scenarios {
         tests += ", gate.require_scenarios = true";

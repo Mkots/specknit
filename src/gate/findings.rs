@@ -69,6 +69,11 @@ impl Results {
         self.mark(id, check, State::NotApplicable, Some("exempt"));
     }
 
+    /// What a rule demands was missing before the project adopted specknit.
+    pub fn recorded(&mut self, id: &str, check: Check) {
+        self.mark(id, check, State::NotApplicable, Some("recorded"));
+    }
+
     pub fn trace(&mut self, defects: &[Defect]) {
         for defect in defects {
             let message = match &defect.item {
@@ -114,6 +119,7 @@ impl Results {
                 }
                 TestState::Passed => ("unproven", "unproven"),
                 TestState::Failed => ("failed", "failed"),
+                TestState::Flaky => ("flaky", "flaky"),
                 TestState::Skipped => ("skipped", "skipped"),
                 TestState::Outdated => ("outdated", "outdated"),
                 TestState::NoResult => ("no_result", "no_result"),
@@ -129,6 +135,7 @@ impl Results {
                 "unproven" | "unresolved" => "is not proven by the results",
                 "outdated" => "has only an outdated result",
                 "skipped" => "was skipped",
+                "flaky" => "passed only when it was repeated",
                 _ => "failed",
             };
             let mut finding = Finding::new(

@@ -169,7 +169,7 @@ fn a_long_summary_is_cut_and_shows_errors_first() {
 // [test:reports/fr-003#1]
 mod markdown_in_values {
     use super::*;
-    use specknit::publish::{code, place, prose};
+    use specknit::testing::publish::{code, place, prose};
 
     #[test]
     fn stays_inside_its_code_span() {

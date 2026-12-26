@@ -1,4 +1,4 @@
-import { extent, type Extent } from '@mkots/specknit-reporter-core';
+import { extent, type Extent } from '@mkots/specknit-reporter-sdk';
 
 /** Options of `playwright test` that choose tests, and how many values follow. */
 const FILTERS = {

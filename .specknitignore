@@ -27,12 +27,17 @@
 
 # Entry points and lists of modules
 /src/main.rs
-/src/lib.rs
+/src/testing.rs
 /src/memory/mod.rs
 /src/scaffold/mod.rs
 
-# The parser, for modules that have the tags
-/src/runners/js_tests/syntax.rs
+# The parsers, for modules that have the tags, and what counts their work for a test
+/src/sources/javascript/mod.rs
+/src/sources/javascript/declarations.rs
+/src/sources/javascript/options.rs
+/src/sources/javascript/syntax.rs
+/src/sources/rust.rs
+/src/sources/observe.rs
 
 # Measures and proves nothing
 /benches/
@@ -52,6 +57,9 @@
 /packages/vitest/test/focus.test.ts
 /packages/reporter-core/src/environment.ts
 /packages/reporter-core/src/index.ts
+
+# A sample, which a tagged test runs
+/packages/reporter-core/examples/
 
 # The written form of a fingerprint. The code that uses it has the tags
 /src/runners/tested.rs

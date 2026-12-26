@@ -12,26 +12,30 @@ mod report;
 
 use crate::error::Result;
 use crate::git::Comparison;
-use crate::project::Project;
-use crate::review::{self, Kind};
-use crate::trace::{Requirement, Requirements, can_be_traced};
+use crate::review::{self, Compared, Kind};
+use crate::snapshot::Snapshot;
+use crate::trace::{Requirement, can_be_traced};
 use similar::{ChangeTag, TextDiff};
 
-pub use bump::{Bumped, Mention, bump};
-pub use confirm::{Confirmed, Preview, confirm, preview, record};
+pub use bump::bump;
+pub use confirm::{confirm, preview, record};
 use record::Records;
 pub use report::{ADVICE, RevisionReport, Unraised};
 
 /// Compare the working tree with the merge base of `HEAD` and `base`.
-pub fn check(project: &Project, base: &str) -> Result<RevisionReport> {
-    since(project, base, &Requirements::load(project)?)
+pub fn check(snapshot: &Snapshot, base: &str) -> Result<RevisionReport> {
+    let comparison = Comparison::new(&snapshot.project, base)?;
+    of(
+        snapshot,
+        review::compare(snapshot, comparison, can_be_traced)?,
+    )
 }
 
 // [impl:revision/fr-001#1]
-/// The same for a project whose requirements are loaded already.
-pub fn since(project: &Project, base: &str, after: &Requirements) -> Result<RevisionReport> {
-    let comparison = Comparison::new(project, base)?;
-    let compared = review::compare(project, comparison, after, can_be_traced)?;
+/// The same for a comparison that somebody made already.
+pub fn of(snapshot: &Snapshot, compared: Compared) -> Result<RevisionReport> {
+    let (project, after) = (&snapshot.project, snapshot.requirements()?);
+    let earlier = compared.before.requirements()?;
     let (mut unraised, mut confirmed) = (Vec::new(), Vec::new());
     for change in compared.review.changes {
         let (Kind::Edited, Some(old), Some(new)) = (change.kind, &change.before, &change.after)
@@ -42,8 +46,8 @@ pub fn since(project: &Project, base: &str, after: &Requirements) -> Result<Revi
             let is_it = |item: &Requirement| item.file == file && item.line == line;
             items.iter().position(is_it)
         };
-        let before = at(&compared.before.items, &old.file, old.line);
-        let has_links = before.is_some_and(|at| !compared.before.items[at].links.is_empty());
+        let before = at(&earlier.items, &old.file, old.line);
+        let has_links = before.is_some_and(|at| !earlier.items[at].links.is_empty());
         let index = at(&after.items, &new.file, new.line);
         let is_design = index.is_some_and(|index| after.graph.is_design(index));
         if !has_links || is_design {

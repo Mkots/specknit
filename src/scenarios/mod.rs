@@ -5,7 +5,7 @@
 //! a test passes is known from its report. Whether it checks the outcome is
 //! what a reviewer states, and both are shown apart.
 //!
-//! `table` reads the document. `snapshot` is what a review is about, `record`
+//! `documents` reads the table. `snapshot` is what a review is about, `record`
 //! the file with the reviews, `review` compares them, and `approve` records
 //! one. `report` holds the result.
 
@@ -14,31 +14,30 @@ mod record;
 mod report;
 mod review;
 mod snapshot;
-pub(crate) mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use crate::approval::{self, Policy};
+use crate::documents::{self, Row};
 use crate::error::{Error, Result};
 use crate::feature::{self, FeatureReport};
 use crate::files;
 use crate::inputs::{Declared, Files};
 use crate::project::Project;
-use crate::runners::Registry;
+use crate::snapshot::Snapshot;
 use crate::trace::{Requirement, Requirements};
-use crate::verify::{Declarations, Input, InspectedTag, Inspection, Shared, TestReport, TestState};
+use crate::verify::{Declarations, InspectedTag, Inspection, TestReport, TestState};
 
 pub(crate) use approve::ask;
-pub use approve::{Preview, PreviewedTest, Recorded, confirm, preview, record};
+pub use approve::{Preview, confirm, preview, record};
 use record::Records;
 pub use report::{
     Evidence, Implementation, NamedRequirement, NamedTest, ProjectResult, Reviews, Scenario,
     ScenariosReport,
 };
 pub use review::{Review, ReviewState};
-pub use snapshot::{Change, Input as ReviewInput};
-use table::Row;
+pub use snapshot::Change;
 
 /// What `specknit.toml` says about reviews.
 #[derive(Debug, Clone, Copy, Default)]
@@ -67,17 +66,14 @@ fn reviews_file(status: &FeatureReport) -> String {
 }
 
 /// Read the scenarios of a feature, by default the active one, and the results
-/// that `inputs` name.
+/// that the snapshot has.
 pub fn scenarios(
-    project: &Project,
+    snapshot: &Snapshot,
     feature: Option<&str>,
-    runners: &Registry,
-    inputs: &[Input],
     settings: Settings,
 ) -> Result<ScenariosReport> {
-    let status = feature::status(project, feature)?;
-    let shared = Shared::new(project, runners, inputs);
-    let report = of_feature(&shared, &status, settings)?;
+    let status = feature::status(&snapshot.project, feature)?;
+    let report = of_feature(snapshot, &status, settings)?;
     report.ok_or_else(|| missing(&status))
 }
 
@@ -91,11 +87,11 @@ fn missing(status: &FeatureReport) -> Error {
 /// The same with what is loaded already, or `None` if the feature has no
 /// `scenarios.md`.
 pub(crate) fn of_feature(
-    shared: &Shared,
+    snapshot: &Snapshot,
     status: &FeatureReport,
     settings: Settings,
 ) -> Result<Option<ScenariosReport>> {
-    let context = Context::load(shared, status, settings)?;
+    let context = Context::load(snapshot, status, settings)?;
     let Some(context) = context else {
         return Ok(None);
     };
@@ -154,17 +150,17 @@ struct Context<'a> {
 impl<'a> Context<'a> {
     /// `None` if there is no `scenarios.md`.
     fn load(
-        shared: &'a Shared,
+        snapshot: &'a Snapshot,
         status: &'a FeatureReport,
         settings: Settings,
     ) -> Result<Option<Self>> {
-        let project = shared.project;
+        let project = &snapshot.project;
         let file = format!("{}/scenarios.md", status.feature_directory);
         let Some(text) = files::read_text_optional(&project.root().join(&file))? else {
             return Ok(None);
         };
-        let rows =
-            table::parse(&text).map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
+        let rows = documents::scenarios(&text)
+            .map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
         let reviews_file = reviews_file(status);
         let records = match settings.ignore_records {
             true => None,
@@ -179,10 +175,10 @@ impl<'a> Context<'a> {
         };
         Ok(Some(Self {
             dir: project.root().join(&status.feature_directory),
-            requirements: shared.requirements()?,
-            inspection: shared.inspection()?,
-            declarations: shared.declarations()?,
-            sources: shared.files(settings.declared)?,
+            requirements: snapshot.requirements()?,
+            inspection: snapshot.inspection()?,
+            declarations: snapshot.declarations()?,
+            sources: snapshot.files(settings.declared)?,
             root: project.root().to_path_buf(),
             require_current_review: settings.require_current_review,
             status,
@@ -328,7 +324,7 @@ impl Context<'_> {
                     .push(format!("{key} was made for another revision"));
             }
         }
-        let found = self.inspection.tags.iter().find(|tag| is_key(&tag.tag.id));
+        let found = self.inspection.with_key(key).next();
         let result = found.map(|found| Counted::of(found, projects));
         match (found, &result) {
             (Some(found), Some(result)) if result.state != TestState::Passed => {
@@ -349,20 +345,32 @@ impl Context<'_> {
         }
     }
 
-    // [impl:scenarios/fr-005#2]
-    /// The results in each project that the row asks for.
+    // [impl:scenarios/fr-005#3]
+    /// The results in each project that the row asks for, or else the settings.
     fn projects(&self, row: &Row, notes: &mut Notes) -> Vec<ProjectResult> {
-        let is_named = |id: &str| {
-            let key = id.split_once('#').map_or(id, |(key, _)| key);
-            row.tests
-                .iter()
-                .any(|test| test.split('#').next() == Some(key))
+        let named = row.tests.iter().filter_map(|test| test.split('#').next());
+        let tags = named.flat_map(|key| self.inspection.with_key(key));
+        let tags = tags.filter(|tag| tag.state != TestState::Outdated);
+        let tags: Vec<_> = tags.collect();
+        let demanded: BTreeSet<&String> = tags.iter().flat_map(|tag| &tag.demanded).collect();
+        let left_out: Vec<&str> = demanded
+            .iter()
+            .filter(|project| !row.projects.contains(project))
+            .map(|project| project.as_str())
+            .collect();
+        let named: Vec<&String> = match row.projects.as_slice() {
+            [] => demanded.into_iter().collect(),
+            projects => projects.iter().collect(),
         };
-        let tags = self.inspection.tags.iter();
-        let tags = tags.filter(|tag| is_named(&tag.tag.id) && tag.state != TestState::Outdated);
-        let tests: Vec<_> = tags.flat_map(|tag| &tag.tests).collect();
+        if !row.projects.is_empty() && !left_out.is_empty() && row.reason.is_empty() {
+            notes.unclear.push(format!(
+                "it leaves out {}, which specknit.toml demands; say why in a column Reason",
+                left_out.join(", ")
+            ));
+        }
+        let tests: Vec<_> = tags.iter().flat_map(|tag| &tag.tests).collect();
         let mut results = Vec::new();
-        for project in &row.projects {
+        for project in named {
             let there = tests.iter().filter(|t| t.context.as_ref() == Some(project));
             let there: Vec<_> = there.collect();
             let passed = !there.is_empty() && there.iter().all(|test| test.passed());
@@ -407,10 +415,15 @@ pub(crate) fn requirement<'a>(
     group: &str,
     name: &str,
 ) -> Option<&'a Requirement> {
+    position(requirements, group, name).map(|at| &requirements.items[at])
+}
+
+/// Its place in the list of requirements.
+pub(crate) fn position(requirements: &Requirements, group: &str, name: &str) -> Option<usize> {
     if name.contains(':') {
-        return requirements.find(name);
+        return requirements.position(name);
     }
-    requirements.find(&format!("req:{group}/{}", name.to_ascii_lowercase()))
+    requirements.position(&format!("req:{group}/{}", name.to_ascii_lowercase()))
 }
 
 /// What the results of a test say, as far as they count for a scenario.
@@ -453,8 +466,13 @@ impl Counted {
             let projects: Vec<&str> = projects.into_iter().collect();
             format!("{} in {}", state.as_str(), projects.join(", "))
         });
+        let state = match TestState::of(&tests) {
+            // `verify` refuses them for another reason than their results.
+            TestState::Passed if found.reason.is_some() => TestState::Unresolved,
+            state => state,
+        };
         Self {
-            state: TestState::of(&tests),
+            state,
             places: places.collect(),
         }
     }

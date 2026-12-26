@@ -69,6 +69,7 @@ flashtrace skips a malformed entry **without an error**, so these rules are stri
 - The heading, the ID line and the `Needs:` line start at column 0. The ID stands alone on its line, in backticks.
 - The number in the heading and in the ID are the same. Numbers are three digits, unique in the feature, and never reused.
 - A new requirement starts at revision `#1`. If you change the meaning of a requirement that exists, raise its revision with `specknit revision bump <id>`, which lists what has to follow.
+- If you split, merge, move, replace or withdraw a requirement that exists, record it in `changes.toml` next to `spec.md`, with the old IDs in `from` and the new ones in `to`: `[[changes]]` with `type` (`split`, `merged`, `moved`, `replaced` or `withdrawn`), `reason` and `decided_by`. Ask the user for the reason and the name, never invent them. The new requirements need their own code and tests.
 - `Needs: impl, test` is the default. Use `Needs: impl` or `Needs: test` alone only when the other makes no sense, and say why in the requirement text.
 - Success criteria use the same form with `SC-001` and `sc-001`, and `Needs: test`, but only when an automated test can check them. Otherwise write them as a plain bullet that starts with a bold label and no `SC-` number.
 - Never write a real ID alone on a line anywhere else: not in examples, code fences or HTML comments. flashtrace reads those too. Inside a sentence is fine.

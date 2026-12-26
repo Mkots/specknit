@@ -4,7 +4,7 @@
 //! access to the declarations in the code, to find the tests behind a tag, and
 //! [`Runner::read`] turns a report into a normalized [`TestRun`]. It decides
 //! nothing about requirements: whether results are fresh and whether a tag is
-//! verified is up to [`crate::verify`].
+//! verified is up to `verify`.
 //!
 //! To support another runner, implement [`Runner`], add it to [`RUNNERS`] and
 //! check it with the conformance helper in `tests/common/adapter.rs`.
@@ -18,12 +18,15 @@ mod tested;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::error::Result;
+pub use crate::sources::Sources;
 
+pub use crate::sources::javascript::declarations::Place;
 pub use nextest::Nextest;
 pub use specknit::Specknit;
 pub use tested::{Fingerprint, WorkingTree};
@@ -84,7 +87,13 @@ pub trait Runner: Sync {
 
     /// Prepare to find tests in the workspace at `root`, which is `project`
     /// or a directory in it. An error means that there is no such workspace.
-    fn sources(&self, project: &Path, root: &Path) -> Result<Box<dyn TestSources>>;
+    /// Files with tests are read from `files`.
+    fn sources(
+        &self,
+        files: &Rc<Sources>,
+        project: &Path,
+        root: &Path,
+    ) -> Result<Box<dyn TestSources>>;
 
     /// Read a report. Relative paths in it start at `root`. An error says
     /// what is wrong with the report, for example that it does not say when
@@ -96,6 +105,13 @@ pub trait Runner: Sync {
 pub trait TestSources {
     /// The tests behind a tag, by the place of the tag.
     fn select(&self, file: &Path, line: usize) -> std::result::Result<Vec<Selection>, Unresolved>;
+
+    /// The directory that all files of this workspace are in, as returned by
+    /// [`real`]. For a file outside of it, [`select`](Self::select) gives
+    /// [`Unresolved::Elsewhere`]. `None` if that is not certain.
+    fn workspace(&self) -> Option<&Path> {
+        None
+    }
 
     /// The source of what [`select`](Self::select) finds at a tag, for comparing
     /// it with an earlier one. An error says why it is not certain which source
@@ -224,14 +240,6 @@ pub struct RunError {
     pub suites: Vec<Enclosing>,
 }
 
-/// A point in a source file. Lines and columns start at 1, and columns count
-/// UTF-16 units, as JavaScript does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Place {
-    pub line: usize,
-    pub column: usize,
-}
-
 /// A suite around a case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Enclosing {
@@ -255,6 +263,8 @@ pub struct TestCase {
     pub status: Status,
     /// The number of the attempt that made it pass, from 1, if the report tells.
     pub passing_attempt: Option<usize>,
+    /// Whether the report would tell if the test had been repeated.
+    pub tells_attempts: bool,
 }
 
 /// What a test belongs to, as the runner identifies it.
@@ -266,7 +276,7 @@ pub enum Suite {
     File(PathBuf),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Hash)]
 #[serde(rename_all = "kebab-case")]
 pub enum Status {
     Passed,

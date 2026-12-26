@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::rc::Rc;
 
 use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 use serde::Deserialize;
@@ -17,6 +18,7 @@ use syn::{Attribute, Expr, ExprLit, Item, ItemMod, Lit, Meta};
 
 use super::{Declaration, ExpectedTest, Names, Selection, Suite, TestSources, Unresolved, real};
 use crate::error::{Error, Result};
+use crate::sources::{RustFile, SourceFile, Sources, not_parsed};
 
 pub const SEPARATOR: &str = "::";
 
@@ -27,6 +29,7 @@ pub struct RustTests {
     /// Files that Cargo reads, whether or not the trace sees them.
     sources: Vec<PathBuf>,
     lock_file: PathBuf,
+    files: Rc<Sources>,
 }
 
 /// A test binary and what is compiled into it.
@@ -65,7 +68,7 @@ struct CargoTarget {
 }
 
 impl RustTests {
-    pub fn load(root: &Path) -> Result<Self> {
+    pub fn load(files: &Rc<Sources>, root: &Path) -> Result<Self> {
         let output = Command::new("cargo")
             .args(["metadata", "--no-deps", "--offline", "--format-version=1"])
             .current_dir(root)
@@ -94,7 +97,7 @@ impl RustTests {
                     unknown: Vec::new(),
                 };
                 let dir = target.src_path.parent().unwrap_or(root);
-                found.add_file(&target.src_path, dir, "");
+                found.add_file(files, &target.src_path, dir, "");
                 for index in 0..found.tests.len() {
                     found.tests[index].names =
                         found.function(&found.tests[index].path.join(SEPARATOR));
@@ -108,8 +111,16 @@ impl RustTests {
             target_directory: metadata.target_directory,
             sources,
             lock_file: metadata.workspace_root.join("Cargo.lock"),
+            files: files.clone(),
         })
     }
+}
+
+/// The tree of a file, or the reason why there is none.
+fn parsed(file: &SourceFile) -> std::result::Result<&RustFile, Unresolved> {
+    let text = file.text().map_err(ToString::to_string);
+    let parsed = text.and_then(|_| file.rust().map_err(not_parsed));
+    parsed.map_err(Unresolved::Here)
 }
 
 impl TestSources for RustTests {
@@ -121,12 +132,8 @@ impl TestSources for RustTests {
             return Err(Unresolved::Elsewhere(reason.to_string()));
         }
         let here = |reason: String| Unresolved::Here(reason);
-        let text = std::fs::read_to_string(file).map_err(|error| here(error.to_string()))?;
-        let parsed = syn::parse_file(&text).map_err(|error| {
-            let line = error.span().start().line;
-            here(format!("the file cannot be parsed: {error} (line {line})"))
-        })?;
-        let (inner, is_module) = path_at(&parsed.items, line)
+        let source = self.files.file(file);
+        let (inner, is_module) = path_at(&parsed(&source)?.tree.items, line)
             .ok_or_else(|| here("the tag is not at a test function or a module of tests".into()))?;
         let file = real(file);
         let mut selections = Vec::new();
@@ -162,9 +169,9 @@ impl TestSources for RustTests {
         line: usize,
     ) -> std::result::Result<Declaration, Unresolved> {
         self.select(file, line)?;
-        let text = std::fs::read_to_string(file).map_err(|error| error.to_string());
-        text.and_then(|text| declaration(&text, line))
-            .map_err(Unresolved::Here)
+        let source = self.files.file(file);
+        let text = source.text().unwrap_or_default();
+        declaration(text, parsed(&source)?, line).map_err(Unresolved::Here)
     }
 
     fn inputs(&self) -> &[PathBuf] {
@@ -198,10 +205,10 @@ fn binary_id(package: &str, target: &CargoTarget) -> String {
 impl Target {
     /// Record `file` as the module `module` and follow its `mod` lines.
     /// `dir` is where the files of its child modules are.
-    fn add_file(&mut self, file: &Path, dir: &Path, module: &str) {
-        let text = std::fs::read_to_string(file);
+    fn add_file(&mut self, files: &Sources, file: &Path, dir: &Path, module: &str) {
+        let source = files.file(file);
         // a missing file belongs to a module that is configured out
-        if let Err(error) = &text
+        if let Err(error) = source.text()
             && matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
         {
             return;
@@ -216,10 +223,10 @@ impl Target {
             let reason = format!("{} {reason}", file.display());
             self.unknown.push((module.to_string(), reason));
         };
-        match text.map(|text| syn::parse_file(&text)) {
+        match source.text().map(|_| source.rust()) {
             Ok(Ok(parsed)) => {
                 let beside = file.parent().unwrap_or(dir);
-                self.add_items(&parsed.items, beside, dir, module);
+                self.add_items(files, &parsed.tree.items, beside, dir, module);
             }
             Ok(Err(_)) => unknown("cannot be parsed".to_string()),
             Err(error) => unknown(format!("cannot be read: {error}")),
@@ -227,7 +234,14 @@ impl Target {
     }
 
     /// `beside` is what `#[path]` is relative to.
-    fn add_items(&mut self, items: &[Item], beside: &Path, dir: &Path, module: &str) {
+    fn add_items(
+        &mut self,
+        files: &Sources,
+        items: &[Item],
+        beside: &Path,
+        dir: &Path,
+        module: &str,
+    ) {
         for item in items {
             match item {
                 Item::Fn(function) if function.attrs.iter().any(is_test) => {
@@ -240,13 +254,20 @@ impl Target {
                         path: split(&path),
                     });
                 }
-                Item::Mod(child) => self.add_module(child, beside, dir, module),
+                Item::Mod(child) => self.add_module(files, child, beside, dir, module),
                 _ => {}
             }
         }
     }
 
-    fn add_module(&mut self, child: &ItemMod, beside: &Path, dir: &Path, module: &str) {
+    fn add_module(
+        &mut self,
+        files: &Sources,
+        child: &ItemMod,
+        beside: &Path,
+        dir: &Path,
+        module: &str,
+    ) {
         let name = child.ident.to_string();
         let path = join(module, &name);
         self.modules.insert(path.clone());
@@ -257,12 +278,12 @@ impl Target {
                 Some(explicit) => beside.join(explicit),
                 None => dir.join(file_name),
             };
-            self.add_items(items, &dir, &dir, &path);
+            self.add_items(files, items, &dir, &dir, &path);
         } else if let Some(explicit) = explicit {
             // such a file is treated like a mod.rs
             let file = beside.join(explicit);
             let dir = file.parent().unwrap_or(beside).to_path_buf();
-            self.add_file(&file, &dir, &path);
+            self.add_file(files, &file, &dir, &path);
         } else {
             let children = dir.join(file_name);
             let flat = dir.join(format!("{file_name}.rs"));
@@ -271,7 +292,7 @@ impl Target {
             } else {
                 children.join("mod.rs")
             };
-            self.add_file(&file, &children, &path);
+            self.add_file(files, &file, &children, &path);
         }
     }
 
@@ -375,19 +396,19 @@ fn item_at(items: &[Item], line: usize) -> Option<(String, &Item)> {
 }
 
 /// The function or module at `line`, or the reason why its source is not known.
-fn declaration(text: &str, line: usize) -> std::result::Result<Declaration, String> {
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    // Not `syn::parse_file`: it cuts a first line with `#!` off, and the
-    // positions would not fit the text.
-    let stream: TokenStream = text.parse().map_err(|error| format!("{error}"))?;
-    let parsed: syn::File = syn::parse2(stream).map_err(|error| error.to_string())?;
+/// `file` is what is in `text`.
+fn declaration(
+    text: &str,
+    file: &RustFile,
+    line: usize,
+) -> std::result::Result<Declaration, String> {
     let nothing = "the tag is not at a test function or a module of tests";
-    let (path, item) = item_at(&parsed.items, line).ok_or(nothing)?;
+    let (path, item) = item_at(&file.tree.items, line).ok_or(nothing)?;
     if let Some(module) = elsewhere(item) {
         return Err(format!("the module {module} is in another file"));
     }
     let span = item.span();
-    let source = &text[span.byte_range()];
+    let source = &text[file.place(&span.byte_range())];
     let stream: TokenStream = source.parse().map_err(|error| format!("{error}"))?;
     let mut found = Vec::new();
     tokens(stream, &mut found);
@@ -462,6 +483,10 @@ mod tests {
         path_at(&syn::parse_file(source).unwrap().items, line)
     }
 
+    fn at_line(source: &str, line: usize) -> std::result::Result<Declaration, String> {
+        declaration(source, &RustFile::parse(source).unwrap(), line)
+    }
+
     #[test]
     fn a_tag_belongs_to_the_function_or_module_around_or_after_it() {
         let source = "\
@@ -504,7 +529,7 @@ mod outside;
 
     #[test]
     fn the_tokens_of_a_declaration_are_its_meaning() {
-        let tokens = |source: &str| declaration(source, 1).unwrap().tokens;
+        let tokens = |source: &str| at_line(source, 1).unwrap().tokens;
         let source = "#[test]\nfn pays() { assert!(a && b, \"a b\"); }";
         for same in [
             "// 1\n/// Doc.\n#[test]\nfn pays() {\n    // 5\n    assert!(a && b, \"a b\");\n}\nfn other() {}",
@@ -525,12 +550,15 @@ mod outside;
     fn a_declaration_is_cut_out_of_its_file() {
         let source =
             "use é::ü;\nmod inner {\n    // 3\n    #[test]\n    fn a() { \"ö\"; }\n    mod b;\n}\n";
-        let found = declaration(source, 3).unwrap();
+        let found = at_line(source, 3).unwrap();
         assert_eq!(found.path, ["inner", "a"]);
         assert_eq!(found.first_line, 4);
         assert_eq!(found.text, "#[test]\n    fn a() { \"ö\"; }");
-        let reason = declaration(source, 2).unwrap_err();
+        let reason = at_line(source, 2).unwrap_err();
         assert_eq!(reason, "the module b is in another file");
+        // what the parser does not see is no part of it
+        let marked = format!("\u{feff}#!/usr/bin/env ü\n{source}");
+        assert_eq!(at_line(&marked, 4).unwrap().text, found.text);
     }
 
     #[test]

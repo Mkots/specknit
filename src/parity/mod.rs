@@ -12,24 +12,17 @@ use crate::baseline::{self, Class, Compared};
 use crate::config::Parity;
 use crate::error::{Error, Result};
 use crate::extract::{key, of_features};
-use crate::project::Project;
-use crate::runners::Registry;
+use crate::snapshot::Snapshot;
 use crate::trace::{Requirements, fits, is_test};
-use crate::verify::{Input, InspectedTag, Inspection, ReportState, Shared, TestReport, TestState};
+use crate::verify::{InspectedTag, Inspection, ReportState, TestReport, TestState};
 
 pub use report::{Parities, Row, Side, SideState, Verdict};
 
 /// The tests that a requirement asks for, by its key.
 type Expected = BTreeMap<String, Vec<String>>;
 
-/// Hold the results that `inputs` name against a baseline and the target.
-pub fn parity(
-    project: &Project,
-    name: &str,
-    settings: &Parity,
-    runners: &Registry,
-    inputs: &[Input],
-) -> Result<Parities> {
+/// Hold the results that the snapshot has against a baseline and the target.
+pub fn parity(snapshot: &Snapshot, name: &str, settings: &Parity) -> Result<Parities> {
     // [impl:parity/fr-001#1]
     if settings.baseline.is_empty() || settings.target.is_empty() {
         return Err(Error::usage(
@@ -45,17 +38,17 @@ pub fn parity(
             "the test project {both} cannot be both environments in [parity] of specknit.toml"
         )));
     }
+    let project = &snapshot.project;
     let diff = baseline::diff(project, name)?;
     // Without code, everything that a requirement needs is missing.
     let old = baseline::snapshot::Snapshot::load(project, name)?.restore()?;
     let new = baseline::snapshot::restore(&baseline::documents(project)?)?;
     let context = Context {
-        old: expected(&Requirements::load(&old.project)?),
-        new: expected(&Requirements::load(&new.project)?),
+        old: expected(Snapshot::of(&old.project).requirements()?),
+        new: expected(Snapshot::of(&new.project).requirements()?),
         settings,
-        shared: Shared::new(project, runners, inputs),
     };
-    let inspection = context.shared.inspection()?;
+    let inspection = snapshot.inspection()?;
     let rows = diff.requirements.iter();
     let mut rows: Vec<Row> = rows.map(|item| context.row(item, inspection)).collect();
     rows.extend(diff.lost_scenarios.iter().map(|lost| Row {
@@ -93,7 +86,6 @@ struct Context<'a> {
     old: Expected,
     new: Expected,
     settings: &'a Parity,
-    shared: Shared<'a>,
 }
 
 impl Context<'_> {

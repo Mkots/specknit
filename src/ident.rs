@@ -8,7 +8,6 @@
 use std::fmt;
 
 // Finding the features of a project is up to `project`; these paths stay usable.
-pub use crate::project::features::{FeatureGroup, feature_groups, group_owner};
 
 /// Put in front of a slug that starts with a digit, because flashtrace wants
 /// every ID segment to start with a letter.

@@ -78,15 +78,20 @@ pub fn is_function(argument: &Argument) -> bool {
 ///
 /// Fingerprints in `reviews.json` are made of them. A change here makes these
 /// reviews stale.
-pub struct Tokens<'a> {
-    text: &'a str,
-    tokens: Vec<Range<usize>>,
+pub struct Tokens {
+    tokens: Box<[Span]>,
     /// Statements, in the order in which they end.
-    statements: Vec<Range<usize>>,
+    statements: Box<[Span]>,
 }
 
-impl<'a> Tokens<'a> {
-    pub fn new(text: &'a str, parsed: &ParserReturn) -> Self {
+/// The parser counts bytes in 32 bits, which also keeps this small.
+fn span(place: &Range<usize>) -> Span {
+    let at = |byte: usize| u32::try_from(byte).expect("the parser refuses a larger file");
+    Span::new(at(place.start), at(place.end))
+}
+
+impl Tokens {
+    pub fn new(text: &str, parsed: &ParserReturn) -> Self {
         let mut found = Pieces {
             text,
             ..Pieces::default()
@@ -94,29 +99,30 @@ impl<'a> Tokens<'a> {
         found.visit_program(&parsed.program);
         found.pieces.sort_by_key(|(place, _)| place.start);
         let mut pieces = found.pieces.into_iter().peekable();
-        let mut tokens: Vec<Range<usize>> = Vec::new();
+        let mut tokens: Vec<Span> = Vec::with_capacity(parsed.tokens.len());
         let mut done = 0;
         for token in &parsed.tokens {
             let token = range(token.span());
             if let Some((place, piece)) = pieces.next_if(|(place, _)| place.start <= token.start) {
                 done = place.end;
-                tokens.extend(piece);
+                tokens.extend(piece.iter().map(span));
             }
             if token.start >= done && !token.is_empty() {
-                tokens.push(token);
+                tokens.push(span(&token));
             }
         }
         let mut statements = found.statements;
         statements.sort_by_key(|statement| (statement.end, Reverse(statement.start)));
         Self {
-            text,
-            tokens,
-            statements,
+            tokens: tokens.into(),
+            statements: statements.iter().map(span).collect(),
         }
     }
 
-    /// The tokens at a place, and [`END`] after each statement in it.
-    pub fn within(&self, place: &Range<usize>) -> Vec<&'a str> {
+    /// The tokens at a place, and [`END`] after each statement in it. `text` is
+    /// that of the file.
+    pub fn within<'t>(&self, text: &'t str, place: &Range<usize>) -> Vec<&'t str> {
+        let place = span(place);
         let first = self
             .tokens
             .partition_point(|token| token.start < place.start);
@@ -138,7 +144,7 @@ impl<'a> Tokens<'a> {
             {
                 found.push(END);
             }
-            found.push(&self.text[token.clone()]);
+            found.push(&text[range(*token)]);
         }
         found.extend(statements.map(|_| END));
         found
@@ -234,7 +240,8 @@ mod tests {
     fn tokens(text: &str) -> Vec<String> {
         let allocator = Allocator::default();
         let parsed = parse(&allocator, text, SourceType::tsx()).unwrap();
-        let tokens = Tokens::new(text, &parsed).within(&(0..text.len()));
+        let tokens = Tokens::new(text, &parsed);
+        let tokens = tokens.within(text, &(0..text.len()));
         tokens.into_iter().map(str::to_string).collect()
     }
 

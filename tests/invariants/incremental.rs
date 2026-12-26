@@ -173,7 +173,13 @@ mod selection {
             uses: targets(&case.uses, package),
             relies: targets(&case.relies, package),
         });
-        workspace_of(&packages.collect::<Vec<_>>())
+        let project = workspace_of(&packages.collect::<Vec<_>>());
+        let config = project.read("specknit.toml");
+        let rule = "\n[policy]\nrequire_revision_on_change = true\n";
+        project.write("specknit.toml", config + rule);
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        project
     }
 
     /// Before the change everything passes, so whatever a full evaluation finds
@@ -200,7 +206,9 @@ mod selection {
             starts.extend(case.changes.iter().map(|(package, _)| *package));
             let expected = reaching(&starts, &case.relies);
             let expected: Vec<_> = expected.iter().map(|package| id(&name(*package))).collect();
-            let (full, part) = (gate(&project, &[]), affected(&project));
+            // Only the comparison knows whether a text changed.
+            let full = gate(&project, &["--revision-base", "main"]);
+            let part = affected(&project);
             assert_eq!(part["scope"]["effective"], "affected");
             let mut selected = field(&part["requirements"], "id");
             selected.sort_unstable();

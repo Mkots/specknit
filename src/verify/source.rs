@@ -1,11 +1,18 @@
 //! Loading the reports of test runs, each with the declarations it is about.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
-use super::{fingerprint, reports};
+use super::fingerprint;
+use super::projects::{Coverage, FeatureProjects};
+use super::reports;
+use super::retries::Retries;
 use crate::error::{Error, Result};
 use crate::project::Project;
 use crate::runners::{self, Names, Registry, Runner, Suite, TestCase, TestRun, TestSources};
+use crate::snapshot::Snapshot;
+use crate::sources::observe;
 
 /// A report to check against, before it is read.
 #[derive(Debug, Clone, Default)]
@@ -22,8 +29,14 @@ pub struct Input {
     pub source: Option<String>,
     pub projects: Vec<String>,
     pub shards: Option<usize>,
+    /// Which tests need a result in each of `projects`.
+    pub coverage: Coverage,
+    /// The projects of single features. The same for all reports.
+    pub matrix: Vec<FeatureProjects>,
     /// Whether the run has to prove which files it tested.
     pub require_fingerprint: bool,
+    /// What to make of flaky tests. The same for all reports.
+    pub retries: Retries,
 }
 
 impl Input {
@@ -58,26 +71,28 @@ pub struct Source {
     pub results: PathBuf,
     pub files: Vec<PathBuf>,
     pub root: PathBuf,
-    pub tests: Box<dyn TestSources>,
-    pub run: TestRun,
-    /// As in [`Input`].
+    pub tests: Rc<dyn TestSources>,
+    pub run: Rc<TestRun>,
+    /// Those of the run, by suite.
+    pub cases: Cases,
+    /// As in [`Input`], like what follows.
+    pub projects: Vec<String>,
+    pub coverage: Coverage,
+    pub matrix: Vec<FeatureProjects>,
     pub require_fingerprint: bool,
+    pub retries: Retries,
 }
 
 impl Source {
-    /// Everything that `input` stands for, as far as it is about the files in
-    /// `wanted`, if that is set.
-    pub fn load(
-        project: &Project,
-        runners: &Registry,
-        input: &Input,
-        wanted: Option<&[PathBuf]>,
-    ) -> Result<Vec<Self>> {
-        let runner = input.runner(runners)?;
+    /// Everything that `input` stands for, as far as it is about files that
+    /// matter for the snapshot.
+    pub fn load(snapshot: &Snapshot, input: &Input) -> Result<Vec<Self>> {
+        let project = &snapshot.project;
+        let runner = input.runner(snapshot.runners)?;
         if let Some(directory) = runner.directory() {
-            return reports::load(project, runner, input, directory, wanted);
+            return reports::load(snapshot, runner, input, directory);
         }
-        let tests = runner.sources(project.root(), &input.root)?;
+        let tests = snapshot.tests(runner, &input.root)?;
         let results = input.results.clone().or_else(|| tests.default_report());
         let results = results.ok_or_else(|| {
             Error::usage(format!(
@@ -86,7 +101,7 @@ impl Source {
                 runner.hint()
             ))
         })?;
-        let (_, mut run) = read(runner, &results, &input.root)?;
+        let mut run = read(runner, &results, &input.root)?;
         if let (None, Some(id)) = (&run.tested, &run.id) {
             let tested = fingerprint::recorded(project, id);
             run.tested = tested.map_err(|reason| unusable(runner, &results, &reason))?;
@@ -97,8 +112,13 @@ impl Source {
             results,
             root: input.root.clone(),
             tests,
-            run,
+            cases: Cases::of(&run),
+            run: Rc::new(run),
+            projects: input.projects.clone(),
+            coverage: input.coverage,
+            matrix: input.matrix.clone(),
             require_fingerprint: input.require_fingerprint,
+            retries: input.retries,
         }])
     }
 
@@ -114,15 +134,38 @@ impl Source {
         suite: &'a Suite,
         names: &'a Names,
     ) -> impl Iterator<Item = &'a TestCase> {
-        let cases = self.run.cases.iter();
-        cases.filter(move |case| case.suite == *suite && names.contain(case))
+        self.in_suite(suite).filter(|case| names.contain(case))
+    }
+
+    /// The cases of a suite, in the order of the report.
+    pub fn in_suite(&self, suite: &Suite) -> impl Iterator<Item = &TestCase> {
+        let places = self.cases.0.get(suite).into_iter().flatten();
+        places.map(|&index| &self.run.cases[index])
     }
 }
 
-/// The text of a report and what it says.
-pub fn read(runner: &dyn Runner, results: &Path, root: &Path) -> Result<(String, TestRun)> {
+/// Where the cases of each suite are in a run.
+pub struct Cases(HashMap<Suite, Vec<usize>>);
+
+impl Cases {
+    pub fn of(run: &TestRun) -> Self {
+        let mut found: HashMap<Suite, Vec<usize>> = HashMap::new();
+        for (index, case) in run.cases.iter().enumerate() {
+            match found.get_mut(&case.suite) {
+                Some(places) => places.push(index),
+                None => {
+                    found.insert(case.suite.clone(), vec![index]);
+                }
+            }
+        }
+        Self(found)
+    }
+}
+
+fn read(runner: &dyn Runner, results: &Path, root: &Path) -> Result<TestRun> {
+    observe::parsed("report", results);
     let text = std::fs::read_to_string(results).map_err(|error| error.to_string());
-    text.and_then(|text| runner.read(&text, root).map(|run| (text, run)))
+    text.and_then(|text| runner.read(&text, root))
         .map_err(|reason| unusable(runner, results, &reason))
 }
 

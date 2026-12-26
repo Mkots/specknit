@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::snapshot::Snapshot;
-use super::table::Row;
+use crate::documents::Row;
 use crate::error::{Error, Result};
 use crate::files;
 use crate::output;

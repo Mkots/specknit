@@ -1,21 +1,21 @@
 //! What JavaScript and TypeScript lead to.
 //!
-//! `module` reads the declarations and imports of a file, `resolve` finds the
-//! file behind an import, and `settings` what the runner loads on its own.
+//! `resolve` finds the file behind an import, and `settings` what the runner
+//! loads on its own.
 
-mod module;
 mod resolve;
-mod settings;
+pub(super) mod settings;
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
-pub(super) use module::Module;
-use module::{Export, Load, Part, Source};
 use resolve::Target;
 
 use super::files::{name_of, parent};
 use super::{Content, Doubt, Files, Input, Kind, Node, Step};
-use crate::runners::js_tests;
+use crate::runners::js_tests::surroundings;
+use crate::sources::javascript::language;
+use crate::sources::javascript::module::{Export, Load, Module, Part};
 
 const SUITES: [&str; 4] = ["describe", "suite", "test", "it"];
 
@@ -28,22 +28,19 @@ fn declare(file: &str) -> String {
 impl Files {
     pub(super) fn javascript_test(&self, file: &str, line: usize) -> Step {
         let mut step = Step::default();
-        let content = self.content(file);
-        let Content::JavaScript(module) = &*content else {
+        let source = self.source(file);
+        let Ok(script) = source.script() else {
             return step;
         };
-        let text = self.text(file).unwrap_or_default();
-        let language = js_tests::language(file.as_ref());
-        let around = language.ok_or_else(String::new);
-        let around = around.and_then(|language| {
-            let around = js_tests::surroundings(&text, language, Some(line))?;
-            let source = Source::parse(&text, language)?;
-            let test = source.part(std::slice::from_ref(&around.test));
+        let module = &script.module;
+        let part = |places: &[Range<usize>]| module.part_at(places);
+        let around = surroundings(&script.entries, line).map(|around| {
+            let test = part(std::slice::from_ref(&around.test));
             let mut suites = Vec::new();
             let mut path: Vec<String> = Vec::new();
             for suite in around.enclosing {
                 path.push(suite.title);
-                let head = source.part(std::slice::from_ref(&suite.head));
+                let head = part(std::slice::from_ref(&suite.head));
                 let mut places = suite.others;
                 // a table of cases or the values of a loop, but not `describe(`
                 if head
@@ -53,9 +50,9 @@ impl Files {
                 {
                     places.insert(0, suite.head);
                 }
-                suites.push((path.join(" > "), source.part(&places)));
+                suites.push((path.join(" > "), part(&places)));
             }
-            Ok((test, suites))
+            (test, suites)
         });
         let (test, suites) = match around {
             Ok(around) => around,
@@ -108,7 +105,7 @@ impl Files {
                 }
             }
             Node::Load(_) => {
-                let part = &module.statements;
+                let part = module.statements();
                 if !part.is_empty() {
                     step.inputs.push(Input::part(
                         Kind::Statements,
@@ -124,8 +121,8 @@ impl Files {
                 }
             }
             Node::Whole(_) | Node::Named(_) => {
-                step.inputs.push(Input::file(file, &module.whole.source));
-                self.add_loads(file, &module.whole, &mut step);
+                step.inputs.push(Input::file(file, &module.whole().source));
+                self.add_loads(file, module.whole(), &mut step);
                 self.add_options(file, &mut step);
                 for (specifier, name, line) in module.sources() {
                     self.import(file, line, specifier, name, &mut step);
@@ -265,7 +262,7 @@ impl Files {
     ) {
         match self.resolve(file, specifier) {
             Target::File(target) => step.next.push(match name {
-                Some(name) if js_tests::language(target.as_ref()).is_some() => {
+                Some(name) if language(target.as_ref()).is_some() => {
                     Node::Export(target, name.to_string())
                 }
                 _ => Node::Whole(target),

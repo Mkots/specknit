@@ -36,6 +36,22 @@ file can be changed and keep its time, so ask for the record in CI:
 require_fingerprint = true
 ```
 
+## Flaky tests
+
+*Since 0.4.0.*
+
+A test that passed only when it was repeated counts, and every report names it. `verify.retries` can be stricter:
+
+```toml
+[profiles.ci.verify.retries]
+policy = "threshold"
+max_flaky_percent = 2
+```
+
+- `allow` is the default.
+- With `fail`, such a test verifies nothing, so its requirement is a defect. So is a test whose report does not tell its attempts.
+- `threshold` limits the share of flaky tests among all tests that ran, whether they have a tag or not.
+
 ## Several reports
 
 specknit reads all reports in `.specknit/results/`, so several packages and runners need no settings. The runners write there from
@@ -61,5 +77,33 @@ runner = "nextest"
 
 `results` names another file or directory, and `root` the workspace that a report is about, by default the root of the project. A
 tag is checked against the reports that have its file, so equal names in different packages do not mix.
+
+## Every project of a runner
+
+*Since 0.4.0.*
+
+`projects` alone asks for one test in each project. A requirement whose test ran only on the desktop still looks verified. With
+`coverage`, each linked test needs a result in each project:
+
+```toml
+[[verify.reports]]
+runner = "specknit"
+source = "web-e2e"
+projects = ["desktop", "phone"]
+coverage = "all-applicable-projects"
+
+[[verify.matrix]]
+features = ["admin"]
+projects = ["desktop"]
+reason = "The administration has no page for phones"
+```
+
+- An entry in `verify.matrix` replaces the projects for the features with these groups. To start with a few features, leave out
+  `coverage` and list only them.
+- Single tests can need fewer projects, too: a [scenario](scenarios.md) that names them in the column Projects, with a reason in an
+  optional column `Reason`. All scenarios with this test have to say so.
+- A result that is missing or skipped in such a project is no defect, and `specknit verify` shows the reason. A failed one is.
+- A test that the configuration of the runner leaves out of a project is a defect without such a reason: specknit cannot tell it from
+  one that somebody forgot.
 
 For jobs and shards, see [CI](../integrations/ci.md#jobs-and-shards).

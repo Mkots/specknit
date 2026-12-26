@@ -13,12 +13,11 @@ use std::path::{Path, PathBuf};
 use crate::bindings::Bindings;
 use crate::error::Result;
 use crate::git::Comparison;
-use crate::project::Project;
 use crate::review::{self, Compared, ReviewReport, State};
+use crate::snapshot::Snapshot;
 use crate::trace::{Direction, Graph, Requirements, Traversal, can_be_traced, is_test};
-use crate::workspace::Workspace;
 
-pub use report::{Affected, Basis, Changed, FeatureImpact, ImpactReport, Reason, TestToReview};
+pub use report::{Affected, Basis, Changed, ImpactReport, Reason, TestToReview};
 pub use settings::{FileKind, Settings, has_form_of_document};
 
 /// What changes, or what would.
@@ -34,25 +33,13 @@ pub enum Change {
 // [impl:impact/fr-001#1]
 /// What relies on the change, and which tests to look at.
 pub fn impact(
-    project: &Project,
+    snapshot: &Snapshot,
     cwd: &Path,
     change: &Change,
     depth: Option<usize>,
     settings: &Settings,
 ) -> Result<ImpactReport> {
-    let requirements = Requirements::load(project)?;
-    impact_on(project, cwd, &requirements, change, depth, settings)
-}
-
-/// Like [`impact`], for a project whose requirements are loaded already.
-pub fn impact_on(
-    project: &Project,
-    cwd: &Path,
-    requirements: &Requirements,
-    change: &Change,
-    depth: Option<usize>,
-    settings: &Settings,
-) -> Result<ImpactReport> {
+    let (project, requirements) = (&snapshot.project, snapshot.requirements()?);
     match change {
         Change::Requirements(names) => {
             let mut changed = Seeds::new();
@@ -101,10 +88,10 @@ pub fn impact_on(
         }
         Change::Since(base) => {
             let comparison = Comparison::new(project, base)?;
-            let compared = review::compare(project, comparison, requirements, can_be_traced)?;
+            let compared = review::compare(snapshot, comparison, can_be_traced)?;
             let Compared { review, graph, .. } = &compared;
             let effect = of_review(requirements, review, graph, depth);
-            let sides = [project, &compared.base.project].map(Workspace::load);
+            let sides = [snapshot, &compared.before].map(Snapshot::workspace);
             let is_in_package = |file: &str| {
                 sides.iter().any(|side| match side {
                     Ok(side) => side.iter().any(|side| side.package_of(file).is_some()),

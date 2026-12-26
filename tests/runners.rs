@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use common::adapter::Example;
 use common::report::Report;
-use common::{CliResult, Sandbox};
+use common::{CliResult, Sandbox, field};
 use serde_json::Value;
 use specknit::error::{Error, Outcome, Result};
 use specknit::runners::{
@@ -139,6 +139,9 @@ mod options {
         let orders = tag(&report, "test:shop/fr-002");
         let reason = orders["reason"].as_str().unwrap();
         assert!(reason.contains("not in the workspace"), "{reason}");
+        // in the order of the paths that are shown
+        let files = field(&report["tags"], "file");
+        assert!(files.is_sorted(), "{files:?}");
     }
 
     #[test]
@@ -484,7 +487,12 @@ mod an_adapter {
             ":"
         }
 
-        fn sources(&self, _project: &Path, root: &Path) -> Result<Box<dyn TestSources>> {
+        fn sources(
+            &self,
+            _files: &std::rc::Rc<specknit::runners::Sources>,
+            _project: &Path,
+            root: &Path,
+        ) -> Result<Box<dyn TestSources>> {
             if !root.is_dir() {
                 return Err(Error::usage("no such workspace"));
             }
@@ -510,6 +518,7 @@ mod an_adapter {
                         _ => Status::Failed,
                     },
                     passing_attempt: None,
+                    tells_attempts: false,
                 })
             });
             let cases = cases.collect::<std::result::Result<_, _>>()?;

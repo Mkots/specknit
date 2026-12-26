@@ -1,6 +1,6 @@
-//! The table in `scenarios.md` as written.
-
-use crate::lint::hidden_lines;
+//! How the documents of a project are written: lines that are no text, tables,
+//! and the table in `scenarios.md`. What is in a document, and whether it is
+//! right, is up to the modules that ask.
 
 /// One line of the table.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -15,6 +15,8 @@ pub struct Row {
     pub contract: String,
     pub tests: Vec<String>,
     pub projects: Vec<String>,
+    /// Why the scenario needs no other projects.
+    pub reason: String,
     pub reviewed: String,
 }
 
@@ -24,7 +26,7 @@ const REQUIRED: [&str; 4] = ["scenario", "applies", "requirement", "tests"];
 // [impl:scenarios/fr-002#1]
 /// The rows of every table with the columns of the template, in any order. An
 /// error says what is wrong with the document.
-pub fn parse(text: &str) -> Result<Vec<Row>, String> {
+pub fn scenarios(text: &str) -> Result<Vec<Row>, String> {
     let rows = records(text, &REQUIRED)?.into_iter().map(|record| {
         let mut row = Row {
             line: record.line,
@@ -42,6 +44,7 @@ pub fn parse(text: &str) -> Result<Vec<Row>, String> {
                 "contract" => row.contract = target(&cell),
                 "tests" => row.tests = list(&cell),
                 "projects" => row.projects = list(&cell),
+                "reason" => row.reason = cell,
                 "reviewed" => row.reviewed = cell,
                 _ => {}
             }
@@ -49,6 +52,11 @@ pub fn parse(text: &str) -> Result<Vec<Row>, String> {
         row
     });
     Ok(rows.collect())
+}
+
+fn list(cell: &str) -> Vec<String> {
+    let entries = cell.split(',').map(plain);
+    entries.filter(|entry| !entry.is_empty()).collect()
 }
 
 /// One line of any table, with the names of the columns in lower case.
@@ -154,17 +162,70 @@ pub fn plain(cell: &str) -> String {
     cell.trim_matches(['`', '*', ' ']).to_string()
 }
 
-fn list(cell: &str) -> Vec<String> {
-    let entries = cell.split(',').map(plain);
-    entries.filter(|entry| !entry.is_empty()).collect()
-}
-
 /// The path in a cell, which can be a Markdown link.
 pub fn target(cell: &str) -> String {
     let link = cell
         .split_once("](")
         .and_then(|(_, rest)| rest.split_once(')'));
     plain(link.map_or(cell, |(target, _)| target))
+}
+
+/// Marks the lines inside code fences (delimiters included) and HTML comments.
+pub fn hidden_lines(lines: &[String]) -> Vec<bool> {
+    let mut fence: Option<(char, usize)> = None;
+    let mut in_comment = false;
+    lines
+        .iter()
+        .map(|line| {
+            if let Some((marker, length)) = fence {
+                if let Some((other, count, info)) = fence_run(line)
+                    && other == marker
+                    && count >= length
+                    && info.trim().is_empty()
+                {
+                    fence = None;
+                }
+                return true;
+            }
+            if !in_comment && let Some((marker, count, info)) = fence_run(line) {
+                // ```code``` on one line is an inline span, not a fence
+                if marker == '~' || !info.contains('`') {
+                    fence = Some((marker, count));
+                    return true;
+                }
+            }
+            let was_in_comment = in_comment;
+            in_comment = ends_in_comment(line, in_comment);
+            was_in_comment
+        })
+        .collect()
+}
+
+/// The marker, its length and the rest of a line that starts with a fence.
+/// Any indentation counts, since a fence may sit inside a list item.
+fn fence_run(line: &str) -> Option<(char, usize, &str)> {
+    let text = line.trim_start();
+    let marker = text.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let count = text.chars().take_while(|&c| c == marker).count();
+    (count >= 3).then(|| (marker, count, &text[count..]))
+}
+
+/// Whether an HTML comment is still open after `line`. A comment opener in
+/// inline code is text.
+fn ends_in_comment(line: &str, mut in_comment: bool) -> bool {
+    let mut at = 0;
+    loop {
+        let delimiter = if in_comment { "-->" } else { "<!--" };
+        let Some(found) = line[at..].find(delimiter) else {
+            return in_comment;
+        };
+        let start = at + found;
+        let in_code = !in_comment && !line[..start].matches('`').count().is_multiple_of(2);
+        if !in_code {
+            in_comment = !in_comment;
+        }
+        at = start + delimiter.len();
+    }
 }
 
 #[cfg(test)]
@@ -177,7 +238,7 @@ mod tests {
                     | Scenario | Tests | Requirement | Applies | Contract | Note |\n\
                     |:--|--:|---|---|---|---|\n\
                     | Pay \\| wait | `test:a/b`, test:a/c | **FR-001** | Yes | [api](contracts/api.md#pay) | |\n";
-        let rows = parse(text).unwrap();
+        let rows = scenarios(text).unwrap();
         assert_eq!(rows.len(), 1);
         let row = &rows[0];
         assert_eq!((row.line, row.name.as_str()), (7, "Pay | wait"));
@@ -199,8 +260,25 @@ mod tests {
                 "line 3: 2 cells",
             ),
         ] {
-            let error = parse(text).unwrap_err();
+            let error = scenarios(text).unwrap_err();
             assert!(error.contains(reason), "{error}");
         }
+    }
+
+    #[test]
+    fn hides_fences_and_comments() {
+        let hidden = |text: &str| {
+            let lines: Vec<String> = text.lines().map(str::to_string).collect();
+            hidden_lines(&lines)
+        };
+        assert_eq!(
+            hidden("a\n```md\nb\n```\nc"),
+            [false, true, true, true, false]
+        );
+        assert_eq!(hidden("````\n```\n````\nc"), [true, true, true, false]);
+        assert_eq!(hidden("a <!-- b\nc\n--> d\ne"), [false, true, true, false]);
+        assert_eq!(hidden("use `<!--` here\nb"), [false, false]);
+        assert_eq!(hidden("<!-- a --> b\nc"), [false, false]);
+        assert_eq!(hidden("use `<!--` <!-- b\nc"), [false, true]);
     }
 }

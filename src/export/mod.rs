@@ -26,7 +26,8 @@ use crate::error::{Error, Result};
 use crate::extract;
 use crate::project::Project;
 use crate::scenarios::ask;
-use crate::trace::{Requirements, Resolution};
+use crate::snapshot::Snapshot;
+use crate::trace::Resolution;
 
 use collect::Collected;
 use private::Name;
@@ -81,7 +82,8 @@ pub struct Request<'a> {
 /// Build the handoff in memory, with everything that stands in its way.
 pub fn prepare(request: &Request) -> Result<Handoff> {
     let project = request.project;
-    let requirements = Requirements::load(project)?;
+    let snapshot = Snapshot::of(project);
+    let requirements = snapshot.requirements()?;
     let Collected {
         mut documents,
         mut left_out,
@@ -105,7 +107,7 @@ pub fn prepare(request: &Request) -> Result<Handoff> {
     }
     findings.extend(approvals(request, &documents)?);
 
-    let names = Names::new(project, &documents, &requirements);
+    let names = Names::new(project, &documents, requirements);
     let mut finished = Vec::new();
     for mut document in documents.drain(..) {
         let text = match document.path.rsplit('/').next() {
@@ -190,7 +192,8 @@ fn private_names(request: &Request, findings: &mut Vec<Finding>) -> Result<Vec<N
         let message = format!("\"{name}\" in `aliases` of [export] has nothing to search for");
         findings.push(Finding::file("specknit.toml", message));
     }
-    let requirements = Requirements::load(request.project)?;
+    let snapshot = Snapshot::of(request.project);
+    let requirements = snapshot.requirements()?;
     for candidate in &candidates {
         let id = &candidate.requirement;
         if candidate.decision != "approved" && requirements.find(id).is_some() {

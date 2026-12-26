@@ -4,6 +4,7 @@
 //! This is the only module that knows the file. Everything else gets a
 //! [`Config`], in which each setting has its effective value.
 
+mod evaluators;
 mod file;
 mod policy;
 mod resolve;
@@ -13,6 +14,7 @@ use std::path::Path;
 use clap::ValueEnum;
 use serde::Serialize;
 
+use crate::adoption;
 use crate::approval::{Pattern, Policy};
 pub use crate::codeowners::Settings as Codeowners;
 use crate::error::{Error, Result};
@@ -24,6 +26,8 @@ use crate::policy::Policy as Demands;
 use crate::project::Project;
 use crate::runners::Registry;
 use crate::verify::execution::Percent;
+use crate::verify::{Coverage, FeatureProjects, Retries, RetryPolicy};
+pub use evaluators::{configured_evidence, configured_inputs, review_settings, trusted};
 use file::ConfigFile;
 
 /// The settings of one profile, after inheritance and defaults.
@@ -47,6 +51,9 @@ pub struct Config {
     pub gate: Gate,
     /// What the gate demands of each requirement.
     pub policy: Demands,
+    /// Left out unless the project has the table. The same in both profiles.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adoption: Option<adoption::Mode>,
     /// Left out unless something is set. The same in both profiles.
     #[serde(skip_serializing_if = "Export::is_default")]
     pub export: Export,
@@ -98,12 +105,18 @@ pub struct Verify {
     /// Empty if nothing is configured, which means the default of the
     /// default runner.
     pub reports: Vec<TestReport>,
+    /// The projects of single features.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub matrix: Vec<FeatureProjects>,
     /// Left out unless configured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Evidence>,
     /// Whether each run has to prove which files it tested.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub require_fingerprint: bool,
+    /// Left out unless configured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retries: Option<Retries>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -193,6 +206,44 @@ pub struct TestReport {
     pub projects: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shards: Option<usize>,
+    #[serde(skip_serializing_if = "Coverage::is_default")]
+    pub coverage: Coverage,
+}
+
+impl Verify {
+    // [impl:reporters/fr-022#1]
+    /// What is wrong with the matrix, if something is.
+    fn matrix_problem(&self) -> Option<String> {
+        let mut seen: Vec<&String> = Vec::new();
+        for entry in &self.matrix {
+            if entry.features.is_empty() || entry.projects.is_empty() {
+                return Some("an entry needs `features` and `projects`".to_string());
+            }
+            for feature in &entry.features {
+                if seen.contains(&feature) {
+                    return Some(format!("the feature `{feature}` has two entries"));
+                }
+                seen.push(feature);
+            }
+            let known = |name: &&String| self.reports.iter().any(|r| r.projects.contains(name));
+            if let Some(unknown) = entry.projects.iter().find(|name| !known(name)) {
+                return Some(format!(
+                    "no entry in verify.reports has the project `{unknown}`"
+                ));
+            }
+            let all = |report: &&TestReport| report.coverage == Coverage::AllApplicableProjects;
+            let mut covered = self.reports.iter().filter(all).flat_map(|r| &r.projects);
+            if entry.reason.is_none()
+                && let Some(project) = covered.find(|name| !entry.projects.contains(name))
+            {
+                return Some(format!(
+                    "the entry of `{}` leaves out the project `{project}`, which needs a `reason`",
+                    entry.features.join("`, `")
+                ));
+            }
+        }
+        None
+    }
 }
 
 impl Config {
@@ -251,6 +302,45 @@ impl Config {
                 return Err(Error::usage(format!(
                     "{}: verify.evidence has a `min_hit_percent` for the profile {} without \
                      a `path`, the directory with the evidence",
+                    path.unwrap_or_default(),
+                    profile.as_str()
+                )));
+            }
+        }
+        for profile in [Profile::Local, Profile::Ci] {
+            let retries = Self::resolve(path.clone(), file, content, profile)
+                .verify
+                .retries;
+            let Some(retries) = retries else {
+                let (own, shared) = match profile {
+                    Profile::Local => (&file.profiles.local, &file.verify),
+                    Profile::Ci => (&file.profiles.ci, &file.verify),
+                };
+                let max = own.verify.retries.max_flaky_percent;
+                if max.or(shared.retries.max_flaky_percent).is_some() {
+                    return Err(Error::usage(format!(
+                        "{}: verify.retries has a `max_flaky_percent` for the profile {} without \
+                         `policy = \"threshold\"`",
+                        path.unwrap_or_default(),
+                        profile.as_str()
+                    )));
+                }
+                continue;
+            };
+            if retries.policy == RetryPolicy::Threshold && retries.max_flaky_percent.is_none() {
+                return Err(Error::usage(format!(
+                    "{}: verify.retries has the policy \"threshold\" for the profile {} without \
+                     `max_flaky_percent`",
+                    path.unwrap_or_default(),
+                    profile.as_str()
+                )));
+            }
+        }
+        for profile in [Profile::Local, Profile::Ci] {
+            let verify = Self::resolve(path.clone(), file, content, profile).verify;
+            if let Some(problem) = verify.matrix_problem() {
+                return Err(Error::usage(format!(
+                    "{}: verify.matrix for the profile {}: {problem}",
                     path.unwrap_or_default(),
                     profile.as_str()
                 )));

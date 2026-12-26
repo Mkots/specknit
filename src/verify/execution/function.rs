@@ -2,6 +2,7 @@
 
 use std::ops::RangeInclusive;
 
+use crate::sources::{SourceFile, not_parsed, without_mark};
 use proc_macro2::{Span, TokenStream, TokenTree};
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
@@ -33,15 +34,12 @@ impl Function {
 // [impl:execution/fr-002#1]
 /// The function that the tag on `line` immediately precedes, or the reason why
 /// there is none.
-pub fn at(text: &str, line: usize) -> Result<Function, String> {
+pub fn at(file: &SourceFile, line: usize) -> Result<Function, String> {
     const NO_FUNCTION: &str = "the tag is not immediately before a function";
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let parsed = syn::parse_file(text).map_err(|error| {
-        let line = error.span().start().line;
-        format!("the file cannot be parsed: {error} (line {line})")
-    })?;
+    let text = without_mark(file.text().map_err(ToString::to_string)?);
+    let parsed = file.rust().map_err(not_parsed)?;
     let mut found = Functions::default();
-    found.visit_file(&parsed);
+    found.visit_file(&parsed.tree);
     let next = found.functions.iter().filter(|f| f.signature > line);
     let next = next.min_by_key(|f| f.signature).ok_or(NO_FUNCTION)?;
 
@@ -202,6 +200,11 @@ mod tests {
 
     fn name(text: &str, line: usize) -> Result<String, String> {
         at(text, line).map(|function| function.name)
+    }
+
+    fn at(text: &str, line: usize) -> Result<Function, String> {
+        let file = SourceFile::new("a.rs".as_ref(), Ok(text.into()));
+        super::at(&file, line)
     }
 
     // [test:execution/fr-002#1]

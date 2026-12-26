@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::adoption::Recorded;
 use super::findings::Results;
 use super::report::{Check, Finding, Kind, State};
 use crate::policy::{Exempt, Exemption, Policy, Rule, Strength};
@@ -38,6 +39,7 @@ pub fn apply(
     selected: &[&Requirement],
     known: &BTreeSet<String>,
     seen: &Seen,
+    recorded: &mut Recorded,
     results: &mut Results,
 ) -> Vec<Exemption> {
     let mut used = BTreeSet::new();
@@ -65,6 +67,10 @@ pub fn apply(
             if let Some((index, _)) = exemption {
                 used.insert(index);
                 results.exempt(id, shown_as(gap.check));
+                continue;
+            }
+            if recorded.excuses(id, gap.check) {
+                results.recorded(id, shown_as(gap.check));
                 continue;
             }
             let name = gap.check.as_str();

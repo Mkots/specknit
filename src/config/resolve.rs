@@ -9,6 +9,7 @@ use super::{
 };
 use crate::impact;
 use crate::lint::Severity;
+use crate::verify::{Retries, RetryPolicy};
 
 impl Config {
     // [impl:config/fr-003#1]
@@ -56,9 +57,23 @@ impl Config {
                 .map(|names| names.get_ref().clone())
                 .unwrap_or_default(),
             shards: report.shards.as_ref().map(|shards| shards.get_ref().get()),
+            coverage: report
+                .coverage
+                .as_ref()
+                .map(|coverage| *coverage.get_ref())
+                .unwrap_or_default(),
         });
+        let own = selected.verify.matrix.as_ref();
+        let matrix = own.or(file.verify.matrix.as_ref()).into_iter().flatten();
         let (own, shared) = (&selected.verify, &file.verify);
         let require_fingerprint = own.require_fingerprint.or(shared.require_fingerprint);
+        // [impl:verify/fr-010#1]
+        let (own, shared) = (&selected.verify.retries, &file.verify.retries);
+        let max = own.max_flaky_percent.or(shared.max_flaky_percent);
+        let retries = own.policy.or(shared.policy).map(|policy| Retries {
+            policy,
+            max_flaky_percent: max.filter(|_| policy == RetryPolicy::Threshold),
+        });
         let (own, shared) = (&selected.verify.evidence, &file.verify.evidence);
         let evidence = Evidence {
             path: own
@@ -83,8 +98,10 @@ impl Config {
             },
             verify: Verify {
                 reports: reports.collect(),
+                matrix: matrix.cloned().map(Into::into).collect(),
                 evidence: is_set.then_some(evidence),
                 require_fingerprint: require_fingerprint.unwrap_or(false),
+                retries,
             },
             scenarios: Scenarios {
                 require_current_review: file.scenarios.require_current_review.unwrap_or(false),
@@ -101,6 +118,8 @@ impl Config {
                 require_evaluation: require_evaluation.map(|path| path.0.clone()).collect(),
             },
             policy: policy::resolve(file, profile, text),
+            // [impl:adoption/fr-007#1]
+            adoption: file.adoption.as_ref().map(|adoption| adoption.mode),
             export: Export {
                 aliases: file.export.aliases.clone(),
             },

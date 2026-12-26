@@ -13,15 +13,13 @@ use crate::affected::{self, Sources};
 use crate::error::Result;
 use crate::git::{Change, Comparison};
 use crate::impact::{self, FileKind, Settings};
-use crate::inputs::{Declared, Files};
-use crate::project::Project;
+use crate::inputs::Declared;
 use crate::review::{self, Compared};
-use crate::runners::Registry;
+use crate::snapshot::Snapshot;
 use crate::trace::{Requirements, is_test};
-use crate::verify::{Input, inspect};
 use crate::workspace::Workspace;
 
-pub use report::{Check, FullSuite, Reason, Scope, SelectedPackage, SuggestedCommand, TestPlan};
+pub use report::{FullSuite, Reason, Scope, SelectedPackage, TestPlan};
 
 /// Requirements and the tests for them.
 type Links = BTreeMap<String, BTreeSet<String>>;
@@ -36,36 +34,26 @@ struct LinkedTest<'a> {
 }
 
 /// Plan the tests for what changed since the merge base with `base`, and look
-/// at the results that `inputs` name.
+/// at the results that the snapshot has.
 pub fn plan(
-    project: &Project,
+    snapshot: &Snapshot,
     base: &str,
-    runners: &Registry,
-    inputs: &[Input],
     declared: &[Declared],
     settings: &Settings,
 ) -> Result<TestPlan> {
-    let comparison = Comparison::new(project, base)?;
-    let requirements = Requirements::load(project)?;
-    let compared = affected::compare(project, comparison, &requirements)?;
-    let files = Files::new(project, &requirements, declared);
-    let selection = affected::select(
-        project,
-        &requirements,
-        &compared,
-        &files,
-        declared,
-        settings,
-    )?;
+    let comparison = Comparison::new(&snapshot.project, base)?;
+    let requirements = snapshot.requirements()?;
+    let compared = affected::compare(snapshot, comparison)?;
+    let selection = affected::select(snapshot, &compared, declared, settings)?;
     let Compared { review, graph, .. } = compared;
-    let effect = impact::of_review(&requirements, &review, &graph, None);
-    let workspace = Workspace::load(project)?;
-    let inspection = inspect(project, runners, inputs)?;
+    let effect = impact::of_review(requirements, &review, &graph, None);
+    let workspace = snapshot.workspace()?;
+    let inspection = snapshot.inspection()?;
 
     let files = &review.comparison.changed_files;
     let sources = &selection.sources;
     let unlinked =
-        impact::unlinked_files(&review, &requirements, |file| !sources.contains_key(file));
+        impact::unlinked_files(&review, requirements, |file| !sources.contains_key(file));
 
     // Requirements whose text or code changed, and why tests are uncertain.
     let mut uncertain = selection.fallback;
@@ -117,14 +105,14 @@ pub fn plan(
     // [impl:affected/fr-007#1]
     // The gate evaluates every test of a selected requirement.
     let ids = selection.requirements.into_keys().collect();
-    let needed = affected::test_files(project, &requirements, &ids)?;
+    let needed = affected::test_files(snapshot, &ids)?;
     let packages = match &workspace {
         Some(workspace) => {
             let mut packages = select(workspace, sources, &tests, &mut uncertain);
             let is_needed = |file: &str| needed.contains(file);
             add_needed(
                 workspace,
-                &requirements,
+                requirements,
                 &ids,
                 is_needed,
                 &mut packages,
@@ -149,7 +137,7 @@ pub fn plan(
     let mut seen = BTreeSet::new();
     uncertain.retain(|reason| seen.insert(reason.clone()));
     let packages = report::with_reports(packages, &inspection.reports);
-    let (commands, suite) = commands::suggest(workspace.as_ref(), &packages, &mut uncertain);
+    let (commands, suite) = commands::suggest(workspace, &packages, &mut uncertain);
     let recommended = !uncertain.is_empty() && !files.is_empty();
     Ok(TestPlan::new(
         review.comparison,
@@ -162,7 +150,7 @@ pub fn plan(
             command: suite,
         },
         inspection,
-        workspace.as_ref(),
+        workspace,
     ))
 }
 

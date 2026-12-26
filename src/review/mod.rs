@@ -3,26 +3,33 @@
 //! A trace compares revisions, so it is green when the text of a requirement
 //! changed and its revision did not. This command shows such changes together
 //! with the code and tests that may no longer fit. It decides nothing: whether
-//! a new wording has a new meaning is up to the reviewer.
+//! a new wording has a new meaning is up to the reviewer. `recorded` puts together
+//! what a person recorded as one change.
 
+mod recorded;
 mod report;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::rc::Rc;
 
 use crate::bindings::{Bindings, Bound};
 use crate::error::{Error, Result};
 use crate::git::{BaseTree, Comparison};
-use crate::project::Project;
+use crate::snapshot::Snapshot;
 use crate::trace::{Graph, Link, Requirement, Requirements, can_be_traced, same_id};
 
 pub use report::{ChangedNeed, Evidence, Kind, RequirementChange, ReviewReport, State, Version};
 
 /// Compare the working tree with the merge base of `HEAD` and `base`.
-pub fn review(project: &Project, base: &str) -> Result<ReviewReport> {
+pub fn review(snapshot: &Snapshot, base: &str) -> Result<ReviewReport> {
+    let project = &snapshot.project;
     let comparison = Comparison::new(project, base)?;
-    let after = Requirements::load(project)?;
-    Ok(compare(project, comparison, &after, can_be_traced)?.review)
+    let Compared {
+        mut review, before, ..
+    } = compare(snapshot, comparison, can_be_traced)?;
+    review.records = recorded::put_together(project, &before.project, &review.changes)?;
+    Ok(review)
 }
 
 /// The changes, and the links between the items of both sides.
@@ -31,22 +38,24 @@ pub struct Compared {
     /// That of the working tree, see [`Graph::with_base`].
     pub graph: Graph,
     /// The other side.
-    pub before: Requirements,
+    pub before: Snapshot<'static>,
     /// Why the bindings of the other side are unknown, if they are.
     pub unknown_bindings: Option<Error>,
-    pub base: BaseTree,
+    pub base: Rc<BaseTree>,
 }
 
-/// Like [`review`], for a project whose requirements are loaded already. The
-/// base has the files that `wanted` accepts, at least what can be traced.
+/// What [`review`] shows, and what it comes from. The base has the files that
+/// `wanted` accepts, at least what can be traced.
 pub fn compare(
-    project: &Project,
+    snapshot: &Snapshot,
     comparison: Comparison,
-    after: &Requirements,
     wanted: fn(&Path) -> bool,
 ) -> Result<Compared> {
+    let (project, after) = (&snapshot.project, snapshot.requirements()?);
     let tree = comparison.base_tree(project, wanted)?;
-    let before = Requirements::load(&tree.project)?;
+    let tree = Rc::new(tree);
+    let base = snapshot.beside(&tree);
+    let before = base.requirements()?;
     let mut changes = Vec::new();
     for (old, new) in pairs(&before.items, &after.items) {
         changes.extend(change(old, new, &comparison, after));
@@ -76,7 +85,7 @@ pub fn compare(
     Ok(Compared {
         review: ReviewReport::new(comparison, changes, bound),
         graph,
-        before,
+        before: base,
         unknown_bindings,
         base: tree,
     })

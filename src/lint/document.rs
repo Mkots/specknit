@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use super::relative;
-use super::syntax::hidden_lines;
+use crate::documents::hidden_lines;
 use crate::error::{Error, Result};
 
 /// Directories that hold templates and prompts, never requirements.
@@ -15,6 +15,7 @@ const TOOL_DIRS: [&str; 2] = [".specify", ".claude"];
 pub struct Item {
     /// 0-based.
     pub line: usize,
+    pub id: String,
     pub key: String,
     pub has_needs: bool,
 }
@@ -61,7 +62,7 @@ impl Document {
         ))
     }
 
-    fn parse(path: String, text: &str) -> Self {
+    pub fn parse(path: String, text: &str) -> Self {
         // flashtrace drops a byte order mark as well
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut forwards = Vec::new();
@@ -76,6 +77,7 @@ impl Document {
                 .into_iter()
                 .map(|item| Item {
                     line: item.location.line - 1,
+                    id: item.id,
                     key: item.key,
                     has_needs: !item.needs.is_empty(),
                 })

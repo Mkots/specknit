@@ -9,7 +9,8 @@ use crate::affected::{self, Reason};
 use crate::approval::Pattern;
 use crate::error::Result;
 use crate::git::{self, Comparison};
-use crate::verify::Shared;
+use crate::review::Compared;
+use crate::snapshot::Snapshot;
 
 /// What was asked for, and what was evaluated.
 #[derive(Debug, Clone, Serialize)]
@@ -55,6 +56,8 @@ pub(super) struct Part {
     pub selected: Option<Selected>,
     /// Empty if the base cannot be compared.
     pub changed_files: Vec<String>,
+    /// The comparison with the base, for others that need it.
+    pub compared: Option<Compared>,
 }
 
 impl Extent {
@@ -118,11 +121,12 @@ impl Scope {
 
 // [impl:affected/fr-001#1]
 /// What changes since the merge base with `base` can affect. An error means that the project cannot be traced.
-pub(super) fn since(request: &Request, shared: &Shared, base: &str) -> Result<Part> {
-    let project = request.project;
-    let requirements = shared.requirements()?;
+pub(super) fn since(request: &Request, base: &str) -> Result<Part> {
+    let snapshot: &Snapshot = request.snapshot;
+    let project = &snapshot.project;
+    snapshot.requirements()?;
     let declared = &request.config.scenarios.inputs;
-    let files = shared.files(declared)?;
+    let mut known = None;
     let mut scope = Scope::unknown(Some(base));
     let mut changed_files = Vec::new();
     let mut select = || {
@@ -136,15 +140,8 @@ pub(super) fn since(request: &Request, shared: &Shared, base: &str) -> Result<Pa
             head,
         });
         changed_files = comparison.changed_files.keys().cloned().collect();
-        let compared = affected::compare(project, comparison, requirements)?;
-        affected::select(
-            project,
-            requirements,
-            &compared,
-            files,
-            declared,
-            &request.config.impact,
-        )
+        let compared = known.insert(affected::compare(snapshot, comparison)?);
+        affected::select(snapshot, compared, declared, &request.config.impact)
     };
     let selection = select().unwrap_or_else(|error| affected::Selection {
         fallback: vec![format!("the base cannot be compared: {error}")],
@@ -156,6 +153,7 @@ pub(super) fn since(request: &Request, shared: &Shared, base: &str) -> Result<Pa
             scope,
             selected: None,
             changed_files,
+            compared: known,
         });
     }
     scope.effective = Extent::Affected;
@@ -164,6 +162,7 @@ pub(super) fn since(request: &Request, shared: &Shared, base: &str) -> Result<Pa
         scope,
         selected: Some(selection.requirements),
         changed_files,
+        compared: known,
     })
 }
 

@@ -7,9 +7,9 @@ use regex::Regex;
 
 use super::rewrite::Names;
 use super::{Document, Finding, LeftOut};
+use crate::documents;
+use crate::documents::hidden_lines;
 use crate::edges::table as edges;
-use crate::lint::hidden_lines;
-use crate::scenarios::table as scenarios;
 
 // [impl:export/fr-003#1]
 /// Remove the fields above the first section of a specification, which say
@@ -77,7 +77,7 @@ pub fn scenarios(
     names: &Names,
     findings: &mut Vec<Finding>,
 ) -> Option<String> {
-    let rows = match scenarios::parse(&document.text) {
+    let rows = match documents::scenarios(&document.text) {
         Ok(rows) => rows,
         Err(reason) => {
             findings.push(Finding::file(&document.source, reason));

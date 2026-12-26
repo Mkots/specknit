@@ -39,7 +39,7 @@ pub fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
     existing(path, fs::read(path))
 }
 
-/// Like [`read_optional`], for a file that has to be UTF-8.
+/// Like `read_optional`, for a file that has to be UTF-8.
 pub fn read_text_optional(path: &Path) -> Result<Option<String>> {
     existing(path, fs::read_to_string(path))
 }

@@ -6,8 +6,9 @@ use serde::Serialize;
 
 use super::report::VERSION;
 use super::{Compared, Request};
-use crate::cli::review_settings;
+use crate::adoption::RECORD;
 use crate::config::Profile;
+use crate::config::review_settings;
 use crate::edges;
 use crate::error::{Error, Result};
 use crate::feature::{self, FeatureReport};
@@ -18,7 +19,7 @@ use crate::query::{self, Target};
 use crate::review::RequirementChange;
 use crate::scenarios::{self, Evidence, Review, Scenario, Settings};
 use crate::trace::{Requirement, Requirements};
-use crate::verify::{Shared, TestState};
+use crate::verify::TestState;
 
 /// The outcome is always clean, whatever the states are.
 #[derive(Debug, Serialize)]
@@ -91,15 +92,15 @@ impl Why {
 
 // [impl:status/fr-007#1]
 pub fn explain(request: &Request, name: &str) -> Result<ExplainReport> {
-    let shared = Shared::new(request.project, request.runners, request.inputs);
-    let requirements = shared.requirements()?;
+    let snapshot = request.snapshot;
+    let requirements = snapshot.requirements()?;
     let item = one(requirements, name)?;
     let gate = request.gate()?;
     let mut evaluated = gate.requirements.iter();
     let evaluated = evaluated.find(|evaluated| evaluated.id == item.id);
     let evaluated = evaluated
         .ok_or_else(|| Error::usage(format!("{} changed while it was evaluated", item.id)))?;
-    let evidence = Collected::load(request, &shared, item)?;
+    let evidence = Collected::load(request, item)?;
     let checks = evaluated.checks.iter().map(|(check, checked)| Explained {
         check: *check,
         state: checked.state,
@@ -107,19 +108,14 @@ pub fn explain(request: &Request, name: &str) -> Result<ExplainReport> {
         reasons: evidence.reasons(&gate, *check, checked),
     });
     let checks = checks.collect();
-    let (compared, changes) = request.changes(requirements)?;
+    let (compared, changes) = request.changes()?;
     let mut changes = changes.into_iter();
     let change = changes.find(|change| {
         let after = change.after.as_ref();
         after.is_some_and(|after| after.id == item.id)
     });
     let target = Target::Name(item.id.clone());
-    let query = query::query(
-        request.project,
-        request.cwd,
-        &target,
-        query::Options::default(),
-    )?;
+    let query = query::query(snapshot, request.cwd, &target, query::Options::default())?;
     Ok(ExplainReport {
         version: VERSION,
         profile: request.config.profile,
@@ -169,16 +165,12 @@ struct Collected<'a> {
 }
 
 impl<'a> Collected<'a> {
-    fn load(request: &Request, shared: &Shared, item: &'a Requirement) -> Result<Self> {
-        let inspection = shared.inspection()?;
+    fn load(request: &Request, item: &'a Requirement) -> Result<Self> {
+        let snapshot = request.snapshot;
+        let inspection = snapshot.inspection()?;
         let tests = item.links.iter().filter(|link| link.is_test());
         let tests = tests.filter_map(|link| {
-            let place = link.place();
-            let mut tags = inspection.tags.iter();
-            let found = tags.find(|found| {
-                let tag = &found.tag;
-                (tag.id.as_str(), tag.file.as_str(), tag.line) == place
-            })?;
+            let found = inspection.of_link(link)?;
             let state = match found.state {
                 TestState::NoResult => "has no result",
                 TestState::Unresolved => "leads to no result",
@@ -203,7 +195,11 @@ impl<'a> Collected<'a> {
             return Ok(collected);
         };
         let exists = |name: &str| {
-            let dir = request.project.root().join(&status.feature_directory);
+            let dir = request
+                .snapshot
+                .project
+                .root()
+                .join(&status.feature_directory);
             dir.join(name).exists()
         };
         collected.has_scenarios = exists("scenarios.md");
@@ -211,18 +207,18 @@ impl<'a> Collected<'a> {
         let only = BTreeSet::from([item.id.clone()]);
         let settings = Settings {
             only: Some(&only),
-            ignore_records: scenarios::check_records(request.project, &status).is_err(),
+            ignore_records: scenarios::check_records(&request.snapshot.project, &status).is_err(),
             ..review_settings(request.config)
         };
         let is_own = |id: &str| id == item.id;
         // A document that cannot be read is a finding of the gate.
-        if let Ok(found) = scenarios::of_feature(shared, &status, settings) {
+        if let Ok(found) = scenarios::of_feature(snapshot, &status, settings) {
             let mut found = found.map_or_else(Vec::new, |report| report.scenarios);
             found.retain(|scenario| scenario.requirement.as_ref().is_some_and(|r| is_own(&r.id)));
             collected.scenarios.clone_from(&found);
             let key = Some(item.key.as_str());
             if collected.has_edges
-                && let Ok(report) = edges::of_feature(shared, status.clone(), key, found)
+                && let Ok(report) = edges::of_feature(snapshot, status.clone(), key, found)
             {
                 collected.cases = report.cases;
             }
@@ -243,6 +239,7 @@ impl<'a> Collected<'a> {
         let mut reasons = own(&gate.findings);
         if reasons.is_empty() {
             reasons = self.of_policy(gate, check);
+            reasons.extend(self.of_record(checked));
             reasons.extend(own(&gate.warnings));
             // What the policy says about something absent is the whole reason.
             let is_absent = matches!(checked.state, State::NotApplicable | State::NotConfigured);
@@ -273,6 +270,17 @@ impl<'a> Collected<'a> {
             Why::new(message, CONFIG_FILE, exemption.line)
         });
         exemptions.collect()
+    }
+
+    /// The gap is older than specknit in this project.
+    fn of_record(&self, checked: &Checked) -> Option<Why> {
+        let is_recorded = checked.detail == Some("recorded");
+        is_recorded.then(|| Why {
+            message: "it was missing before, and is a recorded gap".to_string(),
+            file: RECORD.to_string(),
+            line: None,
+            notes: Vec::new(),
+        })
     }
 
     fn here(&self, message: impl Into<String>) -> Why {
@@ -425,8 +433,8 @@ impl<'a> Collected<'a> {
 fn feature_of(request: &Request, item: &Requirement) -> Option<FeatureReport> {
     let path = item.key.strip_prefix("req:")?;
     let (group, _) = path.split_once('/')?;
-    let mut features = request.project.features().ok()?.into_iter();
+    let mut features = request.snapshot.project.features().ok()?.into_iter();
     let found = features.find(|feature| feature.group.as_deref() == Ok(group))?;
-    let name = request.project.relative(&found.dir);
-    feature::status(request.project, Some(&name)).ok()
+    let name = request.snapshot.project.relative(&found.dir);
+    feature::status(&request.snapshot.project, Some(&name)).ok()
 }

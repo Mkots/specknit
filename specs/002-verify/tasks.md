@@ -26,7 +26,7 @@
 - [x] T006 [US1] Test equal names in different binaries and modules in tests/verify.rs (`req:verify/fr-003#1`)
 - [x] T007 [US1] Test tags without a test in tests/verify.rs (`req:verify/fr-005#1`)
 - [x] T008 [US1] Test results older than the code in tests/verify.rs (`req:verify/fr-006#2`)
-- [x] T009 [US1] Test a flaky test in tests/verify.rs (`req:verify/fr-007#1`)
+- [x] T009 [US1] Test a flaky test in tests/verify.rs (`req:verify/fr-007#2`)
 - [x] T010 [US1] Test missing and damaged reports in tests/verify.rs (`req:verify/fr-008#1`)
 
 ### Implementation
@@ -36,7 +36,7 @@
 - [x] T013 [US1] Find the test behind a tag in src/rust_tests.rs (`req:verify/fr-003#1`)
 - [x] T014 [US1] Explain tags without a test in src/rust_tests.rs (`req:verify/fr-005#1`)
 - [x] T015 [US1] Compare the age of report and sources in src/verify.rs (`req:verify/fr-006#2`)
-- [x] T016 [US1] Tell flaky from passed in src/junit.rs (`req:verify/fr-007#1`)
+- [x] T016 [US1] Tell flaky from passed in src/junit.rs (`req:verify/fr-007#2`)
 - [x] T017 [US1] Explain unusable reports in src/junit.rs (`req:verify/fr-008#1`)
 - [x] T018 [US1] Add the command in src/cli.rs
 
@@ -67,6 +67,12 @@
 ### Implementation
 
 - [x] T025 [US1] Refuse a verdict when an age is unknown in src/verify/freshness.rs (`req:verify/fr-009#2`)
+
+## Phase 7: Flaky tests (issue 103)
+
+- [x] T026 [US1] Test the policies in tests/retries.rs (`req:verify/fr-010#1`, `req:verify/fr-011#1`, `req:verify/fr-012#1`, `req:verify/fr-013#1`, `req:verify/fr-014#1`)
+- [x] T027 [US1] Read the policy in src/config/, and count and judge in src/verify/retries.rs (`req:verify/fr-010#1`, `req:verify/fr-011#1`, `req:verify/fr-012#1`, `req:verify/fr-013#1`)
+- [x] T028 [US1] Count the tests in src/verify/report.rs and src/gate/report.rs (`req:verify/fr-014#1`)
 
 ## Dependencies & Execution Order
 

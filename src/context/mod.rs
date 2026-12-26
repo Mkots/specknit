@@ -18,6 +18,7 @@ use crate::feature;
 use crate::files;
 use crate::memory::{Subject, relevant};
 use crate::project::Project;
+use crate::snapshot::Snapshot;
 use crate::trace::{Requirements, same_id};
 
 pub use report::{ContextReport, Warning};
@@ -39,7 +40,8 @@ pub fn context(
     let all = text.map(|text| tasks::parse(&text, &status.group, project.root()));
     let all = all.unwrap_or_default();
     let selection = select(&all, selected, &status.tasks_file)?;
-    let requirements = Requirements::load(project)?;
+    let snapshot = Snapshot::of(project);
+    let requirements = snapshot.requirements()?;
 
     let mut warnings = Vec::new();
     unfinished_phases(&all, &selection, &mut warnings);
@@ -47,7 +49,7 @@ pub fn context(
     let mut keys = BTreeSet::new();
     for task in &selection {
         for reference in &task.requirements {
-            check_reference(task, reference, &requirements, &mut warnings);
+            check_reference(task, reference, requirements, &mut warnings);
             keys.insert(reference.key.as_str());
         }
     }

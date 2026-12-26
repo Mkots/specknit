@@ -20,8 +20,12 @@ specknit --profile ci gate --revision-base "origin/${GITHUB_BASE_REF:-main}" \
 specknit --profile ci gate --base "origin/${GITHUB_BASE_REF:-main}"
 specknit --profile ci status --base "origin/${GITHUB_BASE_REF:-main}"
 flashtrace
-# No new files without a requirement. The old ones are listed by `specknit untraced`.
-specknit --profile ci untraced --base "origin/${GITHUB_BASE_REF:-main}"
+# What the reporters wrote about real runs.
+for reporter in vitest playwright node-test; do
+  specknit reporter conformance ".specknit/conformance/$reporter"
+done
+# The gate accepts no file without a requirement, except for those in .specify/adoption.json.
+specknit --profile ci adoption
 
 # The installed templates and skills match assets/. This works on a copy, so it changes nothing here.
 specknit check

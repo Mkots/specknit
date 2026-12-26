@@ -13,6 +13,13 @@ pub struct Percent {
 }
 
 impl Percent {
+    /// What is missing to 100.
+    pub fn complement(self) -> Self {
+        Self {
+            hundredths: 10_000 - self.hundredths,
+        }
+    }
+
     /// Whether `part` of `total` is at least this share. A share of nothing is
     /// not defined, so it is never enough.
     pub fn is_met(self, part: usize, total: usize) -> bool {

@@ -9,15 +9,14 @@ use serde::Serialize;
 use super::record::Records;
 use super::review::Review;
 use super::snapshot::Snapshot;
-use super::table::Row;
 use super::{Context, NamedRequirement, Settings, missing};
+use crate::documents::Row;
 use crate::error::{Error, Result};
 use crate::feature;
 use crate::inputs::{Input as Dependency, Kind};
 use crate::output::Report;
 use crate::project::Project;
-use crate::runners::Registry;
-use crate::verify::{Input, Shared, TestState};
+use crate::verify::TestState;
 
 /// What a person has to look at before they confirm it.
 #[derive(Debug, Serialize)]
@@ -78,16 +77,13 @@ pub struct Recorded {
 /// Collect what a review of one scenario would be about. It is an error if the
 /// scenario cannot be reviewed.
 pub fn preview(
-    project: &Project,
+    now: &crate::snapshot::Snapshot,
     feature: Option<&str>,
     selector: &str,
-    runners: &Registry,
-    inputs: &[Input],
     settings: Settings,
 ) -> Result<Preview> {
-    let status = feature::status(project, feature)?;
-    let shared = Shared::new(project, runners, inputs);
-    let context = Context::load(&shared, &status, settings)?.ok_or_else(|| missing(&status))?;
+    let status = feature::status(&now.project, feature)?;
+    let context = Context::load(now, &status, settings)?.ok_or_else(|| missing(&status))?;
     let row = select(&context.rows, selector)
         .map_err(|reason| Error::usage(format!("{}: {reason}", context.file)))?;
     let refused = |reason: &str| {
@@ -223,7 +219,7 @@ fn visible(text: &str) -> String {
 }
 
 /// Record what the preview showed. The caller has to have asked a person, see
-/// [`confirm`].
+/// `confirm`.
 pub fn record(project: &Project, preview: &Preview) -> Result<Recorded> {
     // Read again: somebody else can have recorded a review in the meantime.
     let mut records = Records::load(project, &preview.reviews_file)?.unwrap_or_default();

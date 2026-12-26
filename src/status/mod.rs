@@ -18,26 +18,23 @@ use crate::error::{Error, Result};
 use crate::gate::{self, Check, GateReport, State};
 use crate::git::Comparison;
 use crate::matrix::{self, Column, Gap, Row};
-use crate::project::Project;
 use crate::review::{self, Kind, RequirementChange};
-use crate::runners::Registry;
-use crate::trace::{Requirements, can_be_traced};
-use crate::verify::{Input, execution};
+use crate::snapshot::Snapshot;
+use crate::trace::can_be_traced;
+use crate::verify::execution;
 
-pub use explain::{ExplainReport, Explained, Why, explain};
-pub use problems::Problem;
+pub use explain::explain;
 pub use report::{Compared, Progress, StatusReport, VERSION};
 
 /// What is compared with if the user names nothing.
 pub const DEFAULT_BASE: &str = "origin/main";
 
 pub struct Request<'a> {
-    pub project: &'a Project,
+    /// The project with the results of its tests.
+    pub snapshot: &'a Snapshot<'a>,
     /// Where the project was looked for.
     pub cwd: &'a Path,
     pub config: &'a Config,
-    pub runners: &'a Registry,
-    pub inputs: &'a [Input],
     /// Set if what the tests executed counts as well.
     pub execution: Option<execution::Settings>,
     /// The revision that the user named.
@@ -48,11 +45,9 @@ impl Request<'_> {
     /// The report of the gate for the whole project.
     fn gate(&self) -> Result<GateReport> {
         let mut report = gate::gate(&gate::Request {
-            project: self.project,
+            snapshot: self.snapshot,
             cwd: self.cwd,
             config: self.config,
-            runners: self.runners,
-            inputs: self.inputs,
             execution: self.execution.clone(),
             trusted_base: None,
             base: None,
@@ -79,10 +74,10 @@ impl Request<'_> {
     // [impl:status/fr-004#1]
     /// The changes since the base. The default one need not exist, and then
     /// the result says why nothing is known.
-    fn changes(&self, after: &Requirements) -> Result<(Compared, Vec<RequirementChange>)> {
+    fn changes(&self) -> Result<(Compared, Vec<RequirementChange>)> {
         let base = self.base.unwrap_or(DEFAULT_BASE);
-        let compared = Comparison::new(self.project, base)
-            .and_then(|comparison| review::compare(self.project, comparison, after, can_be_traced));
+        let compared = Comparison::new(&self.snapshot.project, base)
+            .and_then(|comparison| review::compare(self.snapshot, comparison, can_be_traced));
         let unknown = match compared {
             Ok(compared) => {
                 let known = Compared {
@@ -113,12 +108,12 @@ impl Request<'_> {
 /// Put together what the other commands say about the whole project.
 pub fn status(request: &Request) -> Result<StatusReport> {
     let gate = request.gate()?;
-    let requirements = Requirements::load(request.project)?;
+    let requirements = request.snapshot.requirements()?;
     let all = (0..requirements.items.len()).collect();
     // The gate knows the results. The rows are only about the links.
-    let (project, cwd) = (request.project, request.cwd);
-    let (rows, _) = matrix::rows(project, cwd, &requirements, all, request.runners, &[], None)?;
-    let (compared, changes) = request.changes(&requirements)?;
+    let links = request.snapshot.with_results(&[], &[]);
+    let (rows, _) = matrix::rows(&links, request.cwd, all, None)?;
+    let (compared, changes) = request.changes()?;
     let edited: BTreeSet<String> = changes
         .iter()
         .filter(|change| change.kind == Kind::Edited)

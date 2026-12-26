@@ -9,18 +9,19 @@ use crate::memory::adr::ADR_DIR;
 use crate::memory::stack::STACK;
 use crate::memory::{Register, Status};
 use crate::project::Project;
-use crate::templates;
+use crate::scaffold::templates;
 
 pub const CONSTITUTION: &str = ".specify/memory/constitution.md";
 
 /// Files and directories of a feature that belong to the work on it.
-const INTERNAL: [&str; 9] = [
+const INTERNAL: [&str; 10] = [
     "plan.md",
     "tasks.md",
     "research.md",
     "data-model.md",
     "quickstart.md",
     "reviews.json",
+    "changes.toml",
     "checklists",
     "auto",
     ".DS_Store",

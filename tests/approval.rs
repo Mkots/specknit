@@ -11,11 +11,11 @@ use common::report::Report;
 use common::{CliResult, Sandbox};
 use minisign::{KeyAlgorithm, KeyPair};
 use serde_json::Value;
-use specknit::approval::{Approvals, approve};
-use specknit::config::{Config, Profile};
 use specknit::error::Result;
-use specknit::project::Project;
 use specknit::runners::RUNNERS;
+use specknit::testing::Project;
+use specknit::testing::approval::{Approvals, approve};
+use specknit::testing::config::{Config, Profile};
 use tempfile::TempDir;
 
 const CONFIG: &str = "specknit.toml";

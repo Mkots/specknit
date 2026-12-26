@@ -50,7 +50,7 @@ specknit trace   # does each requirement have its code and its test?
 ```
 
 For the results of the tests, add the reporter to [Vitest or Playwright](../verification/vitest-and-playwright.md), or the settings to
-[nextest](../verification/rust.md) in a Rust project. Run your tests, and then:
+[nextest](../verification/rust.md) in a Rust project. For another runner, you can [write a reporter](writing-a-reporter.md). Run your tests, and then:
 
 ```sh
 specknit gate    # and did the tests pass, for the code as it is now?

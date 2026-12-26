@@ -25,7 +25,7 @@ Summary
 ```
 
 - One tag that fits a requirement is enough for a file, whatever its revision. Outdated and defective tags are up to
-  `trace`. Documents, `specs/`, `.specify/` and `.claude/` do not count.
+  `trace`. Documents, `specs/`, `.specify/`, `.claude/` and, *since 0.4.0,* `specknit.toml` do not count.
 - The numbers count files, not lines. A linked file can still have code that nobody asked for.
 - It is advice, exit code `0`. `--strict` or `untraced.strict` in [`specknit.toml`](../reference/configuration.md) turns it into a check.
 - `--include-unsupported` names files that flashtrace cannot read, and `--show-ignored` what was ignored and why.
@@ -43,7 +43,10 @@ syntax of `.gitignore`:
 It applies to this report only. `trace`, `verify`, `query` and `impact` still read the tags in these files. What
 `.gitignore`, `.ignore` or the exclude file of Git hides stays hidden, `!` cannot bring it back.
 
-**Adopt it step by step.** With `--base`, only new files and files that lost their last link count. A file that had none
+*Since 0.4.0.* To demand requirements for new code from a certain day on, [record what has none yet](existing-project.md). That needs no history
+and does not forget a gap after a merge.
+
+**Look at one change.** With `--base`, only new files and files that lost their last link count. A file that had none
 before can be edited freely, and is only counted. A renamed file is new. So an existing project can check each change now, and
 work on the full list later:
 

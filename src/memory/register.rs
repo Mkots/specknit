@@ -10,7 +10,7 @@ use crate::feature;
 use crate::files;
 use crate::output::Report;
 use crate::project::Project;
-use crate::templates;
+use crate::scaffold::templates;
 
 /// The records of a project, by number.
 #[derive(Debug, Default)]

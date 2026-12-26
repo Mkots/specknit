@@ -6,9 +6,9 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::Serialize;
 
+use crate::documents::hidden_lines;
 use crate::error::{Error, Result};
 use crate::files;
-use crate::lint::hidden_lines;
 use crate::project::Project;
 
 /// Lines of a document. The text stays there, to keep the context small.

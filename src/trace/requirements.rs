@@ -13,9 +13,8 @@ use flashtrace::paths::{display_relative, extension_of};
 use regex::Regex;
 use serde::Serialize;
 
-use super::analysis::{self, Analysis};
+use super::analysis::Analysis;
 use super::graph::{Edge, Graph};
-use crate::error::Result;
 use crate::project::Project;
 
 /// Whether flashtrace reads files with this name, unless they are ignored.
@@ -104,15 +103,13 @@ pub struct Requirements {
     pub graph: Graph,
     /// Every file that was traced.
     pub files: BTreeSet<String>,
+    /// The first item with each key.
+    by_key: HashMap<String, usize>,
 }
 
 impl Requirements {
     // [impl:review/fr-003#2]
-    pub fn load(project: &Project) -> Result<Self> {
-        Ok(Self::of(&analysis::run(project)?, project))
-    }
-
-    pub(super) fn of(traced: &Analysis, project: &Project) -> Self {
+    pub(crate) fn of(traced: &Analysis, project: &Project) -> Self {
         let root = project.root();
         let index = Index::new(traced, root);
         let documents = traced.items.iter().filter(|i| i.origin == Origin::Spec);
@@ -145,7 +142,11 @@ impl Requirements {
                 dependents: graph.dependents(at),
             }
         });
-        let items = items.collect();
+        let items: Vec<Requirement> = items.collect();
+        let mut by_key = HashMap::new();
+        for (at, item) in items.iter().enumerate() {
+            by_key.entry(item.key.clone()).or_insert(at);
+        }
         let code = traced.items.iter().filter(|i| i.origin == Origin::Code);
         let tags = code.map(|item| index.link(item, false)).collect();
         let files = traced.files.iter().map(|file| relative(root, file));
@@ -154,6 +155,7 @@ impl Requirements {
             tags,
             files: files.collect(),
             graph,
+            by_key,
         }
     }
 
@@ -166,8 +168,13 @@ impl Requirements {
 
     /// Look up by an ID or by an ID without a revision.
     pub fn find(&self, id: &str) -> Option<&Requirement> {
+        self.position(id).map(|at| &self.items[at])
+    }
+
+    /// Where the item that [`find`](Self::find) returns is in `items`.
+    pub fn position(&self, id: &str) -> Option<usize> {
         let key = id.split_once('#').map_or(id, |(key, _)| key);
-        self.items.iter().find(|item| item.key == key)
+        self.by_key.get(key).copied()
     }
 }
 

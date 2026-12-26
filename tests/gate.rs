@@ -63,6 +63,42 @@ fn the_whole_project_is_evaluated_and_nothing_is_written() {
     assert_eq!(keys(&files(project.path())), keys(&before));
 }
 
+// [test:scale/fr-007#1]
+#[test]
+fn an_id_at_several_places_and_several_ids_at_one_place_all_count() {
+    let project = shop();
+    // The second test of FR-001 is also one of FR-002.
+    let second = tag("test:shop/fr-001#1") + &tag("test:shop/fr-002#1");
+    let second = second + "test(\"pays twice\", () => {\n  expect(3).toBe(3);\n});\n";
+    project.write(TESTS, project.read(TESTS) + &second);
+    let report = |status| {
+        Report::new("vitest", "web", "web")
+            .test(&project, "shop.test.ts", "pays", "passed")
+            .test(&project, "shop.test.ts", "refunds", "passed")
+            .test(&project, "shop.test.ts", "pays twice", status)
+            .write(&project);
+        let result = gate(&project, 1);
+        let findings = result["findings"].as_array().unwrap().iter();
+        let failed = findings.filter(|finding| finding["code"] == "tests.failed");
+        failed
+            .map(|finding| (finding["requirement"].clone(), finding["line"].clone()))
+            .collect::<Vec<_>>()
+    };
+    // Which of the two tests a scenario means is still unknown.
+    assert_eq!(report("passed"), []);
+    let failed = [
+        (json!("req:shop/fr-001#1"), json!(10)),
+        (json!("req:shop/fr-002#1"), json!(11)),
+    ];
+    assert_eq!(report("failed"), failed);
+
+    let verified = project.run(&["verify", "--json"]).json();
+    let tags = verified["tags"].as_array().unwrap().iter();
+    let tags = tags.map(|tag| (tag["line"].as_u64().unwrap(), tag["verified"] == true));
+    let tags: Vec<_> = tags.collect();
+    assert_eq!(tags, [(2, true), (6, true), (10, false), (11, false)]);
+}
+
 // [test:gate/fr-002#1]
 mod the_verdict {
     use super::*;
@@ -810,7 +846,7 @@ fn a_result_is_older_than_the_data_of_its_test() {
     gate(&project, 0);
 }
 
-// [test:gate/fr-011#1]
+// [test:gate/fr-011#2]
 #[test]
 fn it_agrees_with_the_other_commands() {
     let project = shop();
@@ -842,4 +878,26 @@ fn it_agrees_with_the_other_commands() {
     let mut findings = report["findings"].as_array().unwrap().iter();
     let stale = findings.find(|finding| finding["code"] == "review.stale");
     assert_eq!(stale.unwrap()["changes"], *changes);
+
+    // Each command says the same about each requirement.
+    let all = |command: &str| project.run(&[command, "--json"]).json();
+    let (verified, matrix, status) = (all("verify"), all("matrix"), all("status"));
+    let mut proven = 0;
+    for (id, works) in [("fr-001", true), ("fr-002", false)] {
+        let id = format!("req:shop/{id}#1");
+        let state = if works { "pass" } else { "fail" };
+        assert!(states(&report, &id)[1].starts_with(state), "{id}");
+        let mut tags = verified["tags"].as_array().unwrap().iter();
+        let tag = tags.find(|tag| tag["wanted_by"][0] == *id).unwrap();
+        assert_eq!(tag["verified"], works, "{tag:#}");
+        let mut rows = matrix["rows"].as_array().unwrap().iter();
+        let row = rows.find(|row| row["id"] == *id).unwrap();
+        assert_eq!(row["results"] == "passed", works, "{row:#}");
+        let explained = project.run(&["explain", &id, "--json"]).json();
+        let mut checks = explained["checks"].as_array().unwrap().iter();
+        let tests = checks.find(|check| check["check"] == "tests").unwrap();
+        assert_eq!(tests["state"] == "pass", works, "{tests:#}");
+        proven += u64::from(works);
+    }
+    assert_eq!(status["verified"]["done"], proven, "{status:#}");
 }

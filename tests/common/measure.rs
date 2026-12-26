@@ -11,12 +11,13 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use specknit::config::{Config, Profile};
-use specknit::gate::{self, GateReport};
-use specknit::project::Project;
 use specknit::runners::RUNNERS;
-use specknit::trace::Direction;
-use specknit::verify::{Input, Shared};
+use specknit::testing::Project;
+use specknit::testing::Snapshot;
+use specknit::testing::config::{Config, Profile, configured_evidence, configured_inputs};
+use specknit::testing::gate::{self, GateReport};
+use specknit::testing::trace::Direction;
+use specknit::testing::verify::Input;
 
 /// Counts for the whole process. A program that measures declares it as its
 /// `#[global_allocator]`.
@@ -94,32 +95,18 @@ pub struct Steps {
     pub graph: Duration,
 }
 
+/// What the command looks at without options.
 fn inputs(project: &Project, config: &Config) -> Vec<Input> {
-    let root = project.root();
-    let reports = config.verify.reports.iter().map(|report| Input {
-        runner: Some(report.runner.clone()),
-        results: report.results.as_ref().map(|path| root.join(path)),
-        root: report
-            .root
-            .as_ref()
-            .map_or(root.to_path_buf(), |path| root.join(path)),
-        source: report.source.clone(),
-        projects: report.projects.clone(),
-        shards: report.shards,
-        require_fingerprint: config.verify.require_fingerprint,
-    });
-    reports.collect()
+    configured_inputs(project, config, RUNNERS).expect("it is clear which reports count")
 }
 
 fn evaluate(project: &Project, base: Option<&str>) -> GateReport {
     let config = Config::load(project, Profile::Local, RUNNERS).expect("the settings are right");
     gate::gate(&gate::Request {
-        project,
+        snapshot: &Snapshot::new(project, RUNNERS, &inputs(project, &config)),
         cwd: project.root(),
         config: &config,
-        runners: RUNNERS,
-        inputs: &inputs(project, &config),
-        execution: None,
+        execution: configured_evidence(project, &config),
         trusted_base: None,
         base,
         revision_base: None,
@@ -169,9 +156,9 @@ pub fn steps(root: &Path) -> Steps {
     let project = Project::at(root);
     let config = Config::load(&project, Profile::Local, RUNNERS).expect("the settings are right");
     let inputs = inputs(&project, &config);
-    let shared = Shared::new(&project, RUNNERS, &inputs);
-    let (requirements, trace) = timed(|| shared.requirements().expect("it can be traced"));
-    let (_, results) = timed(|| shared.inspection().map(|_| ()).expect("it has reports"));
+    let snapshot = Snapshot::new(&project, RUNNERS, &inputs);
+    let (requirements, trace) = timed(|| snapshot.requirements().expect("it can be traced"));
+    let (_, results) = timed(|| snapshot.inspection().map(|_| ()).expect("it has reports"));
     let all: Vec<usize> = (0..requirements.items.len()).collect();
     let (_, graph) = timed(|| {
         requirements

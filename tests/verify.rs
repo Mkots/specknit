@@ -399,7 +399,7 @@ mod the_age_of_a_source {
     }
 }
 
-// [test:verify/fr-007#1]
+// [test:verify/fr-007#2]
 #[test]
 fn a_flaky_test_counts_and_is_named() {
     let project = one_test();

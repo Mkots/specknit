@@ -15,15 +15,15 @@ use crate::error::{Error, Result};
 use crate::feature;
 use crate::files;
 use crate::project::Project;
-use crate::templates;
-use crate::trace::Requirements;
+use crate::scaffold::templates;
+use crate::snapshot::Snapshot;
 
 use order::Order;
 
 pub use mermaid::diagram;
 pub use problems::{Finding, Kind, Place};
-pub use report::{GraphReport, Head, Node, ReadyReport, States, Unready, WavesReport};
-pub use schedule::{Alone, Conflict, State, Wave};
+pub use report::{Head, Unready};
+pub use schedule::Conflict;
 pub(crate) use schedule::{overlap, parts};
 
 /// The tasks of a feature with their order.
@@ -44,7 +44,8 @@ pub fn load(project: &Project, feature: Option<&str>) -> Result<Plan> {
     })?;
     let tasks = tasks::parse(&text, &status.group, project.root());
     let order = Order::new(&tasks);
-    let requirements = Requirements::load(project)?;
+    let snapshot = Snapshot::of(project);
+    let requirements = snapshot.requirements()?;
 
     let template = templates::resolve(project, templates::TASKS)?;
     let template = templates::render(&template, &[("<group>", &status.group)]);
@@ -53,7 +54,7 @@ pub fn load(project: &Project, feature: Option<&str>) -> Result<Plan> {
         templates::has_placeholders(&template, &task.text)
             && samples.iter().any(|sample| sample.text == task.text)
     });
-    let review = problems::review(&text, &tasks, &order, &requirements);
+    let review = problems::review(&text, &tasks, &order, requirements);
     let head = Head {
         feature: status.feature,
         group: status.group,
