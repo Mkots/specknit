@@ -1,7 +1,5 @@
 # Changed texts
 
-*Since 0.4.0.*
-
 Code and tests are linked to a revision of a requirement. If the text changes from "at least 8 characters" to "at least 12 characters" and
 the ID stays `#1`, they still count for it, although nobody looked at them. `specknit trace` cannot see that, and `specknit gate` can:
 
@@ -17,6 +15,8 @@ req:auth/fr-001#1  trace=text_changed  tests=not_applicable  scenarios=not_confi
       - The password MUST have at least 8 characters.
       + The password MUST have at least 12 characters.
 ```
+
+*Since 0.4.0.*
 
 This is a defect with the rule `require_revision_on_change` of the [policy](../verification/policies.md), and a warning in `basic`. The rule needs something to
 compare with: `--revision-base`, or `--base`, which also limits what is evaluated. In a pull request that is its target branch, and on `main` the commit
