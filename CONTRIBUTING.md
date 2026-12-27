@@ -257,10 +257,11 @@ the website shows them at <https://mkots.github.io/specknit/docs/>.
 - **One page for each subject.** Link to it instead of repeating it. The README is an introduction and links to the pages.
   It has at most 250 lines. A new command gets one line there.
 - **Plain Markdown**, which GitHub shows as well: a heading, then a paragraph that says what the page is about, because search
-  engines show its first sentence. Links go to files, such as `../verification/gate.md#only-what-a-change-affects`.
+  engines show its first sentences, up to 160 characters. Links go to files, such as `../verification/gate.md#only-what-a-change-affects`.
 - **Something new** gets the line `*Since 0.4.0.*` in front of it, with the version that will have it. The website shows it as not
   released until `Cargo.toml` has that version.
-- **A new page** goes into `site/src/docs/sidebar.ts`, too.
+- **A new page** goes into `site/src/docs/sidebar.ts`, too. If its heading says little without the navigation, such as "Modes", give it a title
+  for search engines in `site/src/docs/titles.ts`.
 - **Examples are tested** by `tests/documentation.rs`. A command has to exist, a block with the language `toml` is a `specknit.toml`
   unless its first line names another file, and a block with the language `text` is output of specknit, for which the test needs a
   project that prints it.

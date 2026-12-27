@@ -17,5 +17,7 @@ this repository demands at least one scenario for each requirement.
 | Search the documentation: the page is found | success | yes | FR-007 | | test:documentation/fr-007 | | no |
 | Read the documentation without JavaScript, on a phone or with a screen reader: every page is usable | success | yes | FR-008 | | test:documentation/fr-008 | | no |
 | Read the README: it is short and lists each command once | success | yes | FR-009 | | test:documentation/fr-009 | | no |
+| Find a page with a search engine: its title says what it is about without the navigation | success | yes | FR-010 | | test:documentation/fr-010 | | no |
+| Read the text below the title: it consists of whole sentences and is not cut off | success | yes | FR-010 | | test:documentation/fr-010-description | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

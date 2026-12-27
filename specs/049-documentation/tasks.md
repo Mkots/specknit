@@ -36,6 +36,11 @@
 - [X] T014 Test the length, the parts, the commands and the old addresses in tests/documentation.rs (`req:documentation/fr-003#2` (tag), `req:documentation/fr-009#1` (tag))
 - [X] T015 Shorten README.md, with the old names at the links to the pages (`req:documentation/fr-003#2`, `req:documentation/fr-009#1`)
 
+## Phase 6: Results of search engines
+
+- [X] T016 Test the titles and the descriptions in site/tests/docs.spec.ts (`req:documentation/fr-010#1` (tag))
+- [X] T017 Name the pages in site/src/docs/titles.ts and describe them in site/src/docs/source.ts, and use both in site/src/content.config.ts (`req:documentation/fr-010#1` (tag))
+
 ## Dependencies & Execution Order
 
 Phases run in order. The pages in docs/ are of use on GitHub before the website shows them.
