@@ -43,6 +43,8 @@ The maintainer pushes a tag, and the same version appears on GitHub and on npm f
 
 1. **Given** a build that fails for one platform, **When** the release runs, **Then** nothing is published.
 2. **Given** a release that stopped after some of the packages, **When** the job is repeated, **Then** it publishes the rest.
+3. **Given** packages that do not need each other, **When** the release runs, **Then** it waits for npm as long as the slowest of
+   them takes, not as long as all of them take together.
 
 ### Edge Cases
 
@@ -136,6 +138,16 @@ Needs: impl
 Machines with macOS MUST be used only for a tagged release, or if a maintainer asks for them when starting the release workflow by
 hand. Such a run MUST check the code with Clippy and run the Rust tests on macOS, too, and nothing is published unless they pass. A test
 that cannot run on macOS MUST be left out in the code, with the reason. This is a property of the workflow and has no automated test.
+
+Needs: impl
+
+#### FR-010: Publication at the same time
+
+`req:npm/fr-010#1`
+
+Packages that do not need each other MUST be published at the same time, and the wait until npm offers them MUST be shared. If one
+of them fails, the others MUST still be published, and the job MUST fail and name the package. Only a real release shows this, so
+there is no automated test.
 
 Needs: impl
 

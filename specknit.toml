@@ -95,6 +95,16 @@ check = "scenarios"
 reason = "Without a test, no scenario can pass"
 
 [[policy.exemptions]]
+requirement = "req:npm/fr-010"
+check = "tests"
+reason = "Only a real release publishes, so no test can show the time"
+
+[[policy.exemptions]]
+requirement = "req:npm/fr-010"
+check = "scenarios"
+reason = "Without a test, no scenario can pass"
+
+[[policy.exemptions]]
 requirement = "req:reporters/fr-018"
 check = "tests"
 reason = "Only CI and a release show the publication"
