@@ -119,7 +119,8 @@ The gate then begins with `NO IMPACT` instead of `PASS`. In the JSON and the ste
 `evaluated`. A change that removes requirements and affects no other one begins with `ONLY REMOVED`, and `evaluation` is `only_removed`
 (*since 0.5.0*). Set `gate.require_evaluation` to refuse that for files that always need a requirement.
 
-**A part is not the whole.** The output gives the number of requirements that were left out, and what nobody declares is not found: a test
+**A part is not the whole.** The output gives the number of requirements that were left out. *Since 0.7.0*, the run summary and the HTML report call a pass "clean in the affected
+part". Still, what nobody declares is not found: a test
 that needs another package without an import or a dependency in `package.json`. Run all tests and `specknit gate` without `--base`
 on `main`, on a schedule and before a release. The [example](../../examples/turborepo#in-ci) has a workflow with both.
 

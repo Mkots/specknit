@@ -11,43 +11,124 @@ on:
 permissions:
   contents: read
 
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  # The checkout of a pull request is its merge into the base branch, so the first
+  # parent is the base. All jobs have the same commit, so it is the same in each of
+  # them, also if the base branch moves on. The gate does not take it from the plan.
+  BASE: HEAD^1
+
 jobs:
-  verify:
+  # A pull request: which tests it needs
+  plan:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    env:
-      TURBO_TELEMETRY_DISABLED: 1
+    outputs:
+      units: ${{ steps.plan.outputs.units }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # A pull request is compared with its merge base.
+          # The base is needed, too.
           fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The version of the reporters in package.json
+      - run: npm install --global specknit@0.6.0
+      - run: specknit --profile ci lint
+      - run: specknit --profile ci trace
+      # Fails if nobody knows how to run the tests.
+      - id: plan
+        run: node scripts/plan.mjs "$BASE"
+
+  # One job for each unit. A matrix must not be empty.
+  test:
+    name: ${{ matrix.unit.id }}
+    needs: plan
+    if: needs.plan.outputs.units != '[]'
+    strategy:
+      # The gate needs the report of each job.
+      fail-fast: false
+      matrix:
+        unit: ${{ fromJSON(needs.plan.outputs.units) }}
+    runs-on: ubuntu-latest
+    steps:
+      # The files that were tested are part of each report.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # Installs the version in package.json
       - run: corepack enable
-      # The version of the reporters in package.json
+      - run: pnpm install --frozen-lockfile
+      - if: matrix.unit.package == '@example/e2e'
+        run: pnpm --filter @example/e2e exec playwright install --with-deps chrome
+      # The unit is data of the pull request, so it is no part of the script.
+      - run: node scripts/run-unit.mjs
+        env:
+          UNIT: ${{ toJSON(matrix.unit) }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.unit.id }}
+          path: .specknit/results/
+          include-hidden-files: true
+          # When a failed job runs again
+          overwrite: true
+
+  # The check to require. It finds out by itself what the change affects, so a job
+  # that is missing in the plan is a missing report here.
+  gate:
+    needs: [plan, test]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm install --global specknit@0.6.0
+      - if: needs.test.result != 'skipped'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          merge-multiple: true
+          path: .specknit/results/
+      - run: specknit --profile ci gate --base "$BASE"
+      # Tests without a tag count, too, and a plan that failed is none.
+      - if: ${{ !cancelled() }}
+        run: node scripts/jobs-passed.mjs
+        env:
+          PLAN: ${{ needs.plan.result }}
+          UNITS: ${{ needs.plan.outputs.units }}
+          TEST: ${{ needs.test.result }}
+
+  # main and the schedule: everything, and never with --base
+  full:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: corepack enable
       - run: npm install --global specknit@0.6.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @example/e2e exec playwright install --with-deps chromium
-
+      - run: pnpm --filter @example/e2e exec playwright install --with-deps chrome
       - run: specknit --profile ci lint
       - run: specknit --profile ci trace
-
-      # A pull request: only what it affects. Without bounds, both steps take
-      # everything.
-      - id: affected
-        if: ${{ github.event_name == 'pull_request' }}
-        run: node scripts/test-affected.mjs "origin/$GITHUB_BASE_REF"
+      - id: tests
+        run: pnpm test
       # Not a Turborepo task, so every run has its summary. It also runs after
       # failed tests, and the job stays failed.
-      - if: ${{ !cancelled() && steps.affected.outcome != 'skipped' }}
-        run: specknit --profile ci gate --base "origin/$GITHUB_BASE_REF"
-
-      # main and the schedule: everything
-      - id: tests
-        if: ${{ github.event_name != 'pull_request' }}
-        run: pnpm exec turbo run test --continue
       - if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         run: specknit --profile ci gate

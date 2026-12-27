@@ -1,0 +1,4 @@
+# CI carries out the plan in the example, with a clean checkout for each unit.
+[[bindings]]
+requirements = ["FR-003", "FR-004", "FR-005"]
+inputs = ["scripts/ci/example-jobs.mjs"]

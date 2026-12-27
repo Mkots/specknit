@@ -5,6 +5,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
+use super::execution::Execution;
 use crate::git::Comparison;
 use crate::output::Report;
 use crate::verify::{InspectedReport, InspectedTag, Inspection, ReportState, TestState};
@@ -25,6 +26,8 @@ pub struct TestPlan {
     pub reports: Vec<InspectedReport>,
     pub checks: Vec<Check>,
     pub summary: Summary,
+    /// The same for a program that starts the tests.
+    pub execution: Execution,
 }
 
 #[derive(Debug, Serialize)]
@@ -84,7 +87,10 @@ pub struct SuggestedCommand {
 pub struct FullSuite {
     pub recommended: bool,
     pub reasons: Vec<String>,
+    /// The first one.
     pub command: Option<String>,
+    /// All that have to run, because Turborepo need not know every script.
+    pub commands: Vec<String>,
 }
 
 /// A tagged test and what is known about it.
@@ -120,52 +126,36 @@ pub fn with_reports(
     packages
 }
 
-impl TestPlan {
-    pub(super) fn new(
-        comparison: Comparison,
-        packages: Vec<SelectedPackage>,
-        commands: Vec<SuggestedCommand>,
-        unlinked_changes: Vec<String>,
-        full_suite: FullSuite,
-        inspection: &Inspection,
-        workspace: Option<&Workspace>,
-    ) -> Self {
-        let mut summary = Summary {
-            selected: BTreeMap::new(),
-            outside: BTreeMap::new(),
+/// The state of each tagged test, and whether its package is selected.
+pub(super) fn checks(
+    inspection: &Inspection,
+    workspace: Option<&Workspace>,
+    packages: &[SelectedPackage],
+) -> (Vec<Check>, Summary) {
+    let mut summary = Summary {
+        selected: BTreeMap::new(),
+        outside: BTreeMap::new(),
+    };
+    let tags = inspection.tags.iter().cloned();
+    let checks = tags.map(|test| {
+        let package = workspace.and_then(|w| w.package_of(&test.tag.file));
+        let package = package.map(|package| package.name.clone());
+        let selected = package
+            .as_ref()
+            .is_some_and(|name| packages.iter().any(|package| package.name == *name));
+        let count = if selected {
+            &mut summary.selected
+        } else {
+            &mut summary.outside
         };
-        let tags = inspection.tags.iter().cloned();
-        let checks = tags.map(|test| {
-            let package = workspace.and_then(|w| w.package_of(&test.tag.file));
-            let package = package.map(|package| package.name.clone());
-            let selected = package
-                .as_ref()
-                .is_some_and(|name| packages.iter().any(|package| package.name == *name));
-            let count = if selected {
-                &mut summary.selected
-            } else {
-                &mut summary.outside
-            };
-            *count.entry(test.state).or_default() += 1;
-            Check {
-                test,
-                package,
-                selected,
-            }
-        });
-        let checks = checks.collect();
-        Self {
-            partial: true,
-            comparison,
-            packages,
-            commands,
-            unlinked_changes,
-            full_suite,
-            reports: inspection.reports.clone(),
-            checks,
-            summary,
+        *count.entry(test.state).or_default() += 1;
+        Check {
+            test,
+            package,
+            selected,
         }
-    }
+    });
+    (checks.collect(), summary)
 }
 
 impl Reason {
@@ -249,9 +239,16 @@ impl Report for TestPlan {
         if self.full_suite.recommended {
             let reasons = self.full_suite.reasons.iter();
             let reasons = reasons.map(|reason| format!("  • {reason}"));
-            let command = self.full_suite.command.iter();
+            let command = self.full_suite.commands.iter();
             let command = command.map(|command| format!("  {command}"));
             part("Run the full suite", reasons.chain(command).collect());
+        }
+
+        // Without packages, the reason is above.
+        if self.full_suite.command.is_some() {
+            let problems = self.execution.problems.iter();
+            let problems = problems.map(|problem| format!("  • {problem}"));
+            part("No units for CI", problems.collect());
         }
 
         let reports = self.reports.iter();

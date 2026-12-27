@@ -7,6 +7,7 @@ use common::example::{after_the_sources, commit, edit, git, playwright, reposito
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
+const SUITE: &str = "pnpm exec turbo run test:contract test:e2e test:unit --continue --force";
 const SHARED: &str = "packages/greeting/src/index.ts";
 
 /// The example with another package that nobody uses, and a changed shared one.
@@ -14,7 +15,7 @@ fn changed() -> Sandbox {
     let project = repository();
     project.write(
         "packages/unused/package.json",
-        "{\"name\": \"@example/unused\", \"scripts\": {\"test\": \"vitest run\"}}",
+        "{\"name\": \"@example/unused\", \"scripts\": {\"test:unit\": \"vitest run\"}}",
     );
     commit(&project);
     git(&project, &["branch", "--force", "main"]);
@@ -198,7 +199,7 @@ fn a_removed_requirement_selects_the_tests_it_leaves() {
     assert_eq!(second["full_suite"]["reasons"], reasons);
 }
 
-// [test:test-plan/fr-003#1]
+// [test:test-plan/fr-003#2]
 #[test]
 fn an_uncertain_scope_asks_for_the_full_suite() {
     let project = changed();
@@ -212,6 +213,13 @@ fn an_uncertain_scope_asks_for_the_full_suite() {
     // its package has tests, so the scope is clear
     assert_eq!(first["full_suite"]["recommended"], false);
 
+    // one without any tests is complete without a script for them
+    project.write(
+        "packages/unused/package.json",
+        "{\"name\": \"@example/unused\"}",
+    );
+    assert_eq!(plan(&project)["full_suite"]["recommended"], false);
+
     project.write("tsconfig.base.json", "{}\n");
     let second = plan(&project);
     assert_eq!(
@@ -219,12 +227,13 @@ fn an_uncertain_scope_asks_for_the_full_suite() {
         json!({
             "recommended": true,
             "reasons": ["tsconfig.base.json changed and is in no package"],
-            "command": "pnpm exec turbo run test --continue --force",
+            "command": SUITE,
+            "commands": [SUITE],
         })
     );
 }
 
-// [test:test-plan/fr-004#1]
+// [test:test-plan/fr-004#2]
 mod the_commands {
     use super::*;
 
@@ -234,22 +243,33 @@ mod the_commands {
     }
 
     #[test]
-    fn use_turborepo_if_the_repository_does() {
-        let plan = plan(&changed());
-        let turbo = "pnpm exec turbo run test --continue --force";
+    fn use_turborepo_for_every_task_that_it_knows() {
+        let project = changed();
+        let first = plan(&project);
+        let turbo = |task: &str, package: &str| {
+            format!("pnpm exec turbo run {task} --continue --force --filter=@example/{package}")
+        };
         assert_eq!(
-            commands(&plan),
+            commands(&first),
             [
-                &format!("{turbo} --filter=@example/e2e --filter=@example/greeting"),
-                &format!("{turbo} --filter=@example/web"),
+                turbo("test:e2e", "e2e"),
+                turbo("test:unit", "greeting"),
+                turbo("test:contract", "web"),
+                turbo("test:unit", "web"),
             ]
         );
+        let reports = &first["commands"][0]["reports"];
+        assert_eq!(reports, &json!([".specknit/results/e2e.json"]));
+
+        // Turborepo would refuse a task that it does not know.
+        edit(&project, "turbo.json", "\"test:e2e\"", "\"other\"");
+        let second = plan(&project);
+        let direct = "pnpm --filter=@example/e2e --no-bail run test:e2e";
+        assert_eq!(commands(&second)[0], direct);
+        let suite = "pnpm exec turbo run test:contract test:unit --continue --force";
         assert_eq!(
-            plan["commands"][0]["reports"],
-            json!([
-                ".specknit/results/e2e.json",
-                ".specknit/results/greeting.json"
-            ])
+            second["full_suite"]["commands"],
+            json!([suite, "pnpm --recursive --no-bail run test:e2e"])
         );
     }
 
@@ -257,14 +277,19 @@ mod the_commands {
     fn use_the_scripts_that_exist() {
         let project = changed();
         std::fs::remove_file(project.path().join("turbo.json")).unwrap();
-        edit(&project, "e2e/package.json", "\"test\":", "\"test:e2e\":");
-        edit(&project, "apps/web/package.json", "\"test\":", "\"check\":");
+        // without a word about the tasks, the names of the scripts count
+        let settings = project.read("specknit.toml");
+        let kept = settings.lines().filter(|line| !line.starts_with("task"));
+        project.write("specknit.toml", kept.collect::<Vec<_>>().join("\n"));
+        let web = "apps/web/package.json";
+        edit(&project, web, "\"test:unit\":", "\"check\":");
+        edit(&project, web, "\"test:contract\":", "\"check:contract\":");
         let plan = plan(&project);
         assert_eq!(
             commands(&plan),
             [
-                "pnpm --filter=@example/greeting --no-bail run test",
                 "pnpm --filter=@example/e2e --no-bail run test:e2e",
+                "pnpm --filter=@example/greeting --no-bail run test:unit",
             ]
         );
         let reasons = plan["full_suite"]["reasons"].to_string();
@@ -329,7 +354,8 @@ mod the_results {
             .iter()
             .map(|r| &r["state"])
             .collect();
-        assert_eq!(reports, ["current", "outdated", "current"]);
+        // the second suite of the app is one of them
+        assert_eq!(reports, ["current", "current", "outdated", "current"]);
 
         vitest(&project, "apps/web", "skipped", after_the_sources());
         let plan = self::plan(&project);

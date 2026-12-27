@@ -3,14 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node src/server.ts",
-    "test": "vitest run"
+    "build": "vite build --ssr src/server.ts",
+    "start": "node dist/server.js",
+    "test:contract": "vitest run --config vitest.contract.config.ts",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@example/greeting": "workspace:*"
   },
   "devDependencies": {
     "@mkots/specknit-vitest": "0.6.0",
+    "vite": "8.4.5",
     "vitest": "5.1.2"
   }
 }

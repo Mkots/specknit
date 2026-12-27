@@ -158,7 +158,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `scenarios/` | the scenarios of a feature and their evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
 | `status/` | what `gate`, `matrix`, `review` and `query` say, in one place: the numbers (`mod.rs`), the problems and the next steps (`problems`), one requirement with the reasons for its state (`explain`), and how both are shown (`report`) |
 | `task_graph/` | who waits for whom (`order`), broken plans and points to review (`problems`), groups and waves (`schedule`), and how they are shown (`report`, `mermaid`). The parser is in `context/tasks` |
-| `test_plan/` | the selection of packages, the commands (`commands`), and how it is shown (`report`) |
+| `test_plan/` | the selection of packages, the scripts, tasks and expected reports (`repository`), the commands (`commands`), the units for CI (`execution`), and how it is shown (`report`) |
 | `untraced/` | files that lead to no requirement, the filter `.specknitignore` (`exclude`), what flashtrace does not see (`walk`), and how it is shown (`report`) |
 
 **Engine**, one view of a project:
@@ -189,7 +189,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `publish/` | HTML files (`html`), GitHub Actions (`github`), safe Markdown (`markdown`) |
 | `runners/` | the adapters of test runners, see below |
 | `sources/` | the source files as they are parsed, each once: Rust (`rust`), JavaScript and TypeScript with their tests, modules and the configurations of runners (`javascript/`), and what was parsed, for a test (`observe`) |
-| `workspace.rs` | the packages of a pnpm workspace |
+| `workspace.rs`, `workspace/` | the packages of a pnpm workspace, and the tasks of Turborepo (`turbo`) |
 
 **Foundation**, errors, names, files:
 
@@ -371,7 +371,7 @@ not. The Rust library is internal and has no stable interface: only `src/lib.rs`
 
    ```sh
    git switch main && git pull
-   git tag v0.6.0 && git push origin v0.6.0
+   git tag v0.7.0 && git push origin v0.7.0
    ```
 
    Do not create the release on the website of GitHub: the workflow does that, and fails if there is one.

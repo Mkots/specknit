@@ -21,6 +21,9 @@ importers:
       '@mkots/specknit-vitest':
         specifier: 0.6.0
         version: 0.6.0(vitest@5.1.2(vite@8.4.5))
+      vite:
+        specifier: 8.4.5
+        version: 8.4.5
       vitest:
         specifier: 5.1.2
         version: 5.1.2(vite@8.4.5)

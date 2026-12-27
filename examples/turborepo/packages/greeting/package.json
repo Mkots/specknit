@@ -4,7 +4,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "test": "vitest run"
+    "test:unit": "vitest run"
   },
   "devDependencies": {
     "@mkots/specknit-vitest": "0.6.0",

@@ -288,7 +288,7 @@ pub fn run_with(
             let report = test_plan::plan(
                 &Snapshot::new(&project, runners, &inputs, &config.scenarios.inputs),
                 &args.base,
-                &config.impact,
+                &config,
             )?;
             emit(&report, args.json)
         }

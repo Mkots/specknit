@@ -208,6 +208,9 @@ pub struct TestReport {
     pub shards: Option<usize>,
     #[serde(skip_serializing_if = "Coverage::is_default")]
     pub coverage: Coverage,
+    /// The script or the task of Turborepo that writes it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task: Option<String>,
 }
 
 impl Verify {

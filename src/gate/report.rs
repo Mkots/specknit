@@ -434,7 +434,8 @@ impl GateReport {
             .policy
             .as_ref()
             .map_or("", |policy| policy.level.as_str());
-        if let Some(label) = Publish::label(self) {
+        let own = self.evaluation.label();
+        if let Some(label) = own.filter(|_| self.verdict == Verdict::Pass) {
             let label = label.to_uppercase();
             return format!("{label}  nothing was held against the policy {level}");
         }
@@ -606,17 +607,24 @@ impl Publish for GateReport {
 
     fn label(&self) -> Option<&'static str> {
         let passed = self.verdict == Verdict::Pass;
-        passed.then(|| self.evaluation.label()).flatten()
+        let is_part = self.scope.effective == Extent::Affected;
+        let part = is_part.then_some("clean in the affected part");
+        passed.then(|| self.evaluation.label().or(part)).flatten()
     }
 
+    // [impl:run-plan/fr-006#1]
     fn outputs(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("evaluation", self.evaluation.as_str())]
+        vec![
+            ("evaluation", self.evaluation.as_str()),
+            ("scope", self.scope.effective.as_str()),
+        ]
     }
 
     fn details(&self) -> Vec<String> {
+        let mut details = self.scope.details(self.summary.not_evaluated);
         let removed = self.removed().iter();
         let removed = removed.map(|removed| format!("removed: {}", removed.lines().join(", ")));
-        let mut details: Vec<String> = removed.collect();
+        details.extend(removed);
         if !self.requirements.is_empty() {
             let kinds = self.summary.evidence.lines().into_iter();
             details.extend(kinds.map(|(kind, counts)| format!("{kind}: {counts}")));

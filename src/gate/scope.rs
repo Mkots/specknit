@@ -91,6 +91,27 @@ impl Scope {
         }
     }
 
+    /// How much the verdict is about, for a summary. Nothing if everything was
+    /// asked for.
+    pub(super) fn details(&self, left_out: usize) -> Vec<String> {
+        match (self.requested, self.effective) {
+            (Extent::Full, _) => Vec::new(),
+            (_, Extent::Affected) if left_out > 0 => vec![format!(
+                "only what the change affects was evaluated, and nothing is known about the other \
+                 {left_out} requirements"
+            )],
+            (_, Extent::Affected) => {
+                vec!["only what the change affects was evaluated".to_string()]
+            }
+            // The evaluation did not start.
+            (_, Extent::Full) if self.fallback.is_empty() => Vec::new(),
+            (_, Extent::Full) => {
+                let reasons = self.fallback.join(", ");
+                vec![format!("everything was evaluated, because {reasons}")]
+            }
+        }
+    }
+
     pub(super) fn lines(&self) -> Vec<String> {
         let mut lines = Vec::new();
         if let Some(base) = &self.base {

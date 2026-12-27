@@ -9,7 +9,13 @@ use super::{CliResult, Sandbox};
 
 const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/turborepo");
 /// What working with the example leaves in it.
-const GENERATED: [&str; 4] = ["node_modules", ".turbo", ".specknit", "test-results"];
+const GENERATED: [&str; 5] = [
+    "node_modules",
+    ".turbo",
+    ".specknit",
+    "dist",
+    "test-results",
+];
 
 /// A copy of the example, as it is checked in.
 pub fn example() -> Sandbox {
@@ -77,8 +83,19 @@ pub fn vitest(project: &Sandbox, package: &str, by_name: &str, started: Timestam
         .test(project, file, "greets without a name", "passed");
     if package == "apps/web" {
         report = report.test(project, file, "shows markup in a name as text", "passed");
+        contract(project, started);
     }
     report.write(project);
+}
+
+/// The report about the other suite of `apps/web`, which has no tag.
+#[track_caller]
+pub fn contract(project: &Sandbox, started: Timestamp) {
+    let (file, title) = ("contract/page.test.ts", "sends a whole HTML document");
+    Report::new("vitest", "web-contract", "apps/web")
+        .started(started)
+        .test(project, file, title, "passed")
+        .write(project);
 }
 
 /// The report of Playwright about the example.

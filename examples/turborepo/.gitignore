@@ -3,4 +3,5 @@
 node_modules/
 .turbo/
 .specknit/
+dist/
 test-results/

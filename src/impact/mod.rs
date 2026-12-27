@@ -108,7 +108,7 @@ pub fn impact(
     }
 }
 
-// [impl:test-plan/fr-003#1]
+// [impl:test-plan/fr-003#2]
 /// Changed files, apart from documents, that have no tag and had none that is
 /// gone.
 pub fn unlinked_files(

@@ -74,20 +74,21 @@ Needs: impl, test
 
 #### FR-003: Uncertain scope
 
-`req:test-plan/fr-003#1`
+`req:test-plan/fr-003#2`
 
 The plan MUST list changed files that have no tag, apart from documents. It MUST recommend the full suite, with the
 reasons, if there is a change outside of all packages, a changed or removed requirement without a linked test, a
-selected package without a script for its tests, a deleted manifest, or no workspace.
+selected package with a linked test or an expected report and without a script for its tests, a deleted manifest, or no workspace.
 
 Needs: impl, test
 
 #### FR-004: Commands
 
-`req:test-plan/fr-004#1`
+`req:test-plan/fr-004#2`
 
-The plan MUST give commands for pnpm, or for Turborepo if the root installs and configures it, with the real names and
-scripts, and the configured reports that they should write. It MUST NOT run them.
+The plan MUST give commands with the real names and scripts, and the configured reports that they should write. They use Turborepo if the root
+installs it and its configuration has the task, whatever it is called, and pnpm otherwise. The commands for the full suite cover the scripts of
+all packages. It MUST NOT run them.
 
 Needs: impl, test
 

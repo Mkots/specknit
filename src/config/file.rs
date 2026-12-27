@@ -283,6 +283,27 @@ pub struct TestReportLayer {
     pub projects: Option<Spanned<Vec<String>>>,
     pub shards: Option<Spanned<NonZeroUsize>>,
     pub coverage: Option<Spanned<Coverage>>,
+    pub task: Option<TaskName>,
+}
+
+/// The name of a script or of a task of Turborepo. It becomes an argument of a
+/// command, so it must not be able to be an option or to name something else.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub struct TaskName(pub String);
+
+impl TryFrom<String> for TaskName {
+    type Error = String;
+
+    fn try_from(name: String) -> std::result::Result<Self, String> {
+        match crate::workspace::is_plain(&name) {
+            true => Ok(Self(name)),
+            false => Err(format!(
+                "the task `{name}` can only have letters, digits and `:`, `-`, `_`, `.`, `/`, and \
+                 starts with a letter or a digit"
+            )),
+        }
+    }
 }
 
 /// A pattern of files that something has to be evaluated for.
