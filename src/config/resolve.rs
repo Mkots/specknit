@@ -62,6 +62,7 @@ impl Config {
                 .as_ref()
                 .map(|coverage| *coverage.get_ref())
                 .unwrap_or_default(),
+            task: report.task.as_ref().map(|task| task.0.clone()),
         });
         let own = selected.verify.matrix.as_ref();
         let matrix = own.or(file.verify.matrix.as_ref()).into_iter().flatten();

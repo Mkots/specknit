@@ -230,3 +230,58 @@ pub fn list_files(root: &Path) -> Vec<String> {
     files.sort();
     files
 }
+
+/// JSON as TypeScript reads it: with comments, and with a comma at the end.
+pub fn without_comments(text: &str) -> String {
+    let mut clean = String::with_capacity(text.len());
+    let mut chars = text.trim_start_matches('\u{feff}').chars().peekable();
+    let mut in_string = false;
+    while let Some(c) = chars.next() {
+        if in_string {
+            clean.push(c);
+            match c {
+                '\\' => clean.extend(chars.next()),
+                '"' => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        match (c, chars.peek()) {
+            ('/', Some('/')) => while chars.next_if(|c| *c != '\n').is_some() {},
+            ('/', Some('*')) => {
+                let mut last = ' ';
+                chars.next();
+                for c in chars.by_ref() {
+                    if last == '*' && c == '/' {
+                        break;
+                    }
+                    last = c;
+                }
+            }
+            ('}' | ']', _) => {
+                let end = clean.trim_end().len();
+                if clean[..end].ends_with(',') {
+                    clean.truncate(end - 1);
+                }
+                clean.push(c);
+            }
+            _ => {
+                in_string = c == '"';
+                clean.push(c);
+            }
+        }
+    }
+    clean
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_with_comments_is_read() {
+        let text = "{ // one\n \"a\": \"// no\", /* two */ \"b\": [1, 2,\n ],\n}";
+        let value: serde_json::Value = serde_json::from_str(&without_comments(text)).unwrap();
+        assert_eq!(value, serde_json::json!({"a": "// no", "b": [1, 2]}));
+    }
+}

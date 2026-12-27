@@ -1,9 +1,22 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
-    "test": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "test:unit": {
       "cache": false,
-      "passThroughEnv": ["GITHUB_RUN_ID", "PLAYWRIGHT_BROWSERS_PATH", "SPECKNIT_RUN_ID"]
+      "passThroughEnv": ["GITHUB_RUN_ID", "SPECKNIT_RUN_ID"]
+    },
+    "test:contract": {
+      "cache": false,
+      "passThroughEnv": ["GITHUB_RUN_ID", "SPECKNIT_RUN_ID"]
+    },
+    "test:e2e": {
+      "cache": false,
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["GITHUB_RUN_ID", "SPECKNIT_RUN_ID"]
     }
   }
 }

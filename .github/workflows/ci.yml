@@ -165,18 +165,18 @@ jobs:
       - run: scripts/tasks/reporters-pack.sh dist/reporters
         working-directory: .
       - run: ../../scripts/ci/example-reporters.sh ../../dist/reporters
-      - run: pnpm --filter @example/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @example/e2e exec playwright install --with-deps chrome
       - run: specknit --profile ci lint
       - run: specknit --profile ci trace
       - id: tests
-        run: pnpm exec turbo run test --continue
+        run: pnpm test
       - if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         run: specknit --profile ci gate
       - name: The same result in a package
         run: specknit --profile ci verify --no-github-actions
         working-directory: examples/turborepo/apps/web
-      - name: Only what a change affects
-        run: ../../scripts/ci/example-affected.sh
+      - name: The jobs of a pull request, each in a clean checkout
+        run: ../../scripts/ci/example-jobs.mjs
 
   # Without mise, as `cargo test` has to work for everyone who builds specknit.
   msrv:

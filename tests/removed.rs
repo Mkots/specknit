@@ -369,7 +369,10 @@ fn every_report_shows_what_was_removed() {
         "{summary}"
     );
     assert!(summary.contains("Nobody sells any more"), "{summary}");
-    assert!(outputs.ends_with("evaluation=only_removed\n"), "{outputs}");
+    assert!(
+        outputs.ends_with("evaluation=only_removed\nscope=affected\n"),
+        "{outputs}"
+    );
     assert!(html.contains("Nobody sells any more"), "{html}");
 
     let report = affected(&project);

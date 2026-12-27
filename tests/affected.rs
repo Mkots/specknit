@@ -572,7 +572,10 @@ fn every_report_tells_an_empty_evaluation_from_a_pass() {
     project.write("README.md", "# Another shop\n");
     let (summary, outputs, html) = published(&project);
     assert!(summary.contains("specknit gate: no impact\n"), "{summary}");
-    assert_eq!(outputs, "ok=true\noutcome=clean\nevaluation=no_impact\n");
+    assert_eq!(
+        outputs,
+        "ok=true\noutcome=clean\nevaluation=no_impact\nscope=affected\n"
+    );
     assert!(
         html.contains("<p class=\"outcome clean\">no impact</p>"),
         "{html}"
@@ -583,8 +586,16 @@ fn every_report_tells_an_empty_evaluation_from_a_pass() {
     edit(&project, "packages/cart/cart.ts", "=> 1", "=> 2 - 1");
     assert_eq!(affected(&project)["evaluation"], "evaluated");
     let (summary, outputs, html) = published(&project);
-    assert!(summary.contains("specknit gate: clean\n"), "{summary}");
-    assert!(outputs.ends_with("evaluation=evaluated\n"), "{outputs}");
+    let part = "clean in the affected part";
+    assert!(
+        summary.contains(&format!("specknit gate: {part}\n")),
+        "{summary}"
+    );
+    let others = "nothing is known about the other 3 requirements";
+    assert!(summary.contains(others), "{summary}");
+    let expected = "evaluation=evaluated\nscope=affected\n";
+    assert!(outputs.ends_with(expected), "{outputs}");
+    assert!(html.contains(part), "{html}");
     assert!(!html.contains("no impact"), "{html}");
 
     let project = Sandbox::initialized();

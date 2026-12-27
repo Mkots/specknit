@@ -7,9 +7,9 @@ packages have none of them.
 |---|---|
 | `specs/001-greeting/` | The requirements of the greeting |
 | `specs/002-escaping/` | A second feature, which relies on the first |
-| `apps/web/` | An app. Implements the greeting's FR-001 and the escaping, with Vitest tests |
-| `packages/greeting/` | A shared package. Implements the greeting's FR-002, with Vitest tests of the same names |
-| `e2e/` | A Playwright test that runs in two browser configurations |
+| `apps/web/` | An app. Implements the greeting's FR-001 and the escaping, with two suites of Vitest: `test:unit`, and `test:contract` for the page |
+| `packages/greeting/` | A shared package. Implements the greeting's FR-002, with the suite `test:unit` |
+| `e2e/` | A Playwright test, `test:e2e`, against the built app, in Google Chrome for desktop and phone |
 
 ## Features and requirements
 
@@ -51,8 +51,8 @@ You need Node.js 22.18 or newer, pnpm and `specknit`.
 
 ```sh
 pnpm install
-pnpm --filter @example/e2e exec playwright install chromium
-pnpm exec turbo run test --continue
+pnpm --filter @example/e2e exec playwright install chrome
+pnpm test
 specknit gate
 ```
 
@@ -91,10 +91,12 @@ A requirement needs several tests here. FR-001 names the test in the app explici
 
 ## Rules for the setup
 
-- **Each configuration of a runner has a reporter with its own `sourceId`**, here `web`, `greeting` and `e2e`. The reporters
+- **Each configuration of a runner has a reporter with its own `sourceId`**, here `web`, `web-contract`, `greeting` and `e2e`. The reporters
   write to `.specknit/results/` in the root. The root `specknit.toml` lists the sources, so that a missing one is noticed.
 - **Ignore what is generated**, see `.gitignore`. specknit and flashtrace skip ignored files. Playwright copies test code
   into `test-results/`, so its tags would count twice. `specknit check` names such directories.
+- **Name the task of each report** if a package has several suites, with `task` in `specknit.toml`. There is no task `test` here, and
+  none is needed. `pnpm test` in the root starts the named ones.
 - **Do not cache the tests**: `turbo.json` has `"cache": false`. A report from Turborepo's cache has the time of the original
   run, and specknit refuses results that are older than the sources.
 - **Let the ID of the run through.** Turborepo hides environment variables from the tasks unless `passThroughEnv` names them.
@@ -112,12 +114,23 @@ A requirement needs several tests here. FR-001 names the test in the app explici
 
 | Run | Tests | Verdict |
 |---|---|---|
-| Pull request | those that `specknit tests --base` plans, by [`scripts/test-affected.mjs`](scripts/test-affected.mjs) | `specknit gate --base` |
+| Pull request | one job for each suite that `specknit tests --base` plans | `specknit gate --base` |
 | `main`, and each working day | all | `specknit gate` |
 
-- The checkout needs `fetch-depth: 0` for the merge base.
-- The gate also runs after a failed test, so the job shows both.
-- If the change has no bounds, for example because the lock file changed, both steps take everything and say why.
+The jobs of a pull request use these scripts. They only hand on what specknit says:
+
+| Job | Script | What it does |
+|---|---|---|
+| `plan` | [`scripts/plan.mjs`](scripts/plan.mjs) | Turns the plan into a matrix. Fails if it is not known how to run the tests |
+| `test` | [`scripts/run-unit.mjs`](scripts/run-unit.mjs) | Starts the command of one unit, without a shell |
+| `gate` | [`scripts/jobs-passed.mjs`](scripts/jobs-passed.mjs) | Fails after the gate if a job failed, or was skipped although the plan has units |
+
+- **This needs specknit 0.7.0** or newer, in the workflow and on your computer. Older versions do not know `task` in `specknit.toml`.
+- Require the job `gate` in the settings of the branch. It has the only verdict.
+- All jobs check out the same merge commit, and `HEAD^1` is the base in each of them. The jobs `plan` and `gate` need `fetch-depth: 0` for it.
+- The gate also runs after a failed test, so it shows both.
+- If the change has no bounds, for example because the lock file changed, each suite gets a job, and the plan and the gate say why.
 - Keep the full run. It finds what no source says, such as a test that needs another package without a dependency on it.
-- If the tests run in several jobs, collect `.specknit/results/` as in
-  [Jobs and shards](https://mkots.github.io/specknit/docs/integrations/ci/#jobs-and-shards), and run the gate in the last one.
+- The Playwright projects use Google Chrome Stable, `channel: "chrome"`. A project whose tests did not run is missing in the report, and the gate does not pass.
+
+[CI](https://mkots.github.io/specknit/docs/integrations/ci/#one-job-for-each-suite) explains the plan and has measurements.

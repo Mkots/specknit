@@ -29,7 +29,7 @@ jobs_for() {
     tests/*) echo evidence msrv ;;
     scripts/evidence/* | scripts/ci/evidence-*.sh | .config/nextest.toml | specknit.toml) echo evidence ;;
     scripts/ci/install-minimum-rust.sh) echo msrv ;;
-    examples/* | scripts/ci/example-*.sh) echo example ;;
+    examples/* | scripts/ci/example-*) echo example ;;
 
     # `lint` and `test` read these, or another workflow does.
     site/* | specs/* | docs/* | schemas/* | benches/* | .specify/* | .claude/*) ;;

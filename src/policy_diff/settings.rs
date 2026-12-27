@@ -368,6 +368,12 @@ impl Found<'_> {
                 let code = "verify.reports.shards";
                 self.add(direction, code, &subject, Some(before), Some(after));
             }
+            // It says how a report is made, and not what counts.
+            if old.task != new.task {
+                let subject = format!("{subject}: task");
+                let (before, after) = (old.task.clone(), new.task.clone());
+                self.add(Changed, "verify.reports.task", &subject, before, after);
+            }
             // Another file counts as the proof from now on, whatever is in it.
             for (key, before, after, default) in [
                 ("runner", Some(&old.runner), Some(&new.runner), ""),

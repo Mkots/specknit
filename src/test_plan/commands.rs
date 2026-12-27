@@ -1,41 +1,37 @@
 //! Commands for the developer or agent to run.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use super::Repository;
 use super::report::{Scope, SelectedPackage, SuggestedCommand};
-use crate::workspace::Workspace;
 
-// [impl:test-plan/fr-004#1]
-/// The commands for the selected packages, and the one for all of them.
-pub fn suggest(
-    workspace: Option<&Workspace>,
-    packages: &[SelectedPackage],
-    uncertain: &mut Vec<String>,
-) -> (Vec<SuggestedCommand>, Option<String>) {
-    let Some(workspace) = workspace else {
-        return (Vec::new(), None);
-    };
+const TURBO: &str = "pnpm exec turbo run";
+
+// [impl:test-plan/fr-004#2]
+/// The commands for the selected packages.
+pub fn suggest(repository: &Repository, packages: &[SelectedPackage]) -> Vec<SuggestedCommand> {
     let mut commands = Vec::new();
     for scope in [Scope::Direct, Scope::Affected] {
-        let mut scripts: BTreeMap<&str, Vec<&SelectedPackage>> = BTreeMap::new();
+        // Those of Turborepo come first.
+        let mut scripts: BTreeMap<(&str, bool), Vec<&SelectedPackage>> = BTreeMap::new();
         for package in packages.iter().filter(|package| package.scope == scope) {
-            if package.scripts.is_empty() {
-                uncertain.push(format!("{} has no script for its tests", package.name));
-            }
             for script in &package.scripts {
-                scripts.entry(script).or_default().push(package);
+                let is_direct = !repository.is_turbo_task(&package.dir, script);
+                let group = scripts.entry((script, is_direct)).or_default();
+                group.push(package);
             }
         }
-        for (script, packages) in scripts {
+        for ((script, is_direct), packages) in scripts {
             let filters = packages.iter().map(|package| {
                 let filter = format!("--filter={}", package.name);
                 quote(&filter)
             });
             let filters = filters.collect::<Vec<_>>().join(" ");
-            let command = if workspace.turborepo && script == "test" {
-                format!("pnpm exec turbo run test --continue --force {filters}")
+            let script = quote(script);
+            let command = if is_direct {
+                format!("pnpm {filters} --no-bail run {script}")
             } else {
-                format!("pnpm {filters} --no-bail run {}", quote(script))
+                format!("{TURBO} {script} --continue --force {filters}")
             };
             commands.push(SuggestedCommand {
                 scope,
@@ -45,14 +41,41 @@ pub fn suggest(
             });
         }
     }
-    let suite = if workspace.turborepo {
-        "pnpm exec turbo run test --continue --force"
-    } else if workspace.root_scripts.contains("test") {
-        "pnpm run test"
-    } else {
-        "pnpm --recursive --no-bail run test"
-    };
-    (commands, Some(suite.to_string()))
+    commands
+}
+
+/// The commands for all tests. The scripts of the packages count, whatever they
+/// are called.
+pub fn full_suite(repository: &Repository) -> Vec<String> {
+    let workspace = repository.workspace;
+    if !workspace.turborepo && workspace.root_scripts.contains("test") {
+        return vec!["pnpm run test".to_string()];
+    }
+    let mut turbo: BTreeSet<String> = BTreeSet::new();
+    let mut direct: BTreeSet<String> = BTreeSet::new();
+    for package in &workspace.packages {
+        for script in repository.scripts(package) {
+            let list = match repository.is_turbo_task(&package.dir, &script) {
+                true => &mut turbo,
+                false => &mut direct,
+            };
+            list.insert(script);
+        }
+    }
+    let mut commands = Vec::new();
+    if !turbo.is_empty() {
+        let tasks: Vec<String> = turbo.iter().map(|task| quote(task)).collect();
+        let tasks = tasks.join(" ");
+        commands.push(format!("{TURBO} {tasks} --continue --force"));
+    }
+    let direct = direct.iter().map(|script| {
+        let script = quote(script);
+        format!("pnpm --recursive --no-bail run {script}")
+    });
+    commands.extend(direct);
+    let root = repository.root_tasks();
+    commands.extend(root.map(|task| format!("pnpm run {}", quote(task))));
+    commands
 }
 
 /// Names come from the project, and the command is meant to be copied.

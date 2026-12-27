@@ -149,7 +149,7 @@ fn tested() -> Sandbox {
 /// The IDs that `verify` does not accept, the same in every directory.
 fn unverified(project: &Sandbox, code: i32) -> Vec<String> {
     let mut found = ["", "apps/web", "e2e/tests"].map(|dir| {
-        let result = project.run_in(dir, &["--profile", "ci", "verify", "--json"]);
+        let result = project.run_in(dir, &["verify", "--json"]);
         let report = result.assert_code(code).json();
         let tags = report["tags"].as_array().unwrap();
         assert_eq!(tags.len(), 5, "{result}");

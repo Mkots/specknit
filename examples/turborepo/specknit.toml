@@ -1,20 +1,30 @@
 # `specknit verify` finds the reports without these entries. They make sure that
 # none is missing: each source is a `sourceId` in the configuration of a runner.
+# `task` says what writes it, so that `specknit tests` can plan a job for it.
 
 [[verify.reports]]
 runner = "specknit"
 source = "web"
 root = "apps/web"
+task = "test:unit"
+
+[[verify.reports]]
+runner = "specknit"
+source = "web-contract"
+root = "apps/web"
+task = "test:contract"
 
 [[verify.reports]]
 runner = "specknit"
 source = "greeting"
 root = "packages/greeting"
+task = "test:unit"
 
 [[verify.reports]]
 runner = "specknit"
 source = "e2e"
 root = "e2e"
+task = "test:e2e"
 projects = ["desktop", "phone"]
 # Each linked test has to pass in both. A feature or a scenario can leave one
 # out with a reason.
@@ -22,6 +32,10 @@ coverage = "all-applicable-projects"
 
 [profiles.ci.lint]
 fail_on = "warning"
+
+# The tests run in other jobs than the gate, so each report has to say what it tested.
+[profiles.ci.verify]
+require_fingerprint = true
 
 [profiles.ci.reports.github_actions]
 enabled = true

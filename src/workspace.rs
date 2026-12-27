@@ -1,5 +1,7 @@
 //! The packages of a pnpm workspace, as far as their manifests describe them.
 
+mod turbo;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::Path;
@@ -11,6 +13,8 @@ use serde::Deserialize;
 use crate::error::{Error, Result};
 use crate::files;
 use crate::project::Project;
+
+pub use turbo::Turbo;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Package {
@@ -114,6 +118,15 @@ impl Workspace {
         let holding = packages.filter(|package| Path::new(file).starts_with(&package.dir));
         holding.max_by_key(|package| package.dir.len())
     }
+}
+
+/// Whether a name can be an argument of pnpm and Turborepo and means nothing
+/// but itself. Both give a meaning to more than names, such as `...` and `!`.
+pub fn is_plain(name: &str) -> bool {
+    let is_word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    name.starts_with(is_word)
+        && !name.contains("..")
+        && name.chars().all(|c| is_word(c) || "/.-:".contains(c))
 }
 
 /// The package behind `workspace:name@range`.

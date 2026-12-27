@@ -5,18 +5,22 @@
 //! calls itself partial, and leaves the verdict to `specknit verify`.
 
 mod commands;
+mod execution;
 mod report;
+mod repository;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::affected::{self, Sources};
+use crate::config::Config;
 use crate::error::Result;
-use crate::git::{Change, Comparison};
-use crate::impact::{self, FileKind, Settings};
+use crate::git::{self, Change, Comparison};
+use crate::impact::{self, FileKind};
 use crate::review::{self, Compared};
 use crate::snapshot::Snapshot;
 use crate::trace::{Requirements, is_test};
-use crate::workspace::Workspace;
+use execution::{Execution, Extent, Planner, State, Wanted};
+use repository::Repository;
 
 pub use report::{FullSuite, Reason, Scope, SelectedPackage, TestPlan};
 
@@ -34,14 +38,17 @@ struct LinkedTest<'a> {
 
 /// Plan the tests for what changed since the merge base with `base`, and look
 /// at the results that the snapshot has.
-pub fn plan(snapshot: &Snapshot, base: &str, settings: &Settings) -> Result<TestPlan> {
+pub fn plan(snapshot: &Snapshot, base: &str, config: &Config) -> Result<TestPlan> {
     let comparison = Comparison::new(&snapshot.project, base)?;
     let requirements = snapshot.requirements()?;
     let compared = affected::compare(snapshot, comparison)?;
-    let selection = affected::select(snapshot, &compared, settings)?;
+    let selection = affected::select(snapshot, &compared, &config.impact)?;
     let Compared { review, graph, .. } = compared;
     let effect = impact::of_review(requirements, &review, &graph, None);
     let workspace = snapshot.workspace()?;
+    let reports = &config.verify.reports;
+    let repository = workspace.map(|w| Repository::new(&snapshot.project, w, reports));
+    let repository = repository.transpose()?;
     let inspection = snapshot.inspection()?;
 
     let files = &review.comparison.changed_files;
@@ -98,14 +105,14 @@ pub fn plan(snapshot: &Snapshot, base: &str, settings: &Settings) -> Result<Test
 
     // [impl:affected/fr-007#1]
     // The gate evaluates every test of a selected requirement.
-    let ids = selection.requirements.into_keys().collect();
+    let ids = selection.requirements.keys().cloned().collect();
     let needed = affected::test_files(snapshot, &ids)?;
-    let packages = match &workspace {
-        Some(workspace) => {
-            let mut packages = select(workspace, sources, &tests, &mut uncertain);
+    let packages = match &repository {
+        Some(repository) => {
+            let mut packages = select(repository, sources, &tests, &mut uncertain);
             let is_needed = |file: &str| needed.contains(file);
             add_needed(
-                workspace,
+                repository,
                 requirements,
                 &ids,
                 is_needed,
@@ -128,33 +135,116 @@ pub fn plan(snapshot: &Snapshot, base: &str, settings: &Settings) -> Result<Test
             "{manifest} was deleted, so its consumers are unknown"
         ));
     }
+    let tagged = requirements.tags.iter().filter(|tag| tag.is_test());
+    let tagged: BTreeSet<String> = tagged.map(|tag| tag.file.clone()).collect();
+    if let Some(repository) = &repository {
+        uncertain.extend(without_a_script(repository, &packages, &tagged));
+    }
     let mut seen = BTreeSet::new();
     uncertain.retain(|reason| seen.insert(reason.clone()));
     let packages = report::with_reports(packages, &inspection.reports);
-    let (commands, suite) = commands::suggest(workspace, &packages, &mut uncertain);
     let recommended = !uncertain.is_empty() && !files.is_empty();
-    Ok(TestPlan::new(
-        review.comparison,
+
+    let head = git::head(&snapshot.project)?;
+    let is_removed = |change: &review::RequirementChange| {
+        change.kind == review::Kind::Removed && change.current().id.starts_with("req:")
+    };
+    // Without packages everything is uncertain, a change of a document as well.
+    let scope = if recommended && (repository.is_some() || !sources.is_empty()) {
+        Extent::Full
+    } else if !ids.is_empty() {
+        Extent::Affected
+    } else if review.changes.iter().any(is_removed) {
+        Extent::OnlyRemoved
+    } else {
+        Extent::NoImpact
+    };
+    let state = match scope {
+        Extent::NoImpact | Extent::OnlyRemoved if packages.is_empty() => State::Nothing,
+        _ => State::Ready,
+    };
+    let mut execution = Execution::new(
+        state,
+        scope,
+        [review.comparison.merge_base.clone(), head.clone()],
+        !git::changed_since(&snapshot.project, &head)?.is_empty(),
+        selection.requirements,
+        match scope {
+            Extent::Full => uncertain.clone(),
+            _ => Vec::new(),
+        },
+    );
+    match &repository {
+        Some(repository) => {
+            let planner = Planner {
+                repository,
+                runners: snapshot.runners,
+                tagged: &tagged,
+            };
+            let wanted = Wanted {
+                packages: packages.iter().map(|p| p.dir.as_str()).collect(),
+                tests: &needed,
+            };
+            execution.resolve(&planner, &wanted);
+        }
+        None if state == State::Nothing => {}
+        None => execution.unresolved(vec![format!(
+            "{}; run all its tests, and `specknit gate` without `--base`",
+            affected::NO_PACKAGES
+        )]),
+    }
+    let suite = repository.as_ref().map(commands::full_suite);
+    let commands = repository.as_ref().map(|r| commands::suggest(r, &packages));
+    let (checks, summary) = report::checks(inspection, workspace, &packages);
+    Ok(TestPlan {
+        partial: true,
+        comparison: review.comparison,
         packages,
-        commands,
-        unlinked,
-        FullSuite {
+        commands: commands.unwrap_or_default(),
+        unlinked_changes: unlinked,
+        full_suite: FullSuite {
             recommended,
             reasons: uncertain,
-            command: suite,
+            command: suite.iter().flatten().next().cloned(),
+            commands: suite.unwrap_or_default(),
         },
-        inspection,
-        workspace,
-    ))
+        reports: inspection.reports.clone(),
+        checks,
+        summary,
+        execution,
+    })
+}
+
+/// Why the tests of a selected package cannot run. One without any tests is
+/// complete without a script.
+fn without_a_script(
+    repository: &Repository,
+    packages: &[SelectedPackage],
+    tagged: &BTreeSet<String>,
+) -> Vec<String> {
+    let workspace = repository.workspace;
+    let of = |file: &str| workspace.package_of(file).map(|package| &package.dir);
+    let is_tested = |package: &&SelectedPackage| {
+        let sources = &repository.sources;
+        let mut dirs = sources.iter().filter_map(|source| source.package);
+        dirs.any(|found| found.dir == package.dir)
+            || tagged.iter().any(|file| of(file) == Some(&package.dir))
+    };
+    let packages = packages.iter().filter(|package| package.scripts.is_empty());
+    let reasons = packages
+        .filter(is_tested)
+        .map(|package| format!("{} has no script for its tests", package.name));
+    reasons.collect()
 }
 
 // [impl:test-plan/fr-002#3]
 fn select(
-    workspace: &Workspace,
+    repository: &Repository,
     changed: &Sources,
     tests: &[LinkedTest],
     uncertain: &mut Vec<String>,
 ) -> Vec<SelectedPackage> {
+    let workspace = repository.workspace;
     let mut files: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     let mut declared: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
     for (file, kind) in changed {
@@ -251,7 +341,7 @@ fn select(
                 dir: package.dir.clone(),
                 scope,
                 reasons,
-                scripts: test_scripts(&package.scripts),
+                scripts: repository.scripts(package),
                 reports: Vec::new(),
             });
         }
@@ -262,13 +352,14 @@ fn select(
 /// Add the packages that only have tests which the gate needs, such as those of
 /// a scenario of a selected requirement.
 fn add_needed(
-    workspace: &Workspace,
+    repository: &Repository,
     requirements: &Requirements,
     ids: &BTreeSet<String>,
     is_needed: impl Fn(&str) -> bool,
     packages: &mut Vec<SelectedPackage>,
     uncertain: &mut Vec<String>,
 ) {
+    let workspace = repository.workspace;
     let mut missing: BTreeMap<&str, (BTreeSet<String>, BTreeSet<String>)> = BTreeMap::new();
     for tag in requirements.tags.iter().filter(|tag| tag.is_test()) {
         if !is_needed(&tag.file) {
@@ -300,20 +391,10 @@ fn add_needed(
                 requirements: requirements.into_iter().collect(),
                 tests: tests.into_iter().collect(),
             }],
-            scripts: test_scripts(&package.scripts),
+            scripts: repository.scripts(package),
             reports: Vec::new(),
         });
     }
     let position = |name: &str| workspace.packages.iter().position(|p| p.name == name);
     packages.sort_by_key(|package| position(&package.name));
-}
-
-/// The script `test`, or else those with names such as `test:unit`.
-fn test_scripts(scripts: &BTreeSet<String>) -> Vec<String> {
-    let named = |script: &&String| script.as_str() == "test";
-    if let Some(script) = scripts.iter().find(named) {
-        return vec![script.clone()];
-    }
-    let scripts = scripts.iter().filter(|script| script.starts_with("test:"));
-    scripts.cloned().collect()
 }
