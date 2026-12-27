@@ -1,0 +1,40 @@
+/**
+ * What the title of a page says where its heading needs the navigation to be understood. Search engines, tabs and previews of links show it.
+ * A page that is not here has its heading as the title.
+ */
+// [impl:documentation/fr-010#1]
+export const titles: Record<string, string> = {
+  'getting-started/installation.md': 'Install specknit on Linux and macOS',
+  'getting-started/modes.md': 'Modes of specknit init',
+  'getting-started/upgrading.md': 'Upgrade specknit in a project',
+  'concepts/requirements.md': 'Requirement IDs, revisions and tags',
+  'guides/brief.md': 'Brief a fresh agent session on the requirements',
+  'guides/changes.md': 'Impact of a change on requirements and tests',
+  'guides/edge-cases.md': 'Find edge cases that requirements leave open',
+  'guides/existing-project.md': 'Add requirements to an existing project',
+  'guides/files-without-a-requirement.md': 'Find code without a requirement',
+  'guides/implementation-loop.md': 'Implement a feature in a loop with Claude Code',
+  'guides/order-of-tasks.md': 'Find out which tasks can start together',
+  'guides/revisions.md': 'Find outdated code and tests after a requirement changed',
+  'guides/rewrite.md': 'Extract requirements to rewrite an application',
+  'guides/stack-and-decisions.md': 'Technology stack and architecture decision records',
+  'guides/tagging-vitest-and-playwright.md': 'Tag Vitest and Playwright tests with requirements',
+  'guides/without-the-skills.md': 'Use specknit without Claude Code',
+  'guides/writing-a-reporter.md': 'Write a test reporter for specknit',
+  'verification/focused-test-runs.md': 'Run only the tests that a change affects',
+  'verification/gate.md': 'Check requirements before a merge or a release',
+  'verification/matrix.md': 'Requirements traceability matrix',
+  'verification/policies.md': 'Quality policies for requirements',
+  'verification/review-of-assertions.md': 'Review whether tests check what a requirement says',
+  'verification/rust.md': 'Verify requirements with Rust tests and cargo-nextest',
+  'verification/scenarios.md': 'Test scenarios for requirements',
+  'verification/status.md': 'Status of the requirements in a project',
+  'verification/test-results.md': 'Verify requirements with test results',
+  'verification/vitest-and-playwright.md': 'Verify requirements with Vitest and Playwright',
+  'integrations/ci.md': 'Check requirements in CI',
+  'integrations/monorepos.md': 'Requirements in pnpm and Turborepo monorepos',
+  'integrations/reports.md': 'Reports of requirements in GitHub Actions and HTML',
+  'security/approvals.md': 'Approve requirements with signatures',
+  'security/weaker-checks.md': 'Find changes that weaken the checks',
+  'reference/configuration.md': 'Configuration in specknit.toml',
+};

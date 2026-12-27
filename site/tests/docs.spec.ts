@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { address, markUnreleased } from '../src/docs/source';
+import { address, describe, markUnreleased } from '../src/docs/source';
+import { titles } from '../src/docs/titles';
 
 const root = join(import.meta.dirname, '../..');
 const files = readdirSync(join(root, 'docs'), { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.md'));
@@ -102,6 +103,29 @@ test.describe('searching', () => {
     expect(seen.titles.size).toBe(pages.length);
     expect(seen.descriptions.size).toBe(pages.length);
   });
+});
+
+// [test:documentation/fr-010#1]
+test('a result of a search engine says what the page is about', async ({ page }) => {
+  expect(files).toEqual(expect.arrayContaining(Object.keys(titles)));
+  for (const { file, path, source } of pages) {
+    await page.goto(path);
+    const title = titles[file] ?? heading(source);
+    await expect(page, path).toHaveTitle(`${title} | specknit`);
+    await expect(page.locator('meta[property="og:title"]'), path).toHaveAttribute('content', title);
+    // One word, such as "Modes", says too little. The first page and the list of commands are what their heading says.
+    if (!['README.md', 'reference/commands.md'].includes(file)) expect(title.split(' ').length, path).toBeGreaterThan(2);
+  }
+});
+
+// [test:documentation/fr-010-description#1]
+test('the description has as many whole sentences as a search engine shows', async () => {
+  const sentence = (length: number) => `S${'x'.repeat(length - 2)}.`;
+  expect(describe('One `command`. specknit has [two](two.md): Look:')).toBe('One command. specknit has two: Look.');
+  expect(describe(`${sentence(80)} ${sentence(79)}`)).toHaveLength(160);
+  expect(describe(`${sentence(80)} ${sentence(80)} Short.`)).toBe(sentence(80));
+  // The first sentence is never cut.
+  expect(describe(`${sentence(200)} Short.`)).toBe(sentence(200));
 });
 
 // [test:documentation/fr-008#1]

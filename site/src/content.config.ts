@@ -5,6 +5,7 @@ import type { Loader } from 'astro/loaders';
 import { defineCollection } from 'astro:content';
 import { address, page } from './docs/source';
 import { release } from './docs/status';
+import { titles } from './docs/titles';
 
 /** The pages in docs/, which are written for GitHub as well. */
 // [impl:documentation/fr-001#1]
@@ -20,7 +21,14 @@ const loader: Loader = {
         const url = new URL(file, directory);
         const { title, description, body } = page(readFileSync(url, 'utf8'), file, { base: config.base, release, isDirectory });
         const id = address(file);
-        const data = await parseData({ id, data: { title, description, editUrl: `https://github.com/Mkots/specknit/blob/main/docs/${file}` } });
+        const shown = titles[file];
+        const head = shown
+          ? [
+              { tag: 'title', content: `${shown} | specknit` },
+              { tag: 'meta', attrs: { property: 'og:title', content: shown } },
+            ]
+          : [];
+        const data = await parseData({ id, data: { title, description, head, editUrl: `https://github.com/Mkots/specknit/blob/main/docs/${file}` } });
         store.set({ id, data, body, filePath: `../docs/${file}`, rendered: await renderMarkdown(body, { fileURL: url }) });
       }
     };

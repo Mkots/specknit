@@ -139,6 +139,16 @@ which version there is a command if `docs/reference/commands.md` says it. There 
 
 Needs: test
 
+#### FR-010: Understood in a list of results
+
+`req:documentation/fr-010#1`
+
+The title that a page has for search engines, tabs and previews of links MUST say what the page is about to somebody who does not see the
+navigation. It MAY differ from the heading of the page, which stays as it is in the file. The description MUST consist of whole sentences
+from the start of the first paragraph, and MUST have as many of them as fit into 160 characters, but at least one.
+
+Needs: impl, impl:documentation/fr-010-description, test, test:documentation/fr-010-description
+
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
