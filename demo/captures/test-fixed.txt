@@ -1,0 +1,13 @@
+
+> test
+> vitest run
+
+
+ RUN  v5.1.2 /private/tmp/claude-501/s/420950694308/scratchpad/sample
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  01:08:54
+   Duration  627ms (transform 64%, import 23%, worker 9%, tests 4%)
+
