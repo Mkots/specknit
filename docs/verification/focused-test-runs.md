@@ -27,7 +27,7 @@ not parse it.
 | Field | Content |
 |---|---|
 | `version` | `1`. It is raised when a field changes its meaning or goes away. New fields can come at any time |
-| `state` | `ready`: run the units. `nothing`: the change needs no tests. `unresolved`: tests have to run, and it is not known how, so let CI fail |
+| `state` | `ready`: run the units. `nothing`: the change needs no tests, or only changed packages without any. `unresolved`: tests have to run, and it is not known how, so let CI fail |
 | `scope` | `affected`, `full`, `no_impact` or `only_removed`. A changed package without a requirement has units although the scope is `no_impact` |
 | `base`, `head`, `uncommitted` | The merge base and the commit that is checked out, and whether files differ from it |
 | `requirements` | Those that `gate --base` evaluates, each with its `reasons`. Not filled if a change without bounds selects all of them |

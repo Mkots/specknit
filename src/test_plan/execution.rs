@@ -183,7 +183,10 @@ impl Execution {
             Extent::Full => all,
             _ => planner.units(Some(wanted)),
         };
+        let is_unaffected = matches!(self.scope, Extent::NoImpact | Extent::OnlyRemoved);
         match units {
+            // Packages changed, and none of them has any tests.
+            Ok(units) if units.is_empty() && is_unaffected => self.state = State::Nothing,
             Ok(units) if units.is_empty() => self.unresolved(vec![
                 "no package has a script for its tests, and verify.reports names none".to_string(),
             ]),

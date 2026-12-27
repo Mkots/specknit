@@ -123,6 +123,12 @@ for (const file of new Set(files.split('\0').filter((file) => file && existsSync
   cpSync(join(REPOSITORY, file), join(origin, file));
 }
 git(origin, 'add', '--all');
+// Then the lock file has paths to the packed reporters, which Git ignores.
+const reporters = 'dist/reporters';
+if (existsSync(join(REPOSITORY, reporters))) {
+  cpSync(join(REPOSITORY, reporters), join(origin, reporters), { recursive: true });
+  git(origin, 'add', '--force', reporters);
+}
 git(origin, 'commit', '--quiet', '--allow-empty', '--message', 'The example');
 const base = git(origin, 'rev-parse', 'HEAD');
 

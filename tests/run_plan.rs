@@ -526,9 +526,20 @@ mod without_bounds {
         );
         assert_eq!(first["suites"], json!({"selected": 0, "total": 4}));
 
-        // a package without a requirement has tests of its own
+        // a package without a requirement and without tests
+        let manifest = "packages/free/package.json";
+        project.write(manifest, "{\"name\": \"@x/free\"}");
+        let untested = plan(&project);
+        assert_eq!(
+            (&untested["state"], &untested["scope"]),
+            (&json!("nothing"), &json!("no_impact")),
+            "{untested:#}"
+        );
+        assert_eq!(untested["problems"], json!([]));
+
+        // the same one with tests of its own
         let script = "{\"name\": \"@x/free\", \"scripts\": {\"test\": \"node --test\"}}";
-        project.write("packages/free/package.json", script);
+        project.write(manifest, script);
         let second = plan(&project);
         assert_eq!(
             (&second["state"], &second["scope"]),
