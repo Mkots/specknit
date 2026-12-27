@@ -377,9 +377,9 @@ not. The Rust library is internal and has no stable interface: only `src/lib.rs`
    Do not create the release on the website of GitHub: the workflow does that, and fails if there is one.
 
    The workflow checks that the tag fits `Cargo.toml` and is on `main`, repeats all checks of CI, tests on macOS and builds for it,
-   and publishes the archives with checksums, release notes and provenance attestations. Then it publishes the
-   reporters and the same executables to npm, with `specknit` after all that it needs, and the SDK for reporters at the end. A version such as `0.2.0-rc.1` becomes a pre-release, and
-   gets the tag `next` on npm instead of `latest`.
+   and publishes the archives with checksums, release notes and provenance attestations. Then it publishes the reporters, their SDK
+   and the same executables to npm at the same time. `specknit` follows when npm has all that it needs. A version such as
+   `0.2.0-rc.1` becomes a pre-release, and gets the tag `next` on npm instead of `latest`.
 4. In `examples/turborepo/`, raise the reporters in the `package.json` files and specknit in `.github/workflows/verify.yml`, and run
    `pnpm install` to update the lock file.
 5. Verify the release: follow the [installation](docs/getting-started/installation.md), including the checksum and `gh attestation verify`. Edit the

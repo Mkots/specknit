@@ -143,7 +143,10 @@ mod a_link_out_of_the_project {
         };
         git(&["init", "--quiet"]);
         git(&["add", "--all"]);
+        // Maintenance goes on in the background and would change .git between snapshots.
         git(&[
+            "-c",
+            "maintenance.auto=false",
             "-c",
             "commit.gpgsign=false",
             "commit",

@@ -87,7 +87,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
-      - name: Publish the reporters and the platform packages, and specknit when npm has all of them
+      - name: Publish the other packages at the same time, and specknit when npm has those it needs
         run: |
           version=${GITHUB_REF_NAME#v}
           tag=latest # [impl:npm/fr-008#1]
@@ -116,12 +116,44 @@ jobs:
             echo "::error::npm does not show $1@$version"
             exit 1
           }
-          publish @mkots/specknit-vitest mkots-specknit-vitest
-          publish @mkots/specknit-playwright mkots-specknit-playwright
+          # Each package has its own process and log, because npm takes minutes to
+          # show each of them. [impl:npm/fr-010#1]
+          declare -A pids
+          logs=$(mktemp -d)
+          start() {
+            publish "$1" "$2" > "$logs/$2" 2>&1 &
+            pids[$2]=$!
+          }
+          finish() {
+            local status=0
+            wait "${pids[$1]}" || status=$?
+            echo "::group::$1"
+            cat "$logs/$1"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::$1 was not published"
+              failed=1
+            fi
+          }
+          failed=0
+          start @mkots/specknit-vitest mkots-specknit-vitest
+          start @mkots/specknit-playwright mkots-specknit-playwright
+          start @mkots/specknit-linux-x64 mkots-specknit-linux-x64
+          start @mkots/specknit-darwin-x64 mkots-specknit-darwin-x64
+          start @mkots/specknit-darwin-arm64 mkots-specknit-darwin-arm64
+          start @mkots/specknit-reporter-sdk mkots-specknit-reporter-sdk
+          finish mkots-specknit-vitest
+          finish mkots-specknit-playwright
+          finish mkots-specknit-linux-x64
+          finish mkots-specknit-darwin-x64
+          finish mkots-specknit-darwin-arm64
           # [impl:npm/fr-006#1]
-          publish @mkots/specknit-linux-x64 mkots-specknit-linux-x64
-          publish @mkots/specknit-darwin-x64 mkots-specknit-darwin-x64
-          publish @mkots/specknit-darwin-arm64 mkots-specknit-darwin-arm64
-          publish specknit specknit
-          # Nothing above needs it, so it cannot hold a release back. [impl:conformance/fr-007#1]
-          publish @mkots/specknit-reporter-sdk mkots-specknit-reporter-sdk
+          if [ "$failed" -eq 0 ]; then
+            start specknit specknit
+            finish specknit
+          else
+            echo "::error::specknit is not published, because a package before it failed"
+          fi
+          # specknit does not need it, so it cannot hold a release back. [impl:conformance/fr-007#1]
+          finish mkots-specknit-reporter-sdk
+          exit "$failed"

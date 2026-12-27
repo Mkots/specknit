@@ -31,6 +31,10 @@
 - [x] T012 Run Clippy and the tests on macOS before a release in .github/workflows/ci.yml, and by hand with .github/workflows/release.yml (`req:npm/fr-009#2`)
 - [x] T013 Say in CONTRIBUTING.md on which systems the tests run
 
+## Phase 5: Publication at the same time (issue 196)
+
+- [x] T014 [US2] Publish the packages before `specknit` at the same time in .github/workflows/release.yml (`req:npm/fr-010#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order. The outcomes that are checked by hand wait for the first pre-release.
