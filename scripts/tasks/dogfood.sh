@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Check specknit with specknit. Needs the results of `mise run reporters`,
 # `mise run site` and `mise run test`.
+# With SPECKNIT, it uses that executable instead of building one.
 # Usage: mise run dogfood
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-cargo build --locked
-specknit() { cargo run --locked --quiet -- "$@"; }
+[ -n "${SPECKNIT:-}" ] || cargo build --locked
+specknit() { "${SPECKNIT:-target/debug/specknit}" "$@"; }
 specknit --profile ci lint
 specknit --profile ci trace
 specknit --profile ci verify

@@ -20,6 +20,13 @@ mise install   # Rust, nextest, flashtrace, Node.js, pnpm and the scanners
 mise run ci    # all checks, except for the packages
 ```
 
+A pull request gets a quick CI. What takes long runs on `main` after the merge, so run it before, while the CI of the pull request is busy.
+If you changed `src/`, `assets/`, `tests/`, `Cargo.*` or `specknit.toml`:
+
+```sh
+mise run heavy
+```
+
 Scripts are files: those of the tasks are in `scripts/tasks/`, and those of the workflows in `scripts/ci/`. Only the jobs
 that publish have theirs in `release.yml`, because they check out no code.
 
@@ -33,6 +40,8 @@ that publish have theirs in `release.yml`, because they check out no code.
 | `mise run test` | all tests in Rust. Arguments go to nextest: `mise run test -- npm` |
 | `mise run dogfood` | specknit with its own specs, no new files without a requirement, and the installed copies. Run `git fetch origin main` before |
 | `mise run evidence` | which test ran which code |
+| `mise run evidence-checks` | that this evidence finds what it should. Needs the results of `evidence` |
+| `mise run heavy` | `reporters`, `site`, `evidence` and `evidence-checks` |
 | `mise run benchmark medium` | nothing. It measures `specknit gate` in a generated workspace, or in a project if you name its directory, see [`benches/`](benches/README.md). Not part of CI, except for the counts of `small` in `tests/scale.rs` |
 | `mise run security` | `secrets`, `dependencies` and `workflows`, which are also tasks |
 | `mise run package x86_64-unknown-linux-musl` | the release archive on Linux. Needs `musl-tools`, or Docker for `x86_64-unknown-linux-gnu` |
@@ -58,14 +67,19 @@ when it finds real problems here and few false ones, not a whole group such as `
 
 ### Which jobs run
 
-CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint` and `test` always run, because
-`mise run dogfood` and the tests read the whole repository. The job `changes` selects the others with
+CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint`, `web`, `test` and `dogfood` always run, because
+the tests and `mise run dogfood` read the whole repository. The job `changes` selects the others with
 `scripts/ci/changes.sh`, and its summary names a file for each job that runs. The script lists the files that need fewer jobs;
 **a file that it does not know needs all of them**. See what a branch needs:
 
 ```sh
-scripts/ci/changes.sh origin/main
+scripts/ci/changes.sh origin/main quick   # in the pull request
+scripts/ci/changes.sh origin/main         # after the merge
 ```
+
+A change of the program or its tests can affect every job. In a pull request it selects none of the others: `execution evidence`,
+`minimum Rust version`, `monorepo example` and the packages wait for `main`, where a failure has to be repaired next. A change of the packaging,
+the example or CI itself still selects its jobs in the pull request.
 
 A new commit of a pull request cancels the run of the last one. A release always runs everything. To do so without a
 release, start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by hand on the branch: it
@@ -233,7 +247,7 @@ Where a change goes:
 - **A property test failed**: it prints the smallest example and a seed. `PROPTEST_RNG_SEED=... cargo nextest run finds_what`
   repeats the same cases.
 
-CI evaluates specknit on two runners, in the jobs `test` and `execution evidence`, and the job `ci` compares their reports.
+On `main` and for a release, CI evaluates specknit on two runners, in the jobs `dogfood` and `execution evidence`, and the job `ci` compares their reports.
 
 ## The reporters for Vitest and Playwright
 
@@ -365,7 +379,7 @@ not. The Rust library is internal and has no stable interface: only `src/lib.rs`
    If users have to look at something, write a guide in `docs/migrations/`. Merge this as a pull request.
 2. Optional dry run: start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by
    hand on `main`. It builds, packages and tests everything for Linux and publishes nothing. The archives are attached to the
-   run. A pull request does the same in its `package` jobs if it can change the executables. With the
+   run. The `package` jobs on `main` do the same if a change can affect the executables. With the
    option for macOS, it also runs `lint` and the tests there and builds the binaries for it. Do so before the tag, because the release
    stops if they fail. To try the packages from npm, release a version such as `0.2.0-rc.1`.
 3. Tag the merged commit and push the tag:
