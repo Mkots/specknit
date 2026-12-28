@@ -231,6 +231,39 @@ impl Order {
         Some(sorted)
     }
 
+    /// For each task whether it waits for itself, directly or not.
+    pub fn on_cycles(&self) -> Vec<bool> {
+        let count = self.ranks.len();
+        if !self.has_cycle() {
+            return vec![false; count];
+        }
+        let needs: Vec<Vec<usize>> = (0..count).map(|task| self.nearest(task)).collect();
+        let mut needed_by = vec![Vec::new(); count];
+        for (task, needs) in needs.iter().enumerate() {
+            for &other in needs {
+                needed_by[other].push(task);
+            }
+        }
+        // Two tasks wait for each other if each is found from the other one.
+        // After a walk along the needs, the last task that was finished is in a
+        // knot that nothing outside of it waits for.
+        let mut seen = vec![false; count];
+        let finished: Vec<usize> = (0..count)
+            .flat_map(|start| walk(start, &needs, &mut seen))
+            .collect();
+        let mut seen = vec![false; count];
+        let mut on_cycles = vec![false; count];
+        for &start in finished.iter().rev() {
+            let knot = walk(start, &needed_by, &mut seen);
+            if knot.len() > 1 {
+                for task in knot {
+                    on_cycles[task] = true;
+                }
+            }
+        }
+        on_cycles
+    }
+
     fn reach(&self) -> &Reach {
         self.reach.get_or_init(|| Reach::new(self))
     }
@@ -312,6 +345,30 @@ impl Order {
         }
         None
     }
+}
+
+/// The tasks that can be found from `start` and were not seen yet, each after
+/// those that were found from it.
+fn walk(start: usize, next: &[Vec<usize>], seen: &mut [bool]) -> Vec<usize> {
+    let mut finished = Vec::new();
+    if std::mem::replace(&mut seen[start], true) {
+        return finished;
+    }
+    let mut way = vec![(start, next[start].iter())];
+    while let Some((task, open)) = way.last_mut() {
+        match open.next() {
+            Some(&other) => {
+                if !std::mem::replace(&mut seen[other], true) {
+                    way.push((other, next[other].iter()));
+                }
+            }
+            None => {
+                finished.push(*task);
+                way.pop();
+            }
+        }
+    }
+    finished
 }
 
 /// Equal names get equal numbers.
@@ -424,6 +481,9 @@ mod tests {
             let order = Order::new(&tasks);
             let reach = closure(&order);
             assert_eq!(order.has_cycle(), reach.is_none(), "{tasks:?}");
+            let waits_for_itself = |task| order.path(task, task, false).is_some();
+            let on_cycles: Vec<bool> = (0..TASKS).map(waits_for_itself).collect();
+            assert_eq!(order.on_cycles(), on_cycles, "{tasks:?}");
             let Some(reach) = reach else {
                 continue;
             };

@@ -251,6 +251,25 @@ mod broken_plans {
     }
 
     #[test]
+    fn are_all_features_on_cycles_that_share_a_task() {
+        let back = "- [ ] T001 [P] src/b.rs (depends on login/T001)\n- [ ] T002 [P] src/c.rs\n";
+        let login = "- [ ] T001 src/a.rs (depends on shop/T001, pay/T001)\n";
+        let project = project(&[
+            ("001-login", Some(login)),
+            ("002-shop", Some(back)),
+            ("003-pay", Some(back)),
+        ]);
+        let report = all(&project, "ready", 1);
+        let expected = [
+            "a cycle, in which each task depends on the next one: login/T001 → shop/T001 → \
+             login/T001",
+            "a cycle, in which each task waits for the next one: pay/T001 → login/T001 → pay/T001",
+        ];
+        assert_eq!(messages(&report["problems"]), expected);
+        assert_eq!(report["ready"], json!([]));
+    }
+
+    #[test]
     fn name_a_cycle_through_the_order_of_a_document() {
         let project = project(&[
             (
