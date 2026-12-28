@@ -26,6 +26,7 @@ pub enum Refusal {
     NotReady {
         message: String,
     },
+    #[serde(rename = "already-claimed")]
     Claimed {
         by: Box<Held>,
     },

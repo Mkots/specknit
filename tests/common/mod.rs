@@ -11,6 +11,7 @@ pub mod review;
 pub mod rewrite;
 pub mod scale;
 pub mod shop;
+pub mod team;
 pub mod terminal;
 pub mod workspace;
 
