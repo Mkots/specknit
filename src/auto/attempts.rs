@@ -10,8 +10,8 @@ use super::status::Step;
 use super::{Inspection, Session, required, snapshot};
 use crate::error::{Error, Outcome as Verdict, Result};
 use crate::files;
+use crate::files::{overlap, parts};
 use crate::output::Report;
-use crate::task_graph::{overlap, parts};
 
 /// What the controller has to show for an acceptance.
 #[derive(Debug, Clone)]

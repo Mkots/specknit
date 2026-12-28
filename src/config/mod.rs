@@ -9,6 +9,7 @@ mod file;
 mod policy;
 mod resolve;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use clap::ValueEnum;
@@ -63,6 +64,9 @@ pub struct Config {
     /// Left out unless enabled. The same in both profiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approvals: Option<Policy>,
+    /// Left out unless something is set. The same in both profiles.
+    #[serde(skip_serializing_if = "Coordination::is_default")]
+    pub coordination: Coordination,
 }
 
 // [impl:config/fr-002#1]
@@ -156,6 +160,27 @@ pub struct Parity {
 }
 
 impl Parity {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+// [impl:claims/fr-009#1]
+/// What `specknit claim` demands. Only the settings on the main branch of the
+/// remote count.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Coordination {
+    /// Whether a claim counts only with the signature of a member.
+    pub require_signatures: bool,
+    /// Claims at a time for each owner.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_active: Option<usize>,
+    /// The public SSH keys of each person.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub members: BTreeMap<String, Vec<String>>,
+}
+
+impl Coordination {
     fn is_default(&self) -> bool {
         *self == Self::default()
     }
@@ -283,6 +308,7 @@ impl Config {
         let inputs = file.scenarios.inputs(path)?;
         let impact = file.impact.settings(path)?;
         policy::check(path, file)?;
+        let coordination = file.coordination.settings(path)?;
         let content = text.unwrap_or_default();
         let path = text.map(|_| path.display().to_string());
         // a mistake in the other profile counts as well
@@ -353,6 +379,7 @@ impl Config {
         config.approvals = approvals;
         config.scenarios.inputs = inputs;
         config.impact = impact;
+        config.coordination = coordination;
         Ok(config)
     }
 }

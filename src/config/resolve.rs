@@ -4,8 +4,8 @@
 use super::file::ConfigFile;
 use super::policy;
 use super::{
-    Codeowners, Config, Evidence, Export, Gate, GithubActions, Lint, Parity, Profile, Reports,
-    Scenarios, TestReport, Untraced, Verify,
+    Codeowners, Config, Coordination, Evidence, Export, Gate, GithubActions, Lint, Parity, Profile,
+    Reports, Scenarios, TestReport, Untraced, Verify,
 };
 use crate::impact;
 use crate::lint::Severity;
@@ -129,6 +129,7 @@ impl Config {
                 target: file.parity.target.clone(),
             },
             approvals: None,
+            coordination: Coordination::default(),
         }
     }
 }

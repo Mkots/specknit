@@ -59,77 +59,90 @@ impl Comparison {
 
     // [impl:review/fr-002#1]
     /// The files of the merge base in a temporary directory, as far as
-    /// `wanted` accepts their names. Ignore files always come along, those
-    /// above the project included, because they decide what is traced.
+    /// `wanted` accepts their names.
     pub fn base_tree(&self, project: &Project, wanted: fn(&Path) -> bool) -> Result<BaseTree> {
-        let root = project.root();
-        let prefix = git(root, &["rev-parse", "--show-prefix"])?;
-        let prefix = path(prefix.strip_suffix(b"\n").unwrap_or(&prefix));
-        let dir = tempfile::Builder::new()
-            .prefix("specknit-base-")
-            .tempdir()
-            .map_err(Error::io("create a directory in", &std::env::temp_dir()))?;
-        let tree = BaseTree {
-            project: Project::at(dir.path().join(&prefix)),
-            name: self.base.clone(),
-            _dir: dir,
+        tree_of(project, &self.merge_base, &self.base, wanted)
+    }
+}
+
+/// The files of a commit in a temporary directory, as far as `wanted` accepts
+/// their names. `name` is what people call the commit. Ignore files always come
+/// along, those above the project included, because they decide what is traced.
+pub fn tree_of(
+    project: &Project,
+    commit: &str,
+    name: &str,
+    wanted: fn(&Path) -> bool,
+) -> Result<BaseTree> {
+    let root = project.root();
+    let prefix = git(root, &["rev-parse", "--show-prefix"])?;
+    let prefix = path(prefix.strip_suffix(b"\n").unwrap_or(&prefix));
+    let dir = tempfile::Builder::new()
+        .prefix("specknit-base-")
+        .tempdir()
+        .map_err(Error::io("create a directory in", &std::env::temp_dir()))?;
+    let tree = BaseTree {
+        project: Project::at(dir.path().join(&prefix)),
+        name: name.to_string(),
+        _dir: dir,
+    };
+    let top = tree._dir.path();
+    create_dir(tree.project.root())?;
+    copy_excludes(root, top)?;
+
+    let listing = git(root, &["ls-tree", "-r", "-z", "--full-tree", commit])?;
+    let mut objects = Vec::new();
+    for entry in listing.split(|byte| *byte == 0) {
+        let Some(tab) = entry.iter().position(|byte| *byte == b'\t') else {
+            continue;
         };
-        let top = tree._dir.path();
-        create_dir(tree.project.root())?;
-        self.copy_excludes(root, top)?;
-
-        let listing = git(
-            root,
-            &["ls-tree", "-r", "-z", "--full-tree", &self.merge_base],
-        )?;
-        let mut objects = Vec::new();
-        for entry in listing.split(|byte| *byte == 0) {
-            let Some(tab) = entry.iter().position(|byte| *byte == b'\t') else {
-                continue;
-            };
-            let (meta, name) = (String::from_utf8_lossy(&entry[..tab]), &entry[tab + 1..]);
-            let mut meta = meta.split(' ');
-            // Links and submodules are not traced either.
-            if !meta.next().is_some_and(|mode| mode.starts_with("100")) {
-                continue;
-            }
-            let name = path(name);
-            if !name.components().all(|c| matches!(c, Component::Normal(_))) {
-                let name = name.display();
-                return Err(Error::usage(format!("unexpected path in Git: {name}")));
-            }
-            let is_ignore_file = [".gitignore", ".ignore"]
-                .iter()
-                .any(|ignore| name.file_name() == Some(OsStr::new(ignore)));
-            let parent = name.parent().unwrap_or(Path::new(""));
-            let applies = name.starts_with(&prefix) || prefix.starts_with(parent);
-            let is_wanted = name.starts_with(&prefix) && wanted(&name);
-            if let Some(object) = meta.nth(1)
-                && (is_wanted || (is_ignore_file && applies))
-            {
-                objects.push((object.to_string(), top.join(&name)));
-            }
+        let (meta, name) = (String::from_utf8_lossy(&entry[..tab]), &entry[tab + 1..]);
+        let mut meta = meta.split(' ');
+        // Links and submodules are not traced either.
+        if !meta.next().is_some_and(|mode| mode.starts_with("100")) {
+            continue;
         }
-        write_objects(root, &objects)?;
-        Ok(tree)
-    }
-
-    /// `.git/info/exclude` is in no commit, but hides files as well.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "this is in a temporary directory"
-    )]
-    fn copy_excludes(&self, root: &Path, top: &Path) -> Result<()> {
-        let excludes = git(root, &["rev-parse", "--git-path", "info/exclude"])?;
-        let excludes = path(excludes.strip_suffix(b"\n").unwrap_or(&excludes));
-        if let Some(text) = crate::files::read_optional(&root.join(excludes))? {
-            let info = top.join(".git").join("info");
-            create_dir(&info)?;
-            let file = info.join("exclude");
-            std::fs::write(&file, text).map_err(Error::io("write", &file))?;
+        let name = path(name);
+        if !name.components().all(|c| matches!(c, Component::Normal(_))) {
+            let name = name.display();
+            return Err(Error::usage(format!("unexpected path in Git: {name}")));
         }
-        Ok(())
+        let is_ignore_file = [".gitignore", ".ignore"]
+            .iter()
+            .any(|ignore| name.file_name() == Some(OsStr::new(ignore)));
+        let parent = name.parent().unwrap_or(Path::new(""));
+        let applies = name.starts_with(&prefix) || prefix.starts_with(parent);
+        let is_wanted = name.starts_with(&prefix) && wanted(&name);
+        if let Some(object) = meta.nth(1)
+            && (is_wanted || (is_ignore_file && applies))
+        {
+            objects.push((object.to_string(), top.join(&name)));
+        }
     }
+    write_objects(root, &objects)?;
+    Ok(tree)
+}
+
+/// `.git/info/exclude` is in no commit, but hides files as well.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this is in a temporary directory"
+)]
+fn copy_excludes(root: &Path, top: &Path) -> Result<()> {
+    let excludes = git(root, &["rev-parse", "--git-path", "info/exclude"])?;
+    let excludes = path(excludes.strip_suffix(b"\n").unwrap_or(&excludes));
+    if let Some(text) = crate::files::read_optional(&root.join(excludes))? {
+        let info = top.join(".git").join("info");
+        create_dir(&info)?;
+        let file = info.join("exclude");
+        std::fs::write(&file, text).map_err(Error::io("write", &file))?;
+    }
+    Ok(())
+}
+
+/// The place of the project in its repository: empty, or with a slash at the end.
+pub fn prefix(project: &Project) -> Result<String> {
+    git(project.root(), &["rev-parse", "--show-prefix"]).map(|prefix| line(&prefix))
 }
 
 /// The commit of `HEAD`.

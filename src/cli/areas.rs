@@ -50,7 +50,7 @@ pub const AREAS: [Area; 3] = [
         name: "Delivery",
         purpose: "specify, plan and build with an agent",
         commands: &[
-            "feature", "plan", "tasks", "auto", "context", "stack", "adr",
+            "feature", "plan", "tasks", "claim", "auto", "context", "stack", "adr",
         ],
     },
     Area {

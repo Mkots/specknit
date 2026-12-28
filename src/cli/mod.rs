@@ -7,6 +7,7 @@
 pub mod areas;
 mod args;
 mod auto;
+mod claim;
 mod overrides;
 
 use std::ffi::OsString;
@@ -171,6 +172,7 @@ pub fn run_with(
                 args.json,
             )
         }
+        Command::Claim(command) => claim::run(command, &Project::require(cwd)?),
         Command::Auto(command) => {
             let project = Project::require(cwd)?;
             let config = Config::load(&project, profile, runners)?;

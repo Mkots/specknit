@@ -9,8 +9,8 @@ use super::record::{Attempt, Files};
 use super::snapshot::{self, Changed};
 use crate::error::Outcome;
 use crate::error::Result;
+use crate::files::{overlap, parts};
 use crate::output::Report;
-use crate::task_graph::{overlap, parts};
 
 /// Never in the scope of a task: only the user decides about permissions.
 const PERMISSIONS: [&str; 2] = [".claude/settings.json", ".claude/settings.local.json"];

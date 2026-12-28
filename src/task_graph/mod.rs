@@ -24,7 +24,6 @@ pub use mermaid::diagram;
 pub use problems::{Finding, Kind, Place};
 pub use report::{Head, Unready};
 pub use schedule::Conflict;
-pub(crate) use schedule::{overlap, parts};
 
 /// The tasks of a feature with their order.
 pub struct Plan {

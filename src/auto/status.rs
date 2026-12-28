@@ -8,7 +8,8 @@ use super::stale::Stale;
 use super::{Session, opened, read_tasks, snapshot};
 use crate::context::Task;
 use crate::error::Result;
-use crate::task_graph::{Conflict, Finding, Place, Unready, overlap};
+use crate::files::overlap;
+use crate::task_graph::{Conflict, Finding, Place, Unready};
 
 /// What the controller has to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

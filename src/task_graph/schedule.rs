@@ -7,6 +7,7 @@ use serde::Serialize;
 use super::order::{Order, is_parallel};
 use super::problems::Place;
 use crate::context::tasks::Task;
+use crate::files::{overlap, parts};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -289,27 +290,6 @@ pub fn shared_path(a: &Task, b: &Task) -> Option<String> {
         };
         Some(narrower.clone())
     })
-}
-
-pub fn overlap(a: &str, b: &str) -> bool {
-    parts(a).iter().zip(&parts(b)).all(|(a, b)| a == b)
-}
-
-/// The names in a path, up to the first wildcard. Some file systems do not
-/// tell upper and lower case apart.
-pub fn parts(path: &str) -> Vec<String> {
-    let mut parts: Vec<String> = Vec::new();
-    for part in path.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            part if part.contains(['*', '?', '{']) => break,
-            part => parts.push(part.to_lowercase()),
-        }
-    }
-    parts
 }
 
 #[cfg(test)]
