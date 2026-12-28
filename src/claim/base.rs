@@ -38,7 +38,6 @@ pub struct Base {
 
 struct Planned {
     task: Task,
-    group: String,
     /// What it waits for, or nothing.
     waits: Option<String>,
 }
@@ -88,43 +87,28 @@ impl Base {
 
     fn read_plan(&mut self) -> Result<()> {
         let project = self.tree.project.clone();
+        let mut has_tasks = false;
         for feature in project.features()? {
-            let Ok(group) = feature.group else {
-                continue;
-            };
-            let Some(text) = files::read_text_optional(&feature.dir.join("tasks.md"))? else {
-                continue;
-            };
-            self.place_files(&text)?;
-            let directory = project.relative(&feature.dir);
-            let plan = match task_graph::load(&project, Some(&directory)) {
-                Ok(plan) => plan,
-                Err(error) => {
-                    let error = self.tree.describe(error).to_string();
-                    self.broken.insert(group, error);
-                    continue;
-                }
-            };
-            let Some(states) = plan.beside(&[], &[]) else {
-                let problems = plan.head.messages();
-                let problem = problems.map(|(_, message)| message).next();
-                self.broken.insert(group, problem.unwrap_or_default());
-                continue;
-            };
-            let waits: BTreeMap<&str, String> = states
-                .blocked
-                .iter()
-                .map(|task| (task.place.id.as_str(), task.why()))
-                .collect();
-            for task in &plan.tasks {
-                let planned = Planned {
-                    waits: waits.get(task.id.as_str()).cloned(),
-                    task: task.clone(),
-                    group: group.clone(),
-                };
-                self.tasks.insert(format!("{group}/{}", task.id), planned);
+            if let Some(text) = files::read_text_optional(&feature.dir.join("tasks.md"))? {
+                self.place_files(&text)?;
+                has_tasks = true;
             }
         }
+        if !has_tasks {
+            return Ok(());
+        }
+        let plan = task_graph::load_all(&project)?;
+        for planned in plan.planned() {
+            let task = Planned {
+                task: planned.task.clone(),
+                waits: planned.waits,
+            };
+            self.tasks.insert(planned.task.id.clone(), task);
+        }
+        let broken = plan.broken();
+        self.broken = broken
+            .map(|(group, problem)| (group.to_string(), problem))
+            .collect();
         Ok(())
     }
 
@@ -211,7 +195,7 @@ impl Base {
             .collect()
     }
 
-    // [impl:claims/fr-010#1]
+    // [impl:claims/fr-012#1]
     /// What the work on a task relies on.
     pub fn inputs(&self, name: &str) -> Result<Inputs> {
         let inputs = self.read_inputs(name);
@@ -236,14 +220,9 @@ impl Base {
         let all: BTreeSet<usize> = origins.iter().copied().chain(reached).collect();
         let mut inputs = Inputs {
             task: digest(&[&planned.task.text]),
+            prerequisites: planned.task.prerequisites.clone(),
             ..Inputs::default()
         };
-        let prerequisites = planned.task.prerequisites.iter();
-        let qualified = prerequisites.map(|id| match id.contains('/') {
-            true => id.clone(),
-            false => format!("{}/{id}", planned.group),
-        });
-        inputs.prerequisites = qualified.collect();
         for item in all
             .iter()
             .filter_map(|&index| requirements.items.get(index))

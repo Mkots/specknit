@@ -56,7 +56,7 @@ Each task is one line:
 - `- [ ]`, then a sequential ID (`T001`), then `[P]` only if the task touches other files than its neighbours. A task without `[P]` waits for all tasks before it in its phase, and the tasks after it wait for it.
 - `[US1]` appears on the tasks of user story phases only.
 - The description names the action and the exact path of each file that the task changes. A `[P]` task without a path runs alone.
-- `(depends on T010, T011)` in the description names prerequisites that the order does not show, mostly for a `[P]` task. Use exactly this form, without ranges or other words. A phase waits for the earlier ones anyway, except that different user stories do not wait for each other. That two tasks serve the same requirement is no reason.
+- `(depends on T010, T011)` in the description names prerequisites that the order does not show, mostly for a `[P]` task. Use exactly this form, without ranges or other words. A phase waits for the earlier ones anyway, except that different user stories do not wait for each other. That two tasks serve the same requirement is no reason. If a task needs the result of a task in another feature, name that one with the ID group of its feature: `(depends on login/T001, T010)`. A phase or a missing `[P]` never makes one feature wait for another.
 - The requirement IDs that the task serves are at the end of the **same line**, in backticks, copied with the current revision. Use the `req:` ID even when a design item exists. Never put an ID on a line of its own, because flashtrace would read it as a second definition.
 - A task for an edge case quotes the name of the case letter for letter in double quotes, such as `Test "Withdraw $9.99 with sufficient funds" in tests/withdraw.py`. `specknit edges` finds the task by it. Name the test ID without a revision in the same line.
 - When a field has constraints in `data-model.md`, cite the document and `Entity.field` instead of copying the rule.
@@ -76,6 +76,7 @@ Add the dependencies between phases and stories, examples of parallel work, and 
 - Every ID in `tasks.md` exists in `spec.md` with the same revision.
 - `specknit lint` exits `0`.
 - `specknit tasks waves` exits `0`. Correct the `problems` that it names, look at the points to review, and check that the waves are what you meant.
+- If other features have open tasks, `specknit tasks waves --all` shows which tasks of theirs edit the same files, and which wait for each other. Add a prerequisite where the order matters. Report problems in the lists of other features to the user, and do not change those lists.
 
 ## Report
 

@@ -23,7 +23,10 @@ pub enum Because {
 /// What the document says about the place of a task, which decides whom it
 /// waits for besides its prerequisites. Equal numbers are equal names.
 struct Rank {
-    phase: Option<usize>,
+    /// The first task of its feature. The place says nothing about the tasks
+    /// of other features.
+    feature: usize,
+    phase: usize,
     story: Option<usize>,
     parallel: bool,
     /// The last task before it in its phase that has no `[P]`.
@@ -55,6 +58,9 @@ pub fn is_parallel(task: &Task) -> bool {
 
 impl Order {
     // [impl:task-graph/fr-002#1]
+    // [impl:project-plan/fr-002#1]
+    /// The tasks of a feature are next to each other. Those of another one
+    /// matter only as prerequisites.
     // [impl:scale/fr-009#1]
     pub fn new(tasks: &[Task]) -> Self {
         let mut by_id: HashMap<&str, Vec<usize>> = HashMap::new();
@@ -62,12 +68,17 @@ impl Order {
             by_id.entry(&task.id).or_default().push(index);
         }
         let (mut phases, mut stories) = (HashMap::new(), HashMap::new());
+        let mut feature = 0;
         let mut barriers = HashMap::new();
         let mut ranks = Vec::new();
         let mut prerequisites = Vec::new();
         let mut missing = Vec::new();
         for (index, task) in tasks.iter().enumerate() {
-            let phase = number(&mut phases, task.phase.as_deref());
+            if tasks[feature].tasks_file != task.tasks_file {
+                feature = index;
+            }
+            let next = phases.len();
+            let phase = *phases.entry((feature, &task.phase)).or_insert(next);
             let parallel = is_parallel(task);
             let start = match ranks.last() {
                 Some(Rank {
@@ -79,6 +90,7 @@ impl Order {
                 _ => index,
             };
             ranks.push(Rank {
+                feature,
                 phase,
                 story: number(&mut stories, task.story.as_deref()),
                 parallel,
@@ -133,6 +145,9 @@ impl Order {
             return None;
         }
         let (own, before) = (&self.ranks[task], &self.ranks[other]);
+        if own.feature != before.feature {
+            return None;
+        }
         if own.phase != before.phase {
             // different stories do not wait for each other
             let independent =
@@ -148,7 +163,8 @@ impl Order {
     /// usually also the last to be done. Nothing before `first_open` is open.
     pub fn blocker(&self, task: usize, done: &[bool], first_open: usize) -> Option<usize> {
         let mut named = self.prerequisites[task].iter().copied();
-        let before = (first_open..self.ranks[task].start).rev();
+        let own = &self.ranks[task];
+        let before = (first_open.max(own.feature)..own.start).rev();
         let before = before.filter(|&other| !done[other]);
         let mut before = before.filter(|&other| self.because_of_place(task, other).is_some());
         named.rfind(|&other| !done[other]).or_else(|| before.next())
@@ -159,7 +175,7 @@ impl Order {
     fn last_before(&self, task: usize) -> Vec<usize> {
         let own = &self.ranks[task];
         let mut last = Vec::new();
-        for other in (0..own.start).rev() {
+        for other in (own.feature..own.start).rev() {
             if self.because_of_place(task, other).is_none() {
                 continue;
             }
@@ -232,7 +248,8 @@ impl Order {
         let mut needs = self.last_before(task);
         if !needs.iter().all(|&other| counts(other)) {
             // what follows from one that does not count can still matter
-            let before = (0..self.ranks[task].start).filter(|&other| counts(other));
+            let own = &self.ranks[task];
+            let before = (own.feature..own.start).filter(|&other| counts(other));
             let before = before.filter(|&other| self.because_of_place(task, other).is_some());
             needs = before.collect();
         }

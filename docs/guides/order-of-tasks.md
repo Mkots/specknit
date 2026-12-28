@@ -36,7 +36,8 @@ Completed
 
 A task waits for:
 
-- its **prerequisites**, `(depends on T001, T002)` in its text, exactly in this form
+- its **prerequisites**, `(depends on T001, T002)` in its text, exactly in this form. A task of another feature has the ID
+  group of that feature in front: `(depends on login/T001, T002)`
 - the **earlier phases**. Phases of different user stories do not wait for each other
 - in its phase, a task without `[P]` for **all tasks before it**, and a task with `[P]` for those up to the last one without
 
@@ -49,7 +50,30 @@ file, runs alone. The files are those that the text names. That is a planning ai
 - `specknit tasks graph` shows each task with what it needs. `--mermaid` prints a diagram: solid arrows are
   prerequisites, dotted ones the order of the document, and lines with crosses are shared files.
 
-The exit code is `0` for a valid plan, also if nothing is left to do, and `2` if there is no `tasks.md`. It is `1` for a
+## All features together
+
+*New in 0.8.0.*
+
+`specknit tasks ready --all` and `specknit tasks waves --all` plan the tasks of all features in `specs/`. Each task has the
+ID group of its feature in front, as in a prerequisite: `login/T001`.
+
+- A feature waits for another one **only where a task names a task of it**. Phases and a missing `[P]` say nothing about other
+  features, so a task without `[P]` runs next to those of others.
+- Two tasks that name **the same file**, or a file in a directory of the other, never run together. The feature whose
+  directory comes first goes first.
+- A task that names **no file**, or has a prerequisite in words, runs alone. While it is ready, nothing else is, so name the files.
+
+A feature with a broken plan is left out, and so is one without a `tasks.md`. Both are listed under "Not in this plan". The others are
+planned as usual, but the exit code is `1` if a plan is broken. A cycle breaks all features that it goes through. In the JSON,
+`features` has each feature with `planned`, `ok` and the number of its `open` tasks.
+
+The commands for a single feature know these prerequisites too. In its waves, a task that needs an open one of another feature is
+listed apart, because nobody can tell when that will be done. [`/specknit-auto`](implementation-loop.md) works on one feature, and
+stops with the name of the task when only such tasks are left.
+
+## Exit codes and problems
+
+The exit code is `0` for a valid plan, also if nothing is left to do, and `2` if there is no `tasks.md`, with `--all` in any feature. It is `1` for a
 broken plan: IDs that are used twice, prerequisites that do not exist or cannot be read, cycles, a prerequisite against the
 order, a list without tasks, or samples left from the template. Then there are no ready tasks and no waves, `ok` is `false`
 in the JSON, and `problems` has the lines and the way around a cycle. Points in `review` do not change the exit code: a

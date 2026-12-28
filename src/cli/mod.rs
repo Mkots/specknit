@@ -19,7 +19,7 @@ use clap::FromArgMatches;
 pub use args::Cli;
 use args::{
     AdoptionCommand, AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand,
-    FeatureCommand, PolicyCommand, ReporterCommand, RevisionCommand, ScenariosCommand,
+    FeatureArgs, FeatureCommand, PolicyCommand, ReporterCommand, RevisionCommand, ScenariosCommand,
     SetupCommand, StackCommand, TasksCommand,
 };
 
@@ -37,7 +37,9 @@ use crate::verify::fingerprint;
 use crate::{
     adoption, approval, baseline, check, context, edges, export, extract, feature, gate, impact,
     lint, matrix, memory, parity, policy_diff, query, reporter, review, revision, scenarios,
-    status, task_graph, test_plan, trace, untraced, verify,
+    status,
+    task_graph::{self, Header},
+    test_plan, trace, untraced, verify,
 };
 
 /// Run the command of this process.
@@ -143,13 +145,23 @@ pub fn run_with(
         }
         Command::Tasks(TasksCommand::Ready(args)) => {
             let project = Project::require(cwd)?;
-            let plan = task_graph::load(&project, args.feature.as_deref())?;
-            emit(&plan.ready(), args.json)
+            let FeatureArgs { feature, json } = args.feature;
+            if args.all {
+                let plan = task_graph::load_all(&project)?;
+                return emit(&plan.ready(), json);
+            }
+            let plan = task_graph::load(&project, feature.as_deref())?;
+            emit(&plan.ready(), json)
         }
         Command::Tasks(TasksCommand::Waves(args)) => {
             let project = Project::require(cwd)?;
-            let plan = task_graph::load(&project, args.feature.as_deref())?;
-            emit(&plan.waves(), args.json)
+            let FeatureArgs { feature, json } = args.feature;
+            if args.all {
+                let plan = task_graph::load_all(&project)?;
+                return emit(&plan.waves(), json);
+            }
+            let plan = task_graph::load(&project, feature.as_deref())?;
+            emit(&plan.waves(), json)
         }
         Command::Tasks(TasksCommand::Graph(args)) => {
             let project = Project::require(cwd)?;

@@ -28,6 +28,9 @@ pub enum Alone {
     NotParallel,
     /// Nobody can tell what it writes.
     NoFiles,
+    /// Nobody can tell what it waits for. Only said about tasks of different
+    /// features, because inside of one it counts as a missing `[P]`.
+    InWords,
 }
 
 /// Why two tasks that do not need each other cannot run together.
@@ -58,6 +61,7 @@ impl Conflict {
                 let reason = match reason {
                     Alone::NotParallel => "is not marked [P]",
                     Alone::NoFiles => "names no file",
+                    Alone::InWords => "has a prerequisite in words",
                 };
                 format!("goes after {}, because {alone} {reason}", with.id)
             }
@@ -104,25 +108,43 @@ fn alone(task: &Task) -> Option<Alone> {
     }
 }
 
+// [impl:project-plan/fr-005#1]
+/// Why two tasks cannot run together, whatever they share, and which of them is
+/// the reason. `[P]` is a statement about the own feature, so that a missing
+/// one keeps nobody else from working.
+fn apart<'a>(first: &'a Task, second: &'a Task) -> Option<(&'a Task, Alone)> {
+    let is_one_feature = first.tasks_file == second.tasks_file;
+    [first, second].into_iter().find_map(|task| {
+        let reason = if is_one_feature {
+            alone(task)
+        } else if task.files.is_empty() {
+            Some(Alone::NoFiles)
+        } else {
+            (!task.unread_prerequisites.is_empty()).then_some(Alone::InWords)
+        };
+        Some((task, reason?))
+    })
+}
+
 // [impl:task-graph/fr-005#1]
 /// The next group when the tasks in `done` are done. Whoever comes first in
 /// the document goes first.
-pub fn next_group(tasks: &[Task], order: &Order, done: &[bool]) -> Group {
-    group_beside(tasks, order, done, &[], &[])
+pub fn next_group(tasks: &[Task], order: &Order, done: &[bool], aside: &[bool]) -> Group {
+    group_beside(tasks, order, done, &[], aside)
 }
 
-/// The tasks that can join those in `running`. Tasks in `aside` are open, but
-/// do not start and are in nobody's way.
+/// The tasks that can join those in `running`. Tasks for which `aside` is true
+/// are open, but do not start and are in nobody's way.
 pub fn group_beside(
     tasks: &[Task],
     order: &Order,
     done: &[bool],
     running: &[usize],
-    aside: &[usize],
+    aside: &[bool],
 ) -> Group {
     let first_open = first_open(done, 0);
     let is_free = |index: &usize| {
-        let taken = done[*index] || running.contains(index) || aside.contains(index);
+        let taken = done[*index] || aside[*index] || running.contains(index);
         !taken && order.blocker(*index, done, first_open).is_none()
     };
     let free: Vec<usize> = (0..tasks.len()).filter(is_free).collect();
@@ -148,17 +170,14 @@ fn group_of(tasks: &[Task], free: &[usize], running: &[usize]) -> Group {
             Some(Conflict::SharedPath { with, path })
         });
         let mut conflicts: Vec<Conflict> = shared.collect();
-        if let Some(&first) = group.first() {
-            let first = &tasks[first];
-            let single = [first, task];
-            let single = single.iter().find_map(|task| Some((task, alone(task)?)));
-            if let Some((single, reason)) = single {
-                conflicts.push(Conflict::RunsAlone {
-                    with: Place::of(first),
-                    alone: single.id.clone(),
-                    reason,
-                });
-            }
+        let mut members = group.iter().map(|&member| &tasks[member]);
+        let single = members.find_map(|member| Some((member, apart(member, task)?)));
+        if let Some((member, (single, reason))) = single {
+            conflicts.push(Conflict::RunsAlone {
+                with: Place::of(member),
+                alone: single.id.clone(),
+                reason,
+            });
         }
         paths.add(seen.len(), task);
         seen.push(index);
@@ -181,15 +200,17 @@ fn first_open(done: &[bool], start: usize) -> usize {
 }
 
 // [impl:task-graph/fr-006#1]
-/// All groups, if each task succeeds.
-pub fn waves(tasks: &[Task], order: &Order) -> Vec<Wave> {
+/// All groups, if each task succeeds, and which tasks are done afterwards.
+/// Those for which `aside` is true do not start.
+pub fn waves(tasks: &[Task], order: &Order, aside: &[bool]) -> (Vec<Wave>, Vec<bool>) {
     let mut done: Vec<bool> = tasks.iter().map(|task| task.done).collect();
     let mut waves = Vec::new();
     let mut free: BTreeSet<usize> = BTreeSet::new();
     // By one task that they wait for. They are looked at again when that is
     // done, and not in each wave.
     let mut waiting: Vec<Vec<usize>> = vec![Vec::new(); tasks.len()];
-    let mut undecided: Vec<usize> = (0..tasks.len()).filter(|&index| !done[index]).collect();
+    let mut undecided: Vec<usize> = (0..tasks.len()).collect();
+    undecided.retain(|&index| !done[index] && !aside[index]);
     let mut first = 0;
     loop {
         first = first_open(&done, first);
@@ -202,7 +223,7 @@ pub fn waves(tasks: &[Task], order: &Order) -> Vec<Wave> {
         let free_now: Vec<usize> = free.iter().copied().collect();
         let group = group_of(tasks, &free_now, &[]);
         if group.tasks.is_empty() {
-            return waves;
+            return (waves, done);
         }
         for &index in &group.tasks {
             done[index] = true;

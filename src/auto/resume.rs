@@ -55,7 +55,7 @@ pub fn resume<'a>(
     }
     let mut session = Session::load(env, store, &status.feature, Some(lock))?;
     for id in options.retry.iter().chain(&options.confirm) {
-        if !session.plan.tasks.iter().any(|task| task.id == *id) {
+        if !session.plan.tasks().iter().any(|task| task.id == *id) {
             return Err(Error::usage(format!("the task list has no {id}")));
         }
     }

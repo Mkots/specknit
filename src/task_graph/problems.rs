@@ -1,6 +1,7 @@
 //! What is wrong with a plan, and what a person should look at.
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use serde::Serialize;
 
@@ -22,10 +23,14 @@ pub enum Kind {
     Cycle,
     /// A prerequisite against the order of phases or tasks.
     Contradiction,
+    /// The directory of the feature gives no name for its tasks.
+    NoGroup,
     // points to review
     InconsistentCompletion,
     RequirementReference,
     PrerequisiteInWords,
+    /// An open prerequisite is in a feature with a broken plan.
+    BrokenFeature,
     NoId,
 }
 
@@ -34,6 +39,10 @@ pub enum Kind {
 pub struct Place {
     pub id: String,
     pub line: usize,
+    /// For a task of another feature than the one that the answer is about, or
+    /// if it is about all.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tasks_file: Option<String>,
 }
 
 impl Place {
@@ -41,6 +50,7 @@ impl Place {
         Self {
             id: task.id.clone(),
             line: task.line,
+            tasks_file: task.tasks_file.clone(),
         }
     }
 }
@@ -51,38 +61,75 @@ pub struct Finding {
     pub message: String,
     /// In `tasks.md`. `None` if it is about the whole file.
     pub line: Option<usize>,
+    /// Which `tasks.md`, if the answer is about all features.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tasks_file: Option<String>,
     /// The tasks that it is about. For a cycle and a contradiction, this is the
     /// way from the first task back to itself, each waiting for the next one.
     pub tasks: Vec<Place>,
 }
 
 impl Finding {
+    /// Something about a whole file.
+    pub fn of_file(kind: Kind, tasks_file: Option<&String>, message: String) -> Self {
+        Self {
+            kind,
+            message,
+            line: None,
+            tasks_file: tasks_file.cloned(),
+            tasks: Vec::new(),
+        }
+    }
+
     fn about(kind: Kind, tasks: &[&Task], message: String) -> Self {
         Self {
             kind,
             message,
             line: tasks.first().map(|task| task.line),
+            tasks_file: tasks.first().and_then(|task| task.tasks_file.clone()),
             tasks: tasks.iter().copied().map(Place::of).collect(),
         }
     }
 }
 
+/// A list without tasks.
+pub fn no_tasks(tasks_file: Option<&String>) -> Finding {
+    let message = "there are no tasks such as \"- [ ] T001 ...\"".to_string();
+    Finding::of_file(Kind::NoTasks, tasks_file, message)
+}
+
 // [impl:task-graph/fr-003#1]
+// [impl:project-plan/fr-003#1]
 /// Everything that makes a schedule impossible. Without any of it, the order
-/// has no cycle.
-pub fn problems(tasks: &[Task], order: &Order, is_sample: impl Fn(&Task) -> bool) -> Vec<Finding> {
-    if tasks.is_empty() {
-        let message = "there are no tasks such as \"- [ ] T001 ...\"".to_string();
-        return vec![Finding::about(Kind::NoTasks, &[], message)];
-    }
+/// has no cycle. `missing` says what is wrong with a prerequisite that no task
+/// has.
+pub fn problems(
+    tasks: &[Task],
+    order: &Order,
+    is_sample: impl Fn(&Task) -> bool,
+    missing: impl Fn(&str) -> String,
+) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut by_id: BTreeMap<&str, Vec<&Task>> = BTreeMap::new();
     for task in tasks {
         by_id.entry(&task.id).or_default().push(task);
     }
     for (id, same) in by_id.iter().filter(|(_, same)| same.len() > 1) {
-        let lines: Vec<_> = same.iter().map(|task| task.line.to_string()).collect();
-        let message = format!("{id} is used more than once, in lines {}", lines.join(", "));
+        let places = if same
+            .iter()
+            .all(|task| task.tasks_file == same[0].tasks_file)
+        {
+            let lines: Vec<_> = same.iter().map(|task| task.line.to_string()).collect();
+            format!("lines {}", lines.join(", "))
+        } else {
+            // two features with one ID group
+            let places = same.iter().map(|task| {
+                let file = task.tasks_file.as_deref().unwrap_or("tasks.md");
+                format!("{file}:{}", task.line)
+            });
+            places.collect::<Vec<_>>().join(" and ")
+        };
+        let message = format!("{id} is used more than once, in {places}");
         findings.push(Finding::about(Kind::DuplicateId, same, message));
     }
     for (index, task) in tasks.iter().enumerate() {
@@ -100,7 +147,7 @@ pub fn problems(tasks: &[Task], order: &Order, is_sample: impl Fn(&Task) -> bool
             add(Kind::UnreadablePrerequisite, message);
         }
         for other in &order.missing[index] {
-            let message = format!("{id} depends on {other}, which does not exist");
+            let message = format!("{id} depends on {other}, {}", missing(other));
             add(Kind::MissingPrerequisite, message);
         }
         if task.prerequisites.contains(id) {
@@ -108,11 +155,10 @@ pub fn problems(tasks: &[Task], order: &Order, is_sample: impl Fn(&Task) -> bool
         }
     }
     cycles(tasks, order, &mut findings);
-    findings.sort_by_key(|finding| finding.line);
     findings
 }
 
-/// The order of the document only points backwards, so each cycle has a
+/// The order of the documents only points backwards, so each cycle has a
 /// prerequisite that points forward.
 fn cycles(tasks: &[Task], order: &Order, findings: &mut Vec<Finding>) {
     if !order.has_cycle() {
@@ -169,15 +215,18 @@ fn cycles(tasks: &[Task], order: &Order, findings: &mut Vec<Finding>) {
 }
 
 // [impl:task-graph/fr-008#1]
-/// What does not stop the schedule, but may be a mistake.
+/// What does not stop the schedule of a feature, but may be a mistake. `own`
+/// are its tasks, and `text` is their document.
 pub fn review(
     text: &str,
     tasks: &[Task],
+    own: Range<usize>,
     order: &Order,
     requirements: &Requirements,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for (index, task) in tasks.iter().enumerate() {
+    for index in own {
+        let task = &tasks[index];
         let id = &task.id;
         if task.done {
             let open = order.direct(index, |other| !tasks[other].done);
@@ -214,8 +263,18 @@ pub fn review(
         kind: Kind::NoId,
         message: format!("a checkbox without a task ID is not in the plan: \"{text}\""),
         line: Some(line),
+        tasks_file: None,
         tasks: Vec::new(),
     }));
-    findings.sort_by_key(|finding| finding.line);
     findings
+}
+
+/// An open task that waits for one whose own feature cannot be scheduled.
+pub fn broken_feature(task: &Task, other: &Task) -> Finding {
+    let file = other.tasks_file.as_deref().unwrap_or("its tasks.md");
+    let message = format!(
+        "{} waits for {}, but {file} has problems, so that nobody is told to do it",
+        task.id, other.id
+    );
+    Finding::about(Kind::BrokenFeature, &[task, other], message)
 }
