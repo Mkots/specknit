@@ -32,13 +32,15 @@ pub struct Shape {
     pub tests: usize,
 }
 
-pub const SHAPES: [Shape; 5] = [
+pub const SHAPES: [Shape; 7] = [
     // 200 requirements, the example in README.md
     Shape::new("workspace", 40, 1, 50),
     Shape::new("small", 5, 4, 25),
     Shape::new("medium", 50, 4, 50),
     Shape::new("large", 200, 10, 50),
     Shape::new("stress", 500, 20, 50),
+    Shape::new("20k", 100, 4, 50),
+    Shape::new("50k", 100, 10, 50),
 ];
 
 impl Shape {

@@ -6,9 +6,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export ASTRO_TELEMETRY_DISABLED=1
 
-pnpm install --frozen-lockfile
-# for the reporter
-pnpm run build
+if [ "${1:-}" != --prepared ]; then
+  pnpm install --frozen-lockfile
+  pnpm run build
+fi
 cd site
 pnpm run check
 if [ -z "${CHROMIUM_PATH:-}" ]; then
