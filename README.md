@@ -20,6 +20,8 @@ npm install -g specknit
 **[See the example →](examples/turborepo)** · [Quick start](#quick-start) · [Website](https://mkots.github.io/specknit/) ·
 [Documentation](docs/README.md)
 
+https://github.com/user-attachments/assets/3d372ec1-6082-45c2-b280-f325c7905685
+
 You change what a requirement means and raise its revision from `#1` to `#2`. `specknit trace` names what was made for the
 old one:
 

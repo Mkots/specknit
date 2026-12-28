@@ -85,6 +85,11 @@
 - [X] T042 Move the texts, styles and scripts of the sections, with their tags, into site/src/components/ and site/src/pages/index.astro. The files in site/src/scripts/ and most of those in site/src/content/ and site/src/styles/, which the tasks above name, are gone (`req:site/fr-007#3`, `req:site/fr-013#1`)
 - [X] T043 Check the types in the components with site/tsconfig.json and site/package.json (`req:site/fr-014#1`)
 
+## Phase 13: The video
+
+- [X] T044 Test the video, the keyboard and the page without JavaScript in site/tests/first-minute.spec.ts (`req:site/fr-024#1` (tag))
+- [X] T045 Show the video of demo/ with site/src/components/Demo.astro, site/public/demo.mp4 and site/public/demo.jpg (`req:site/fr-024#1` (tag))
+
 ## Dependencies & Execution Order
 
 Phases run in order. User story 1 alone is a page that can be published. The outcomes on GitHub Pages are checked after the merge.

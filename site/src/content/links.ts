@@ -24,6 +24,8 @@ export const links = {
   specKit: 'https://github.com/github/spec-kit',
   flashtrace: 'https://flashtrace.github.io/',
   googleData: 'https://policies.google.com/technologies/partner-sites',
+  demo: `${import.meta.env.BASE_URL}demo.mp4`,
+  demoPicture: `${import.meta.env.BASE_URL}demo.jpg`,
   icon: `${import.meta.env.BASE_URL}favicon.png`,
   touchIcon: `${import.meta.env.BASE_URL}apple-touch-icon.png`,
 };

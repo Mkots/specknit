@@ -31,5 +31,6 @@ this repository demands at least one scenario for each requirement.
 | Compare the states of the feature with specknit: each output is real | success | yes | FR-022 | | test:site/fr-022 | | no |
 | Go through the six states of a feature on the page: each shows its lines and its output | success | yes | FR-022 | | test:site/fr-022-page | | no |
 | Share a link to a page: it carries a picture with its address, size and description | success | yes | FR-023 | | test:site/fr-023 | | no |
+| Play the video with the keyboard, and also without JavaScript: it is loaded only then, and its content is described in words | success | yes | FR-024 | | test:site/fr-024 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

@@ -1,0 +1,126 @@
+---
+import { links } from '../content/links';
+
+const size = { width: 1920, height: 1080 };
+---
+
+{/* [impl:site/fr-024#1] */}
+<section class="section demo" aria-labelledby="demo">
+  <div class="wide">
+    <h2 id="demo">Green tests, wrong code</h2>
+    <p class="intro">
+      A requirement changes: the account locks after three failed logins, no longer after five. The tests still pass, because they
+      were written for five. <code>specknit trace</code> names the code and the test that belong to the old requirement, and says
+      “ok” again once both are fixed.
+    </p>
+    <figure>
+      <div class="screen" data-screen>
+        <img src={links.demoPicture} {...size} alt="" loading="lazy" />
+        <a href={links.demo} data-demo>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"></path></svg>
+          Play the video
+        </a>
+      </div>
+      <figcaption>35 seconds, without sound. The output of specknit in it is real.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<script>
+  // Without this script, the link opens the video on its own.
+  // [impl:site/fr-024#1]
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-demo]')) {
+    link.addEventListener('click', (event) => {
+      // Another tab was asked for.
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      const screen = link.closest('[data-screen]');
+      const picture = screen?.querySelector('img');
+      const video = document.createElement('video');
+      video.controls = true;
+      video.autoplay = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.width = picture?.width ?? 0;
+      video.height = picture?.height ?? 0;
+      video.poster = picture?.src ?? '';
+      video.src = link.href;
+      video.setAttribute('aria-label', 'How specknit finds outdated code');
+      screen?.replaceChildren(video);
+      video.focus();
+    });
+  }
+</script>
+
+<style is:global>
+  /* The script makes the video, so the styles are not limited to this component. */
+  .demo figure {
+    margin: 2.25rem 0 0;
+  }
+
+  .demo .screen {
+    position: relative;
+    display: grid;
+  }
+
+  .demo .screen > * {
+    grid-area: 1 / 1;
+  }
+
+  .demo img,
+  .demo video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--ground);
+  }
+
+  .demo a {
+    place-self: end center;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 4%;
+    padding: 0.8rem 1.4rem 0.8rem 1.1rem;
+    border-radius: 0.75rem;
+    background: var(--text);
+    color: var(--ground);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  /* The whole picture starts the video, too. */
+  .demo a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .demo a:hover {
+    background: var(--yarn);
+    color: var(--ground);
+  }
+
+  .demo svg {
+    width: 1.3rem;
+    fill: currentColor;
+  }
+
+  /* On a phone, the picture stays visible around the button. */
+  @media (max-width: 40rem) {
+    .demo a {
+      margin-bottom: 2%;
+      padding: 0.35rem 0.9rem 0.35rem 0.7rem;
+      font-size: 0.85rem;
+    }
+  }
+
+  .demo figcaption {
+    margin-top: 0.9rem;
+    color: var(--quiet);
+    font-size: 0.9rem;
+  }
+</style>

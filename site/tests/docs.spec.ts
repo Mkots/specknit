@@ -42,6 +42,8 @@ test('links lead to pages, and to files on GitHub', async ({ page }) => {
   let [inside, outside] = [0, 0];
   for (const { from, to } of links) {
     const url = new URL(to);
+    // The video is no page. The test for `every link leads somewhere` asks for it.
+    if (url.pathname === '/specknit/demo.mp4') continue;
     if (url.origin === origin) {
       const ids = anchors.get(url.pathname);
       expect(ids, `${to} in ${from}`).toBeDefined();

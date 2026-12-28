@@ -293,6 +293,16 @@ address of an image that the website serves, its size, and a text that describes
 
 Needs: impl, test
 
+#### FR-024: Video
+
+`req:site/fr-024#1`
+
+The page MUST offer a short video in which specknit finds code and a test that were made for an older requirement. The video MUST NOT be loaded
+before the visitor asks for it. One action with a pointer or the keyboard MUST start it. The page MUST say how long it is and that it has no
+sound, and describe in words what it shows. Without JavaScript, the same action MUST open the video on its own.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Sample requirement**: the greeting of the example project in `examples/turborepo`, with its code and its test.
