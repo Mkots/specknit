@@ -28,7 +28,6 @@ const size = { width: 1920, height: 1080 };
 
 <script>
   // Without this script, the link opens the video on its own.
-  // [impl:site/fr-024#1]
   for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-demo]')) {
     link.addEventListener('click', (event) => {
       // Another tab was asked for.
