@@ -73,3 +73,6 @@
 
 # Their tags are at the list of modules in main.rs
 /tests/invariants/
+
+# The source of the demo video is no part of specknit
+/demo/

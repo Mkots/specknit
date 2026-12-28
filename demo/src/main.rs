@@ -19,7 +19,7 @@ fn main() -> ExitCode {
             media: Some(&media),
             video_encoder_options: EncoderOptions {
                 preferred_encoder: Some("libx264"),
-                codec_params: Some(&[("crf", "18"), ("preset", "medium"), ("tune", "animation")]),
+                codec_params: Some(&[("crf", "27"), ("preset", "slow"), ("tune", "animation")]),
                 ..Default::default()
             },
             ..Default::default()
