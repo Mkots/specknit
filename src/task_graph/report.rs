@@ -408,7 +408,6 @@ impl Header for Overview {
         "tasks.md"
     }
 
-    // [impl:project-plan/fr-004#1]
     fn note(&self) -> Option<(String, Vec<String>)> {
         let left_out = self.features.iter().filter_map(|part| {
             let directory = &part.feature_directory;
