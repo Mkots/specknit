@@ -1,6 +1,6 @@
 # ADR-0015 — Hold changes against claims with the rules of the remote
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-28
 
