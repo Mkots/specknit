@@ -29,7 +29,12 @@ fn repository(files: &[&str]) -> Sandbox {
 /// The jobs that run for the changes since `base`.
 #[track_caller]
 fn selected(sandbox: &Sandbox, base: &str) -> Vec<&'static str> {
-    let result = sandbox.run_program(&script("changes.sh"), &[base]);
+    selected_in(sandbox, &[base])
+}
+
+#[track_caller]
+fn selected_in(sandbox: &Sandbox, args: &[&str]) -> Vec<&'static str> {
+    let result = sandbox.run_program(&script("changes.sh"), args);
     let lines: Vec<_> = result.assert_code(0).stdout().lines().collect();
     assert_eq!(lines.len(), JOBS.len(), "{result}");
     JOBS.into_iter()
@@ -98,6 +103,33 @@ fn a_change_of_the_program_or_of_ci_selects_all_jobs() {
     ] {
         assert_eq!(selected_for(file), JOBS, "{file}");
     }
+}
+
+#[test]
+fn a_pull_request_leaves_the_slow_jobs_of_the_program_to_main() {
+    let cases: &[(&str, &[&str])] = &[
+        ("src/main.rs", &[]),
+        ("assets/skills/specknit-plan/SKILL.md", &[]),
+        ("tests/lint.rs", &[]),
+        ("Cargo.lock", &[]),
+        ("specknit.toml", &[]),
+        ("tests/fixtures/runners/package.json", &["reporters"]),
+        ("npm/build.mjs", &["package", "npm"]),
+        ("examples/turborepo/package.json", &["example"]),
+        ("scripts/evidence/collect.sh", &["evidence"]),
+        (".github/workflows/ci.yml", &JOBS),
+        ("mise.toml", &JOBS),
+        ("build.rs", &JOBS),
+    ];
+    for (file, jobs) in cases {
+        let sandbox = repository(&[]);
+        sandbox.write(file, "new");
+        commit(&sandbox);
+        let selected = selected_in(&sandbox, &["HEAD^1", "quick"]);
+        assert_eq!(selected, *jobs, "{file}");
+    }
+    let sandbox = repository(&["src/main.rs"]);
+    assert_eq!(selected_in(&sandbox, &["", "quick"]), JOBS);
 }
 
 #[test]
@@ -255,7 +287,10 @@ fn the_required_job_waits_for_all_others() {
     assert_eq!(needs, names);
     for job in JOBS {
         let condition = format!("needs.changes.outputs.{job} == 'true'");
-        assert_eq!(jobs.matches(&condition).count(), 1, "{job}");
+        let conditions = jobs
+            .lines()
+            .filter(|line| line.starts_with("    if: ") && line.contains(&condition));
+        assert_eq!(conditions.count(), 1, "{job}");
         let output = format!("      {job}: ${{{{ steps.changes.outputs.{job} }}}}\n");
         assert!(jobs.contains(&output), "{job}");
     }

@@ -1,7 +1,7 @@
 name: Site
 
 # Publishes site/ at https://mkots.github.io/specknit/. In pull requests, the job
-# `test` of ci.yml runs the same task, and nothing is published.
+# `web` of ci.yml runs the same task, and nothing is published.
 on:
   push:
     branches: [main]
