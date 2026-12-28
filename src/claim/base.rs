@@ -310,13 +310,14 @@ impl Base {
             let refusal = Refusal::OtherProject { project };
             return Ok(Now::Unknown(refusal.text()));
         }
+        // That counts even if the rest of the plan is broken.
+        if self.finished.contains(name) {
+            return Ok(Now::Done);
+        }
         if let Some(planned) = self.tasks.get(name) {
-            return Ok(match planned.task.done {
-                true => Now::Done,
-                false => Now::Open {
-                    inputs: self.inputs(name)?,
-                    paths: self.paths(&planned.task),
-                },
+            return Ok(Now::Open {
+                inputs: self.inputs(name)?,
+                paths: self.paths(&planned.task),
             });
         }
         let group = name.split_once('/').map_or("", |(group, _)| group);

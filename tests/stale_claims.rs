@@ -143,6 +143,17 @@ mod a_claim {
         let report = check(&team, "alice", &[&claim], 1);
         assert_eq!(problems(&report), ["unknown"]);
     }
+
+    #[test]
+    fn of_a_finished_task_is_done_even_if_the_plan_is_broken() {
+        let (team, _) = team();
+        change(&team, TASKS, "[ ] T002", "[x] T002");
+        change(&team, TASKS, "depends on T001", "depends on T009");
+        team.commit("Finish T002, and wait for a task that does not exist");
+        let done = listed(&team, "login/T002");
+        assert_eq!(done["done"], true);
+        assert_eq!(done["freshness"], "done");
+    }
 }
 
 // [test:stale-claims/fr-002#1]
