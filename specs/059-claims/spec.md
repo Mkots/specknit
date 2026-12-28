@@ -152,7 +152,7 @@ Needs: impl, test, impl:claims/fr-009-settings, impl:claims/fr-009-weaker, req:c
 
 Only `specknit claim` MUST ask a remote, and only when it is called. One module runs `git fetch`, `git ls-remote` and `git push`, with the configuration of the user, and the rules for claims know nothing about Git. All other commands work without a remote.
 
-Needs: impl, test
+Needs: impl, test, impl:claims/fr-010-command
 
 #### FR-011: The list
 

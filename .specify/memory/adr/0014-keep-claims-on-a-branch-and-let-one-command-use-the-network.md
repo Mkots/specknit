@@ -1,6 +1,6 @@
 # ADR-0014 — Keep claims on a branch, and let one command use the network
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-28
 
