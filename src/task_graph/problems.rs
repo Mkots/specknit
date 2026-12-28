@@ -99,7 +99,6 @@ pub fn no_tasks(tasks_file: Option<&String>) -> Finding {
 }
 
 // [impl:task-graph/fr-003#1]
-// [impl:project-plan/fr-003-problems#1]
 /// Everything that makes a schedule impossible. Without any of it, the order
 /// has no cycle. `missing` says what is wrong with a prerequisite that no task
 /// has.

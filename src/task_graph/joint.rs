@@ -94,7 +94,6 @@ fn group_of(id: &str) -> Option<&str> {
 }
 
 impl Joint {
-    // [impl:project-plan/fr-002-joint#1]
     /// The plan of one feature. Its own tasks keep their short names. Other
     /// features are read only if a prerequisite leads there.
     pub fn of_feature(project: &Project, source: Source) -> Result<Self> {
@@ -122,7 +121,7 @@ impl Joint {
         list.finish(&groups, 1)
     }
 
-    // [impl:project-plan/fr-004-joint#1]
+    // [impl:project-plan/fr-004#1]
     /// The plan of all features, in the order of their directories. All tasks
     /// have qualified names.
     pub fn of_project(project: &Project) -> Result<Self> {
