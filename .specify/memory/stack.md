@@ -26,6 +26,13 @@ What specknit uses today, and where to verify it. The manifests have the version
 | What a run tested | Git, by the IDs of files | [reading](../../src/git.rs), [comparison](../../src/verify/freshness.rs), [reporters](../../packages/reporter-core/src/environment.ts) | [ADR-0006](adr/0006-tell-what-a-run-tested-with-git.md) |
 | Rust test discovery | syn | [`syn`](../../Cargo.toml), [use](../../src/runners/rust_tests.rs) | — |
 
+## Coordination
+
+| Area | Technology | Evidence | Decision |
+|---|---|---|---|
+| Claims of tasks | Git, a branch of the remote | [remote](../../src/remote), [format](../../src/ledger) | [ADR-0014](adr/0014-keep-claims-on-a-branch-and-let-one-command-use-the-network.md) |
+| Signatures of claims | SSH signatures of Git, checked by `ssh-keygen` | [use](../../src/remote/signature.rs) | [ADR-0014](adr/0014-keep-claims-on-a-branch-and-let-one-command-use-the-network.md) |
+
 ## Reports
 
 | Area | Technology | Evidence | Decision |

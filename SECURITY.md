@@ -13,8 +13,8 @@ in their free time, so there is no guaranteed response time. The advisory is pub
 
 ## Trust model
 
-specknit runs with your permissions on a project in your working directory. It makes no network requests. The only
-credential that it touches is the Minisign key that you give to `specknit approve`.
+specknit runs with your permissions on a project in your working directory. It makes no network requests, except for `specknit claim`, see
+[below](#the-command-that-uses-the-network). The only credential that it touches is the Minisign key that you give to `specknit approve`.
 
 | Input | Trust |
 |---|---|
@@ -22,6 +22,8 @@ credential that it touches is the Minisign key that you give to `specknit approv
 | `SPECIFY_FEATURE_DIRECTORY` | Must name a directory in `specs/`, like `.specify/feature.json` |
 | `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow. `specknit policy diff` shows what became weaker |
 | `.specknitignore` | Hides files from `specknit untraced` only. Review a change of it like one of `specknit.toml` |
+| `[coordination]` in `specknit.toml` | `specknit claim` takes it from the main branch of the remote and never from the change or the clone. Who can change that branch decides who is a member |
+| The branch `specknit/claims` | Not trusted. Entries that break the rules do not count and are shown. Without `require_signatures`, an owner is a statement of whoever wrote the entry, and is shown as unconfirmed. `worker`, `session` and the time are always statements |
 | Approvals in `specknit.toml`, `*.minisig` | Not trusted in a change. `--trusted-base` takes the policy from a revision that the change cannot influence, see below |
 | `CODEOWNERS` | Not trusted. It is read only if `specknit.toml` enables it. A link out of the repository is not followed, and owners are shown as text |
 | Paths on the command line, `GITHUB_STEP_SUMMARY`, `GITHUB_OUTPUT` | Trusted. They may lead anywhere |
@@ -96,6 +98,17 @@ them.
 
 `specknit check` looks for `git` and `claude` on `PATH` without running them.
 
+### The command that uses the network
+
+Only `specknit claim` asks another machine, and only when you call it, see [ADR-0014](.specify/memory/adr/0014-keep-claims-on-a-branch-and-let-one-command-use-the-network.md).
+It runs `git ls-remote`, `git fetch` and `git push` for the remote `origin`, or the one that you name with `--remote`. Address, credentials and proxy are those of your Git configuration. specknit neither reads nor keeps
+credentials. It sends one commit to the branch `specknit/claims`, with the names of tasks, files and requirements, digests of their texts, your name in Git, and what you pass as `--worker`, `--session` and `--reason`.
+It never pushes another branch and never uses force. Hooks of your clone do not run for this push.
+
+With SSH signatures, Git signs with your key and `ssh-keygen` checks those of the others. specknit does not see the secret key.
+
+Claims keep colleagues out of each other's way. Whoever can push to the remote can also ignore them.
+
 ### Files that each command writes
 
 | Command | Writes |
@@ -103,6 +116,7 @@ them.
 | `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force`. With `--claude-md` also `CLAUDE.md`, where only the marked block changes. Nothing with `--dry-run` or `--diff` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `edges setup`, `scenarios setup` | `plan.md`, `tasks.md`, `edges.md` or `scenarios.md` of the feature, if it is missing |
+| `claim` | Nothing in the project. In the repository, commits and the refs below `refs/specknit/`, and on the remote the branch `specknit/claims`. `claim list` writes nothing on the remote |
 | `stack setup` | `.specify/memory/stack.md`, if it is missing |
 | `adr new` | A new file in `.specify/memory/adr/`; `.specify/feature.lock` |
 | `extract setup` | `.specify/extraction/evidence.md` and `inventory.md`, if they are missing |

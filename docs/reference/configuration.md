@@ -25,6 +25,7 @@ enabled = true
 | `reports.codeowners.format` | `"github"` or `"gitlab"`. Required to enable the lookup | none |
 | `reports.codeowners.path` | The file to use, relative to the root of the repository | the platform's locations |
 | `approvals` | Who has to approve which files, see [Approvals](../security/approvals.md). The same in both profiles | not enabled |
+| `coordination.require_signatures`, `coordination.max_active`, `coordination.members` | *Since 0.8.0.* Who can [claim tasks](../guides/claims.md#settings), and how many at a time. Only the settings on the main branch of the remote count. The same in both profiles | `false`, no limit, no members |
 | `scenarios.require_current_review` | `true` accepts only [recorded reviews](../verification/scenarios.md#reviews-of-scenarios) that are current, not the column Reviewed. The same in both profiles | `false` |
 | `scenarios.inputs` | A list of tables with `of` and `paths`: files that tests rely on although their source does not say so, see [What a test relies on](../verification/scenarios.md#what-a-test-relies-on). The same in both profiles | none |
 | `policy` | *Since 0.4.0.* What `specknit gate` demands of each requirement: `"basic"`, `"standard"`, `"strict"`, or a table with single rules and exemptions, see [Policies](../verification/policies.md) | `"basic"` |
