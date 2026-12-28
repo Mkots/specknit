@@ -29,7 +29,17 @@ run = [
   { task = "test" },
   { task = "dogfood" },
   { task = "evidence" },
+  { task = "evidence-checks" },
   { task = "security" },
+]
+
+[tasks.heavy]
+description = "What a pull request leaves to `main`: the tests once more, with the code that each one runs"
+run = [
+  { task = "reporters" },
+  { task = "site" },
+  { task = "evidence" },
+  { task = "evidence-checks" },
 ]
 
 [tasks.lint]
@@ -79,6 +89,10 @@ run = [
   # Gaps are shown and do not fail the task.
   "cargo run --locked --quiet -- --profile ci verify --evidence target/specknit/evidence",
 ]
+
+[tasks.evidence-checks]
+description = "The evidence finds what it should. Needs the results of `evidence`"
+run = "scripts/tasks/evidence-checks.sh"
 
 [tasks.security]
 description = "All scanners"
