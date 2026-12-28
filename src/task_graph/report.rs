@@ -296,7 +296,7 @@ impl ProjectPlan {
         }
     }
 
-    // [impl:project-plan/fr-004#1]
+    // [impl:project-plan/fr-004-overview#1]
     pub fn ready(&self) -> ReadyReport<Overview> {
         ReadyReport {
             head: self.overview(),

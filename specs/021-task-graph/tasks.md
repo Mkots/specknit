@@ -8,7 +8,7 @@
 
 ## Phase 1: Foundational
 
-- [x] T001 Read prerequisites and share the order of phases in src/context/tasks.rs, src/context/mod.rs and tests/context.rs (`req:task-graph/fr-001#1`)
+- [x] T001 Read prerequisites and share the order of phases in src/context/tasks.rs, src/context/mod.rs and tests/context.rs (`req:task-graph/fr-001#2`)
 - [x] T002 Build the order in src/task_graph/order.rs (`req:task-graph/fr-002#1`)
 
 ## Phase 2: User Story 3 - Notice a broken plan (P1)
@@ -18,7 +18,7 @@
 
 ## Phase 3: User Story 1 - Know what to start next (P1)
 
-- [x] T005 [US1] Test order, states and groups in tests/task_graph.rs (`req:task-graph/fr-001#1`, `req:task-graph/fr-002#1`, `req:task-graph/fr-004#1`, `req:task-graph/fr-005#1`, `req:task-graph/fr-009#1`)
+- [x] T005 [US1] Test order, states and groups in tests/task_graph.rs (`req:task-graph/fr-001#2`, `req:task-graph/fr-002#1`, `req:task-graph/fr-004#1`, `req:task-graph/fr-005#1`, `req:task-graph/fr-009#1`)
 - [x] T006 [US1] Pick the groups in src/task_graph/schedule.rs (depends on T002) (`req:task-graph/fr-004#1`, `req:task-graph/fr-005#1`)
 - [x] T007 [US1] Load the plan in src/task_graph/mod.rs, show it in src/task_graph/report.rs and add the command in src/cli/ (depends on T004, T006) (`req:task-graph/fr-009#1`)
 

@@ -73,10 +73,11 @@ A list was edited and does not add up anymore.
 
 #### FR-001: Prerequisites in the text
 
-`req:task-graph/fr-001#1`
+`req:task-graph/fr-001#2`
 
 A task MUST be able to name its prerequisites as `(depends on T001, T002)` in its text. They MUST be read by the parser of
-`specknit context`, which shows them, and everything else about a task keeps its meaning. No other syntax is added. A
+`specknit context`, which shows them, and everything else about a task keeps its meaning. A task of another feature is named
+as [project-plan](../058-project-plan/spec.md) says, and no other syntax is added. A
 requirement that two tasks share MUST NOT make one depend on the other.
 
 Needs: impl, test
