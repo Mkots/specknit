@@ -7,7 +7,7 @@
     "test:unit": "vitest run"
   },
   "devDependencies": {
-    "@mkots/specknit-vitest": "0.7.0",
+    "@mkots/specknit-vitest": "0.8.0",
     "vitest": "5.1.2"
   }
 }
