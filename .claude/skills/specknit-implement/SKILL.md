@@ -48,6 +48,22 @@ It has the text of the tasks, the current revision and text of their requirement
 
 By starting this skill the user asked for the tasks in `tasks.md`. A task that goes beyond the spec and the plan, such as publishing, deleting data or work outside the project, still needs their explicit consent.
 
+**Claims.** If the user names claims, or `specknit tasks ready --all --json` has `last_seen` with claims for these tasks, other people work here as well. Work only on tasks that the user has a claim for, and note the IDs. Ask the user if one is missing. Run this before each task, before you
+check its box, and before the final gate:
+
+```sh
+specknit claim check <claim> --json
+```
+
+Exit code `1` means stop, with `problems`:
+
+- `stale`: read each of the `changed_inputs` on the main branch, and tell the user what it means for the work. Run `specknit claim renew` only after they agree.
+- `claim`: it was taken over, released or belongs to somebody else. Stop the work on this task, and leave the claim to who has it.
+- `out-of-scope`: undo your change. If the task needs the file, ask the user before you run `specknit claim widen <claim> --path <file> --reason "<why>"`.
+- `tasks`: undo everything in `tasks.md` except the boxes of your tasks.
+
+Exit code `2` means that nobody knows. Do not go on as if the claim were fine. Never take a task over without the word of the user.
+
 ### 2. Check the checklists
 
 If the feature has a `checklists/` directory, count the checked and unchecked items in each file and show a table. If any item is unchecked, ask whether to go on, and wait for the answer. Do not change the checklists.
@@ -111,6 +127,8 @@ Run both, and the full test suite of the project. `specknit impact --base <branc
 | duplicate | same ID tagged twice | keep the main one |
 
 Never make a check pass by deleting a requirement, weakening its `Needs:` line, or tagging code that does not do the work. If the project requires approvals and `specknit check` misses one, leave the document as it is and name it in the report: only a person may run `specknit approve`, and neither the signatures nor `approvals` in `specknit.toml` are yours to change. The same is true for the reviews of scenarios: a change of a reviewed test makes its review stale, only a person may renew it with `specknit scenarios approve`, and `reviews.json` and `scenarios.require_current_review` are not yours to change. If the gate or `specknit revision check` finds a text that changed at the same revision, raise the revision with `specknit revision bump` if the meaning changed. Only a person may confirm an editorial change with `specknit revision confirm`, and `editorial.json` is not yours to change. Name the stale reviews and unconfirmed texts in the report. If the remaining defects belong to another feature, leave them, and name them in the report. If something stays open, say that the feature is **not finished**.
+
+If the tasks are claimed, `specknit claim check` with all their IDs has to pass, too.
 
 ## Report
 

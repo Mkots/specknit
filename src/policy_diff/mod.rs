@@ -14,7 +14,7 @@ use std::path::Path;
 
 use crate::adoption::RECORD;
 use crate::config::{Config, Profile};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::files;
 use crate::git::{self, Snapshot, TrustedBase};
 use crate::project::{CONFIG_FILE, Project};
@@ -51,21 +51,10 @@ impl<'a> Base<'a> {
         let mut changes: Vec<Change> = Vec::new();
         for commit in &self.git.merge_bases {
             let mut found: Vec<Change> = Vec::new();
-            for profile in [Profile::Local, Profile::Ci] {
-                let before = config_in(commit, profile)?;
-                let after = Config::of_text(&path, text.as_deref(), profile)?;
-                for change in settings::compare(&before, &after)? {
-                    let same = found.iter_mut().find(|known| {
-                        let (known, new) = (&**known, &change);
-                        (known.code, &known.subject, &known.before, &known.after)
-                            == (new.code, &new.subject, &new.before, &new.after)
-                    });
-                    match same {
-                        Some(known) => known.profiles.push(profile),
-                        None => found.push(change),
-                    }
-                }
-            }
+            found.extend(settings_between(
+                |profile| config_in(commit, profile),
+                |profile| Config::of_text(&path, text.as_deref(), profile),
+            )?);
             found.extend(documents::compare(self.project, &commit.commit)?);
             // The mode is the same in every profile.
             let modes = [
@@ -88,6 +77,48 @@ impl<'a> Base<'a> {
         let commits = commits.map(|snapshot| snapshot.commit.clone()).collect();
         Ok(PolicyDiff::new(self.git.name.clone(), commits, changes))
     }
+}
+
+/// What differs in the settings of two commits. The rest of the checks, such as the
+/// record of the gaps, is left out.
+pub fn settings_of(project: &Project, before: &str, after: &str) -> Result<Vec<Change>> {
+    let read = |commit: &str| {
+        let text = git::content_in(project, commit, CONFIG_FILE)?;
+        let name = format!("{commit}:{CONFIG_FILE}");
+        let text = text.map(String::from_utf8).transpose();
+        let text = text.map_err(|_| Error::usage(format!("{name} is not UTF-8")))?;
+        Ok((name, text))
+    };
+    let (before, after) = (read(before)?, read(after)?);
+    let config = |(name, text): &(String, Option<String>), profile| {
+        Config::of_text(Path::new(name), text.as_deref(), profile)
+    };
+    settings_between(
+        |profile| config(&before, profile),
+        |profile| config(&after, profile),
+    )
+}
+
+/// What is the same in both profiles is listed once.
+fn settings_between(
+    before: impl Fn(Profile) -> Result<Config>,
+    after: impl Fn(Profile) -> Result<Config>,
+) -> Result<Vec<Change>> {
+    let mut found: Vec<Change> = Vec::new();
+    for profile in [Profile::Local, Profile::Ci] {
+        for change in settings::compare(&before(profile)?, &after(profile)?)? {
+            let same = found.iter_mut().find(|known| {
+                let (known, new) = (&**known, &change);
+                (known.code, &known.subject, &known.before, &known.after)
+                    == (new.code, &new.subject, &new.before, &new.after)
+            });
+            match same {
+                Some(known) => known.profiles.push(profile),
+                None => found.push(change),
+            }
+        }
+    }
+    Ok(found)
 }
 
 fn config_in(snapshot: &Snapshot, profile: Profile) -> Result<Config> {

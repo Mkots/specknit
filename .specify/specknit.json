@@ -5,7 +5,7 @@
   "files": {
     ".claude/skills/specknit-adr/SKILL.md": "c277e8624ef7e8f2e15abd696186653a864a581413281f799f18c23603f70b0f",
     ".claude/skills/specknit-analyze/SKILL.md": "c1a4cb2244bf1806396b00c2406f86136e7ff1c5669fafc490e5bad9c0c6b579",
-    ".claude/skills/specknit-auto/SKILL.md": "cb797d76a463319d7929005e779500bf9146e75811ac3a89c645b8701ba35d20",
+    ".claude/skills/specknit-auto/SKILL.md": "2b9f5ffa10ffb604bec6bec56686f2b0f214cb635a9ba43433e86a8229bec808",
     ".claude/skills/specknit-checklist/SKILL.md": "8b312a0a0adfb0108366f91c5fdd52f42925f8fbedbe2a92f1715bb6a5295251",
     ".claude/skills/specknit-clarify/SKILL.md": "cc07e8931f5329ce10b143344507defe946120ebcb2edfa9a1dbc67ff5914078",
     ".claude/skills/specknit-constitution/SKILL.md": "a81ba14b9b56d0ed3ef7290d880e05cb076654d055cb411ed200e4ac01a35570",
@@ -13,7 +13,7 @@
     ".claude/skills/specknit-discover/SKILL.md": "14bc92dd929587b2ea9a654749e5e71786e3fba0bcb89534b7b7eb1163848651",
     ".claude/skills/specknit-edges/SKILL.md": "8d799a1a0e779673fd485a0c9265983c9f4d1ddbdb149c6e83b011ff0ef0938d",
     ".claude/skills/specknit-extract/SKILL.md": "4573c662834fe4e906512be6bea535c3b63c4c444fbbadd20c46ac5fdbe1f9b4",
-    ".claude/skills/specknit-implement/SKILL.md": "eca5e636e51e9daac9924893f116d6288466e227e75bcd4a3d93cd25117b7275",
+    ".claude/skills/specknit-implement/SKILL.md": "6883129b4a78accc58c20a893b17f488c7b221857ad8bcfabd28cb6d9d3106f3",
     ".claude/skills/specknit-plan/SKILL.md": "417b35191213f1ad92c15699b59120ae675fec6eaf7b8e01e821701ac76ce5eb",
     ".claude/skills/specknit-review-tests/SKILL.md": "234992db9edb69799776edcd3cbbd55cb55d03a91befdd44ff3e177a9fbb5c6c",
     ".claude/skills/specknit-specify/SKILL.md": "c0ce33a2254c37bfe1f1ff985b7c81af22fd384c610e8424c019c250ef07825e",

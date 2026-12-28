@@ -1,0 +1,4 @@
+# The rules of the skills are their text.
+[[bindings]]
+requirements = ["FR-009"]
+implementation = ["assets/skills/specknit-implement/SKILL.md", "assets/skills/specknit-auto/SKILL.md"]

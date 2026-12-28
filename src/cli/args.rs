@@ -727,7 +727,7 @@ pub enum TasksCommand {
     /// Check prerequisites and create the file from its template
     Setup(FeatureArgs),
     /// Show which tasks can start together now, and why the others cannot
-    Ready(ScheduleArgs),
+    Ready(ReadyArgs),
     /// Preview the groups of tasks that run one after the other
     Waves(ScheduleArgs),
     /// Show all tasks and what they wait for
@@ -742,8 +742,14 @@ pub enum ClaimCommand {
     Release(ClaimReleaseArgs),
     /// Claim a task that somebody has, whose claim ends with it
     Takeover(ClaimTakeoverArgs),
-    /// Show who works on which task
+    /// Accept what changed on the main branch since the claim, after you read it
+    Renew(ClaimRenewArgs),
+    /// Add files to a claim that the task needs and does not name
+    Widen(ClaimWidenArgs),
+    /// Show who works on which task, and which claims are stale
     List(ClaimListArgs),
+    /// Compare a change with the claims of who made it
+    Check(ClaimCheckArgs),
 }
 
 #[derive(Debug, Args)]
@@ -778,6 +784,43 @@ pub struct ClaimTakeoverArgs {
     pub change: ClaimChangeArgs,
 }
 
+#[derive(Debug, Args)]
+pub struct ClaimRenewArgs {
+    /// The IDs of the claims, not of the tasks
+    #[arg(required = true, value_name = "CLAIM")]
+    pub claims: Vec<String>,
+    #[command(flatten)]
+    pub change: ClaimChangeArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimWidenArgs {
+    /// The ID of the claim, not of the task
+    pub claim: String,
+    /// A file or directory from the root of the repository. Can be repeated
+    #[arg(long = "path", required = true, value_name = "PATH")]
+    pub paths: Vec<String>,
+    /// Why the task needs it, for others to see
+    #[arg(long)]
+    pub reason: String,
+    #[command(flatten)]
+    pub change: ClaimChangeArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimCheckArgs {
+    /// The IDs of the claims that the change is for. Without them, the command cannot
+    /// notice that your claim was taken over by another agent of yours [default: your
+    /// claims that the change is about]
+    #[arg(value_name = "CLAIM")]
+    pub claims: Vec<String>,
+    /// Check what is committed, and take the owner from the commits. For CI
+    #[arg(long)]
+    pub commits: bool,
+    #[command(flatten)]
+    pub remote: ClaimRemoteArgs,
+}
+
 /// Of the commands that write to the ledger.
 #[derive(Debug, Args)]
 pub struct ClaimChangeArgs {
@@ -804,7 +847,7 @@ pub struct ClaimRemoteArgs {
     #[arg(long, value_name = "NAME", default_value = "origin")]
     pub remote: String,
     /// The main branch of the remote [default: the one that the remote names]
-    #[arg(long, value_name = "NAME")]
+    #[arg(long, value_name = "NAME", visible_alias = "base")]
     pub branch: Option<String>,
     /// Print JSON instead of text
     #[arg(long)]
@@ -1053,6 +1096,16 @@ pub struct ScheduleArgs {
     /// Plan the tasks of all features together
     #[arg(long, conflicts_with = "feature")]
     pub all: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ReadyArgs {
+    #[command(flatten)]
+    pub schedule: ScheduleArgs,
+    /// With --all: the remote whose claims are shown, as the last `specknit claim`
+    /// has seen them. Asks nobody [default: origin]
+    #[arg(long, value_name = "NAME", requires = "all")]
+    pub remote: Option<String>,
 }
 
 #[derive(Debug, Args)]

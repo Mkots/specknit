@@ -33,6 +33,8 @@ policies `standard` and `strict` demand that, and `strict` also asks whether [th
 All of these options need the history, so set `fetch-depth: 0` for `actions/checkout`. Run all tests and the full gate on `main`, on a
 schedule and before a release. The [example](../../examples/turborepo/.github/workflows/verify.yml) has a workflow with both.
 
+If your team [claims tasks](../guides/claims.md#in-ci), `specknit claim check --base main --commits` tells whether a change stays in the claims of its authors.
+
 To check signatures in a pull request, see [Approvals](../security/approvals.md).
 
 ## One job for each suite

@@ -33,6 +33,8 @@ pub enum Signer {
 
 pub struct Commit {
     pub id: String,
+    /// What the commit says, which nobody checked.
+    pub author: String,
     pub parents: usize,
     pub signer: Signer,
 }
@@ -49,9 +51,14 @@ impl Remote {
     }
 }
 
-// [impl:claims/fr-008-check#1]
 /// The commits of a range from the oldest, along the first parents.
 pub fn log(remote: &Remote, range: &str, members: &Members) -> Result<Vec<Commit>> {
+    signers(remote, &["--first-parent", range], members)
+}
+
+// [impl:claims/fr-008-check#1]
+/// The commits that `selection` leaves of the history, from the oldest.
+pub fn signers(remote: &Remote, selection: &[&str], members: &Members) -> Result<Vec<Commit>> {
     let failed = |error| Error::io("write", &std::env::temp_dir())(error);
     let mut allowed = NamedTempFile::new().map_err(failed)?;
     for (name, keys) in members {
@@ -60,7 +67,7 @@ pub fn log(remote: &Remote, range: &str, members: &Members) -> Result<Vec<Commit
         }
     }
     let file = format!("gpg.ssh.allowedSignersFile={}", allowed.path().display());
-    let ids = remote.git(&["rev-list", "--first-parent", "--reverse", range, "--"])?;
+    let ids = remote.git(&[&["rev-list", "--reverse"], selection, &["--"]].concat())?;
     let ids = String::from_utf8_lossy(&ids);
     let ids: Vec<&str> = ids.lines().collect();
     // Git starts `ssh-keygen` twice for each signature.
@@ -101,7 +108,7 @@ fn check(remote: &Remote, allowed: &str, ids: &[&str], members: &Members) -> Res
         "log",
         "--no-walk=unsorted",
         "--no-color",
-        "--format=%H%x00%P%x00%G?%x00%GS%x00%GF",
+        "--format=%H%x00%P%x00%G?%x00%GS%x00%GF%x00%an",
     ];
     let log = remote.git(&[&options[..], ids, &["--"]].concat())?;
     let log = String::from_utf8_lossy(&log);
@@ -109,7 +116,7 @@ fn check(remote: &Remote, allowed: &str, ids: &[&str], members: &Members) -> Res
         let mut parts = line.split('\0');
         let mut next = || parts.next().unwrap_or_default().to_string();
         let (id, parents, state) = (next(), next(), next());
-        let (name, key) = (next(), next());
+        let (name, key, author) = (next(), next(), next());
         let signer = match state.as_str() {
             "G" if members.contains_key(&name) => Signer::Member(name),
             "G" | "U" => Signer::Unknown(key),
@@ -122,6 +129,7 @@ fn check(remote: &Remote, allowed: &str, ids: &[&str], members: &Members) -> Res
         };
         Ok(Commit {
             id,
+            author,
             parents: parents.split_whitespace().count(),
             signer,
         })

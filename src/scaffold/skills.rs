@@ -52,6 +52,7 @@ macro_rules! claude_skills {
 // [impl:extract/fr-001#1]
 // [impl:extract/fr-002#1]
 // [impl:init-modes/fr-002#1]
+// [impl:stale-claims/fr-009#1]
 /// The core skills in workflow order, and then those for special occasions.
 /// Each has the first mode that needs it.
 const CLAUDE_SKILLS: &[SkillFile] = claude_skills![

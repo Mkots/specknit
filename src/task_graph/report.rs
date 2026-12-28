@@ -296,10 +296,23 @@ impl ProjectPlan {
         }
     }
 
-    pub fn ready(&self) -> ReadyReport<Overview> {
+    /// What somebody who works on a task keeps from others, whatever its text says.
+    /// Without any file, that is everything.
+    pub fn set_files(&mut self, task: &str, files: Vec<String>) {
+        if let Some(index) = self.joint.find(task) {
+            let task = &mut self.joint.tasks[index];
+            task.files = files;
+            task.possible_files.clear();
+            // If they matter, there are no files.
+            task.unread_prerequisites.clear();
+        }
+    }
+
+    /// `running` has the tasks that somebody works on.
+    pub fn ready(&self, running: &[String]) -> ReadyReport<Overview> {
         ReadyReport {
             head: self.overview(),
-            states: Some(self.joint.states(&[], &[])),
+            states: Some(self.joint.states(running, &[])),
         }
     }
 

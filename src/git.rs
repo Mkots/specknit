@@ -50,6 +50,21 @@ impl Comparison {
         })
     }
 
+    /// The same for the commits of `HEAD` alone, whatever is in the working tree.
+    pub fn of_commits(project: &Project, base: &str) -> Result<Self> {
+        let root = project.root();
+        let (head, commit) = head_and(root, base)?;
+        let Ok(merge_base) = git(root, &["merge-base", &commit, &head]) else {
+            return Err(unrelated(root, base));
+        };
+        let merge_base = line(&merge_base);
+        Ok(Self {
+            base: base.to_string(),
+            changed_files: tracked_changes(root, &[&merge_base, &head])?,
+            merge_base,
+        })
+    }
+
     /// The first line of a report about it.
     pub fn heading(&self) -> String {
         let commit = self.merge_base.get(..12).unwrap_or(&self.merge_base);
@@ -659,7 +674,8 @@ fn unrelated(root: &Path, base: &str) -> Error {
     })
 }
 
-fn changed_files(root: &Path, commit: &str) -> Result<BTreeMap<String, Change>> {
+/// Between two commits, or between one and the working tree.
+fn tracked_changes(root: &Path, commits: &[&str]) -> Result<BTreeMap<String, Change>> {
     let mut files = BTreeMap::new();
     let options = [
         "diff",
@@ -670,7 +686,7 @@ fn changed_files(root: &Path, commit: &str) -> Result<BTreeMap<String, Change>> 
         "--no-textconv",
         "--relative",
     ];
-    let diff = git(root, &[&options[..], &[commit, "--", "."]].concat())?;
+    let diff = git(root, &[&options[..], commits, &["--", "."]].concat())?;
     let mut parts = diff.split(|byte| *byte == 0);
     while let (Some([status, ..]), Some(name)) = (parts.next(), parts.next()) {
         let change = match status {
@@ -680,6 +696,11 @@ fn changed_files(root: &Path, commit: &str) -> Result<BTreeMap<String, Change>> 
         };
         files.insert(String::from_utf8_lossy(name).into_owned(), change);
     }
+    Ok(files)
+}
+
+fn changed_files(root: &Path, commit: &str) -> Result<BTreeMap<String, Change>> {
+    let mut files = tracked_changes(root, &[commit])?;
     let options = ["ls-files", "--others", "--exclude-standard", "-z"];
     let untracked = git(root, &options)?;
     for name in untracked.split(|byte| *byte == 0) {

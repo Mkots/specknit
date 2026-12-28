@@ -46,7 +46,7 @@ pub use attempts::Evidence;
 pub use preflight::Blocker;
 pub use record::{FailingTest, Limits, Reviewer};
 pub use resume::{Options as ResumeOptions, resume};
-pub use scope::Inspection;
+pub use scope::{Inspection, is_permission, is_rule};
 pub use status::Status;
 
 /// What every command here needs.

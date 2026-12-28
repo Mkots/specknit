@@ -59,6 +59,14 @@ After `resume`, also look at:
 
 If the stop had a reason that the user has settled now, pass it on: `--retry T003` for one more series of attempts, a higher limit, or `--confirm T003` for a box that they checked themselves. Never use these without their word.
 
+**Claims.** If the user names claims, or `specknit tasks ready --all --json` has `last_seen` with claims for tasks of this feature, other people work here as well. Begin only tasks that the user has a claim for, and note the IDs. With all of these IDs, run this before each `begin`, before each `pass` and before `finish`:
+
+```sh
+specknit claim check <claim> <claim> --json
+```
+
+Exit code `1` or `2` means that you stop, see step 8, and show the `problems` with what is in `changed_inputs`. Do not run `specknit claim renew`, `widen` or `takeover` without the consent of the user. A file that you add with `specknit auto widen` needs `specknit claim widen`, too.
+
 ### 2. Do the next step
 
 ```sh

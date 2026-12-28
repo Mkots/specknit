@@ -116,7 +116,7 @@ Claims keep colleagues out of each other's way. Whoever can push to the remote c
 | `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force`. With `--claude-md` also `CLAUDE.md`, where only the marked block changes. Nothing with `--dry-run` or `--diff` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `edges setup`, `scenarios setup` | `plan.md`, `tasks.md`, `edges.md` or `scenarios.md` of the feature, if it is missing |
-| `claim` | Nothing in the project. In the repository, commits and the refs below `refs/specknit/`, and on the remote the branch `specknit/claims`. `claim list` writes nothing on the remote |
+| `claim` | Nothing in the project. In the repository, commits and the refs below `refs/specknit/`, and on the remote the branch `specknit/claims`. `claim list` and `claim check` write nothing on the remote |
 | `stack setup` | `.specify/memory/stack.md`, if it is missing |
 | `adr new` | A new file in `.specify/memory/adr/`; `.specify/feature.lock` |
 | `extract setup` | `.specify/extraction/evidence.md` and `inventory.md`, if they are missing |

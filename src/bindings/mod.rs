@@ -240,6 +240,16 @@ impl Bindings {
     }
 
     /// Those that name a requirement.
+    /// The requirements that a file is bound to, by their IDs without revisions.
+    pub fn of_file<'a>(&'a self, file: &'a str) -> impl Iterator<Item = &'a str> {
+        let bindings = self.0.iter();
+        let bindings = bindings.filter(move |binding| {
+            let mut patterns = binding.files.iter();
+            patterns.any(|(_, pattern, _)| pattern.matches(file))
+        });
+        bindings.flat_map(|binding| binding.requirements.iter().map(|name| name.key.as_str()))
+    }
+
     pub fn for_requirement<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a Binding> {
         let bindings = self.0.iter();
         bindings.filter(move |binding| binding.requirements.iter().any(|name| name.key == key))

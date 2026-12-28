@@ -145,10 +145,10 @@ pub fn run_with(
         }
         Command::Tasks(TasksCommand::Ready(args)) => {
             let project = Project::require(cwd)?;
-            let FeatureArgs { feature, json } = args.feature;
-            if args.all {
-                let plan = task_graph::load_all(&project)?;
-                return emit(&plan.ready(), json);
+            let remote = args.remote.as_deref().unwrap_or("origin");
+            let FeatureArgs { feature, json } = args.schedule.feature;
+            if args.schedule.all {
+                return claim::ready(&project, remote, json);
             }
             let plan = task_graph::load(&project, feature.as_deref())?;
             emit(&plan.ready(), json)

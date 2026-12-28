@@ -29,7 +29,65 @@ The answer says why, and who is in the way. The exit code is `1` if a task was r
 When the box of a task is checked on the main branch, its claim keeps nobody away any more. If you give up a task, release the claim. If a repository has several specknit projects, a checked box counts
 only for claims in the same project, so release a finished claim that others wait for.
 
-`specknit tasks ready --all` shows what could start, and does not know the claims. It works without a remote.
+`specknit tasks ready --all` leaves out what is claimed, and lets tasks wait that are in conflict with it. It works without a remote: it knows the claims that the last `specknit claim` in your clone has seen,
+and says so. Another remote than `origin` needs `--remote`.
+
+## When the main branch changes
+
+A claim remembers what the task relies on: its text, files and prerequisites, the requirements that it names with everything that these need, and the files that are
+[bound](../verification/gate.md#files-that-no-tag-reaches) to them. If one of these is different on the main branch, the claim is **stale**. Any other change leaves it alone.
+
+```sh
+specknit claim check 5f2c9a1be07d4433-1    # before each step, and before you integrate
+```
+
+```text
+  billing/T001  stale, claim 5f2c9a1be07d4433-1, generation 1, alice
+    ⚠ req:login/fr-001 is at #2, and was at #1  (billing/T001 → req:billing/fr-001#1 → req:login/fr-001#2)
+```
+
+Read what changed, and correct your work. Then accept it:
+
+```sh
+specknit claim renew 5f2c9a1be07d4433-1
+```
+
+You keep the claim and its ID. The answer lists everything that you accepted, also what changed after your last look. It is refused if the task names a file now that somebody else has.
+
+- `specknit claim list` marks stale claims of everybody.
+- **Changed settings** are shown and make no claim stale. The verdict about your work always uses those of the main branch.
+- **`unknown`** means that nobody can compare the task, for example because the plan of its feature is broken on the main branch. The check fails then, too.
+
+## Check a change
+
+`specknit claim check` compares your change, committed or not, with your claims. It fails with exit code `1` if
+
+- a claim is stale, missing, was taken over, or belongs to somebody else, or its task is done on the main branch
+- a file is in none of the claims. The answer says who has it
+- a `tasks.md` has any other change than the boxes of the claimed tasks
+
+Pass the IDs of your claims. Without them, the check looks for claims of yours that the change is about, and cannot notice that another agent of yours has taken one over.
+
+If the task needs a file that it does not name, add it, and say why. It is refused if somebody else has the file:
+
+```sh
+specknit claim widen 5f2c9a1be07d4433-1 --path src/lib.rs --reason "The new module has to be listed"
+```
+
+Specifications, `.specify/` and settings cannot be added. A task that is about them has to name them. A task that names no files may change any other file.
+
+Main branch, settings and claims always come from the remote. `--base main` names its main branch, as `--branch` does. It accepts no commit, because one of your clone could contain the change already.
+
+### In CI
+
+```sh
+specknit claim check --base main --commits
+```
+
+With `--commits`, the check looks at the commits that the main branch does not have, and leaves out files that the tests wrote. The change belongs to the members who signed its commits, or to their authors if you do not require signatures. CI needs the
+history (`fetch-depth: 0`), and access to the remote. If signatures are required, each commit needs that of a member. Merges are not attributed to anybody, but what they change is checked.
+
+Run it only for changes that carry out tasks. A new specification has no claim and would fail. The claim can still be taken over between the check and the merge.
 
 ## Take over a task
 

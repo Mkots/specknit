@@ -1,9 +1,10 @@
 //! The main branch of the remote: its settings, and its tasks as they can be
 //! claimed.
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
+use std::rc::Rc;
 
 use sha2::{Digest, Sha256};
 
@@ -13,7 +14,8 @@ use crate::context::tasks::Task;
 use crate::error::{Error, Result};
 use crate::files;
 use crate::git::{self, BaseTree};
-use crate::ledger::{Inputs, Refusal, Wanted, task_key};
+use crate::ledger::{Changed, Held, Inputs, Refusal, Renewal, Wanted, task_key};
+use crate::policy_diff;
 use crate::project::{CONFIG_FILE, Project};
 use crate::snapshot::Snapshot;
 use crate::sources::named;
@@ -36,6 +38,13 @@ pub struct Base {
     broken: BTreeMap<String, String>,
     /// The content of the files in the commit, by path from the project.
     contents: BTreeMap<String, String>,
+    /// The ID group of each `tasks.md`.
+    pub groups: BTreeMap<String, String>,
+    clone: Project,
+    /// What people call the commit.
+    branch: String,
+    /// Commits that claims were made on, as far as somebody asked.
+    older: RefCell<BTreeMap<String, Option<Rc<Base>>>>,
 }
 
 struct Planned {
@@ -82,6 +91,10 @@ impl Base {
             snapshot: Snapshot::of(&tree.project),
             bindings: OnceCell::new(),
             tree,
+            groups: BTreeMap::new(),
+            clone: project.clone(),
+            branch: branch.to_string(),
+            older: RefCell::default(),
         };
         base.read_plan()
             .map_err(|error| base.tree.describe(error))?;
@@ -92,7 +105,11 @@ impl Base {
         let project = self.tree.project.clone();
         let mut has_tasks = false;
         for feature in project.features()? {
-            if let Some(text) = files::read_text_optional(&feature.dir.join("tasks.md"))? {
+            let file = feature.dir.join("tasks.md");
+            if let Some(text) = files::read_text_optional(&file)? {
+                if let Ok(group) = &feature.group {
+                    self.groups.insert(project.relative(&file), group.clone());
+                }
                 self.place_files(&text)?;
                 has_tasks = true;
             }
@@ -178,6 +195,24 @@ impl Base {
         }
     }
 
+    /// A path from the root of the repository as one of the project, if it is there.
+    pub fn in_project<'a>(&self, path: &'a str) -> Option<&'a str> {
+        match self.project.as_str() {
+            "" => Some(path),
+            project => path.strip_prefix(project)?.strip_prefix('/'),
+        }
+    }
+
+    /// What a claim gets when its owner accepts the main branch as it is.
+    pub fn renewal(&self, held: &Held) -> Result<Renewal> {
+        let name = &held.claim.task;
+        Ok(Renewal {
+            id: held.claim.id.clone(),
+            paths: self.paths(&self.tasks[name].task),
+            inputs: self.inputs(name)?,
+        })
+    }
+
     /// From the root of the repository. Empty if nobody can tell what the task
     /// changes or what it waits for.
     fn paths(&self, task: &Task) -> Vec<String> {
@@ -205,17 +240,26 @@ impl Base {
         inputs.map_err(|error| self.tree.describe(error))
     }
 
-    fn read_inputs(&self, name: &str) -> Result<Inputs> {
-        let planned = &self.tasks[name];
-        let requirements = self.snapshot.requirements()?;
+    fn bindings(&self) -> Result<&Bindings> {
         if self.bindings.get().is_none() {
             let _ = self.bindings.set(Bindings::load(&self.tree.project)?);
         }
-        let bindings = self.bindings.get().expect("they were loaded");
-        let named_ones = planned.task.requirements.iter();
-        let origins: Vec<usize> = named_ones
-            .filter_map(|reference| requirements.graph.position(&reference.key))
-            .collect();
+        Ok(self.bindings.get().expect("they were loaded"))
+    }
+
+    /// The requirements that the task names, in the graph.
+    fn origins(&self, task: &Task) -> Result<Vec<usize>> {
+        let graph = &self.snapshot.requirements()?.graph;
+        let named_ones = task.requirements.iter();
+        let origins = named_ones.filter_map(|reference| graph.position(&reference.key));
+        Ok(origins.collect())
+    }
+
+    fn read_inputs(&self, name: &str) -> Result<Inputs> {
+        let planned = &self.tasks[name];
+        let requirements = self.snapshot.requirements()?;
+        let bindings = self.bindings()?;
+        let origins = self.origins(&planned.task)?;
         let reached = requirements
             .graph
             .traverse(&origins, Direction::Upstream, None);
@@ -254,6 +298,107 @@ impl Base {
         }
         Ok(inputs)
     }
+}
+
+// What became of the inputs of a claim.
+impl Base {
+    /// The task that a claim is about and its inputs now, or why nobody can tell.
+    pub fn now(&self, held: &Held) -> Result<Now> {
+        let name = &held.claim.task;
+        if held.project != self.project {
+            let project = held.project.clone();
+            let refusal = Refusal::OtherProject { project };
+            return Ok(Now::Unknown(refusal.text()));
+        }
+        // That counts even if the rest of the plan is broken.
+        if self.finished.contains(name) {
+            return Ok(Now::Done);
+        }
+        if let Some(planned) = self.tasks.get(name) {
+            return Ok(Now::Open {
+                inputs: self.inputs(name)?,
+                paths: self.paths(&planned.task),
+            });
+        }
+        let group = name.split_once('/').map_or("", |(group, _)| group);
+        Ok(match self.broken.get(group) {
+            Some(problem) => Now::Unknown(format!("the plan of {group} is broken: {problem}")),
+            None => Now::Gone,
+        })
+    }
+
+    // [impl:stale-claims/fr-002#1]
+    /// The names from the task to an input that changed. What the main branch no
+    /// longer leads to is looked up in the commit that the claim was made on. Empty
+    /// if that is gone, too.
+    pub fn way(&self, held: &Held, changed: &Changed) -> Result<Vec<String>> {
+        let name = &held.claim.task;
+        if !matches!(changed, Changed::Requirement { .. } | Changed::File { .. }) {
+            return Ok(vec![name.clone()]);
+        }
+        if let Some(way) = self.way_here(name, changed)? {
+            return Ok(way);
+        }
+        let known = self.older.borrow().get(&held.base).cloned();
+        let older = known.unwrap_or_else(|| {
+            // It is only for an explanation, so an old commit may be missing.
+            let base = Self::load(&self.clone, &held.base, &self.branch);
+            let base = base.ok().map(Rc::new);
+            self.older
+                .borrow_mut()
+                .insert(held.base.clone(), base.clone());
+            base
+        });
+        let way = older.and_then(|base| base.way_here(name, changed).ok().flatten());
+        Ok(way.unwrap_or_default())
+    }
+
+    fn way_here(&self, name: &str, changed: &Changed) -> Result<Option<Vec<String>>> {
+        let Some(planned) = self.tasks.get(name) else {
+            return Ok(None);
+        };
+        let graph = &self.snapshot.requirements()?.graph;
+        let origins = self.origins(&planned.task)?;
+        let way_to = |key: &str| {
+            let way = graph.way(&origins, key)?;
+            let ids = way.iter().map(|&index| graph.node(index).id.clone());
+            Some(std::iter::once(name.to_string()).chain(ids).collect())
+        };
+        let way: Option<Vec<String>> = match changed {
+            Changed::Requirement { id, .. } => way_to(id).or_else(|| {
+                let mut named = planned.task.requirements.iter();
+                let is_named = named.any(|reference| reference.key == *id);
+                is_named.then(|| vec![name.to_string(), id.clone()])
+            }),
+            Changed::File { file, .. } => {
+                let ways = self.bindings()?.of_file(file).filter_map(&way_to);
+                let shortest = ways.min_by_key(Vec::len);
+                shortest.map(|mut way| {
+                    way.push(file.clone());
+                    way
+                })
+            }
+            _ => None,
+        };
+        Ok(way)
+    }
+
+    // [impl:stale-claims/fr-005#1]
+    /// The settings that are different since the claim was made or renewed.
+    pub fn changed_settings(&self, held: &Held) -> Result<Vec<policy_diff::Change>> {
+        if held.base == self.commit {
+            return Ok(Vec::new());
+        }
+        policy_diff::settings_of(&self.clone, &held.base, &self.commit)
+    }
+}
+
+/// A task as the main branch has it now.
+pub enum Now {
+    Open { inputs: Inputs, paths: Vec<String> },
+    Done,
+    Gone,
+    Unknown(String),
 }
 
 fn digest(texts: &[&str]) -> String {

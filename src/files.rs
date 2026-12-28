@@ -47,6 +47,12 @@ pub fn overlap(a: &str, b: &str) -> bool {
     parts(a).iter().zip(&parts(b)).all(|(a, b)| a == b)
 }
 
+/// Whether `path` is `entry`, or in the directory `entry`.
+pub fn covers(entry: &str, path: &str) -> bool {
+    let entry = parts(entry);
+    !entry.is_empty() && parts(path).starts_with(&entry)
+}
+
 /// The names in a path, up to the first wildcard. Some file systems do not
 /// tell upper and lower case apart.
 pub fn parts(path: &str) -> Vec<String> {
