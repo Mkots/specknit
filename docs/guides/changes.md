@@ -13,6 +13,7 @@ specknit impact --base origin/main          # what the current change can affect
 - With `--base`, a requirement with `#*` is found although its reference still matches. References and requirements that
   only the base has count too, and are marked.
 - Changed code without a tag is listed, because nothing can be said about it.
+- *Since 0.9.0.* With `--base`, it names tests that [changed together with the code](../verification/joint-changes.md) while the requirement stayed the same.
 - It is advice. The exit code is `0` whatever is affected.
 
 `review`, `context` and `tests` use the same links: a changed requirement names those that rely on it, a task shows what

@@ -93,6 +93,11 @@ impl Source {
         source
     }
 
+    /// The fingerprint of the file.
+    pub fn whole(&self) -> &str {
+        &self.source
+    }
+
     fn add(&mut self, items: &[Item], inside: &[String]) {
         for item in items {
             let Item::Mod(module) = item else {

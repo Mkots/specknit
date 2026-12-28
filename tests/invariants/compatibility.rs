@@ -12,7 +12,8 @@ use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
 use crate::common::Sandbox;
-use crate::common::workspace::{affected, gate, result, workspace};
+use crate::common::example::edit;
+use crate::common::workspace::{affected, code_file, gate, result, test_file, workspace};
 use crate::support::broken;
 
 const REVIEWS: &str = "specs/001-cart/reviews.json";
@@ -75,7 +76,15 @@ fn read(project: &Sandbox, file: &str) -> Value {
 fn no_field_goes_without_a_new_version() {
     let project = broken();
     result(&project, "shop", "failed");
-    let reports = [affected(&project), gate(&project, &["--base", "none"])];
+    let joint = workspace();
+    let more = joint.read(&code_file("cart")) + "export const more = 1;\n";
+    joint.write(&code_file("cart"), more);
+    edit(&joint, &test_file("cart"), "work()", "!work()");
+    let reports = [
+        affected(&project),
+        gate(&project, &["--base", "none"]),
+        affected(&joint),
+    ];
     assert_keeps_its_fields("gate", &reports);
 
     let project = workspace();

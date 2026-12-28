@@ -41,6 +41,7 @@ pub enum Rule {
     RequireCurrentReview,
     RequireResolvedDependencies,
     RequireExecutionEvidence,
+    RequireReviewOnJointChange,
     RequireExemptionReason,
 }
 
@@ -105,7 +106,7 @@ impl Strength {
 }
 
 impl Rule {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::RequirePassingTests,
         Self::RequireRevisionOnChange,
         Self::RequireRemovalRecord,
@@ -115,6 +116,7 @@ impl Rule {
         Self::RequireCurrentReview,
         Self::RequireResolvedDependencies,
         Self::RequireExecutionEvidence,
+        Self::RequireReviewOnJointChange,
         Self::RequireExemptionReason,
     ];
 
@@ -129,11 +131,12 @@ impl Rule {
             Self::RequireCurrentReview => "require_current_review",
             Self::RequireResolvedDependencies => "require_resolved_dependencies",
             Self::RequireExecutionEvidence => "require_execution_evidence",
+            Self::RequireReviewOnJointChange => "require_review_on_joint_change",
             Self::RequireExemptionReason => "require_exemption_reason",
         }
     }
 
-    // [impl:policy/fr-001#4]
+    // [impl:policy/fr-001#5]
     /// The table of the policies.
     pub fn strength(self, level: Level) -> Strength {
         use Strength::{Error, Off, Warning};
@@ -144,7 +147,7 @@ impl Rule {
             Self::RequireRemovalRecord => [Error, Error, Error],
             Self::RequireApprovedPolicy => [Off, Warning, Error],
             Self::RequireResolvedDependencies => [Warning, Warning, Error],
-            Self::RequireExecutionEvidence => [Off, Off, Off],
+            Self::RequireExecutionEvidence | Self::RequireReviewOnJointChange => [Off, Off, Off],
             Self::RequireExemptionReason => [Warning, Error, Error],
         };
         match level {

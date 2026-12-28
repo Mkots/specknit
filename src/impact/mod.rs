@@ -4,19 +4,22 @@
 //! after it, about everything that differs from a Git revision. The answer is
 //! advice. `specknit trace` and `specknit verify` give the verdict.
 
+mod joint;
 mod report;
 mod settings;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use crate::affected;
 use crate::bindings::Bindings;
 use crate::error::Result;
 use crate::git::Comparison;
 use crate::review::{self, Compared, ReviewReport, State};
 use crate::snapshot::Snapshot;
-use crate::trace::{Direction, Graph, Requirements, Traversal, can_be_traced, is_test};
+use crate::trace::{Direction, Graph, Requirements, Traversal, is_test};
 
+pub use joint::{Code as JointCode, JointChanges, joint};
 pub use report::{Affected, Basis, Changed, ImpactReport, Reason, TestToReview};
 pub use settings::{FileKind, Settings, has_form_of_document};
 
@@ -88,7 +91,7 @@ pub fn impact(
         }
         Change::Since(base) => {
             let comparison = Comparison::new(project, base)?;
-            let compared = review::compare(snapshot, comparison, can_be_traced)?;
+            let compared = affected::compare(snapshot, comparison)?;
             let Compared { review, graph, .. } = &compared;
             let effect = of_review(requirements, review, graph, depth);
             let sides = [snapshot, &compared.before].map(Snapshot::workspace);
@@ -103,7 +106,10 @@ pub fn impact(
                 let is_bound = review.bound.values().flatten().any(|b| b.file == file);
                 is_bound || settings.kind(file, || is_in_package(file)) == FileKind::Document
             });
-            Ok(effect.report(Some(review), untraced))
+            Ok(ImpactReport {
+                joint_changes: Some(joint(snapshot, &compared)?),
+                ..effect.report(Some(review), untraced)
+            })
         }
     }
 }

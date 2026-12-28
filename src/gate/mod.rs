@@ -9,12 +9,13 @@
 //! `evidence` says what is known about a requirement, whatever the policy demands,
 //! `scope` says which requirements count, `findings` translates, `obligations`
 //! holds the policy against the result, `adoption` excuses what is recorded,
-//! `removed` asks what became of requirements that are gone, and `report` has the
-//! verdict.
+//! `removed` asks what became of requirements that are gone, `joint` looks for code
+//! and tests that changed together, and `report` has the verdict.
 
 mod adoption;
 mod evidence;
 mod findings;
+mod joint;
 mod obligations;
 mod removed;
 mod report;
@@ -29,6 +30,8 @@ use crate::config::{self, Config, Profile};
 use crate::edges;
 use crate::error::Result;
 use crate::feature::{self, FeatureReport};
+use crate::git::Comparison;
+use crate::impact::JointChanges;
 use crate::lifecycle::Records;
 use crate::policy::{Rule, Strength};
 use crate::policy_diff;
@@ -137,7 +140,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     let ids = gate.ids.iter();
     let known = ids.map(|id| (id.clone(), Known::of(id, &gate.results, &gate.seen)));
     let mut evidence: BTreeMap<String, Known> = known.collect();
-    let (compared, removed) = gate.compare(part.compared);
+    let (compared, removed, joint) = gate.compare(part.compared);
     let policy = &request.config.policy;
     let known: BTreeSet<String> = all.iter().map(|item| item.id.clone()).collect();
     let mode = request.config.adoption;
@@ -192,7 +195,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         findings,
     )
     .with_policy(policy, exemptions, warnings)
-    .comparing(compared, removed))
+    .comparing(compared, removed, joint))
 }
 
 /// Requirements by ID, because one can be defined twice.
@@ -336,7 +339,10 @@ impl Gate<'_> {
     /// Compare the requirements with a base, as far as the policy asks for that.
     /// Returns the revision, and what was removed since. `known` is the
     /// comparison with the base of the request.
-    fn compare(&mut self, known: Option<review::Compared>) -> (Compared, Option<Vec<Removed>>) {
+    fn compare(
+        &mut self,
+        known: Option<review::Compared>,
+    ) -> (Compared, Option<Vec<Removed>>, Option<JointChanges>) {
         let Request {
             config,
             revision_base,
@@ -356,20 +362,27 @@ impl Gate<'_> {
             true => removals,
             false => removals.min(Strength::Warning),
         };
-        if texts.max(removals) == Strength::Off {
-            return (Compared::NotAsked, None);
-        }
+        let is_asked = texts.max(removals) != Strength::Off;
         let Some(revision) = revision_base.or(*base) else {
+            self.joint_without_base();
+            if !is_asked {
+                return (Compared::NotAsked, None, None);
+            }
             // The report says so in any case.
             if config.profile == Profile::Ci {
                 self.without_base(texts, unknown);
             }
-            return (Compared::WithoutBase, None);
+            return (Compared::WithoutBase, None, None);
         };
-        let with = Compared::With(revision.to_string());
+        let with = match is_asked {
+            true => Compared::With(revision.to_string()),
+            false => Compared::NotAsked,
+        };
         let compared = match known.filter(|_| *base == Some(revision)) {
             Some(compared) => Ok(compared),
-            None => revision::compare(self.snapshot, revision),
+            // Tests rely on more than what can be traced.
+            None => Comparison::new(&self.snapshot.project, revision)
+                .and_then(|comparison| affected::compare(self.snapshot, comparison)),
         };
         let compared = match compared {
             Ok(compared) => compared,
@@ -382,9 +395,11 @@ impl Gate<'_> {
                     let finding = unusable("removed.unusable");
                     self.results.demand(finding, unknown, "unknown");
                 }
-                return (with, None);
+                let joint = self.joint_unknown(revision, &error);
+                return (with, None, Some(joint));
             }
         };
+        let joint = self.joint(revision, &compared);
         if texts != Strength::Off {
             self.changed_texts(&compared, texts);
         }
@@ -392,7 +407,7 @@ impl Gate<'_> {
             Strength::Off => None,
             _ => self.removed(&compared, removals),
         };
-        (with, removed)
+        (with, removed, Some(joint))
     }
 
     /// A demanded rule cannot be checked without a base.
@@ -720,6 +735,19 @@ impl Gate<'_> {
                 .review
                 .as_ref()
                 .is_some_and(|review| review.recorded);
+            if let Some(item) = &scenario.requirement
+                && scenario.evidence != Evidence::NotApplicable
+            {
+                let is_current = !settings.ignore_records
+                    && scenario
+                        .review
+                        .as_ref()
+                        .is_some_and(|review| review.recorded && review.is_current());
+                for test in &scenario.tests {
+                    let pair = (item.id.clone(), test.id.clone());
+                    *self.seen.reviews.entry(pair).or_insert(true) &= is_current;
+                }
+            }
             if let Some(item) = &scenario.requirement
                 && scenario.evidence != Evidence::NotApplicable
                 && !is_recorded

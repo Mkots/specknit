@@ -133,7 +133,7 @@ impl Files {
     }
 
     /// Whether a file is code under test.
-    pub(super) fn is_code(&self, file: &str) -> bool {
+    pub(crate) fn is_code(&self, file: &str) -> bool {
         self.code.contains(file)
     }
 

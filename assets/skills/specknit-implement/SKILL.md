@@ -116,7 +116,7 @@ specknit lint
 specknit trace
 ```
 
-Run both, and the full test suite of the project. `specknit impact --base <branch>` lists what else the whole change can affect; read the tests that it names under other requirements, too. All must succeed. Fix defects by cause:
+Run both, and the full test suite of the project. `specknit impact --base <branch>` lists what else the whole change can affect; read the tests that it names under other requirements, too. Where it says that code and its test changed and the requirement did not, compare the test with the text of the requirement, never with what the code does. All must succeed. Fix defects by cause:
 
 | Defect | Usual cause | Fix |
 |--------|-------------|-----|

@@ -8,9 +8,11 @@
 //!
 //! `files` reads each file of a project once. `javascript` and `rust` know what
 //! a declaration or a module leads to, and the walk here is the same for both.
+//! `places` compares two states of a file, tag by tag.
 
 mod files;
 mod javascript;
+mod places;
 mod rust;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
@@ -19,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use files::Content;
 pub use files::{Declared, Files, fingerprint};
+pub use places::Place;
 
 /// One thing that a test relies on.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

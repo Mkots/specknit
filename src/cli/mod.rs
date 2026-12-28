@@ -330,7 +330,7 @@ pub fn run_with(
             };
             emit(
                 &impact::impact(
-                    &Snapshot::of(&project),
+                    &Snapshot::of(&project).declaring(&config.scenarios.inputs),
                     cwd,
                     &change,
                     args.depth,

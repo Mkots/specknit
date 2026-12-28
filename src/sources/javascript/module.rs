@@ -134,6 +134,28 @@ impl Module {
         self.pieces.tokens.within(&self.text, place)
     }
 
+    /// The declaration or statement on a line, or the next one if there are only
+    /// comments between. Tests are none.
+    pub fn at(&self, line: usize) -> Option<Part> {
+        let declared = self.declarations.iter().map(|(_, part)| part);
+        let all = declared.chain([&self.statements]);
+        let mut places: Vec<&Range<usize>> = all.flat_map(|lazy| &lazy.places).collect();
+        places.sort_by_key(|place| place.start);
+        let lines = &self.pieces.lines;
+        let place = places.into_iter().find(|place| {
+            let last = place.end.saturating_sub(1).max(place.start);
+            lines.at(last) >= line
+        })?;
+        if lines.at(place.start) > line {
+            let lengths = self.text.split_inclusive('\n').take(line);
+            let below = lengths.map(str::len).sum::<usize>().min(place.start);
+            if !self.tokens(&(below..place.start)).is_empty() {
+                return None;
+            }
+        }
+        Some(self.part_at(std::slice::from_ref(place)))
+    }
+
     pub fn whole(&self) -> &Part {
         self.part(&self.whole)
     }
