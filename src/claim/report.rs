@@ -4,7 +4,8 @@ use jiff::{SpanRound, Timestamp, Unit};
 use serde::Serialize;
 
 use super::base::Base;
-use crate::error::Outcome;
+use super::stale::{Assessment, Freshness, Input};
+use crate::error::{Outcome, Result};
 use crate::ledger::{Claim, Held, Ledger, NotCounted, Owner, Refusal, State};
 use crate::output::Report;
 use crate::remote::Tips;
@@ -18,6 +19,16 @@ pub enum Verdict {
     },
     Released {
         task: String,
+    },
+    Renewed {
+        task: String,
+        /// What changed since. `None` if the request was carried out before.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        accepted: Option<Vec<Input>>,
+    },
+    Widened {
+        task: String,
+        added: Vec<String>,
     },
     Refused {
         #[serde(flatten)]
@@ -116,6 +127,21 @@ fn paths(claim: &Claim) -> String {
     }
 }
 
+fn renewed(name: &str, task: &str, accepted: Option<&[Input]>) -> String {
+    let Some(accepted) = accepted else {
+        return format!(
+            "✔ {name}: renewed {task} before. The answer that was lost had what changed, so read the \
+             requirements of the task again"
+        );
+    };
+    if accepted.is_empty() {
+        return format!("✔ {name}: {task} is current, there was nothing to renew");
+    }
+    let mut lines = vec![format!("✔ {name}: renewed {task}. You accepted")];
+    lines.extend(accepted.iter().map(|input| format!("    {}", input.text())));
+    lines.join("\n")
+}
+
 impl Report for ChangeReport {
     fn text(&self) -> String {
         if self.state == Known::Unknown {
@@ -138,6 +164,13 @@ impl Report for ChangeReport {
                     paths(claim)
                 ),
                 Verdict::Released { task } => format!("✔ {name}: released {task}"),
+                Verdict::Renewed { task, accepted } => renewed(name, task, accepted.as_deref()),
+                Verdict::Widened { task, added } if added.is_empty() => {
+                    format!("✔ {name}: {task} has these files already")
+                }
+                Verdict::Widened { task, added } => {
+                    format!("✔ {name}: {task} may change {}, too", added.join(", "))
+                }
                 Verdict::Refused { reason, .. } => format!("✘ {name}: {reason}"),
             });
         }
@@ -167,6 +200,16 @@ pub struct Listed {
     /// The box of the task is checked on the main branch, so the claim keeps
     /// nobody away.
     pub done: bool,
+    /// For active claims.
+    #[serde(flatten)]
+    pub assessment: Option<Assessment>,
+}
+
+impl Listed {
+    fn is_stale(&self) -> bool {
+        let assessment = self.assessment.as_ref();
+        assessment.is_some_and(|assessment| assessment.freshness == Freshness::Stale)
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -186,24 +229,28 @@ pub struct ListReport {
 
 impl ListReport {
     // [impl:claims/fr-011#1]
-    pub fn new(remote: &str, tips: &Tips, base: &Base, ledger: &Ledger, all: bool) -> Self {
+    pub fn new(remote: &str, tips: &Tips, base: &Base, ledger: &Ledger, all: bool) -> Result<Self> {
         let done = base.done();
         let claims = ledger.claims().iter();
         let claims = claims.filter(|held| all || held.state == State::Active);
-        let claims = claims.map(|held| Listed {
-            done: done.contains(&held.key()),
-            held: held.clone(),
+        let claims = claims.map(|held| {
+            let is_active = held.state == State::Active;
+            Ok(Listed {
+                done: done.contains(&held.key()),
+                assessment: is_active.then(|| base.assess(held)).transpose()?,
+                held: held.clone(),
+            })
         });
-        Self {
+        Ok(Self {
             remote: remote.to_string(),
             branch: tips.branch.clone(),
             base: tips.main.clone(),
             ledger: tips.ledger.clone(),
             require_signatures: base.settings.require_signatures,
             max_active: base.settings.max_active,
-            claims: claims.collect(),
+            claims: claims.collect::<Result<_>>()?,
             not_counted: ledger.not_counted.clone(),
-        }
+        })
     }
 }
 
@@ -231,9 +278,15 @@ impl Report for ListReport {
         if self.claims.is_empty() {
             lines.extend([String::new(), "  no claims".to_string()]);
         }
-        for Listed { held, done } in &self.claims {
+        for listed in &self.claims {
+            let Listed {
+                held,
+                done,
+                assessment,
+            } = listed;
             let state = match held.state {
                 State::Active if *done => "done, holds nothing",
+                State::Active if listed.is_stale() => "stale",
                 State::Active => "active",
                 State::Released => "released",
                 State::Superseded => "taken over",
@@ -263,6 +316,11 @@ impl Report for ListReport {
             if let Some(reason) = &held.reason {
                 lines.push(format!("    taken over: {reason}"));
             }
+            for (path, reason) in &held.added {
+                lines.push(format!("    added {path}: {reason}"));
+            }
+            let assessment = assessment.iter().flat_map(Assessment::lines);
+            lines.extend(assessment.map(|line| format!("    {line}")));
         }
         if !self.not_counted.is_empty() {
             lines.extend([String::new(), "Not counted".to_string()]);
@@ -277,5 +335,46 @@ impl Report for ListReport {
             lines.push(format!("  ⚠ {commit} by {by}{tasks}: {}", entry.reason));
         }
         lines.join("\n")
+    }
+}
+
+// [impl:stale-claims/fr-003#1]
+/// What can start next to the claims that the last command of this clone has seen.
+#[derive(Debug, Serialize)]
+pub struct ReadyReport<R> {
+    #[serde(flatten)]
+    pub ready: R,
+    /// Nobody was asked, so there may be newer ones.
+    pub last_seen: ListReport,
+}
+
+impl<R: Report> Report for ReadyReport<R> {
+    fn text(&self) -> String {
+        let claims = &self.last_seen;
+        let ledger = claims.ledger.as_deref().unwrap_or_default();
+        let commit = |commit: &str| commit.get(..12).unwrap_or(commit).to_string();
+        let mut lines = vec![
+            self.ready.text(),
+            String::new(),
+            format!(
+                "Claimed, as of the last `specknit claim` here (main branch {}, ledger {})",
+                commit(&claims.base),
+                commit(ledger)
+            ),
+        ];
+        for listed in &claims.claims {
+            let held = &listed.held;
+            let state = if listed.is_stale() { "stale, " } else { "" };
+            let (task, id) = (&held.claim.task, &held.claim.id);
+            let by = owner(&held.owner);
+            lines.push(format!("  {task}  {state}{by}, claim {id}"));
+            let below = listed.assessment.iter().flat_map(Assessment::lines);
+            lines.extend(below.map(|line| format!("      {line}")));
+        }
+        lines.join("\n")
+    }
+
+    fn outcome(&self) -> Outcome {
+        self.ready.outcome()
     }
 }

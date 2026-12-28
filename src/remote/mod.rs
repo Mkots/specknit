@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use crate::error::{Error, Result};
 use crate::project::Project;
 
-pub use signature::{Members, Signer};
+pub use signature::{Commit, Members, Signer};
 
 pub const BRANCH: &str = "specknit/claims";
 /// The text of a commit.
@@ -144,6 +144,25 @@ impl Remote {
             self.keep("claims", ledger);
         }
         Ok(tips)
+    }
+
+    // [impl:stale-claims/fr-003#1]
+    /// What the last command in this clone has seen, without asking the remote.
+    /// `None` if there was no command yet, or no claim.
+    pub fn last_seen(&self) -> Option<Tips> {
+        Some(Tips {
+            branch: "the main branch".to_string(),
+            main: self.kept("main")?,
+            ledger: Some(self.kept("claims")?),
+        })
+    }
+
+    // [impl:stale-claims/fr-007#1]
+    /// The commits of `HEAD` that the main branch does not have. Merges are left out:
+    /// they join what others made.
+    pub fn own_commits(&self, tips: &Tips, members: &Members) -> Result<Vec<Commit>> {
+        let main = format!("^{}", tips.main);
+        signature::signers(self, &["--no-merges", "HEAD", &main], members)
     }
 
     fn fetch(&self, tips: &Tips) -> Result<()> {

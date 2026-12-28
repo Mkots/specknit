@@ -9,7 +9,8 @@ use super::record::{Attempt, Files};
 use super::snapshot::{self, Changed};
 use crate::error::Outcome;
 use crate::error::Result;
-use crate::files::{overlap, parts};
+pub use crate::files::covers;
+use crate::files::overlap;
 use crate::output::Report;
 
 /// Never in the scope of a task: only the user decides about permissions.
@@ -62,12 +63,6 @@ impl Inspection {
         });
         files.chain(requirements).collect()
     }
-}
-
-/// Whether `path` is `entry`, or in the directory `entry`.
-pub fn covers(entry: &str, path: &str) -> bool {
-    let entry = parts(entry);
-    !entry.is_empty() && parts(path).starts_with(&entry)
 }
 
 pub fn is_permission(path: &str) -> bool {

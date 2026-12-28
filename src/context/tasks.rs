@@ -119,6 +119,15 @@ pub fn parse(text: &str, group: &str, root: &Path) -> Vec<Task> {
     tasks
 }
 
+/// The ID of the task in a line, and the line without the state of its box.
+pub fn without_box(line: &str) -> Option<(&str, String)> {
+    static BOX: LazyLock<Regex> =
+        LazyLock::new(|| regex(r"^(\s*[-*]\s+\[)[ xX](\]\s+(T\d+)\b.*)$"));
+    let found = BOX.captures(line)?;
+    let id = found.get(3)?.as_str();
+    Some((id, format!("{} {}", &found[1], &found[2])))
+}
+
 /// The lines of checkboxes that are no tasks, because they have no ID.
 /// Indented ones belong to a task.
 pub fn without_id(text: &str) -> Vec<(usize, String)> {

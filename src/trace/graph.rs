@@ -357,6 +357,35 @@ impl Graph {
         }
     }
 
+    // [impl:stale-claims/fr-002#1]
+    /// The shortest way from one of `origins` along what it relies on to an item
+    /// with this ID, with both ends.
+    pub fn way(&self, origins: &[usize], key: &str) -> Option<Vec<usize>> {
+        let mut before: HashMap<usize, Option<usize>> = HashMap::new();
+        before.extend(origins.iter().map(|&origin| (origin, None)));
+        let mut queue: VecDeque<usize> = origins.iter().copied().collect();
+        while let Some(at) = queue.pop_front() {
+            if key_of(&self.nodes[at].id) == key {
+                let mut way = vec![at];
+                while let Some(Some(last)) = way.last().map(|last| before[last]) {
+                    way.push(last);
+                }
+                way.reverse();
+                return Some(way);
+            }
+            let next = self.outgoing[at]
+                .iter()
+                .filter_map(|&link| self.links[link].to);
+            for next in next {
+                before.entry(next).or_insert_with(|| {
+                    queue.push_back(next);
+                    Some(at)
+                });
+            }
+        }
+        None
+    }
+
     // [impl:impact/fr-003#1]
     /// This graph with what only `base` has, matched by ID without a revision.
     /// Its own nodes keep their indexes.

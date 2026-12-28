@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::Serialize;
 
-use super::rules::can_release;
+use super::rules::own;
 use super::{Action, Claim, Entry, task_key};
 
 /// Who wrote an entry.
@@ -46,6 +46,13 @@ pub struct Held {
     /// Why it was taken over from somebody.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Files that the task does not name, with the reason why it needs them. They
+    /// are among the paths, too.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub added: BTreeMap<String, String>,
+    /// When its owner last accepted new inputs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub renewed: Option<String>,
     /// The claim that took its place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub superseded_by: Option<String>,
@@ -54,6 +61,24 @@ pub struct Held {
 impl Held {
     pub fn key(&self) -> String {
         task_key(&self.project, &self.claim.task)
+    }
+
+    /// Whether somebody may speak for it. A name without a signature is not enough
+    /// for a claim that has one.
+    pub fn is_of(&self, owner: &Owner) -> bool {
+        self.owner.name == owner.name && (owner.confirmed || !self.owner.confirmed)
+    }
+
+    /// The paths of the claim if its task names `paths`. None at all means that it
+    /// may change anything, and that stays so.
+    pub fn with_added(&self, paths: &[String]) -> Vec<String> {
+        let mut paths = paths.to_vec();
+        if !paths.is_empty() {
+            let new = self.added.keys().filter(|path| !paths.contains(path));
+            let new: Vec<String> = new.cloned().collect();
+            paths.extend(new);
+        }
+        paths
     }
 }
 
@@ -155,10 +180,14 @@ impl Ledger {
                 });
             }
         }
-        if let Action::Release { claims } = &entry.action {
-            for id in claims {
-                can_release(self, id, owner).map_err(|refusal| refusal.text())?;
-            }
+        let changed: Vec<&String> = match &entry.action {
+            Action::Release { claims } => claims.iter().collect(),
+            Action::Renew { claims, .. } => claims.iter().map(|renewal| &renewal.id).collect(),
+            Action::Widen { claim, .. } => vec![claim],
+            Action::Take { .. } | Action::Takeover { .. } => Vec::new(),
+        };
+        for id in changed {
+            own(self, id, std::slice::from_ref(owner)).map_err(|refusal| refusal.text())?;
         }
         Ok(())
     }
@@ -185,6 +214,27 @@ impl Ledger {
                 }
                 (String::new(), None)
             }
+            Action::Renew { base, claims } => {
+                for renewal in claims {
+                    let held = &mut self.claims[self.by_id[&renewal.id]];
+                    held.claim.paths = held.with_added(&renewal.paths);
+                    held.claim.inputs = renewal.inputs.clone();
+                    held.base.clone_from(base);
+                    held.renewed = Some(entry.at.clone());
+                }
+                (String::new(), None)
+            }
+            Action::Widen {
+                claim,
+                paths,
+                reason,
+            } => {
+                let held = &mut self.claims[self.by_id[claim]];
+                let added = paths.iter().map(|path| (path.clone(), reason.clone()));
+                held.added.extend(added);
+                held.claim.paths = held.with_added(&held.claim.paths);
+                (String::new(), None)
+            }
         };
         for claim in entry.claims() {
             let held = Held {
@@ -197,6 +247,8 @@ impl Ledger {
                 session: entry.session.clone(),
                 base: base.clone(),
                 reason: reason.clone(),
+                added: BTreeMap::new(),
+                renewed: None,
                 superseded_by: None,
             };
             let index = self.claims.len();

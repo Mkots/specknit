@@ -297,10 +297,11 @@ impl ProjectPlan {
     }
 
     // [impl:project-plan/fr-004#1]
-    pub fn ready(&self) -> ReadyReport<Overview> {
+    /// `running` has the tasks that somebody works on.
+    pub fn ready(&self, running: &[String]) -> ReadyReport<Overview> {
         ReadyReport {
             head: self.overview(),
-            states: Some(self.joint.states(&[], &[])),
+            states: Some(self.joint.states(running, &[])),
         }
     }
 

@@ -6,13 +6,15 @@
 //! knows Git, and `tests/claims.rs` checks that.
 
 mod rules;
+mod stale;
 mod state;
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub use rules::{Refusal, Terms, Wanted, can_release, can_take_over, take};
+pub use rules::{Refusal, Terms, Wanted, can_release, can_take_over, can_widen, own, renew, take};
+pub use stale::Changed;
 pub use state::{Held, Ledger, NotCounted, Owner, State};
 
 /// The format of an entry. A reader refuses every other one, because it cannot
@@ -62,6 +64,32 @@ pub enum Action {
         /// IDs.
         claims: Vec<String>,
     },
+    // [impl:stale-claims/fr-004#1]
+    /// The owner looked at what changed since, and goes on.
+    Renew {
+        /// The commit of the main branch that the new inputs are from.
+        base: String,
+        claims: Vec<Renewal>,
+    },
+    // [impl:stale-claims/fr-008#1]
+    /// The task needs files that it does not name.
+    Widen {
+        /// The ID.
+        claim: String,
+        /// From the root of the repository.
+        paths: Vec<String>,
+        reason: String,
+    },
+}
+
+/// What a claim has instead from now on. Its ID and generation stay.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Renewal {
+    /// The ID of the claim.
+    pub id: String,
+    /// What the task names now, without what was added to the claim.
+    pub paths: Vec<String>,
+    pub inputs: Inputs,
 }
 
 /// The right to work on one task.
@@ -108,7 +136,7 @@ impl Entry {
         }
         let broken = |error: serde_json::Error| ParseError::Broken(error.to_string());
         let head: Head = serde_json::from_str(text).map_err(broken)?;
-        let known = ["take", "takeover", "release"];
+        let known = ["take", "takeover", "release", "renew", "widen"];
         if head.version != VERSION || !known.contains(&head.kind.as_str()) {
             return Err(ParseError::Newer(format!(
                 "`{}` in version {}",
@@ -123,7 +151,7 @@ impl Entry {
         match &self.action {
             Action::Take { claims, .. } => claims,
             Action::Takeover { claim, .. } => std::slice::from_ref(claim),
-            Action::Release { .. } => &[],
+            Action::Release { .. } | Action::Renew { .. } | Action::Widen { .. } => &[],
         }
     }
 
@@ -136,13 +164,21 @@ impl Entry {
         let what = match &self.action {
             Action::Take { claims, .. } => format!("take {}", tasks(claims)),
             Action::Takeover { claim, reason, .. } => {
-                let reason = reason.split_whitespace().collect::<Vec<_>>().join(" ");
-                format!("take over {}: {reason}", claim.task)
+                format!("take over {}: {}", claim.task, one_line(reason))
             }
             Action::Release { claims } => format!("release {}", claims.join(", ")),
+            Action::Renew { claims, .. } => {
+                let ids: Vec<_> = claims.iter().map(|renewal| renewal.id.as_str()).collect();
+                format!("renew {}", ids.join(", "))
+            }
+            Action::Widen { claim, reason, .. } => format!("widen {claim}: {}", one_line(reason)),
         };
         format!("{}: {what}", self.owner)
     }
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

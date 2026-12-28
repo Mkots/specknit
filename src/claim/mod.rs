@@ -7,23 +7,27 @@
 //! command that talks to another machine, see ADR-0014.
 
 mod base;
+mod check;
 mod report;
+mod stale;
 
 use std::collections::BTreeSet;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::time::{Duration, Instant};
 
+use crate::auto;
 use crate::config::Coordination;
 use crate::error::{Error, Result};
 use crate::ledger::{
-    self, Action, Claim, Entry, Ledger, Owner, ParseError, Refusal, State, Terms, VERSION, Wanted,
-    can_release, can_take_over,
+    self, Action, Claim, Entry, Held, Ledger, Owner, ParseError, Refusal, State, Terms, VERSION,
+    Wanted, can_release, can_take_over, can_widen, own,
 };
 use crate::project::Project;
 use crate::remote::{BRANCH, Pushed, Record, Remote, Signer, Tips};
 use base::Base;
 
-pub use report::{Answer, ChangeReport, ListReport, Verdict};
+pub use check::{Subject, check};
+pub use report::{Answer, ChangeReport, ListReport, ReadyReport, Verdict};
 
 /// The pause after the first lost race. It doubles up to [`LONGEST_PAUSE`].
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
@@ -61,6 +65,16 @@ pub enum Change {
     },
     Release {
         claims: Vec<String>,
+    },
+    /// Accept what changed on the main branch since.
+    Renew {
+        claims: Vec<String>,
+    },
+    /// Add files that the task does not name, from the root of the repository.
+    Widen {
+        claim: String,
+        paths: Vec<String>,
+        reason: String,
     },
 }
 
@@ -184,13 +198,28 @@ pub fn list(project: &Project, options: &Options, all: bool) -> Result<ListRepor
     let base = Base::load(project, &tips.main, &tips.branch)?;
     let mut reading = Reading::default();
     reading.update(&remote, &tips, &base.settings)?;
-    Ok(ListReport::new(
-        &remote.name,
-        &tips,
-        &base,
-        &reading.ledger,
-        all,
-    ))
+    ListReport::new(&remote.name, &tips, &base, &reading.ledger, all)
+}
+
+// [impl:stale-claims/fr-003#1]
+/// The claims in this project as the last command in this clone has seen them. This
+/// asks nobody. `None` if there are none, so that nothing changes for people who
+/// work without claims.
+pub fn last_seen(project: &Project, remote: &str) -> Result<Option<ListReport>> {
+    // Without a repository, nobody claimed anything.
+    let Ok(remote) = Remote::new(project, remote, None) else {
+        return Ok(None);
+    };
+    let Some(tips) = remote.last_seen() else {
+        return Ok(None);
+    };
+    let base = Base::load(project, &tips.main, &tips.branch)?;
+    let mut reading = Reading::default();
+    reading.update(&remote, &tips, &base.settings)?;
+    let mut list = ListReport::new(&remote.name, &tips, &base, &reading.ledger, false)?;
+    list.claims
+        .retain(|claim| !claim.done && claim.held.project == base.project);
+    Ok((!list.claims.is_empty()).then_some(list))
 }
 
 /// Everything that stays the same while a command tries again.
@@ -341,11 +370,23 @@ fn check_request(request: &Request, change: &Change) -> Result<()> {
     let (names, what) = match change {
         Change::Take { tasks, .. } => (tasks.as_slice(), "task"),
         Change::Release { claims } => (claims.as_slice(), "claim"),
+        Change::Renew { claims } => (claims.as_slice(), "claim"),
         Change::TakeOver { reason, .. } => {
             if reason.trim().is_empty() {
                 return Err(Error::usage("a takeover needs a reason"));
             }
             (&[][..], "task")
+        }
+        Change::Widen { paths, reason, .. } => {
+            if reason.trim().is_empty() {
+                return Err(Error::usage(
+                    "a file that the task does not name needs a reason",
+                ));
+            }
+            for path in paths {
+                check_path(path)?;
+            }
+            (paths.as_slice(), "path")
         }
     };
     let mut seen = BTreeSet::new();
@@ -353,6 +394,18 @@ fn check_request(request: &Request, change: &Change) -> Result<()> {
         Some(name) => Err(Error::usage(format!("the {what} {name} is named twice"))),
         None => Ok(()),
     }
+}
+
+/// A path that is added to a claim keeps others away, so it has to mean one place.
+fn check_path(path: &str) -> Result<()> {
+    let mut parts = path.trim_end_matches('/').split('/');
+    let is_plain = |part: &str| !matches!(part, "" | "." | "..");
+    if !parts.all(is_plain) || path.contains(['*', '?', '{', '\\', '\n']) {
+        return Err(Error::usage(format!(
+            "`{path}` is no path from the root of the repository, such as src/login.rs"
+        )));
+    }
+    Ok(())
 }
 
 impl Attempt<'_> {
@@ -435,7 +488,82 @@ impl Attempt<'_> {
                 let entry = (!released.is_empty()).then(|| self.entry(base, action));
                 Ok((answers, entry))
             }
+            Change::Renew { claims } => self.renew(claims, base, ledger, &terms),
+            Change::Widen {
+                claim,
+                paths,
+                reason,
+            } => {
+                if let Some(path) = paths.iter().find(|path| is_rule(path, base)) {
+                    return Err(Error::usage(format!(
+                        "{path} says what has to be done or who may do it, so it is added to no claim; \
+                         name it in the task if the task is about it"
+                    )));
+                }
+                let new = own(ledger, claim, std::slice::from_ref(&self.owner)).and_then(|held| {
+                    let new = can_widen(ledger, held, paths, terms.done)?;
+                    Ok((held.key(), new))
+                });
+                let (verdict, entry) = match new {
+                    Ok((task, added)) => {
+                        let action = Action::Widen {
+                            claim: claim.clone(),
+                            paths: added.clone(),
+                            reason: reason.clone(),
+                        };
+                        let entry = (!added.is_empty()).then(|| self.entry(base, action));
+                        (Verdict::Widened { task, added }, entry)
+                    }
+                    Err(refusal) => (Verdict::refused(refusal), None),
+                };
+                Ok((vec![Answer::new(claim, verdict)], entry))
+            }
         }
+    }
+
+    // [impl:stale-claims/fr-004#1]
+    fn renew(
+        &self,
+        ids: &[String],
+        base: &Base,
+        ledger: &Ledger,
+        terms: &Terms,
+    ) -> Result<(Vec<Answer>, Option<Entry>)> {
+        let wanted = ids.iter().map(|id| {
+            let held = own(ledger, id, std::slice::from_ref(&self.owner))?;
+            if held.project != base.project {
+                let project = held.project.clone();
+                return Err(Refusal::OtherProject { project });
+            }
+            let mut wanted = base.wanted_again(&held.claim.task)?;
+            wanted.paths = held.with_added(&wanted.paths);
+            Ok((held, wanted))
+        });
+        let wanted: Vec<std::result::Result<(&Held, Wanted), Refusal>> = wanted.collect();
+        let verdicts = ledger::renew(ledger, &wanted, terms);
+        let mut renewals = Vec::new();
+        let mut answers = Vec::new();
+        let mut is_stale = false;
+        for ((id, wanted), verdict) in ids.iter().zip(wanted).zip(verdicts) {
+            let verdict = match (verdict, wanted) {
+                (Ok(()), Ok((held, _))) => {
+                    let accepted = base.assess(held)?.changed_inputs;
+                    is_stale |= !accepted.is_empty();
+                    renewals.push(base.renewal(held)?);
+                    let task = held.key();
+                    let accepted = Some(accepted);
+                    Verdict::Renewed { task, accepted }
+                }
+                (Err(refusal), _) | (_, Err(refusal)) => Verdict::refused(refusal),
+            };
+            answers.push(Answer::new(id, verdict));
+        }
+        let action = Action::Renew {
+            base: base.commit.clone(),
+            claims: renewals,
+        };
+        // Without a change there is nothing to write.
+        Ok((answers, is_stale.then(|| self.entry(base, action))))
     }
 
     fn claim(
@@ -519,9 +647,58 @@ impl Attempt<'_> {
                 });
                 Ok(answers.collect())
             }
+            (
+                Change::Renew { claims },
+                Action::Renew {
+                    claims: renewed, ..
+                },
+            ) if renewed.iter().all(|renewal| claims.contains(&renewal.id)) => {
+                let answers = claims.iter().map(|id| {
+                    let is_renewed = renewed.iter().any(|renewal| renewal.id == *id);
+                    Answer::new(
+                        id,
+                        still(ledger, id, is_renewed, |held| Verdict::Renewed {
+                            task: held.key(),
+                            accepted: None,
+                        }),
+                    )
+                });
+                Ok(answers.collect())
+            }
+            (
+                Change::Widen { claim, paths, .. },
+                Action::Widen {
+                    claim: widened,
+                    paths: added,
+                    ..
+                },
+            ) if claim == widened && added.iter().all(|path| paths.contains(path)) => {
+                let verdict = still(ledger, claim, true, |held| Verdict::Widened {
+                    task: held.key(),
+                    added: added.clone(),
+                });
+                Ok(vec![Answer::new(claim, verdict)])
+            }
             _ => other("for something else"),
         }
     }
+}
+
+/// What a request did to a claim, if the claim did not end since.
+fn still(ledger: &Ledger, id: &str, was_done: bool, verdict: impl Fn(&Held) -> Verdict) -> Verdict {
+    match ledger.find(id).filter(|_| was_done) {
+        Some(held) if held.state == State::Active => verdict(held),
+        Some(held) => Verdict::refused(Refusal::Ended {
+            claim: Box::new(held.clone()),
+        }),
+        None => Verdict::refused(Refusal::RefusedBefore),
+    }
+}
+
+/// Whether a file, from the root of the repository, decides what the work has to be.
+fn is_rule(path: &str, base: &Base) -> bool {
+    base.in_project(path)
+        .is_some_and(|path| auto::is_rule(path) || auto::is_permission(path))
 }
 
 /// A number that nobody else has.

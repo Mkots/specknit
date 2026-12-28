@@ -1,0 +1,466 @@
+//! `specknit claim check`: whether a change fits the claims of who made it.
+//!
+//! The main branch, the settings and the ledger come from the remote. The change
+//! is only read, and says nothing about its own rules.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::Serialize;
+
+use super::base::Base;
+use super::stale::{Assessment, Freshness};
+use super::{Options, Reading, is_rule, own_name};
+use crate::context::tasks::without_box;
+use crate::error::{Error, Outcome, Result};
+use crate::files::{self, covers};
+use crate::git::{self, Comparison};
+use crate::ledger::{Held, Owner, Refusal, State, own};
+use crate::output::Report;
+use crate::project::Project;
+use crate::remote::{Remote, Signer, Tips};
+
+/// What is checked.
+pub struct Subject {
+    /// IDs. Without any, the claims of the owner that the change is about.
+    pub claims: Vec<String>,
+    /// The commits of `HEAD`, which belong to who made them, instead of the working
+    /// tree, which belongs to who asks.
+    pub commits: bool,
+}
+
+/// Why the change does not fit.
+#[derive(Debug, Serialize)]
+#[serde(tag = "problem", rename_all = "kebab-case")]
+pub enum Problem {
+    /// The claim is not there, ended or belongs to somebody else.
+    Claim {
+        claim: String,
+        #[serde(flatten)]
+        refusal: Refusal,
+        reason: String,
+    },
+    /// See `claims` for what changed.
+    Stale { claim: String, task: String },
+    /// Nobody can tell whether the claim is stale.
+    Unknown {
+        claim: String,
+        task: String,
+        reason: String,
+    },
+    /// The task is done on the main branch.
+    Done { claim: String, task: String },
+    /// Something changed, and the owner has no claim for any of it.
+    NoClaim { owners: Vec<String> },
+    OutOfScope {
+        file: String,
+        /// Who has it, as task and owner.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        held_by: Option<[String; 2]>,
+    },
+    /// More than the boxes of the claimed tasks.
+    Tasks {
+        file: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        line: Option<usize>,
+        reason: String,
+    },
+    /// Nobody knows for sure who made it.
+    Commit { commit: String, reason: String },
+}
+
+#[derive(Debug, Serialize)]
+pub struct Checked {
+    #[serde(flatten)]
+    pub held: Held,
+    #[serde(flatten)]
+    pub assessment: Assessment,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CheckReport {
+    pub ok: bool,
+    pub remote: String,
+    pub branch: String,
+    /// The commit of the main branch that the claims are held against.
+    pub base: String,
+    /// Where the change begins.
+    pub merge_base: String,
+    pub ledger: Option<String>,
+    /// Who the change belongs to.
+    pub owners: Vec<Owner>,
+    pub claims: Vec<Checked>,
+    /// From the root of the repository.
+    pub changed_files: Vec<String>,
+    pub problems: Vec<Problem>,
+}
+
+// [impl:stale-claims/fr-006#1]
+/// Hold a change against the claims on the remote.
+pub fn check(project: &Project, options: &Options, subject: &Subject) -> Result<CheckReport> {
+    let remote = Remote::new(project, &options.remote, options.branch.as_deref())?;
+    let tips = remote.ask()?;
+    let base = Base::load(project, &tips.main, &tips.branch)?;
+    let mut reading = Reading::default();
+    reading.update(&remote, &tips, &base.settings)?;
+    let mut problems = Vec::new();
+    let owners = match subject.commits {
+        true => makers(&remote, &tips, &base, &mut problems)?,
+        false => vec![own_name(&remote, &tips, &base.settings)?.0],
+    };
+
+    // The files of other projects in the repository count as well.
+    let repository = Project::at(project.repository_root().to_path_buf());
+    let comparison = match subject.commits {
+        true => Comparison::of_commits(&repository, &tips.main)?,
+        false => Comparison::new(&repository, &tips.main)?,
+    };
+    let change = Changes::read(&repository, &base, &comparison, subject.commits)?;
+
+    let ledger = &reading.ledger;
+    let done = base.done();
+    let holding = |held: &&Held| held.state == State::Active && !done.contains(&held.key());
+    let mut claims: Vec<&Held> = Vec::new();
+    if subject.claims.is_empty() {
+        let own = ledger.all_active().filter(holding).filter(|held| {
+            held.project == base.project && owners.iter().any(|owner| held.is_of(owner))
+        });
+        let is_about =
+            |held: &&Held| comparison.changed_files.is_empty() || change.touches(held, &base);
+        claims.extend(own.filter(is_about));
+        if claims.is_empty() && !comparison.changed_files.is_empty() {
+            let owners = owners.iter().map(|owner| owner.name.clone()).collect();
+            problems.push(Problem::NoClaim { owners });
+        }
+    }
+    for id in &subject.claims {
+        match own(ledger, id, &owners) {
+            Ok(held) => claims.push(held),
+            Err(refusal) => problems.push(Problem::Claim {
+                claim: id.clone(),
+                reason: refusal.text(),
+                refusal,
+            }),
+        }
+    }
+
+    let mut checked = Vec::new();
+    for held in &claims {
+        let assessment = base.assess(held)?;
+        let (claim, task) = (held.claim.id.clone(), held.key());
+        match assessment.freshness {
+            Freshness::Current => {}
+            Freshness::Stale => problems.push(Problem::Stale { claim, task }),
+            Freshness::Done => problems.push(Problem::Done { claim, task }),
+            Freshness::Unknown => {
+                let reason = assessment.reason.clone().unwrap_or_default();
+                problems.push(Problem::Unknown {
+                    claim,
+                    task,
+                    reason,
+                });
+            }
+        }
+        checked.push(Checked {
+            held: (*held).clone(),
+            assessment,
+        });
+    }
+
+    claims.retain(|held| !done.contains(&held.key()));
+    problems.extend(change.problems(&claims, &base));
+    let others: Vec<&Held> = ledger.all_active().filter(holding).collect();
+    for file in &change.files {
+        if claims.iter().any(|held| allows(held, file, &base)) {
+            continue;
+        }
+        let mut others = others.iter();
+        let other = others.find(|held| held.claim.paths.iter().any(|path| covers(path, file)));
+        problems.push(Problem::OutOfScope {
+            file: file.clone(),
+            held_by: other.map(|held| [held.key(), held.owner.name.clone()]),
+        });
+    }
+    Ok(CheckReport {
+        ok: problems.is_empty(),
+        remote: remote.name.clone(),
+        branch: tips.branch,
+        base: tips.main,
+        merge_base: comparison.merge_base,
+        ledger: tips.ledger,
+        owners,
+        claims: checked,
+        changed_files: comparison.changed_files.into_keys().collect(),
+        problems,
+    })
+}
+
+// [impl:stale-claims/fr-007#1]
+/// Who made the commits that the main branch does not have.
+fn makers(
+    remote: &Remote,
+    tips: &Tips,
+    base: &Base,
+    problems: &mut Vec<Problem>,
+) -> Result<Vec<Owner>> {
+    let settings = &base.settings;
+    let mut owners: Vec<Owner> = Vec::new();
+    for commit in remote.own_commits(tips, &settings.members)? {
+        let author = commit.author;
+        let unconfirmed = |why: &str| match settings.require_signatures {
+            true => Err(why.to_string()),
+            false => Ok(Owner {
+                name: author.clone(),
+                confirmed: false,
+            }),
+        };
+        let owner = match &commit.signer {
+            Signer::Member(name) => Ok(Owner {
+                name: name.clone(),
+                confirmed: true,
+            }),
+            Signer::Bad => Err("its signature is wrong".to_string()),
+            Signer::Unknown(_) => unconfirmed("no member has the key that signed it"),
+            Signer::None => unconfirmed("it is not signed"),
+        };
+        match owner {
+            Ok(owner) if owners.contains(&owner) => {}
+            Ok(owner) => owners.push(owner),
+            Err(reason) => problems.push(Problem::Commit {
+                commit: commit.id,
+                reason,
+            }),
+        }
+    }
+    Ok(owners)
+}
+
+/// Whether a claim lets its owner change a file.
+fn allows(held: &Held, file: &str, base: &Base) -> bool {
+    match held.claim.paths.as_slice() {
+        // Its task runs alone, so it is in nobody's way.
+        [] => !is_rule(file, base),
+        paths => paths.iter().any(|path| covers(path, file)),
+    }
+}
+
+/// The change, with the lists of tasks apart from the other files.
+struct Changes {
+    files: Vec<String>,
+    lists: BTreeMap<String, List>,
+}
+
+/// What became of a `tasks.md`.
+struct List {
+    /// The tasks whose box is different, as `login/T001`, by line.
+    boxes: BTreeMap<usize, String>,
+    /// The first thing that is no box.
+    other: Option<(Option<usize>, String)>,
+}
+
+impl Changes {
+    fn read(
+        repository: &Project,
+        base: &Base,
+        comparison: &Comparison,
+        commits: bool,
+    ) -> Result<Self> {
+        let mut changes = Self {
+            files: Vec::new(),
+            lists: BTreeMap::new(),
+        };
+        for file in comparison.changed_files.keys() {
+            let in_project = base.in_project(file).filter(|file| is_list(file));
+            let Some(in_project) = in_project else {
+                changes.files.push(file.clone());
+                continue;
+            };
+            let text = |commit| {
+                let text = git::content_in(repository, commit, file)?;
+                let text = text.map(String::from_utf8).transpose();
+                text.map_err(|_| Error::usage(format!("{commit}:{file} is not UTF-8")))
+            };
+            let before = text(&comparison.merge_base)?;
+            let after = match commits {
+                true => text("HEAD")?,
+                false => files::read_text_optional(&repository.root().join(file))?,
+            };
+            let group = base.groups.get(in_project).map(String::as_str);
+            let list = List::of(before.as_deref(), after.as_deref(), group);
+            changes.lists.insert(file.clone(), list);
+        }
+        Ok(changes)
+    }
+
+    fn touches(&self, held: &Held, base: &Base) -> bool {
+        let mut boxes = self.lists.values().flat_map(|list| list.boxes.values());
+        boxes.any(|task| *task == held.claim.task)
+            || self.files.iter().any(|file| allows(held, file, base))
+    }
+
+    // [impl:stale-claims/fr-006#1]
+    /// What changed in the lists of tasks and is not the box of a claimed task.
+    fn problems(&self, claims: &[&Held], base: &Base) -> Vec<Problem> {
+        let own = claims.iter().filter(|held| held.project == base.project);
+        let own: BTreeSet<&str> = own.map(|held| held.claim.task.as_str()).collect();
+        let mut problems = Vec::new();
+        for (file, list) in &self.lists {
+            let boxes = list
+                .boxes
+                .iter()
+                .filter(|(_, task)| !own.contains(task.as_str()));
+            let boxes = boxes.map(|(line, task)| {
+                (
+                    Some(*line),
+                    format!(
+                        "the box of {task} changed, and its task is not in a claim that is checked"
+                    ),
+                )
+            });
+            let other = list.other.iter().cloned();
+            problems.extend(boxes.chain(other).map(|(line, reason)| Problem::Tasks {
+                file: file.clone(),
+                line,
+                reason,
+            }));
+        }
+        problems
+    }
+}
+
+fn is_list(file: &str) -> bool {
+    let parts: Vec<&str> = file.split('/').collect();
+    matches!(parts[..], ["specs", _, "tasks.md"])
+}
+
+impl List {
+    fn of(before: Option<&str>, after: Option<&str>, group: Option<&str>) -> Self {
+        let mut list = Self {
+            boxes: BTreeMap::new(),
+            other: None,
+        };
+        let (Some(before), Some(after), Some(group)) = (before, after, group) else {
+            let what = match (before, after) {
+                (None, _) => "it is new",
+                (_, None) => "it was removed",
+                _ => "the main branch has no such list, or its feature has no ID group",
+            };
+            list.other = Some((None, what.to_string()));
+            return list;
+        };
+        let (before, after): (Vec<_>, Vec<_>) =
+            (before.split('\n').collect(), after.split('\n').collect());
+        for (number, (old, new)) in (1..).zip(before.iter().zip(&after)) {
+            if old == new {
+                continue;
+            }
+            match (without_box(old), without_box(new)) {
+                (Some(old), Some(new)) if old == new => {
+                    list.boxes.insert(number, format!("{group}/{}", new.0));
+                }
+                _ => {
+                    let what =
+                        "only the boxes of claimed tasks may change, and this is another change";
+                    list.other = Some((Some(number), what.to_string()));
+                    return list;
+                }
+            }
+        }
+        if before.len() != after.len() {
+            let line = before.len().min(after.len()) + 1;
+            list.other = Some((
+                Some(line),
+                "lines were added or removed at the end".to_string(),
+            ));
+        }
+        list
+    }
+}
+
+impl Problem {
+    fn text(&self) -> String {
+        match self {
+            Self::Claim { claim, reason, .. } => format!("{claim}: {reason}"),
+            Self::Stale { claim, task } => format!(
+                "{claim}: {task} is stale. Read what changed, and then run `specknit claim renew {claim}`"
+            ),
+            Self::Unknown {
+                claim,
+                task,
+                reason,
+            } => format!("{claim}: {task} cannot be compared with the main branch: {reason}"),
+            Self::Done { claim, task } => {
+                format!("{claim}: {task} is done on the main branch, so the claim holds nothing")
+            }
+            Self::NoClaim { owners } if owners.is_empty() => {
+                "the change has no commit that says who made it, so it has no claim".to_string()
+            }
+            Self::NoClaim { owners } => {
+                format!(
+                    "{} has no claim that is about this change",
+                    owners.join(", ")
+                )
+            }
+            Self::OutOfScope {
+                file,
+                held_by: Some([task, owner]),
+            } => format!("{file} is out of scope, and {task} of {owner} has it"),
+            Self::OutOfScope { file, .. } => format!(
+                "{file} is out of scope. Undo the change, or add the file with `specknit claim widen`"
+            ),
+            Self::Tasks { file, line, reason } => {
+                let line = line.map_or(String::new(), |line| format!(":{line}"));
+                format!("{file}{line}  {reason}")
+            }
+            Self::Commit { commit, reason } => {
+                let commit = commit.get(..12).unwrap_or(commit);
+                format!("commit {commit}: {reason}")
+            }
+        }
+    }
+}
+
+impl Report for CheckReport {
+    fn text(&self) -> String {
+        let short = |commit: &str| commit.get(..12).unwrap_or(commit).to_string();
+        let (remote, branch) = (&self.remote, &self.branch);
+        let mut lines = vec![format!(
+            "{} changed files since {}, held against {branch} of {remote} at {}",
+            self.changed_files.len(),
+            short(&self.merge_base),
+            short(&self.base)
+        )];
+        for Checked { held, assessment } in &self.claims {
+            let state = match assessment.freshness {
+                Freshness::Current => "current",
+                Freshness::Stale => "stale",
+                Freshness::Unknown => "unknown",
+                Freshness::Done => "done",
+            };
+            let claim = &held.claim;
+            lines.push(format!(
+                "  {}  {state}, claim {}, generation {}, {}",
+                held.key(),
+                claim.id,
+                claim.generation,
+                held.owner.name
+            ));
+            let below = assessment.lines().into_iter();
+            lines.extend(below.map(|line| format!("    {line}")));
+        }
+        lines.push(String::new());
+        if self.ok {
+            let nothing = self.claims.is_empty();
+            lines.push(match nothing {
+                true => "✔ nothing changed, and no claim was asked for".to_string(),
+                false => "✔ the change fits the claims".to_string(),
+            });
+        }
+        let problems = self.problems.iter();
+        lines.extend(problems.map(|problem| format!("✘ {}", problem.text())));
+        lines.join("\n")
+    }
+
+    fn outcome(&self) -> Outcome {
+        Outcome::of(self.ok)
+    }
+}

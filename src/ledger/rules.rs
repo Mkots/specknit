@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde::Serialize;
 
 use super::state::{Held, Ledger, Owner, State};
-use crate::files::overlap;
+use crate::files::{covers, overlap};
 
 /// A task that somebody wants, as the main branch has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +56,12 @@ pub enum Refusal {
     OtherOwner {
         owner: Owner,
     },
+    /// It is about a task of another project in the repository.
+    OtherProject {
+        project: String,
+    },
+    /// The claim has no paths, so it may change anything.
+    Everything,
     /// The claim that was to be replaced is no longer the current one.
     Changed {
         by: Box<Held>,
@@ -112,6 +118,17 @@ impl Refusal {
             Self::OtherOwner { owner } => {
                 let name = &owner.name;
                 format!("it belongs to {name}; use `specknit claim takeover`")
+            }
+            Self::OtherProject { project } => {
+                let place = if project.is_empty() {
+                    "the root of the repository"
+                } else {
+                    project
+                };
+                format!("its project is in {place}; run the command there")
+            }
+            Self::Everything => {
+                "its task names no files, so the claim may change any file already".to_string()
             }
             Self::Changed { by } => {
                 format!("{} was faster and has it as {}", by.owner.name, by.claim.id)
@@ -208,6 +225,12 @@ fn shared(own: &[String], others: &[String]) -> Option<String> {
 /// Whether the owner may give a claim back. The ID is what tells the agents of
 /// one owner apart: the one whose claim was taken over has an old one.
 pub fn can_release<'a>(ledger: &'a Ledger, id: &str, owner: &Owner) -> Result<&'a Held, Refusal> {
+    own(ledger, id, std::slice::from_ref(owner))
+}
+
+/// The claim with this ID, if it is the current one of its task and belongs to one
+/// of the owners.
+pub fn own<'a>(ledger: &'a Ledger, id: &str, owners: &[Owner]) -> Result<&'a Held, Refusal> {
     let Some(held) = ledger.find(id) else {
         let claim = id.to_string();
         return Err(Refusal::UnknownClaim { claim });
@@ -216,8 +239,7 @@ pub fn can_release<'a>(ledger: &'a Ledger, id: &str, owner: &Owner) -> Result<&'
         let claim = Box::new(held.clone());
         return Err(Refusal::Ended { claim });
     }
-    let is_own = held.owner.name == owner.name && (owner.confirmed || !held.owner.confirmed);
-    if !is_own {
+    if !owners.iter().any(|owner| held.is_of(owner)) {
         let owner = held.owner.clone();
         return Err(Refusal::OtherOwner { owner });
     }
@@ -252,4 +274,62 @@ pub fn can_take_over<'a>(
         return Err(Refusal::Limit { max_active, active });
     }
     Ok(old)
+}
+
+// [impl:stale-claims/fr-004#1]
+/// Which of the claims can go on with the paths that their tasks have now, in the
+/// order in which they are asked for.
+pub fn renew(
+    ledger: &Ledger,
+    wanted: &[Result<(&Held, Wanted), Refusal>],
+    terms: &Terms,
+) -> Vec<Result<(), Refusal>> {
+    let own = |id: &str| {
+        let mut own = wanted.iter().flatten();
+        own.any(|(held, _)| held.claim.id == id)
+    };
+    let (mine, others): (Vec<&Held>, _) =
+        holding(ledger, terms.done).partition(|held| own(&held.claim.id));
+    let mut renewed: Vec<&Wanted> = Vec::new();
+    let answers = wanted.iter().map(|wanted| {
+        let (held, wanted) = wanted.as_ref().map_err(Refusal::clone)?;
+        // The others of the request count with what they have, until it is their turn.
+        let is_renewed = |held: &&Held| renewed.iter().any(|renewed| renewed.key == held.key());
+        let mine = mine.iter().copied();
+        let mine = mine.filter(|other| other.claim.id != held.claim.id && !is_renewed(other));
+        let beside: Vec<&Held> = others.iter().copied().chain(mine).collect();
+        free_beside(wanted, &beside, &renewed)?;
+        renewed.push(wanted);
+        Ok(())
+    });
+    answers.collect()
+}
+
+// [impl:stale-claims/fr-008#1]
+/// Whether files can be added to a claim, and which of them it does not have yet.
+pub fn can_widen(
+    ledger: &Ledger,
+    held: &Held,
+    paths: &[String],
+    done: &BTreeSet<String>,
+) -> Result<Vec<String>, Refusal> {
+    if held.claim.paths.is_empty() {
+        return Err(Refusal::Everything);
+    }
+    if done.contains(&held.key()) {
+        let message = "it is done already".to_string();
+        return Err(Refusal::NotReady { message });
+    }
+    let has = |path: &&String| held.claim.paths.iter().any(|own| covers(own, path));
+    let new: Vec<String> = paths.iter().filter(|path| !has(path)).cloned().collect();
+    if !new.is_empty() {
+        let others = holding(ledger, done).filter(|other| other.claim.id != held.claim.id);
+        let others: Vec<&Held> = others.collect();
+        let wanted = Wanted {
+            key: held.key(),
+            paths: new.clone(),
+        };
+        free_beside(&wanted, &others, &[])?;
+    }
+    Ok(new)
 }
