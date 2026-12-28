@@ -284,14 +284,26 @@ impl<'a> List<'a> {
         };
         let is_sample = |task: &Task| samples.contain(part_of(task.tasks_file.as_ref()), task);
         problems.extend(problems::problems(&tasks, &order, is_sample, missing));
-        problems.sort_by_key(|finding| (part_of(finding.tasks_file.as_ref()), finding.line));
+        // a cycle breaks each feature that it goes through
+        let mut broken: BTreeSet<usize> = BTreeSet::new();
         for finding in &problems {
-            parts[part_of(finding.tasks_file.as_ref())].ok = false;
-            // a cycle breaks each feature that it goes through
-            for place in &finding.tasks {
-                parts[part_of(place.tasks_file.as_ref())].ok = false;
+            broken.insert(part_of(finding.tasks_file.as_ref()));
+            let places = finding.tasks.iter();
+            broken.extend(places.map(|place| part_of(place.tasks_file.as_ref())));
+        }
+        // of cycles that have a task in common, only one is among the problems
+        let on_cycles = order.on_cycles();
+        for (number, part) in parts.iter().enumerate() {
+            let index = part.tasks.clone().find(|&index| on_cycles[index]);
+            if let Some(index) = index.filter(|_| !broken.contains(&number)) {
+                problems.extend(problems::cycle_through(&tasks, &order, index));
+                broken.insert(number);
             }
         }
+        for number in broken {
+            parts[number].ok = false;
+        }
+        problems.sort_by_key(|finding| (part_of(finding.tasks_file.as_ref()), finding.line));
 
         let snapshot = Snapshot::of(project);
         let requirements = snapshot.requirements()?;
