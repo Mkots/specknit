@@ -268,3 +268,47 @@ test('says how little it takes to try specknit and to remove it', async ({ page 
   await expect(about('You can remove it at any time')).toContainText('runs without specknit');
   await expect(about('Already on Spec Kit?')).toContainText('both tools keep their documents in .specify/');
 });
+
+// [test:site/fr-024#1]
+test.describe('the video', () => {
+  test('is loaded and shown only when the visitor asks for it', async ({ page }) => {
+    const loaded: string[] = [];
+    page.on('request', (request) => loaded.push(new URL(request.url()).pathname));
+    await page.goto('./');
+    const demo = page.locator('section', { has: page.locator('#demo') });
+    await demo.scrollIntoViewIfNeeded();
+    await page.waitForLoadState('networkidle');
+    expect(loaded).toContain('/specknit/demo.jpg');
+    expect(loaded).not.toContain('/specknit/demo.mp4');
+    await expect(demo.locator('video')).toHaveCount(0);
+
+    await demo.getByRole('link', { name: 'Play the video' }).focus();
+    await page.keyboard.press('Enter');
+    const video = demo.locator('video');
+    await expect(video).toBeFocused();
+    await expect(video).toHaveAttribute('controls');
+    await expect(video).toHaveJSProperty('muted', true);
+    await expect(video).toHaveJSProperty('autoplay', true);
+    await expect.poll(() => loaded).toContain('/specknit/demo.mp4');
+    expect(new URL(page.url()).pathname).toBe('/specknit/');
+  });
+
+  test('is described in words, with its length', async ({ page }) => {
+    await page.goto('./');
+    const demo = page.locator('section', { has: page.locator('#demo') });
+    await expect(demo.locator('.intro')).toContainText('names the code and the test that belong to the old requirement');
+    await expect(demo.locator('figcaption')).toContainText('35 seconds, without sound');
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('is a link to the file', async ({ page, request }) => {
+      await page.goto('./');
+      const target = await page.getByRole('link', { name: 'Play the video' }).getAttribute('href');
+      const answer = await request.get(target ?? '');
+      expect(answer.status()).toBe(200);
+      expect(answer.headers()['content-type']).toBe('video/mp4');
+    });
+  });
+});

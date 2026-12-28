@@ -1,0 +1,6 @@
+Summary
+  items       3  (1 from specs, 2 from code)
+  ok          3
+  defective   0
+
+ok

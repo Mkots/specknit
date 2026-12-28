@@ -58,7 +58,7 @@ test('every link leads somewhere', async ({ page, request }) => {
     const url = new URL(target);
     if (url.origin === here.origin) {
       if (url.pathname !== '/specknit/') {
-        expect(url.pathname, target).toMatch(/^\/specknit\/docs\//);
+        expect(url.pathname, target).toMatch(/^\/specknit\/(docs\/|demo\.mp4$)/);
         const answer = await request.get(url.href);
         expect(answer.status(), target).toBe(200);
         if (url.hash) expect(await answer.text(), target).toContain(`id="${url.hash.slice(1)}"`);
