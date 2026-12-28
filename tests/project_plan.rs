@@ -67,7 +67,6 @@ fn shop() -> Sandbox {
 }
 
 // [test:project-plan/fr-001#1]
-// [test:task-graph/fr-001#2]
 #[test]
 fn a_prerequisite_can_name_a_task_of_another_feature() {
     let project = shop();
@@ -369,6 +368,18 @@ To review
         assert_shown(result.assert_code(2).stderr(), "no feature has a tasks.md");
         let result = project.run(&["tasks", "ready", "--all", "--feature", "login"]);
         assert_shown(result.assert_code(2).stderr(), "cannot be used with");
+    }
+
+    #[test]
+    fn show_no_old_references_of_completed_tasks() {
+        let tasks = "- [x] T001 src/a.rs (`req:login/fr-009#1`)\n\
+                     - [ ] T002 src/b.rs (`req:login/fr-008#1`)\n";
+        let project = project(&[("001-login", Some(tasks))]);
+        let report = all(&project, "ready", 0);
+        let expected = "login/T002 refers to req:login/fr-008, which is not defined";
+        assert_eq!(messages(&report["review"]), [expected]);
+        let report = one(&project, "ready", "login", 0);
+        assert_eq!(report["review"].as_array().unwrap().len(), 2);
     }
 
     #[test]

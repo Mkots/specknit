@@ -20,6 +20,13 @@ mise install   # Rust, nextest, flashtrace, Node.js, pnpm and the scanners
 mise run ci    # all checks, except for the packages
 ```
 
+A pull request gets a quick CI. What takes long runs on `main` after the merge, so run it before, while the CI of the pull request is busy.
+If you changed `src/`, `assets/`, `tests/`, `Cargo.*` or `specknit.toml`:
+
+```sh
+mise run heavy
+```
+
 Scripts are files: those of the tasks are in `scripts/tasks/`, and those of the workflows in `scripts/ci/`. Only the jobs
 that publish have theirs in `release.yml`, because they check out no code.
 
@@ -33,6 +40,8 @@ that publish have theirs in `release.yml`, because they check out no code.
 | `mise run test` | all tests in Rust. Arguments go to nextest: `mise run test -- npm` |
 | `mise run dogfood` | specknit with its own specs, no new files without a requirement, and the installed copies. Run `git fetch origin main` before |
 | `mise run evidence` | which test ran which code |
+| `mise run evidence-checks` | that this evidence finds what it should. Needs the results of `evidence` |
+| `mise run heavy` | `reporters`, `site`, `evidence` and `evidence-checks` |
 | `mise run benchmark medium` | nothing. It measures `specknit gate` in a generated workspace, or in a project if you name its directory, see [`benches/`](benches/README.md). Not part of CI, except for the counts of `small` in `tests/scale.rs` |
 | `mise run security` | `secrets`, `dependencies` and `workflows`, which are also tasks |
 | `mise run package x86_64-unknown-linux-musl` | the release archive on Linux. Needs `musl-tools`, or Docker for `x86_64-unknown-linux-gnu` |
@@ -58,14 +67,19 @@ when it finds real problems here and few false ones, not a whole group such as `
 
 ### Which jobs run
 
-CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint` and `test` always run, because
-`mise run dogfood` and the tests read the whole repository. The job `changes` selects the others with
+CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint`, `web`, `test` and `dogfood` always run, because
+the tests and `mise run dogfood` read the whole repository. The job `changes` selects the others with
 `scripts/ci/changes.sh`, and its summary names a file for each job that runs. The script lists the files that need fewer jobs;
 **a file that it does not know needs all of them**. See what a branch needs:
 
 ```sh
-scripts/ci/changes.sh origin/main
+scripts/ci/changes.sh origin/main quick   # in the pull request
+scripts/ci/changes.sh origin/main         # after the merge
 ```
+
+A change of the program or its tests can affect every job. In a pull request it selects none of the others: `execution evidence`,
+`minimum Rust version`, `monorepo example` and the packages wait for `main`, where a failure has to be repaired next. A change of the packaging,
+the example or CI itself still selects its jobs in the pull request.
 
 A new commit of a pull request cancels the run of the last one. A release always runs everything. To do so without a
 release, start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by hand on the branch: it
@@ -95,7 +109,7 @@ no area.
 | Area | Modules in `src/` | Priority |
 |---|---|---|
 | **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `lifecycle`, `approval`, `config`, `check`, `status`, `scaffold`, `adoption` | Highest |
-| **Delivery**: specify, plan and build with an agent | `feature`, `context`, `task_graph`, `auto`, `memory`, and the skills in `assets/` | High |
+| **Delivery**: specify, plan and build with an agent | `feature`, `context`, `task_graph`, `claim`, `ledger`, `auto`, `memory`, and the skills in `assets/` | High |
 | **Migration**: from an existing application to a new one | `extract`, `baseline`, `export`, `parity` | Maintained, without extensions |
 
 The other modules serve all areas. Core MUST work without the other two: it needs no agent, no skill and no plan.
@@ -136,6 +150,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `affected/` | the requirements that a change affects, with the reasons (`mod.rs`), and the files that lead to them on both sides (`reach`). For `gate` and `tests` |
 | `auto/` | the record of an implementation loop (`record`), what stands in the way of it (`preflight`), the working tree (`snapshot`) and what a task may change (`scope`), attempts (`attempts`), outdated acceptances (`stale`), going on (`resume`), the end (`closing`), and the next step (`status`, `report`) |
 | `baseline/` | the file of a baseline (`snapshot`), the private table of what was removed, renamed or split (`decisions`), the comparison, and how it is shown (`report`) |
+| `claim/` | `specknit claim`: the plan, settings and inputs of the main branch of the remote (`base`), one change with its retries (`mod.rs`), and how it is shown (`report`) |
 | `check.rs` | `specknit check`, which asks the other modules |
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`), and what they mean for `verify` and `scenarios` (`evaluators`) |
 | `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`). The brief of a change (`brief/`), its size (`limit`) and its Markdown (`report`) |
@@ -157,7 +172,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `scaffold/` | `specknit init` as a plan and its execution (`init`), differences (`preview`), the manifest and what may be updated (`manifest`), the modes with their skills and policy (`setup`), the block in `CLAUDE.md` (`claude_md`), the bundled templates and skills |
 | `scenarios/` | the scenarios of a feature and their evidence, what a review is about (`snapshot`), `reviews.json` (`record`), the state of a review (`review`), `specknit scenarios approve` (`approve`), and how it is shown (`report`) |
 | `status/` | what `gate`, `matrix`, `review` and `query` say, in one place: the numbers (`mod.rs`), the problems and the next steps (`problems`), one requirement with the reasons for its state (`explain`), and how both are shown (`report`) |
-| `task_graph/` | who waits for whom (`order`), broken plans and points to review (`problems`), groups and waves (`schedule`), and how they are shown (`report`, `mermaid`). The parser is in `context/tasks` |
+| `task_graph/` | the tasks of one or of all features in one list (`joint`), who waits for whom (`order`), broken plans and points to review (`problems`), groups and waves (`schedule`), and how they are shown (`report`, `mermaid`). The parser is in `context/tasks` |
 | `test_plan/` | the selection of packages, the scripts, tasks and expected reports (`repository`), the commands (`commands`), the units for CI (`execution`), and how it is shown (`report`) |
 | `untraced/` | files that lead to no requirement, the filter `.specknitignore` (`exclude`), what flashtrace does not see (`walk`), and how it is shown (`report`) |
 
@@ -177,6 +192,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `approval/` | who may approve what (`policy`), the protected files (`scan`), one signature (`signature`), `specknit approve` (`sign`), the comparison with a trusted base, findings (`report`) |
 | `bindings/` | `bindings.toml` of a feature: which files someone bound to a requirement. A claim and no evidence |
 | `documents.rs` | how documents are written: lines that are no text, tables, and the table in `scenarios.md` |
+| `ledger/` | the claims of tasks without Git: the format of an entry, what all entries say together (`state`), and who may claim what (`rules`) |
 | `lifecycle/` | what became of requirements that were split, merged, moved, replaced or withdrawn: the model that `baseline` shares, `changes.toml`, and the way through the records |
 | `policy/` | the rules that a policy of the gate has, and their strength for each level. `config/policy` reads the settings |
 
@@ -184,6 +200,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 
 | Module in `src/` | Responsibility |
 |---|---|
+| `remote/` | the branch with the claims: the only module that fetches and pushes, and only for `claim`. The signatures (`signature`) |
 | `codeowners/` | lookup of owners, with one module for each dialect |
 | `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
 | `publish/` | HTML files (`html`), GitHub Actions (`github`), safe Markdown (`markdown`) |
@@ -233,7 +250,7 @@ Where a change goes:
 - **A property test failed**: it prints the smallest example and a seed. `PROPTEST_RNG_SEED=... cargo nextest run finds_what`
   repeats the same cases.
 
-CI evaluates specknit on two runners, in the jobs `test` and `execution evidence`, and the job `ci` compares their reports.
+On `main` and for a release, CI evaluates specknit on two runners, in the jobs `dogfood` and `execution evidence`, and the job `ci` compares their reports.
 
 ## The reporters for Vitest and Playwright
 
@@ -365,7 +382,7 @@ not. The Rust library is internal and has no stable interface: only `src/lib.rs`
    If users have to look at something, write a guide in `docs/migrations/`. Merge this as a pull request.
 2. Optional dry run: start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by
    hand on `main`. It builds, packages and tests everything for Linux and publishes nothing. The archives are attached to the
-   run. A pull request does the same in its `package` jobs if it can change the executables. With the
+   run. The `package` jobs on `main` do the same if a change can affect the executables. With the
    option for macOS, it also runs `lint` and the tests there and builds the binaries for it. Do so before the tag, because the release
    stops if they fail. To try the packages from npm, release a version such as `0.2.0-rc.1`.
 3. Tag the merged commit and push the tag:

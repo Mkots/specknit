@@ -14,6 +14,10 @@ use crate::error::{Error, Result};
 pub const HINT: &str = "the claim cannot be signed; set `user.signingkey` to your SSH key, and see that \
     `ssh-keygen` is installed";
 
+/// Signatures for one thread. The length of a command is limited.
+const AT_LEAST: usize = 16;
+const AT_MOST: usize = 500;
+
 /// The public SSH keys of each person, by name.
 pub type Members = BTreeMap<String, Vec<String>>;
 
@@ -36,7 +40,7 @@ pub struct Commit {
 }
 
 impl Remote {
-    // [impl:claims/fr-008#1]
+    // [impl:claims/fr-008-signer#1]
     /// Whose key signs here. It signs an empty commit that is never pushed,
     /// because Git has several ways to choose a key.
     pub fn signer(&self, members: &Members) -> Result<Signer> {
@@ -52,7 +56,7 @@ pub fn log(remote: &Remote, range: &str, members: &Members) -> Result<Vec<Commit
     signers(remote, &["--first-parent", range], members)
 }
 
-// [impl:claims/fr-008#1]
+// [impl:claims/fr-008-check#1]
 /// The commits that `selection` leaves of the history, from the oldest.
 pub fn signers(remote: &Remote, selection: &[&str], members: &Members) -> Result<Vec<Commit>> {
     let failed = |error| Error::io("write", &std::env::temp_dir())(error);
@@ -63,20 +67,50 @@ pub fn signers(remote: &Remote, selection: &[&str], members: &Members) -> Result
         }
     }
     let file = format!("gpg.ssh.allowedSignersFile={}", allowed.path().display());
+    let ids = remote.git(&[&["rev-list", "--reverse"], selection, &["--"]].concat())?;
+    let ids = String::from_utf8_lossy(&ids);
+    let ids: Vec<&str> = ids.lines().collect();
+    // Git starts `ssh-keygen` twice for each signature.
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let size = ids.len().div_ceil(threads).clamp(AT_LEAST, AT_MOST);
+    let mut commits = Vec::with_capacity(ids.len());
+    for chunks in ids.chunks(size * threads) {
+        let parts: Vec<Result<Vec<Commit>>> = std::thread::scope(|scope| {
+            let parts = chunks.chunks(size);
+            let parts = parts.map(|ids| scope.spawn(|| check(remote, &file, ids, members)));
+            #[expect(
+                clippy::needless_collect,
+                reason = "all of them have to start before the first one is waited for"
+            )]
+            let parts: Vec<_> = parts.collect();
+            let parts = parts.into_iter().map(|part| part.join());
+            parts
+                .map(|part| part.unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+                .collect()
+        });
+        for part in parts {
+            commits.extend(part?);
+        }
+    }
+    Ok(commits)
+}
+
+/// The commits with these IDs, in this order.
+fn check(remote: &Remote, allowed: &str, ids: &[&str], members: &Members) -> Result<Vec<Commit>> {
     let options = [
         "-c",
-        &file,
+        allowed,
         // The setting of the user can name a program that only signs.
         "-c",
         "gpg.ssh.program=ssh-keygen",
         "-c",
         "log.showSignature=false",
         "log",
-        "--reverse",
+        "--no-walk=unsorted",
         "--no-color",
         "--format=%H%x00%P%x00%G?%x00%GS%x00%GF%x00%an",
     ];
-    let log = remote.git(&[&options[..], selection, &["--"]].concat())?;
+    let log = remote.git(&[&options[..], ids, &["--"]].concat())?;
     let log = String::from_utf8_lossy(&log);
     let commits = log.lines().map(|line| {
         let mut parts = line.split('\0');

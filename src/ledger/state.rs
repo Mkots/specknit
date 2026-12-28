@@ -109,7 +109,7 @@ pub struct Ledger {
 }
 
 impl Ledger {
-    // [impl:claims/fr-001#1]
+    // [impl:claims/fr-001-fold#1]
     /// Apply the next entry. `writer` is an error if its signature forbids that it
     /// counts. An entry that breaks a rule has no effect, whoever wrote it, and
     /// is listed.
@@ -282,7 +282,7 @@ impl Ledger {
         self.generations.get(key).map_or(1, |last| last + 1)
     }
 
-    // [impl:claims/fr-006#1]
+    // [impl:claims/fr-006-request#1]
     /// The entry that a request already has.
     pub fn answered(&self, request: &str) -> Option<&Entry> {
         self.requests.get(request)

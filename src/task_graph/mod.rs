@@ -85,7 +85,7 @@ pub(crate) struct Planned<'a> {
 }
 
 impl ProjectPlan {
-    // [impl:claims/fr-003#1]
+    // [impl:claims/fr-003-planned#1]
     /// The tasks of the features whose plan has no problems. Which of them would run
     /// next to each other is left out: that depends on what is claimed.
     pub(crate) fn planned(&self) -> impl Iterator<Item = Planned<'_>> {

@@ -98,7 +98,7 @@ impl ChangeReport {
         }
     }
 
-    // [impl:claims/fr-006#1]
+    // [impl:claims/fr-006-answer#1]
     pub fn unknown(request: &str, attempts: u32, message: String) -> Self {
         Self {
             state: Known::Unknown,

@@ -295,7 +295,13 @@ impl Order {
             let next: Vec<usize> = if only_prerequisites {
                 self.prerequisites[task].clone()
             } else {
-                (0..self.ranks.len()).filter(|&next| needs(next)).collect()
+                let near = self.ranks[task].feature..task;
+                let named = self.prerequisites[task].iter().copied();
+                let named = named.filter(|next| !near.contains(next));
+                let mut next: Vec<usize> = named.collect();
+                next.extend(near.clone().filter(|&next| needs(next)));
+                next.sort_unstable();
+                next
             };
             for next in next {
                 if let Entry::Vacant(entry) = previous.entry(next) {

@@ -246,7 +246,7 @@ pub fn own<'a>(ledger: &'a Ledger, id: &str, owners: &[Owner]) -> Result<&'a Hel
     Ok(held)
 }
 
-// [impl:claims/fr-007#1]
+// [impl:claims/fr-007-takeover#1]
 /// Whether the claim of the task can be replaced, and which one that is.
 /// `expected` is the claim that was there when the command began: whoever wants
 /// the task of one person must not get it from the next.
