@@ -173,7 +173,7 @@ impl Remote {
         })
     }
 
-    // [impl:claims/fr-001#1]
+    // [impl:claims/fr-001-commit#1]
     /// A ledger that does not continue what this clone has seen was rewritten, and
     /// the claims of somebody may be gone.
     fn check_history(&self, known: Option<&str>, now: Option<&str>) -> Result<()> {
@@ -311,7 +311,7 @@ impl Remote {
         Ok(line(&commit))
     }
 
-    // [impl:claims/fr-002#1]
+    // [impl:claims/fr-002-push#1]
     /// Move the ledger to `commit`, which nobody has but us: a push of a commit that
     /// the remote already has succeeds and says nothing about who was first.
     pub fn push(&self, commit: &str) -> Result<Pushed> {

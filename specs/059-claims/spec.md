@@ -72,7 +72,7 @@ The claims MUST be on the ordinary branch `specknit/claims` of the remote, with 
 entries in their order. An entry that breaks the rules or is none has no effect and is listed. One of an unknown version or kind ends each command with exit code `2`, and so do a
 ledger that does not continue what the clone has seen and a clone that has only a part of it. Working tree, index and branches of the clone stay as they are.
 
-Needs: impl, test
+Needs: impl, test, impl:claims/fr-001-fold, impl:claims/fr-001-entry, impl:claims/fr-001-commit
 
 #### FR-002: One winner
 
@@ -82,7 +82,7 @@ A claim MUST be a push without force on top of the ledger that it was decided wi
 grows, until the time of `--wait` is over. It tells a lost race from a refusal of the remote by whether the ledger moved. A refusal is an error with the words of the remote, exit code `2`. A push that
 changed nothing is no claim.
 
-Needs: impl, test, req:claims/fr-001#1
+Needs: impl, test, impl:claims/fr-002-push, req:claims/fr-001#1
 
 #### FR-003: What can be claimed
 
@@ -92,7 +92,7 @@ A task MUST be ready on the main branch of the remote to be claimed: not done, w
 with one of another claim. A task that names no files, or has a prerequisite in words, is claimed only while there is no other claim, and keeps all others away. A claim whose task is done on the main branch keeps nobody
 away. The refusal names the reason and who is in the way. `[P]` does not matter for claims, because paths and prerequisites say more.
 
-Needs: impl, test, req:project-plan/fr-002#*, req:project-plan/fr-005#*
+Needs: impl, test, impl:claims/fr-003-planned, req:project-plan/fr-002#*, req:project-plan/fr-005#*
 
 #### FR-004: Several tasks at once
 
@@ -117,7 +117,7 @@ Needs: impl, test, req:claims/fr-009#1
 Each command that writes MUST have a request ID, which the user can choose with `--request`, and a request never has two entries. If the remote does not answer after a push, specknit asks it whether the entry is there. If that
 is not possible either, the result is "unknown" with exit code `2` and the ID. The same command with this ID finds the entry, and says what holds now. A remote that cannot be asked before anything was sent is an error with exit code `2`.
 
-Needs: impl, test, req:claims/fr-002#1
+Needs: impl, test, impl:claims/fr-006-answer, impl:claims/fr-006-request, req:claims/fr-002#1
 
 #### FR-007: The end of a claim
 
@@ -126,7 +126,7 @@ Needs: impl, test, req:claims/fr-002#1
 Each claim MUST have an ID of its own and a generation, which is higher for each further claim of a task. `specknit claim release` needs the ID and works only for the owner of an active claim. `specknit claim takeover` needs a
 reason, ends the claim of somebody and makes a new one. If the claim changes in the meantime, the takeover is refused. Whoever uses an ID that was taken over is refused, also if the owner is the same. Claims do not expire.
 
-Needs: impl, test, req:claims/fr-001#1
+Needs: impl, test, impl:claims/fr-007-takeover, req:claims/fr-001#1
 
 #### FR-008: Who the owner is
 
@@ -135,7 +135,7 @@ Needs: impl, test, req:claims/fr-001#1
 The owner MUST be the member whose SSH key signed the commit. An entry in the name of somebody else does not count. With `coordination.require_signatures`, one without the signature of a member does not count either, and the command refuses to write one.
 Otherwise the owner is the name in Git and is shown as unconfirmed. If a signature cannot be made or checked, for example because `ssh-keygen` is missing, that is an error and never an unsigned claim.
 
-Needs: impl, test, req:claims/fr-009#1
+Needs: impl, test, impl:claims/fr-008-signer, impl:claims/fr-008-check, req:claims/fr-009#1
 
 #### FR-009: The settings of a team
 
@@ -144,7 +144,7 @@ Needs: impl, test, req:claims/fr-009#1
 `[coordination]` in `specknit.toml` MUST have `require_signatures`, `max_active` and `members`, a list of public SSH keys for each name. `specknit claim` uses only the settings on the main branch of the remote. Invalid names and keys, a key of two members,
 and required signatures without members are refused with exit code `2`. `specknit policy diff` shows as weaker that signatures are no longer required or that a member has another key.
 
-Needs: impl, test, req:config/fr-001#*, req:policy-diff/fr-001#*
+Needs: impl, test, impl:claims/fr-009-settings, impl:claims/fr-009-weaker, req:config/fr-001#*, req:policy-diff/fr-001#*
 
 #### FR-010: One command uses the network
 

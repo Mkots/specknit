@@ -517,7 +517,7 @@ impl Found<'_> {
         }
     }
 
-    // [impl:claims/fr-009#1]
+    // [impl:claims/fr-009-weaker#1]
     fn members(&mut self, before: &Config) {
         let (old, new) = (
             &before.coordination.members,

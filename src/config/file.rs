@@ -131,7 +131,7 @@ impl Approvals {
 }
 
 impl Coordination {
-    // [impl:claims/fr-009#1]
+    // [impl:claims/fr-009-settings#1]
     pub fn settings(&self, path: &Path) -> Result<super::Coordination> {
         let refused = |message: String| {
             let path = path.display();

@@ -38,7 +38,7 @@ pub struct Commit {
 }
 
 impl Remote {
-    // [impl:claims/fr-008#1]
+    // [impl:claims/fr-008-signer#1]
     /// Whose key signs here. It signs an empty commit that is never pushed,
     /// because Git has several ways to choose a key.
     pub fn signer(&self, members: &Members) -> Result<Signer> {
@@ -49,7 +49,7 @@ impl Remote {
     }
 }
 
-// [impl:claims/fr-008#1]
+// [impl:claims/fr-008-check#1]
 /// The commits of a range from the oldest, along the first parents.
 pub fn log(remote: &Remote, range: &str, members: &Members) -> Result<Vec<Commit>> {
     let failed = |error| Error::io("write", &std::env::temp_dir())(error);

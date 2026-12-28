@@ -19,7 +19,7 @@ pub use state::{Held, Ledger, NotCounted, Owner, State};
 /// know what an unknown entry gives away.
 pub const VERSION: u64 = 1;
 
-// [impl:claims/fr-001#1]
+// [impl:claims/fr-001-entry#1]
 /// One change of the ledger, as it is written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
