@@ -8,7 +8,7 @@ use super::stale::Stale;
 use super::{Session, opened, read_tasks, snapshot};
 use crate::context::Task;
 use crate::error::Result;
-use crate::task_graph::{Conflict, Finding, Place, Unready, overlap};
+use crate::task_graph::{Conflict, Finding, Header, Place, Unready, overlap};
 
 /// What the controller has to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -147,7 +147,7 @@ impl Session<'_> {
     pub fn status(&self) -> Result<Status> {
         let run = &self.run;
         let running: Vec<String> = run.running().map(|attempt| attempt.task.clone()).collect();
-        let open = || self.plan.tasks.iter().filter(|task| !task.done);
+        let open = || self.plan.tasks().iter().filter(|task| !task.done);
         let mut set_aside = Vec::new();
         for task in open() {
             if let Some(reason) = self.set_aside(&task.id)
@@ -185,7 +185,16 @@ impl Session<'_> {
         } else if open().next().is_some() {
             let aside = set_aside.iter();
             let aside = aside.map(|task| format!("{} is set aside: {}", task.task, task.reason));
-            (Step::Stop, aside.collect())
+            // [impl:project-plan/fr-008#1]
+            let elsewhere = blocked.iter().filter(|task| {
+                let mut needs = task.needs.iter();
+                needs.any(|need| need.place.tasks_file.is_some())
+            });
+            let elsewhere = elsewhere.map(|task| {
+                let (id, why) = (&task.place.id, task.why());
+                format!("{id} {why}, and this run does not work on other features")
+            });
+            (Step::Stop, aside.chain(elsewhere).collect())
         } else if !recheck.is_empty() {
             let reasons = recheck.iter();
             let reasons = reasons.map(|t| format!("{}: {}", t.task, t.reasons.join(", ")));
@@ -193,10 +202,10 @@ impl Session<'_> {
         } else {
             self.closing_step()?
         };
-        let accepted = self.plan.tasks.iter();
+        let accepted = self.plan.tasks().iter();
         let accepted = accepted.filter(|task| self.accepted(&task.id).is_some());
         let accepted: Vec<String> = accepted.map(|task| task.id.clone()).collect();
-        let done = self.plan.tasks.iter().filter(|task| task.done);
+        let done = self.plan.tasks().iter().filter(|task| task.done);
         let done_before = done.filter(|task| !accepted.contains(&task.id));
         let head = &self.plan.head;
         Ok(Status {
@@ -250,7 +259,7 @@ impl Session<'_> {
             scope.extend(widened.map(|widened| widened.path.clone()));
             let conflicts = taken.iter().filter_map(|(other, files)| {
                 let path = scope.iter().find(|a| files.iter().any(|b| overlap(a, b)))?;
-                let other = self.plan.tasks.iter().find(|task| task.id == *other)?;
+                let other = self.plan.tasks().iter().find(|task| task.id == *other)?;
                 Some(Conflict::SharedPath {
                     with: Place::of(other),
                     path: path.clone(),

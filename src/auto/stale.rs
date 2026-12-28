@@ -18,7 +18,7 @@ pub struct Stale {
 impl Session<'_> {
     // [impl:auto/fr-009#1]
     pub(super) fn stale(&self) -> Result<Vec<Stale>> {
-        let tasks = self.plan.tasks.iter();
+        let tasks = self.plan.tasks().iter();
         let accepted: Vec<&Attempt> = tasks.filter_map(|task| self.accepted(&task.id)).collect();
         let mut reasons: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for attempt in &accepted {
@@ -58,7 +58,7 @@ impl Session<'_> {
 
     /// Boxes that are checked although the loop did not accept the task.
     pub(super) fn unexplained_boxes(&self) -> Vec<&str> {
-        let done = self.plan.tasks.iter().filter(|task| task.done);
+        let done = self.plan.tasks().iter().filter(|task| task.done);
         let unexplained = done.filter(|task| {
             !self.run.done_before.contains(&task.id) && self.accepted(&task.id).is_none()
         });

@@ -211,7 +211,7 @@ impl Session<'_> {
         problems.extend(self.plan_problems()?);
         let text = &self.running_attempt(task)?.text;
         let is_same = |other: &crate::context::Task| other.id == task && other.text == *text;
-        if !self.plan.tasks.iter().any(is_same) {
+        if !self.plan.tasks().iter().any(is_same) {
             problems.push(format!(
                 "the text of {task} changed since the attempt began"
             ));
