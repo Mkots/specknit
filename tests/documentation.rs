@@ -9,6 +9,7 @@ use common::example::{commit, edit, git, repository};
 use common::report::Report;
 use common::review::approve;
 use common::rewrite::{remove, target};
+use common::team::Team;
 use common::{CliResult, Sandbox, dependency_case, tag};
 use minisign::{KeyAlgorithm, KeyPair};
 use specknit::cli::areas::AREAS;
@@ -469,6 +470,7 @@ mod the_examples {
             ),
             ("docs/concepts/dependencies.md", "flowchart LR", diagram),
             ("docs/guides/changes.md", "req:greeting/fr-001#1", edited),
+            ("docs/guides/claims.md", "  billing/T001  stale", claimed),
             (
                 "docs/guides/files-without-a-requirement.md",
                 "Files without",
@@ -666,6 +668,24 @@ fn untraced() -> CliResult {
     let export = "use std::io;\n\n\n".to_string() + &tag("impl:reports/fr-012#1");
     project.write("src/export.rs", export);
     project.run(&["untraced"])
+}
+
+/// A requirement changes that the one of the claimed task needs.
+fn claimed() -> CliResult {
+    let team = Team::new();
+    let tasks = "seed/specs/002-billing/tasks.md";
+    let text = team.dir.read(tasks);
+    team.dir
+        .write(tasks, text.replace("invoice.rs", "invoice.rs (FR-001)"));
+    team.commit("Name the requirement");
+    team.join("alice");
+    let args = ["take", "billing/T001", "--request", "5f2c9a1be07d4433"];
+    team.claim("alice", &args).assert_code(0);
+    let spec = "seed/specs/001-login/spec.md";
+    let text = team.dir.read(spec);
+    team.dir.write(spec, text.replace("fr-001#1", "fr-001#2"));
+    team.commit("Raise a revision");
+    team.claim("alice", &["check", "5f2c9a1be07d4433-1"])
 }
 
 /// The task list is the one that the page shows.

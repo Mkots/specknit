@@ -75,7 +75,7 @@ Needs: impl, test, impl:stale-claims/fr-002-graph, req:dependencies/fr-005#*, re
 `specknit claim list`, `specknit claim check` and `specknit tasks ready --all` MUST name stale claims with their changed inputs. `tasks ready --all` asks no remote: it uses what the last `specknit claim` in this clone has seen, and says so. It leaves out claimed tasks, and those that
 are in conflict with them wait. Without a claim, its answer is the same as before.
 
-Needs: impl, test, impl:stale-claims/fr-003-seen, req:claims/fr-010#1, req:claims/fr-011#1, req:project-plan/fr-004#*
+Needs: impl, test, impl:stale-claims/fr-003-seen, impl:stale-claims/fr-003-plan, req:claims/fr-010#1, req:claims/fr-011#1, req:project-plan/fr-004#*
 
 #### FR-004: Renew a claim
 
