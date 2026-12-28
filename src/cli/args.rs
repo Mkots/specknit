@@ -46,6 +46,10 @@ pub enum Command {
     /// Create a feature's tasks.md, or show the order of its tasks
     #[command(subcommand)]
     Tasks(TasksCommand),
+    /// Claim tasks for yourself, so that nobody else starts them. Asks a Git
+    /// remote, as the only command that uses the network
+    #[command(subcommand)]
+    Claim(ClaimCommand),
     /// Keep the record of an implementation loop, for the skill /specknit-auto.
     /// Starts no agents
     #[command(subcommand)]
@@ -728,6 +732,92 @@ pub enum TasksCommand {
     Waves(ScheduleArgs),
     /// Show all tasks and what they wait for
     Graph(TaskGraphArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ClaimCommand {
+    /// Claim tasks that are ready on the main branch of the remote
+    Take(ClaimTakeArgs),
+    /// Give claims back
+    Release(ClaimReleaseArgs),
+    /// Claim a task that somebody has, whose claim ends with it
+    Takeover(ClaimTakeoverArgs),
+    /// Show who works on which task
+    List(ClaimListArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimTakeArgs {
+    /// Tasks as GROUP/TASK, such as login/T001
+    #[arg(required = true, value_name = "TASK")]
+    pub tasks: Vec<String>,
+    /// Claim nothing if one of the tasks cannot be claimed
+    #[arg(long)]
+    pub all_or_nothing: bool,
+    #[command(flatten)]
+    pub change: ClaimChangeArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimReleaseArgs {
+    /// The IDs of the claims, not of the tasks
+    #[arg(required = true, value_name = "CLAIM")]
+    pub claims: Vec<String>,
+    #[command(flatten)]
+    pub change: ClaimChangeArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimTakeoverArgs {
+    /// The task as GROUP/TASK, such as login/T001
+    pub task: String,
+    /// Why, for the one who had it
+    #[arg(long)]
+    pub reason: String,
+    #[command(flatten)]
+    pub change: ClaimChangeArgs,
+}
+
+/// Of the commands that write to the ledger.
+#[derive(Debug, Args)]
+pub struct ClaimChangeArgs {
+    #[command(flatten)]
+    pub remote: ClaimRemoteArgs,
+    /// A name for this request. If the answer was lost, repeat the command with
+    /// the same one [default: a new one]
+    #[arg(long, value_name = "ID")]
+    pub request: Option<String>,
+    /// The program that works for you, for others to see
+    #[arg(long, value_name = "NAME")]
+    pub worker: Option<String>,
+    /// Its session, for others to see
+    #[arg(long, value_name = "NAME")]
+    pub session: Option<String>,
+    /// How long to try again while others are faster
+    #[arg(long, value_name = "SECONDS", default_value_t = 60)]
+    pub wait: u64,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimRemoteArgs {
+    /// The Git remote with the ledger
+    #[arg(long, value_name = "NAME", default_value = "origin")]
+    pub remote: String,
+    /// The main branch of the remote [default: the one that the remote names]
+    #[arg(long, value_name = "NAME")]
+    pub branch: Option<String>,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimListArgs {
+    /// Also show claims that ended
+    #[arg(long)]
+    pub all: bool,
+    #[command(flatten)]
+    pub remote: ClaimRemoteArgs,
 }
 
 #[derive(Debug, Subcommand)]

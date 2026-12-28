@@ -11,11 +11,11 @@ export const sidebar = [
   { slug: address('README.md') },
   group('Getting started', 'getting-started', ['installation', 'modes', 'workflow', 'upgrading']),
   group('Concepts', 'concepts', ['requirements', 'dependencies', 'responsibility']),
-  group('Guides', 'guides', ['existing-project', 'edge-cases', 'stack-and-decisions', 'brief', 'order-of-tasks', 'implementation-loop', 'tagging-vitest-and-playwright', 'changes', 'revisions', 'history', 'files-without-a-requirement', 'without-the-skills', 'rewrite', 'writing-a-reporter']),
+  group('Guides', 'guides', ['existing-project', 'edge-cases', 'stack-and-decisions', 'brief', 'order-of-tasks', 'claims', 'implementation-loop', 'tagging-vitest-and-playwright', 'changes', 'revisions', 'history', 'files-without-a-requirement', 'without-the-skills', 'rewrite', 'writing-a-reporter']),
   group('Verification', 'verification', ['status', 'gate', 'policies', 'test-results', 'rust', 'vitest-and-playwright', 'focused-test-runs', 'matrix', 'scenarios', 'review-of-assertions']),
   group('Integrations', 'integrations', ['ci', 'reports', 'monorepos']),
   group('Security', 'security', ['approvals', 'weaker-checks']),
   group('Reference', 'reference', ['commands', 'configuration']),
   group('Architecture', 'architecture', ['overview']),
-  group('Migrations', 'migrations', ['0.7', '0.6', '0.5', '0.4', '0.3', '0.2']),
+  group('Migrations', 'migrations', ['0.8', '0.7', '0.6', '0.5', '0.4', '0.3', '0.2']),
 ];

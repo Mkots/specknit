@@ -21,7 +21,7 @@ use Direction::{Changed, Strengthened, Weakened};
 
 /// The settings in the JSON of a [`Config`] that have a comparison of their
 /// own, or that are none.
-const COMPARED: [&str; 21] = [
+const COMPARED: [&str; 23] = [
     "path",
     "profile",
     "lint.fail_on",
@@ -42,6 +42,8 @@ const COMPARED: [&str; 21] = [
     "verify.retries",
     "adoption",
     "approvals",
+    "coordination.require_signatures",
+    "coordination.members",
     "export.aliases",
 ];
 
@@ -60,6 +62,7 @@ pub fn compare(before: &Config, after: &Config) -> Result<Vec<Change>> {
         after.verify.evidence.as_ref(),
     );
     found.approvals(before.approvals.as_ref(), after.approvals.as_ref());
+    found.members(before);
     found.others("", &rest(before)?, &rest(after)?);
     Ok(found.changes)
 }
@@ -156,6 +159,13 @@ impl Found<'_> {
                 [
                     before.scenarios.require_current_review,
                     after.scenarios.require_current_review,
+                ],
+            ),
+            (
+                "coordination.require_signatures",
+                [
+                    before.coordination.require_signatures,
+                    after.coordination.require_signatures,
                 ],
             ),
             (
@@ -504,6 +514,31 @@ impl Found<'_> {
             let (before, after) = (Some(old.project.clone()), Some(new.project.clone()));
             let code = "approvals.project";
             self.add(Changed, code, code, before, after);
+        }
+    }
+
+    // [impl:claims/fr-009-weaker#1]
+    fn members(&mut self, before: &Config) {
+        let (old, new) = (
+            &before.coordination.members,
+            &self.after.coordination.members,
+        );
+        let names: BTreeSet<&String> = old.keys().chain(new.keys()).collect();
+        for name in names {
+            let (before, after) = (old.get(name), new.get(name));
+            if before == after {
+                continue;
+            }
+            // Another key can sign for the same person from now on.
+            let is_new = |key: &String| !before.is_some_and(|keys| keys.contains(key));
+            let direction = match (before, after) {
+                (Some(_), Some(after)) if after.iter().any(is_new) => Weakened,
+                _ => Changed,
+            };
+            let code = "coordination.members";
+            let shown = |keys: Option<&Vec<String>>| keys.map(|keys| keys.join(", "));
+            let (before, after) = (shown(before), shown(after));
+            self.add(direction, code, &format!("{code}: `{name}`"), before, after);
         }
     }
 

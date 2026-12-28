@@ -109,7 +109,7 @@ no area.
 | Area | Modules in `src/` | Priority |
 |---|---|---|
 | **Core**: check requirements, code and tests | `trace`, `lint`, `verify`, `runners`, `gate`, `review`, `impact`, `affected`, `inputs`, `test_plan`, `query`, `matrix`, `untraced`, `scenarios`, `edges`, `lifecycle`, `approval`, `config`, `check`, `status`, `scaffold`, `adoption` | Highest |
-| **Delivery**: specify, plan and build with an agent | `feature`, `context`, `task_graph`, `auto`, `memory`, and the skills in `assets/` | High |
+| **Delivery**: specify, plan and build with an agent | `feature`, `context`, `task_graph`, `claim`, `ledger`, `auto`, `memory`, and the skills in `assets/` | High |
 | **Migration**: from an existing application to a new one | `extract`, `baseline`, `export`, `parity` | Maintained, without extensions |
 
 The other modules serve all areas. Core MUST work without the other two: it needs no agent, no skill and no plan.
@@ -150,6 +150,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `affected/` | the requirements that a change affects, with the reasons (`mod.rs`), and the files that lead to them on both sides (`reach`). For `gate` and `tests` |
 | `auto/` | the record of an implementation loop (`record`), what stands in the way of it (`preflight`), the working tree (`snapshot`) and what a task may change (`scope`), attempts (`attempts`), outdated acceptances (`stale`), going on (`resume`), the end (`closing`), and the next step (`status`, `report`) |
 | `baseline/` | the file of a baseline (`snapshot`), the private table of what was removed, renamed or split (`decisions`), the comparison, and how it is shown (`report`) |
+| `claim/` | `specknit claim`: the plan, settings and inputs of the main branch of the remote (`base`), one change with its retries (`mod.rs`), and how it is shown (`report`) |
 | `check.rs` | `specknit check`, which asks the other modules |
 | `config/` | `specknit.toml` as written (`file`), and the effective settings of a profile (`resolve`), and what they mean for `verify` and `scenarios` (`evaluators`) |
 | `context/` | the tasks (`tasks`) and the parts of the design (`sections`) for an agent, and how it is shown (`report`). The brief of a change (`brief/`), its size (`limit`) and its Markdown (`report`) |
@@ -191,6 +192,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 | `approval/` | who may approve what (`policy`), the protected files (`scan`), one signature (`signature`), `specknit approve` (`sign`), the comparison with a trusted base, findings (`report`) |
 | `bindings/` | `bindings.toml` of a feature: which files someone bound to a requirement. A claim and no evidence |
 | `documents.rs` | how documents are written: lines that are no text, tables, and the table in `scenarios.md` |
+| `ledger/` | the claims of tasks without Git: the format of an entry, what all entries say together (`state`), and who may claim what (`rules`) |
 | `lifecycle/` | what became of requirements that were split, merged, moved, replaced or withdrawn: the model that `baseline` shares, `changes.toml`, and the way through the records |
 | `policy/` | the rules that a policy of the gate has, and their strength for each level. `config/policy` reads the settings |
 
@@ -198,6 +200,7 @@ its place in `src/lib.rs`. All of them are private: what a test needs is named i
 
 | Module in `src/` | Responsibility |
 |---|---|
+| `remote/` | the branch with the claims: the only module that fetches and pushes, and only for `claim`. The signatures (`signature`) |
 | `codeowners/` | lookup of owners, with one module for each dialect |
 | `git.rs` | the merge base, the files changed since, a copy of the base, and the trusted base of the approvals |
 | `publish/` | HTML files (`html`), GitHub Actions (`github`), safe Markdown (`markdown`) |

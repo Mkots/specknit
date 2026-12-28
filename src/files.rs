@@ -41,6 +41,29 @@ pub fn normalize(path: &Path) -> PathBuf {
     normalized
 }
 
+/// Whether two paths are the same, or one is inside of the other. A path may not
+/// exist yet.
+pub fn overlap(a: &str, b: &str) -> bool {
+    parts(a).iter().zip(&parts(b)).all(|(a, b)| a == b)
+}
+
+/// The names in a path, up to the first wildcard. Some file systems do not
+/// tell upper and lower case apart.
+pub fn parts(path: &str) -> Vec<String> {
+    let mut parts: Vec<String> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            part if part.contains(['*', '?', '{']) => break,
+            part => parts.push(part.to_lowercase()),
+        }
+    }
+    parts
+}
+
 /// The content of a file, or `None` if there is no such file.
 pub fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
     existing(path, fs::read(path))

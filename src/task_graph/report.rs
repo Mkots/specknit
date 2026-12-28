@@ -144,6 +144,12 @@ impl Joint {
         self.dependencies(self.order.direct(index, |other| !done[other]))
     }
 
+    /// The same in words, or `None` if it needs nothing more.
+    pub fn waits(&self, index: usize, done: &[bool]) -> Option<String> {
+        let open = self.needs(index, done);
+        (!open.is_empty()).then(|| format!("needs {}", needs(&open)))
+    }
+
     /// The tasks that can start and are not in `done`, but need something that
     /// is not in it either.
     fn blocked(&self, done: &[bool], aside: &[bool]) -> Vec<Unready> {

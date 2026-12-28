@@ -41,6 +41,7 @@ pub struct ConfigFile {
     pub impact: Impact,
     pub export: Export,
     pub parity: Parity,
+    pub coordination: Coordination,
     pub profiles: Profiles,
 }
 
@@ -92,6 +93,15 @@ pub struct Parity {
     pub target: Vec<String>,
 }
 
+/// Not part of a [`Layer`]: people work together in one way.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Coordination {
+    pub require_signatures: bool,
+    pub max_active: Option<NonZeroUsize>,
+    pub members: BTreeMap<String, Vec<String>>,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct InputRule {
@@ -118,6 +128,71 @@ impl Approvals {
             .map(Some)
             .map_err(|message| Error::usage(format!("{}: {message}", path.display())))
     }
+}
+
+impl Coordination {
+    // [impl:claims/fr-009-settings#1]
+    pub fn settings(&self, path: &Path) -> Result<super::Coordination> {
+        let refused = |message: String| {
+            let path = path.display();
+            Err(Error::usage(format!("{path}: {message}")))
+        };
+        let mut owners: BTreeMap<&str, &str> = BTreeMap::new();
+        for (name, keys) in &self.members {
+            // The name is a pattern for `ssh-keygen`, and a list ends at a comma.
+            let allowed = |c: char| c.is_ascii_alphanumeric() || "._@+-".contains(c);
+            if name.is_empty() || !name.chars().all(allowed) {
+                return refused(format!(
+                    "invalid name `{name}` in coordination.members, expected letters, digits, `.`, `_`, `@`, `+` and `-`"
+                ));
+            }
+            if keys.is_empty() {
+                return refused(format!("coordination.members.{name} has no key"));
+            }
+            for key in keys {
+                let Some(content) = ssh_key(key) else {
+                    return refused(format!(
+                        "coordination.members.{name} has `{key}`, expected a public SSH key such as `ssh-ed25519 AAAA...`"
+                    ));
+                };
+                if let Some(other) = owners.insert(content, name) {
+                    return refused(format!(
+                        "coordination.members.{name} has a key that {other} has already"
+                    ));
+                }
+            }
+        }
+        if self.require_signatures && self.members.is_empty() {
+            return refused(
+                "coordination.require_signatures needs [coordination.members], or nobody could claim anything"
+                    .to_string(),
+            );
+        }
+        Ok(super::Coordination {
+            require_signatures: self.require_signatures,
+            max_active: self.max_active.map(NonZeroUsize::get),
+            members: self.members.clone(),
+        })
+    }
+}
+
+/// The part of a public key that identifies it, if this is one line with a key and
+/// maybe a comment. Options in front of it are refused, they would change what it
+/// is allowed for.
+fn ssh_key(line: &str) -> Option<&str> {
+    let mut parts = line.split(' ');
+    let (kind, content) = (parts.next()?, parts.next()?);
+    let is_kind = ["ssh-", "ecdsa-", "sk-ssh-", "sk-ecdsa-"].iter();
+    let is_kind = is_kind.clone().any(|start| kind.starts_with(start));
+    let is_name = |c: char| c.is_ascii_alphanumeric() || "-@.".contains(c);
+    let is_base64 = |c: char| c.is_ascii_alphanumeric() || "+/=".contains(c);
+    let fits = is_kind
+        && kind.chars().all(is_name)
+        && !kind.contains("-cert-")
+        && content.starts_with("AAAA")
+        && content.chars().all(is_base64)
+        && !line.contains(char::is_control);
+    fits.then_some(content)
 }
 
 impl Scenarios {

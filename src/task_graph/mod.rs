@@ -11,6 +11,8 @@ mod problems;
 mod report;
 mod schedule;
 
+use std::collections::BTreeSet;
+
 use crate::context::tasks::Task;
 use crate::error::{Error, Result};
 use crate::feature;
@@ -22,7 +24,6 @@ pub use mermaid::diagram;
 pub use problems::{Finding, Kind, Place};
 pub use report::{Head, Header, Unready};
 pub use schedule::Conflict;
-pub(crate) use schedule::{overlap, parts};
 
 /// The tasks of a feature with their order.
 pub struct Plan {
@@ -75,5 +76,58 @@ impl Plan {
     /// The tasks of the feature, without those of others that they need.
     pub(crate) fn tasks(&self) -> &[Task] {
         &self.joint.tasks[..self.joint.own()]
+    }
+}
+
+/// What a claim has to know about a task.
+pub(crate) struct Planned<'a> {
+    pub task: &'a Task,
+    /// Why it cannot start, if it needs something that is open.
+    pub waits: Option<String>,
+}
+
+impl ProjectPlan {
+    // [impl:claims/fr-003-planned#1]
+    /// The tasks of the features whose plan has no problems. Which of them would run
+    /// next to each other is left out: that depends on what is claimed.
+    pub(crate) fn planned(&self) -> impl Iterator<Item = Planned<'_>> {
+        let done = self.joint.done();
+        let parts = self.joint.parts.iter().filter(|part| part.ok);
+        parts.flat_map(|part| part.tasks.clone()).map(move |index| {
+            let waits = self.joint.waits(index, &done);
+            Planned {
+                task: &self.joint.tasks[index],
+                waits,
+            }
+        })
+    }
+
+    /// The IDs of the tasks that are done, also in a feature whose plan has problems.
+    /// An ID that is there twice is done if all its tasks are.
+    pub(crate) fn finished(&self) -> BTreeSet<&str> {
+        let ids = |done: bool| {
+            let tasks = self.joint.tasks.iter();
+            tasks
+                .filter(move |task| task.done == done)
+                .map(|task| task.id.as_str())
+        };
+        let open: BTreeSet<&str> = ids(false).collect();
+        ids(true).filter(|id| !open.contains(id)).collect()
+    }
+
+    /// The ID groups of the features whose plan has problems, with the first one.
+    pub(crate) fn broken(&self) -> impl Iterator<Item = (&str, String)> {
+        let parts = self.joint.parts.iter().filter(|part| !part.ok);
+        parts.filter_map(|part| {
+            let file = Some(&part.tasks_file);
+            let is_here = |finding: &&Finding| {
+                let mut places = finding.tasks.iter();
+                finding.tasks_file.as_ref() == file
+                    || places.any(|place| place.tasks_file.as_ref() == file)
+            };
+            let problem = self.joint.problems.iter().find(is_here);
+            let message = problem.map(|problem| problem.message.clone());
+            Some((part.group.as_deref()?, message.unwrap_or_default()))
+        })
     }
 }
