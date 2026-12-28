@@ -11,6 +11,8 @@ mod problems;
 mod report;
 mod schedule;
 
+use std::collections::BTreeSet;
+
 use crate::context::tasks::Task;
 use crate::error::{Error, Result};
 use crate::feature;
@@ -98,6 +100,19 @@ impl ProjectPlan {
                 waits,
             }
         })
+    }
+
+    /// The IDs of the tasks that are done, also in a feature whose plan has problems.
+    /// An ID that is there twice is done if all its tasks are.
+    pub(crate) fn finished(&self) -> BTreeSet<&str> {
+        let ids = |done: bool| {
+            let tasks = self.joint.tasks.iter();
+            tasks
+                .filter(move |task| task.done == done)
+                .map(|task| task.id.as_str())
+        };
+        let open: BTreeSet<&str> = ids(false).collect();
+        ids(true).filter(|id| !open.contains(id)).collect()
     }
 
     /// The ID groups of the features whose plan has problems, with the first one.

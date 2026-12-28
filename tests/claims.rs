@@ -308,6 +308,27 @@ mod a_task {
     }
 
     #[test]
+    fn that_is_done_holds_nothing_even_if_another_one_breaks_the_plan() {
+        let team = Team::new();
+        team.join("alice");
+        team.join("bob");
+        team.taken("alice", "login/T001");
+        let tasks = team.dir.read("seed/specs/001-login/tasks.md");
+        let tasks = tasks.replace("[ ] T001", "[x] T001");
+        team.dir.write(
+            "seed/specs/001-login/tasks.md",
+            tasks.replace("depends on T001", "depends on T009"),
+        );
+        team.commit("Finish T001, and wait for a task that does not exist");
+        assert_eq!(
+            results(&team.take("bob", &["login/T002"]).json()),
+            ["not-ready"]
+        );
+        team.taken("bob", "billing/T002");
+        assert_eq!(team.list("bob")["claims"][0]["done"], true);
+    }
+
+    #[test]
     fn belongs_to_a_project_below_the_root() {
         let team = Team::new();
         for file in ["spec.md", "tasks.md"] {
@@ -319,7 +340,10 @@ mod a_task {
             .write("seed/apps/web/.specify/memory/constitution.md", "# Rules\n");
         team.commit("Add a second project");
         team.join("alice");
-        team.taken("alice", "login/T001");
+        let args = ["take", "login/T001", "--request", "first"];
+        team.claim("alice", &args).assert_code(0);
+        // The request was about the task of the other project.
+        team.claim("alice/apps/web", &args).assert_code(2);
         let result = team.take("alice/apps/web", &["login/T001"]);
         result.assert_code(0);
         let paths = &result.json()["answers"][0]["claim"]["paths"];

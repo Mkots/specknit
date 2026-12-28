@@ -255,7 +255,7 @@ pub fn change(project: &Project, request: &Request, change: &Change) -> Result<C
         }
         let attempt = attempt.as_mut().expect("it was made");
         if let Some(entry) = reading.ledger.answered(&id) {
-            let answers = attempt.repeated(entry, &reading.ledger)?;
+            let answers = attempt.repeated(entry, base, &reading.ledger)?;
             return Ok(ChangeReport::decided(
                 &id,
                 &attempt.owner,
@@ -470,7 +470,7 @@ impl Attempt<'_> {
 
     /// The answer to a request that is in the ledger already, as things are now. So
     /// an agent whose claim was taken over since does not hear that it has it.
-    fn repeated(&self, entry: &Entry, ledger: &Ledger) -> Result<Vec<Answer>> {
+    fn repeated(&self, entry: &Entry, base: &Base, ledger: &Ledger) -> Result<Vec<Answer>> {
         let other = |what: &str| {
             let id = &self.id;
             Err(Error::usage(format!(
@@ -494,8 +494,9 @@ impl Attempt<'_> {
             Answer::new(task, verdict)
         };
         let is_about = |tasks: &[String]| {
+            // Two projects of a repository can have a task with the same name.
             let mut claims = entry.claims().iter();
-            claims.all(|claim| tasks.contains(&claim.task))
+            entry.project == base.project && claims.all(|claim| tasks.contains(&claim.task))
         };
         match (self.change, &entry.action) {
             (Change::Take { tasks, .. }, Action::Take { .. }) if is_about(tasks) => {
