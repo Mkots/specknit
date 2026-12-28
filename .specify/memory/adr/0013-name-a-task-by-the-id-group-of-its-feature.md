@@ -1,6 +1,6 @@
 # ADR-0013 — Name a task by the ID group of its feature
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2026-12-28
 

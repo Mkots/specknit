@@ -32,6 +32,8 @@ pub struct Base {
     bindings: OnceCell<Bindings>,
     /// By the names that people use, such as `login/T001`.
     tasks: BTreeMap<String, Planned>,
+    /// The names of the tasks that are done, whatever else their plan says.
+    finished: BTreeSet<String>,
     /// Why the tasks of a feature cannot be claimed, by its ID group.
     broken: BTreeMap<String, String>,
     /// The content of the files in the commit, by path from the project.
@@ -83,6 +85,7 @@ impl Base {
             settings,
             project: prefix(project)?,
             tasks: BTreeMap::new(),
+            finished: BTreeSet::new(),
             broken: BTreeMap::new(),
             contents: git::ids_in(project, commit)?,
             snapshot: Snapshot::of(&tree.project),
@@ -122,6 +125,7 @@ impl Base {
             };
             self.tasks.insert(planned.task.id.clone(), task);
         }
+        self.finished = plan.finished().into_iter().map(str::to_string).collect();
         let broken = plan.broken();
         self.broken = broken
             .map(|(group, problem)| (group.to_string(), problem))
@@ -225,9 +229,8 @@ impl Base {
 
     /// The tasks that are finished, by their keys.
     pub fn done(&self) -> BTreeSet<String> {
-        let done = self.tasks.iter().filter(|(_, planned)| planned.task.done);
-        done.map(|(name, _)| task_key(&self.project, name))
-            .collect()
+        let done = self.finished.iter();
+        done.map(|name| task_key(&self.project, name)).collect()
     }
 
     // [impl:claims/fr-012#1]

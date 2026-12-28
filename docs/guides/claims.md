@@ -26,7 +26,8 @@ The main branch of the remote decides, not your clone. A task is refused if
 
 The answer says why, and who is in the way. The exit code is `1` if a task was refused, also if you got the others. With `--all-or-nothing` you get all or none.
 
-When the box of a task is checked on the main branch, its claim keeps nobody away any more. If you give up a task, release the claim.
+When the box of a task is checked on the main branch, its claim keeps nobody away any more. If you give up a task, release the claim. If a repository has several specknit projects, a checked box counts
+only for claims in the same project, so release a finished claim that others wait for.
 
 `specknit tasks ready --all` leaves out what is claimed, and lets tasks wait that are in conflict with it. It works without a remote: it knows the claims that the last `specknit claim` in your clone has seen,
 and says so. Another remote than `origin` needs `--remote`.

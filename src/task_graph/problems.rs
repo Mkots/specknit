@@ -213,6 +213,18 @@ fn cycles(tasks: &[Task], order: &Order, findings: &mut Vec<Finding>) {
     }
 }
 
+/// The shortest cycle that goes through a task.
+pub fn cycle_through(tasks: &[Task], order: &Order, index: usize) -> Option<Finding> {
+    let path = order.path(index, index, false)?;
+    let path: Vec<&Task> = path.iter().map(|&step| &tasks[step]).collect();
+    let steps: Vec<_> = path.iter().map(|task| task.id.as_str()).collect();
+    let message = format!(
+        "a cycle, in which each task waits for the next one: {}",
+        steps.join(" → ")
+    );
+    Some(Finding::about(Kind::Cycle, &path, message))
+}
+
 // [impl:task-graph/fr-008#1]
 /// What does not stop the schedule of a feature, but may be a mistake. `own`
 /// are its tasks, and `text` is their document.
