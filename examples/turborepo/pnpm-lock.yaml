@@ -19,8 +19,8 @@ importers:
         version: link:../../packages/greeting
     devDependencies:
       '@mkots/specknit-vitest':
-        specifier: 0.7.0
-        version: 0.7.0(vitest@5.1.2(vite@8.4.5))
+        specifier: 0.8.0
+        version: 0.8.0(vitest@5.1.2(vite@8.4.5))
       vite:
         specifier: 8.4.5
         version: 8.4.5
@@ -35,8 +35,8 @@ importers:
         version: link:../apps/web
     devDependencies:
       '@mkots/specknit-playwright':
-        specifier: 0.7.0
-        version: 0.7.0(@playwright/test@1.63.0)
+        specifier: 0.8.0
+        version: 0.8.0(@playwright/test@1.63.0)
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
@@ -44,8 +44,8 @@ importers:
   packages/greeting:
     devDependencies:
       '@mkots/specknit-vitest':
-        specifier: 0.7.0
-        version: 0.7.0(vitest@5.1.2(vite@8.4.5))
+        specifier: 0.8.0
+        version: 0.8.0(vitest@5.1.2(vite@8.4.5))
       vitest:
         specifier: 5.1.2
         version: 5.1.2(vite@8.4.5)
@@ -62,14 +62,14 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@mkots/specknit-playwright@0.7.0':
-    resolution: {integrity: sha512-zN0QrUIniCsbe763At/KDmLjYkYbAU/FsC8GyRAjcQ2XBwouUaL1kP3qJy+kwtkgw/NXrfN/IeTyfwe3lcUyRA==}
+  '@mkots/specknit-playwright@0.8.0':
+    resolution: {integrity: sha512-XbYo0sfvrhaS+T8KJeabK2ft5W5EguWmHeOBh2J3tobf9WDS1Oj6oymPQsWbxhuo5FOzMkMjyFe6nHgG+xOP2w==}
     engines: {node: '>=20'}
     peerDependencies:
       '@playwright/test': ^1.50.0
 
-  '@mkots/specknit-vitest@0.7.0':
-    resolution: {integrity: sha512-rh0S8BWgAFeGx2IkcLOmb128pBwD8Wh53CaLqjqO3B2Lll0Px3ho/rKffl0D1/CI7joKniueI8AW1gZTsCQQRw==}
+  '@mkots/specknit-vitest@0.8.0':
+    resolution: {integrity: sha512-O4bdkGaOoZAIfP3dwF4IxHf+XHrZ4/apgBRWmuy7vRxaLHRaAOg4TMMFgt0oSS6wW8xb3IaTx1zlfdIXZub4Mg==}
     engines: {node: '>=20'}
     peerDependencies:
       vitest: ^4.1.0 || ^5.0.0
@@ -506,11 +506,11 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@mkots/specknit-playwright@0.7.0(@playwright/test@1.63.0)':
+  '@mkots/specknit-playwright@0.8.0(@playwright/test@1.63.0)':
     dependencies:
       '@playwright/test': 1.63.0
 
-  '@mkots/specknit-vitest@0.7.0(vitest@5.1.2(vite@8.4.5))':
+  '@mkots/specknit-vitest@0.8.0(vitest@5.1.2(vite@8.4.5))':
     dependencies:
       vitest: 5.1.2(vite@8.4.5)
 
