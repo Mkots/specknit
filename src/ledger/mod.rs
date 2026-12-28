@@ -64,14 +64,12 @@ pub enum Action {
         /// IDs.
         claims: Vec<String>,
     },
-    // [impl:stale-claims/fr-004#1]
     /// The owner looked at what changed since, and goes on.
     Renew {
         /// The commit of the main branch that the new inputs are from.
         base: String,
         claims: Vec<Renewal>,
     },
-    // [impl:stale-claims/fr-008#1]
     /// The task needs files that it does not name.
     Widen {
         /// The ID.

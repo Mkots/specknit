@@ -49,6 +49,8 @@ Specify, plan and build with an agent. The [skills](../getting-started/workflow.
 | `specknit tasks ready`, `specknit tasks waves`, `specknit tasks graph [--mermaid]` `[--feature X]` | Show which tasks can run together and in which order, see [Order of tasks](../guides/order-of-tasks.md) |
 | `specknit tasks ready --all`, `specknit tasks waves --all` | The same for the tasks of all features together, see [All features together](../guides/order-of-tasks.md#all-features-together) |
 | `specknit claim take`, `specknit claim list`, `specknit claim release`, `specknit claim takeover` | *Since 0.8.0.* Claim tasks, so that nobody else starts them, see [Claims of tasks](../guides/claims.md). The only command that uses the network |
+| `specknit claim check [CLAIM...] [--base main] [--commits]` | *Since 0.8.0.* Compare a change with the claims of who made it, see [Check a change](../guides/claims.md#check-a-change) |
+| `specknit claim renew CLAIM`, `specknit claim widen CLAIM --path FILE --reason TEXT` | *Since 0.8.0.* Accept what [changed on the main branch](../guides/claims.md#when-the-main-branch-changes), or add a file that the task does not name |
 | `specknit auto start`, `specknit auto status`, `specknit auto resume` and others `[--feature X]` | Keep the record of an implementation loop, see [Implementation loop](../guides/implementation-loop.md) |
 | `specknit context [--feature X] [--task T012 ...]` | Collect what an agent needs for its tasks, see [Several agents](../guides/brief.md#several-agents) |
 | `specknit context --brief` with `--feature X`, `--requirement ID` or `--base REVISION` | Export what a change is about, what it can affect and what is not verified, see [A fresh session](../guides/brief.md) |

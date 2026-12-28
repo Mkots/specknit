@@ -338,7 +338,6 @@ impl Report for ListReport {
     }
 }
 
-// [impl:stale-claims/fr-003#1]
 /// What can start next to the claims that the last command of this clone has seen.
 #[derive(Debug, Serialize)]
 pub struct ReadyReport<R> {

@@ -571,3 +571,29 @@ fn the_other_skills_respect_decisions() {
     // what users need, and not how
     assert!(!skill("specify").contains("specknit adr"));
 }
+
+// [test:stale-claims/fr-009#1]
+#[test]
+fn claimed_tasks_are_checked_before_each_step() {
+    for (name, moments) in [
+        (
+            "implement",
+            "before each task, before you\ncheck its box, and before the final gate",
+        ),
+        (
+            "auto",
+            "before each `begin`, before each `pass` and before `finish`",
+        ),
+    ] {
+        let parts = ["specknit claim check <claim>", "`last_seen`", moments];
+        assert_has(skill(name), &parts);
+    }
+    let rule = "Run `specknit claim renew` only after they agree";
+    assert_has(
+        skill("implement"),
+        &[rule, "ask the user before you run `specknit claim widen"],
+    );
+    let rule =
+        "Do not run `specknit claim renew`, `widen` or `takeover` without the consent of the user";
+    assert_has(skill("auto"), &[rule]);
+}

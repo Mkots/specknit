@@ -35,6 +35,8 @@ The skill starts the agents. What is no matter of opinion is decided by `speckni
   declared as yours, before the task can be accepted. `tasks.md` and the permission settings are out of reach for every task, and
   specifications, `.specify/` and `specknit.toml` unless the task names them. Workers share your working tree, so it is
   best not to edit files while they run. Files that Git ignores are not watched.
+- **Claims.** If you [claimed](claims.md) the tasks, tell the skill the IDs. It runs `specknit claim check` before each task and at the end, and
+  stops if a claim is stale or was taken over. Only you decide about renewing it.
 - **Your changes** from before the start stay. They are not part of the difference that is reviewed.
 - **Interruptions.** What was accepted stays accepted, unless a requirement or a file of the task has changed since. Then it is
   named for another look. What was running begins again and does not count as a failure.

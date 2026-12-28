@@ -520,6 +520,7 @@ mod commits {
             assert_eq!(report["owners"], owner);
             assert_eq!(report["claims"][0]["id"], *claim);
         }
+        std::fs::remove_file(team.path().join("ci/report.xml")).unwrap();
         commit(&team, "ci", "src/other.rs");
         let report = check(&team, "ci", &["--commits"], 1);
         assert_eq!(problems(&report), ["out-of-scope"]);

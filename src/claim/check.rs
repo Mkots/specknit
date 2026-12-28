@@ -297,7 +297,7 @@ impl Changes {
             || self.files.iter().any(|file| allows(held, file, base))
     }
 
-    // [impl:stale-claims/fr-006#1]
+    // [impl:stale-claims/fr-006-tasks#1]
     /// What changed in the lists of tasks and is not the box of a claimed task.
     fn problems(&self, claims: &[&Held], base: &Base) -> Vec<Problem> {
         let own = claims.iter().filter(|held| held.project == base.project);

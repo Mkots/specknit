@@ -146,7 +146,7 @@ impl Remote {
         Ok(tips)
     }
 
-    // [impl:stale-claims/fr-003#1]
+    // [impl:stale-claims/fr-003-seen#1]
     /// What the last command in this clone has seen, without asking the remote.
     /// `None` if there was no command yet, or no claim.
     pub fn last_seen(&self) -> Option<Tips> {
@@ -157,7 +157,7 @@ impl Remote {
         })
     }
 
-    // [impl:stale-claims/fr-007#1]
+    // [impl:stale-claims/fr-007-commits#1]
     /// The commits of `HEAD` that the main branch does not have. Merges are left out:
     /// they join what others made.
     pub fn own_commits(&self, tips: &Tips, members: &Members) -> Result<Vec<Commit>> {

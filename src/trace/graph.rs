@@ -357,7 +357,7 @@ impl Graph {
         }
     }
 
-    // [impl:stale-claims/fr-002#1]
+    // [impl:stale-claims/fr-002-graph#1]
     /// The shortest way from one of `origins` along what it relies on to an item
     /// with this ID, with both ends.
     pub fn way(&self, origins: &[usize], key: &str) -> Option<Vec<usize>> {

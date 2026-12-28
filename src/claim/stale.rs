@@ -44,7 +44,7 @@ pub struct Assessment {
 }
 
 impl Base {
-    // [impl:stale-claims/fr-001#1]
+    // [impl:stale-claims/fr-001-assess#1]
     /// Hold a claim against the main branch.
     pub fn assess(&self, held: &Held) -> Result<Assessment> {
         let mut assessment = Assessment {

@@ -521,7 +521,7 @@ impl Attempt<'_> {
         }
     }
 
-    // [impl:stale-claims/fr-004#1]
+    // [impl:stale-claims/fr-004-command#1]
     fn renew(
         &self,
         ids: &[String],

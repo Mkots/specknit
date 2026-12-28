@@ -64,7 +64,6 @@ pub fn run(command: ClaimCommand, project: &Project) -> Result<Outcome> {
     emit(&claim::change(project, &request(args), &change)?, json)
 }
 
-// [impl:stale-claims/fr-003#1]
 /// `specknit tasks ready --all`: without claims, the answer is that of the plan.
 pub fn ready(project: &Project, remote: &str, json: bool) -> Result<Outcome> {
     let plan = task_graph::load_all(project)?;
