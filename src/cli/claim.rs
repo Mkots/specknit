@@ -8,6 +8,7 @@ use crate::error::{Outcome, Result};
 use crate::output::emit;
 use crate::project::Project;
 
+// [impl:claims/fr-010-command#1]
 pub fn run(command: ClaimCommand, project: &Project) -> Result<Outcome> {
     let (args, change) = match command {
         ClaimCommand::List(args) => {
