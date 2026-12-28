@@ -94,7 +94,7 @@ fn group_of(id: &str) -> Option<&str> {
 }
 
 impl Joint {
-    // [impl:project-plan/fr-002#1]
+    // [impl:project-plan/fr-002-joint#1]
     /// The plan of one feature. Its own tasks keep their short names. Other
     /// features are read only if a prerequisite leads there.
     pub fn of_feature(project: &Project, source: Source) -> Result<Self> {
@@ -122,7 +122,7 @@ impl Joint {
         list.finish(&groups, 1)
     }
 
-    // [impl:project-plan/fr-004#1]
+    // [impl:project-plan/fr-004-joint#1]
     /// The plan of all features, in the order of their directories. All tasks
     /// have qualified names.
     pub fn of_project(project: &Project) -> Result<Self> {
@@ -248,6 +248,7 @@ impl<'a> List<'a> {
     }
 
     // [impl:project-plan/fr-003#1]
+    // [impl:project-plan/fr-010#1]
     fn finish(self, groups: &Groups, asked: usize) -> Result<Joint> {
         let Self {
             project,
@@ -300,6 +301,20 @@ impl<'a> List<'a> {
             let own = part.tasks.clone();
             let mut findings =
                 problems::review(&texts[number], &tasks, own.clone(), &order, requirements);
+            if short.is_none() {
+                // completed features keep the references of their time
+                let is_done = |line: usize| {
+                    let found = tasks[own.clone()].binary_search_by_key(&line, |task| task.line);
+                    found.is_ok_and(|index| tasks[own.start + index].done)
+                };
+                findings.retain(|finding| {
+                    let is_history = matches!(
+                        finding.kind,
+                        Kind::RequirementReference | Kind::PrerequisiteInWords
+                    );
+                    !(is_history && finding.line.is_some_and(is_done))
+                });
+            }
             for finding in &mut findings {
                 finding.tasks_file = short.is_none().then(|| part.tasks_file.clone());
             }
