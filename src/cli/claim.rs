@@ -68,12 +68,15 @@ pub fn run(command: ClaimCommand, project: &Project) -> Result<Outcome> {
 // [impl:stale-claims/fr-003-plan#1]
 /// `specknit tasks ready --all`: without claims, the answer is that of the plan.
 pub fn ready(project: &Project, remote: &str, json: bool) -> Result<Outcome> {
-    let plan = task_graph::load_all(project)?;
+    let mut plan = task_graph::load_all(project)?;
     let Some(last_seen) = claim::last_seen(project, remote)? else {
         return emit(&plan.ready(&[]), json);
     };
-    let claimed = last_seen.claims.iter();
-    let claimed: Vec<String> = claimed.map(|c| c.held.claim.task.clone()).collect();
+    let mut claimed = Vec::new();
+    for held in last_seen.claims.iter().map(|listed| &listed.held) {
+        plan.set_files(&held.claim.task, held.files());
+        claimed.push(held.claim.task.clone());
+    }
     let ready = plan.ready(&claimed);
     emit(&ReadyReport { ready, last_seen }, json)
 }

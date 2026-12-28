@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use crate::auto;
 use crate::config::Coordination;
 use crate::error::{Error, Result};
+use crate::files::parts;
 use crate::ledger::{
     self, Action, Claim, Entry, Held, Ledger, Owner, ParseError, Refusal, State, Terms, VERSION,
     Wanted, can_release, can_take_over, can_widen, own,
@@ -494,7 +495,7 @@ impl Attempt<'_> {
                 paths,
                 reason,
             } => {
-                if let Some(path) = paths.iter().find(|path| is_rule(path, base)) {
+                if let Some(path) = paths.iter().find(|path| has_rules(path, base)) {
                     return Err(Error::usage(format!(
                         "{path} says what has to be done or who may do it, so it is added to no claim; \
                          name it in the task if the task is about it"
@@ -700,6 +701,20 @@ fn still(ledger: &Ledger, id: &str, was_done: bool, verdict: impl Fn(&Held) -> V
 fn is_rule(path: &str, base: &Base) -> bool {
     base.in_project(path)
         .is_some_and(|path| auto::is_rule(path) || auto::is_permission(path))
+}
+
+/// Whether a path without wildcards means such a file, or a directory with all of
+/// them. Upper and lower case are the same, as in the paths of a claim.
+fn has_rules(path: &str, base: &Base) -> bool {
+    let (path, project) = (parts(path), parts(&base.project));
+    match path.strip_prefix(project.as_slice()) {
+        Some([]) => true,
+        Some(inside) => {
+            let inside = inside.join("/");
+            auto::is_rule(&inside) || auto::is_permission(&inside)
+        }
+        None => project.starts_with(&path),
+    }
 }
 
 /// A number that nobody else has.

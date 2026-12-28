@@ -243,6 +243,53 @@ mod the_plan {
     }
 
     #[test]
+    fn counts_the_files_that_a_claim_has() {
+        let (team, [_, claim]) = team();
+        let billing = "specs/002-billing/tasks.md";
+        let before = ready(&team, "alice");
+        assert_eq!(ids(&before["ready"]), ["login/T001"]);
+        // Another task gets the file that the claim was widened to.
+        let args = [
+            "widen",
+            &claim,
+            "--path",
+            "src/login.rs",
+            "--reason",
+            "Both",
+        ];
+        team.claim("alice", &args).assert_code(0);
+        let after = ready(&team, "alice");
+        assert!(ids(&after["ready"]).is_empty(), "{after:#}");
+        let conflict = &after["waiting"][0]["conflicts"][0];
+        assert_eq!(after["waiting"][0]["id"], "login/T001");
+        assert_eq!(conflict["with"]["id"], "login/T002");
+        assert_eq!(conflict["path"], "src/login.rs");
+
+        // A stale claim keeps its files, whatever the task says now.
+        change(&team, billing, "src/billing/invoice.rs", "src/bill.rs");
+        change(
+            &team,
+            billing,
+            "Clean up src/billing/",
+            "Clean up src/bills/",
+        );
+        change(
+            &team,
+            billing,
+            "again in src/login.rs",
+            "in src/billing/invoice.rs",
+        );
+        team.commit("Move the invoice");
+        team.git("alice", &["pull", "-q", "origin", "main"]);
+        team.claim("alice", &["list"]).assert_code(0);
+        let moved = ready(&team, "alice");
+        let waiting = moved["waiting"].as_array().unwrap().iter();
+        let mut asks = waiting.filter(|task| task["id"] == "billing/T002");
+        let conflict = &asks.next().unwrap_or_else(|| panic!("{moved:#}"))["conflicts"][0];
+        assert_eq!(conflict["with"]["id"], "billing/T001");
+    }
+
+    #[test]
     fn is_the_same_as_before_without_claims() {
         let team = Team::new();
         team.join("alice");
@@ -638,6 +685,35 @@ mod a_file_that_the_task_needs {
             widen(&team, &claim, path, 2);
         }
         assert_eq!(team.entries(), entries);
+    }
+
+    #[test]
+    fn is_not_the_directory_of_the_project() {
+        let team = Team::new();
+        for file in [SPEC, TASKS] {
+            let text = team.dir.read(format!("seed/{file}"));
+            team.dir.write(format!("seed/apps/web/{file}"), text);
+        }
+        team.dir
+            .write("seed/apps/web/.specify/memory/constitution.md", "# Rules\n");
+        team.dir.write("seed/apps/web/specknit.toml", "");
+        team.commit("Add a second project");
+        team.join("alice");
+        let result = team.take("alice/apps/web", &["login/T002"]);
+        result.assert_code(0);
+        let claim = result.json()["answers"][0]["claim"]["id"].clone();
+        let claim = claim.as_str().unwrap();
+        let entries = team.entries();
+        let widen = |path: &str| {
+            let args = ["widen", claim, "--path", path, "--reason", "All of it"];
+            team.claim("alice/apps/web", &args)
+        };
+        for path in ["apps", "apps/web", "apps/web/", "Apps/Web/specknit.toml"] {
+            widen(path).assert_code(2);
+        }
+        assert_eq!(team.entries(), entries);
+        widen("apps/web/src").assert_code(0);
+        widen("apps/other").assert_code(0);
     }
 
     #[test]

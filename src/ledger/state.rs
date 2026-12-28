@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use super::rules::own;
 use super::{Action, Claim, Entry, task_key};
+use crate::files::parts;
 
 /// Who wrote an entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -79,6 +80,19 @@ impl Held {
             paths.extend(new);
         }
         paths
+    }
+
+    /// The paths as the tasks of the project write them, without those outside of it.
+    /// Empty if the claim may change anything.
+    pub fn files(&self) -> Vec<String> {
+        let project = parts(&self.project);
+        let paths = self.claim.paths.iter();
+        let inside = paths.filter(|path| parts(path).starts_with(&project));
+        let files = inside.map(|path| {
+            let names: Vec<&str> = path.split('/').skip(project.len()).collect();
+            names.join("/")
+        });
+        files.collect()
     }
 }
 
