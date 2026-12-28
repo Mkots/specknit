@@ -113,7 +113,7 @@ impl Session<'_> {
         let first_new = before.lines().count() + 1;
         let (old, new): (Vec<&Task>, Vec<&Task>) = self
             .plan
-            .tasks
+            .tasks()
             .iter()
             .partition(|task| task.line < first_new);
         if problems.is_empty() {

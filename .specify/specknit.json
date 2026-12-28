@@ -18,7 +18,7 @@
     ".claude/skills/specknit-review-tests/SKILL.md": "234992db9edb69799776edcd3cbbd55cb55d03a91befdd44ff3e177a9fbb5c6c",
     ".claude/skills/specknit-specify/SKILL.md": "c0ce33a2254c37bfe1f1ff985b7c81af22fd384c610e8424c019c250ef07825e",
     ".claude/skills/specknit-stack/SKILL.md": "444a143ae8bb143f99408eae24c082334f690a0a1e38a2e07ed927bd320f1588",
-    ".claude/skills/specknit-tasks/SKILL.md": "c858eb4edc5764778fd47e00f97b3ccdc4958310574e155a659874f19c360a47",
+    ".claude/skills/specknit-tasks/SKILL.md": "0935709b240ff5a491c91ccd3d60b790848690a7bb4a1a20f681e4fd93e0b4fe",
     ".specify/.gitignore": "f74b940922089878763d4cc23058f319c094df8f6ce1ab540cce6d3311d0f91c",
     ".specify/templates/adr-template.md": "c19b5ce2c7b1a948663bdfd4211967dad042c58dc93586fb129d609a60310b01",
     ".specify/templates/checklist-template.md": "67f699c7288fb5dace3c380f6abf3820872bb687ac54d83851b48b3a0cb10ddc",
@@ -30,7 +30,7 @@
     ".specify/templates/scenarios-template.md": "357c4e1103aa8fd698b6d0bc0aeab9854693ff42851a062309c679bd93e75227",
     ".specify/templates/spec-template.md": "1e1ec4c356f580e133f229b623c9bd1245097b89232f7e0fd09a7a9da73e8af9",
     ".specify/templates/stack-template.md": "5a5052f297e232ef2405356540b628e3084fff28dc6182c9e183e9c6fa291489",
-    ".specify/templates/tasks-template.md": "9584886a386c7d58bf7d132165325b00b00504efac1a51599a324314b7d26d9e"
+    ".specify/templates/tasks-template.md": "e35db9fc2f27fab0b204ba02e35a928db408e997b4f0bc117615f8e0b580a465"
   },
   "claude_md": "cb865641fe6cdab9bf164930285f0b9d7cfa509451af262ba61cfd0cec0148fa"
 }

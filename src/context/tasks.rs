@@ -16,6 +16,9 @@ pub struct Task {
     pub text: String,
     /// In `tasks.md`.
     pub line: usize,
+    /// Only where tasks of several features meet: the `tasks.md` of the task.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tasks_file: Option<String>,
     /// Marked with `[P]`.
     pub parallel: bool,
     /// Such as `US1`.
@@ -29,7 +32,8 @@ pub struct Task {
     #[serde(skip)]
     pub possible_files: Vec<String>,
     pub requirements: Vec<Reference>,
-    /// The IDs in `(depends on T001, T002)`.
+    /// The IDs in `(depends on login/T001, T002)`. One of another feature has
+    /// the ID group of that feature in front.
     pub prerequisites: Vec<String>,
     /// Prerequisites in another form.
     #[serde(skip)]
@@ -90,6 +94,7 @@ pub fn parse(text: &str, group: &str, root: &Path) -> Vec<Task> {
                 done: &m[1] != " ",
                 text: m[3].trim().to_string(),
                 line: index + 1,
+                tasks_file: None,
                 parallel: false,
                 story: None,
                 phase: phase.clone(),
@@ -132,6 +137,16 @@ pub fn without_id(text: &str) -> Vec<(usize, String)> {
 }
 
 impl Task {
+    /// Name the task for a plan of several features: `login/T001`.
+    pub fn qualify(&mut self, group: &str) {
+        self.id = format!("{group}/{}", self.id);
+        for id in &mut self.prerequisites {
+            if !id.contains('/') {
+                *id = format!("{group}/{id}");
+            }
+        }
+    }
+
     /// Phases run in order, except that different stories do not wait for each
     /// other.
     pub fn comes_after_phase_of(&self, other: &Self) -> bool {
@@ -153,7 +168,7 @@ impl Task {
         }
         (self.files, self.possible_files) = files(rest, root);
         self.requirements = references(rest, group);
-        (self.prerequisites, self.unread_prerequisites) = prerequisites(rest);
+        (self.prerequisites, self.unread_prerequisites) = prerequisites(rest, group);
         let known = [
             ("phase", self.phase.is_some()),
             ("files", !self.files.is_empty()),
@@ -200,14 +215,21 @@ fn files(text: &str, root: &Path) -> (Vec<String>, Vec<String>) {
     (files, possible)
 }
 
-// [impl:task-graph/fr-001#1]
-/// The task IDs in `(depends on T001, T002)`, and what is written otherwise.
-/// Prose without a task ID counts only in parentheses.
-fn prerequisites(text: &str) -> (Vec<String>, Vec<Unread>) {
+// [impl:task-graph/fr-001#2]
+// [impl:project-plan/fr-001#1]
+/// The task IDs in `(depends on login/T001, T002)`, and what is written
+/// otherwise. Prose without a task ID counts only in parentheses. `own` is the
+/// ID group of the feature, which its own tasks do not need.
+fn prerequisites(text: &str, own: &str) -> (Vec<String>, Vec<Unread>) {
     static PHRASE: LazyLock<Regex> = LazyLock::new(|| regex(r"(?i)\bdepend(?:s|ing)?\s+on\b"));
-    static LIST: LazyLock<Regex> =
-        LazyLock::new(|| regex(r"(?i)^:?\s*T\d+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)T\d+)*$"));
-    static ID: LazyLock<Regex> = LazyLock::new(|| regex(r"(?i)\bT\d+\b"));
+    static LIST: LazyLock<Regex> = LazyLock::new(|| {
+        let id = r"(?:[a-z][a-z0-9_.-]*/)?T\d+";
+        regex(&format!(
+            r"(?i)^:?\s*{id}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+){id})*$"
+        ))
+    });
+    static ID: LazyLock<Regex> =
+        LazyLock::new(|| regex(r"(?i)(?:\b(?P<group>[a-z][a-z0-9_.-]*)/)?\b(?P<id>T\d+)\b"));
 
     let mut ids: Vec<String> = Vec::new();
     let mut unread = Vec::new();
@@ -223,8 +245,13 @@ fn prerequisites(text: &str) -> (Vec<String>, Vec<Unread>) {
         let list = list.trim();
         let names_task = ID.is_match(list);
         if opened && end.is_some() && LIST.is_match(list) {
-            for id in ID.find_iter(list) {
-                let id = id.as_str().to_ascii_uppercase();
+            for m in ID.captures_iter(list) {
+                let id = m["id"].to_ascii_uppercase();
+                let group = m.name("group").map(|m| m.as_str().to_ascii_lowercase());
+                let id = match group.filter(|group| group != own) {
+                    Some(group) => format!("{group}/{id}"),
+                    None => id,
+                };
                 if !ids.contains(&id) {
                     ids.push(id);
                 }
@@ -322,6 +349,17 @@ mod tests {
         ] {
             assert_eq!(read(line), ("T002 T003".to_string(), vec![]), "{line}");
         }
+        for (line, ids) in [
+            ("(depends on shop/T001, T002)", "shop/T001 T002"),
+            (
+                "(depends on `Shop/t001` and f-2fa/T003)",
+                "shop/T001 f-2fa/T003",
+            ),
+            // the feature itself
+            ("(depends on login/T002)", "T002"),
+        ] {
+            assert_eq!(read(line), (ids.to_string(), vec![]), "{line}");
+        }
         for (line, text, names_task) in [
             ("(depends on T002-T004)", "depends on T002-T004", true),
             (
@@ -330,6 +368,12 @@ mod tests {
                 true,
             ),
             ("(depends on T002", "depends on T002", true),
+            (
+                "(depends on 001-shop/T002)",
+                "depends on 001-shop/T002",
+                true,
+            ),
+            ("(depends on a/b/T002)", "depends on a/b/T002", true),
             ("It, depends on T002. More", "depends on T002", true),
             ("(depends on the schema)", "depends on the schema", false),
         ] {

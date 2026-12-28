@@ -82,7 +82,7 @@ fn findings(findings: &Value) -> Vec<(String, String, String)> {
     findings.collect()
 }
 
-// [test:task-graph/fr-001#1]
+// [test:task-graph/fr-001#2]
 #[test]
 fn prerequisites_are_read_from_the_text_only() {
     let project = project(

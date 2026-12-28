@@ -21,6 +21,8 @@ specknit --profile ci gate --revision-base "origin/${GITHUB_BASE_REF:-main}" \
 specknit --profile ci gate --base "origin/${GITHUB_BASE_REF:-main}"
 specknit --profile ci status --base "origin/${GITHUB_BASE_REF:-main}"
 flashtrace
+# The task lists of all features make one valid plan.
+specknit tasks waves --all
 # What the reporters wrote about real runs.
 for reporter in vitest playwright node-test; do
   specknit reporter conformance ".specknit/conformance/$reporter"

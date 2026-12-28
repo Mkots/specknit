@@ -962,3 +962,27 @@ fn the_report_explains_what_happened() {
     assert_eq!(json["attempts"].as_array().unwrap().len(), 3);
     assert_eq!(json["attempts"][1]["end"]["evidence"], "server.rs:1");
 }
+
+// [test:project-plan/fr-008#1]
+#[test]
+fn a_task_of_another_feature_is_named_when_the_run_has_to_wait_for_it() {
+    let login = "specs/002-login/tasks.md";
+    let shop = unstarted(&LIST.replace("(depends on T002, T003)", "(depends on login/T001)"));
+    shop.project.write("specs/002-login/spec.md", "# Login\n");
+    let tasks = "# Tasks\n\n- [ ] T001 Write src/login.rs\n";
+    shop.project.write(login, tasks);
+    commit(&shop.project);
+    shop.run(&["start"]).assert_code(0);
+    for (task, file) in [
+        ("T001", "docs/shop.txt"),
+        ("T002", "src/server.rs"),
+        ("T003", "src/client.rs"),
+    ] {
+        shop.accept(task, file);
+    }
+    let expected =
+        "T004 needs login/T001 (prerequisite), and this run does not work on other features";
+    assert_eq!(shop.stopped(), json!([expected]).to_string());
+    shop.project.write(login, tasks.replace("[ ]", "[x]"));
+    assert_eq!(shop.next(), "start T004");
+}

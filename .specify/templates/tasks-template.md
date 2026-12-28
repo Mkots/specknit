@@ -17,7 +17,7 @@ description: "Task list template for feature implementation"
 
 - **[P]**: Can run in parallel with its neighbours (different files, no order between them). A task without it waits for all tasks before it in its phase, and the tasks after it wait for it
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
-- **(depends on T001, T002)**: Prerequisites that the order does not show, for example those of a [P] task. Write exactly this form, and name only tasks that can be done before this one
+- **(depends on T001, T002)**: Prerequisites that the order does not show, for example those of a [P] task. Write exactly this form, and name only tasks that can be done before this one. A task of another feature has the ID group of that feature in front: (depends on login/T001)
 - Include exact file paths in descriptions. `specknit tasks ready` runs a [P] task alone if it names no file, and tasks that share a file one after the other
 - Name the requirement IDs a task covers at the end of the same line. Never put an ID on a line of its own here: that would define it a second time
 

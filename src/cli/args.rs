@@ -723,9 +723,9 @@ pub enum TasksCommand {
     /// Check prerequisites and create the file from its template
     Setup(FeatureArgs),
     /// Show which tasks can start together now, and why the others cannot
-    Ready(FeatureArgs),
+    Ready(ScheduleArgs),
     /// Preview the groups of tasks that run one after the other
-    Waves(FeatureArgs),
+    Waves(ScheduleArgs),
     /// Show all tasks and what they wait for
     Graph(TaskGraphArgs),
 }
@@ -954,6 +954,15 @@ pub struct FeatureArgs {
     /// Print JSON instead of text
     #[arg(long)]
     pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ScheduleArgs {
+    #[command(flatten)]
+    pub feature: FeatureArgs,
+    /// Plan the tasks of all features together
+    #[arg(long, conflicts_with = "feature")]
+    pub all: bool,
 }
 
 #[derive(Debug, Args)]

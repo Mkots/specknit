@@ -126,7 +126,7 @@ pub fn start<'a>(
     let controller = store.next_controller(0)?;
     let mut run = Run::new(status.feature, controller, options.limits, tree);
     run.tasks_text = opened(&read_tasks(project, &plan)?);
-    let done = plan.tasks.iter().filter(|task| task.done);
+    let done = plan.tasks().iter().filter(|task| task.done);
     run.done_before = done.map(|task| task.id.clone()).collect();
     run.known_defects = closing::defects(&Snapshot::of(project))?
         .into_iter()
@@ -216,7 +216,7 @@ impl<'a> Session<'a> {
 
     /// Whether the box of the task is checked.
     fn is_done(&self, task: &str) -> bool {
-        let mut tasks = self.plan.tasks.iter();
+        let mut tasks = self.plan.tasks().iter();
         tasks.any(|other| other.id == task && other.done)
     }
 
@@ -256,7 +256,7 @@ impl<'a> Session<'a> {
     fn set_box(&mut self, task: &str, done: bool) -> Result<()> {
         let project = &self.env.project;
         self.plan = task_graph::load(project, Some(&self.run.feature))?;
-        let found = self.plan.tasks.iter().find(|other| other.id == task);
+        let found = self.plan.tasks().iter().find(|other| other.id == task);
         let line = found
             .ok_or_else(|| Error::usage(format!("the task list has no {task} anymore")))?
             .line;

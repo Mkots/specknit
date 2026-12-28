@@ -231,6 +231,31 @@ fn test_file(module: usize) -> String {
     format!("test/module-{module}.test.ts")
 }
 
+/// This many features with 20 tasks each, half of them done. The first open one
+/// needs a task of the feature before.
+pub fn many_features(count: usize) -> Sandbox {
+    let project = Sandbox::initialized();
+    for feature in 0..count {
+        let mut tasks = "# Tasks\n\n## Phase 1: Work\n\n".to_string();
+        for number in 0..20 {
+            let mark = if number < 10 { "x" } else { " " };
+            let needs = match feature {
+                1.. if number == 10 => format!(" (depends on part-{}/T010)", feature - 1),
+                _ => String::new(),
+            };
+            let _ = writeln!(
+                tasks,
+                "- [{mark}] T{number:03} Edit src/part{feature}/{number}.rs{needs}"
+            );
+        }
+        let dir = format!("specs/{:03}-part-{feature}", feature + 1);
+        let spec = format!("# Part\n\n`req:part-{feature}/fr-001#1`\n\nIt MUST work.\n");
+        project.write(format!("{dir}/spec.md"), spec);
+        project.write(format!("{dir}/tasks.md"), tasks);
+    }
+    project
+}
+
 /// How many tasks are in a phase of [`one_feature`].
 const PHASE: usize = 50;
 

@@ -23,7 +23,10 @@ pub enum Because {
 /// What the document says about the place of a task, which decides whom it
 /// waits for besides its prerequisites. Equal numbers are equal names.
 struct Rank {
-    phase: Option<usize>,
+    /// The first task of its feature. The place says nothing about the tasks
+    /// of other features.
+    feature: usize,
+    phase: usize,
     story: Option<usize>,
     parallel: bool,
     /// The last task before it in its phase that has no `[P]`.
@@ -55,6 +58,9 @@ pub fn is_parallel(task: &Task) -> bool {
 
 impl Order {
     // [impl:task-graph/fr-002#1]
+    // [impl:project-plan/fr-002#1]
+    /// The tasks of a feature are next to each other. Those of another one
+    /// matter only as prerequisites.
     // [impl:scale/fr-009#1]
     pub fn new(tasks: &[Task]) -> Self {
         let mut by_id: HashMap<&str, Vec<usize>> = HashMap::new();
@@ -62,12 +68,17 @@ impl Order {
             by_id.entry(&task.id).or_default().push(index);
         }
         let (mut phases, mut stories) = (HashMap::new(), HashMap::new());
+        let mut feature = 0;
         let mut barriers = HashMap::new();
         let mut ranks = Vec::new();
         let mut prerequisites = Vec::new();
         let mut missing = Vec::new();
         for (index, task) in tasks.iter().enumerate() {
-            let phase = number(&mut phases, task.phase.as_deref());
+            if tasks[feature].tasks_file != task.tasks_file {
+                feature = index;
+            }
+            let next = phases.len();
+            let phase = *phases.entry((feature, &task.phase)).or_insert(next);
             let parallel = is_parallel(task);
             let start = match ranks.last() {
                 Some(Rank {
@@ -79,6 +90,7 @@ impl Order {
                 _ => index,
             };
             ranks.push(Rank {
+                feature,
                 phase,
                 story: number(&mut stories, task.story.as_deref()),
                 parallel,
@@ -133,6 +145,9 @@ impl Order {
             return None;
         }
         let (own, before) = (&self.ranks[task], &self.ranks[other]);
+        if own.feature != before.feature {
+            return None;
+        }
         if own.phase != before.phase {
             // different stories do not wait for each other
             let independent =
@@ -148,7 +163,8 @@ impl Order {
     /// usually also the last to be done. Nothing before `first_open` is open.
     pub fn blocker(&self, task: usize, done: &[bool], first_open: usize) -> Option<usize> {
         let mut named = self.prerequisites[task].iter().copied();
-        let before = (first_open..self.ranks[task].start).rev();
+        let own = &self.ranks[task];
+        let before = (first_open.max(own.feature)..own.start).rev();
         let before = before.filter(|&other| !done[other]);
         let mut before = before.filter(|&other| self.because_of_place(task, other).is_some());
         named.rfind(|&other| !done[other]).or_else(|| before.next())
@@ -159,7 +175,7 @@ impl Order {
     fn last_before(&self, task: usize) -> Vec<usize> {
         let own = &self.ranks[task];
         let mut last = Vec::new();
-        for other in (0..own.start).rev() {
+        for other in (own.feature..own.start).rev() {
             if self.because_of_place(task, other).is_none() {
                 continue;
             }
@@ -215,6 +231,39 @@ impl Order {
         Some(sorted)
     }
 
+    /// For each task whether it waits for itself, directly or not.
+    pub fn on_cycles(&self) -> Vec<bool> {
+        let count = self.ranks.len();
+        if !self.has_cycle() {
+            return vec![false; count];
+        }
+        let needs: Vec<Vec<usize>> = (0..count).map(|task| self.nearest(task)).collect();
+        let mut needed_by = vec![Vec::new(); count];
+        for (task, needs) in needs.iter().enumerate() {
+            for &other in needs {
+                needed_by[other].push(task);
+            }
+        }
+        // Two tasks wait for each other if each is found from the other one.
+        // After a walk along the needs, the last task that was finished is in a
+        // knot that nothing outside of it waits for.
+        let mut seen = vec![false; count];
+        let finished: Vec<usize> = (0..count)
+            .flat_map(|start| walk(start, &needs, &mut seen))
+            .collect();
+        let mut seen = vec![false; count];
+        let mut on_cycles = vec![false; count];
+        for &start in finished.iter().rev() {
+            let knot = walk(start, &needed_by, &mut seen);
+            if knot.len() > 1 {
+                for task in knot {
+                    on_cycles[task] = true;
+                }
+            }
+        }
+        on_cycles
+    }
+
     fn reach(&self) -> &Reach {
         self.reach.get_or_init(|| Reach::new(self))
     }
@@ -232,7 +281,8 @@ impl Order {
         let mut needs = self.last_before(task);
         if !needs.iter().all(|&other| counts(other)) {
             // what follows from one that does not count can still matter
-            let before = (0..self.ranks[task].start).filter(|&other| counts(other));
+            let own = &self.ranks[task];
+            let before = (own.feature..own.start).filter(|&other| counts(other));
             let before = before.filter(|&other| self.because_of_place(task, other).is_some());
             needs = before.collect();
         }
@@ -278,7 +328,13 @@ impl Order {
             let next: Vec<usize> = if only_prerequisites {
                 self.prerequisites[task].clone()
             } else {
-                (0..self.ranks.len()).filter(|&next| needs(next)).collect()
+                let near = self.ranks[task].feature..task;
+                let named = self.prerequisites[task].iter().copied();
+                let named = named.filter(|next| !near.contains(next));
+                let mut next: Vec<usize> = named.collect();
+                next.extend(near.clone().filter(|&next| needs(next)));
+                next.sort_unstable();
+                next
             };
             for next in next {
                 if let Entry::Vacant(entry) = previous.entry(next) {
@@ -289,6 +345,30 @@ impl Order {
         }
         None
     }
+}
+
+/// The tasks that can be found from `start` and were not seen yet, each after
+/// those that were found from it.
+fn walk(start: usize, next: &[Vec<usize>], seen: &mut [bool]) -> Vec<usize> {
+    let mut finished = Vec::new();
+    if std::mem::replace(&mut seen[start], true) {
+        return finished;
+    }
+    let mut way = vec![(start, next[start].iter())];
+    while let Some((task, open)) = way.last_mut() {
+        match open.next() {
+            Some(&other) => {
+                if !std::mem::replace(&mut seen[other], true) {
+                    way.push((other, next[other].iter()));
+                }
+            }
+            None => {
+                finished.push(*task);
+                way.pop();
+            }
+        }
+    }
+    finished
 }
 
 /// Equal names get equal numbers.
@@ -401,6 +481,9 @@ mod tests {
             let order = Order::new(&tasks);
             let reach = closure(&order);
             assert_eq!(order.has_cycle(), reach.is_none(), "{tasks:?}");
+            let waits_for_itself = |task| order.path(task, task, false).is_some();
+            let on_cycles: Vec<bool> = (0..TASKS).map(waits_for_itself).collect();
+            assert_eq!(order.on_cycles(), on_cycles, "{tasks:?}");
             let Some(reach) = reach else {
                 continue;
             };

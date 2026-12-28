@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::Sandbox;
 use common::measure::{self, Counting, Counts};
-use common::scale::{COMMANDS, SHAPES, Shape, Subject, one_feature, workspace};
+use common::scale::{COMMANDS, SHAPES, Shape, Subject, many_features, one_feature, workspace};
 
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
@@ -185,6 +185,29 @@ fn the_work_grows_no_faster_than_the_change() {
 #[test]
 fn the_work_grows_no_faster_than_the_tasks() {
     assert_in_proportion(&["tasks"]);
+}
+
+// [test:project-plan/fr-010#1]
+#[test]
+fn the_plan_of_all_features_grows_no_faster_than_their_number() {
+    let _alone = alone();
+    let (few, many) = (many_features(25), many_features(100));
+    for command in ["ready", "waves"] {
+        let args = ["tasks", command, "--all", "--json"];
+        // As above, the first run is not counted.
+        measure::command(few.path(), &args);
+        let before = measure::command(few.path(), &args);
+        let after = measure::command(many.path(), &args);
+        for (name, few, many) in [
+            ("allocations", before.0, after.0),
+            ("bytes of heap", before.1, after.1),
+        ] {
+            assert!(
+                many * 10 <= few * 45,
+                "{args:?}: {few} {name}, and {many} for four times as many features"
+            );
+        }
+    }
 }
 
 /// Raise a value only together with the reason, here and in the pull request.
