@@ -41,8 +41,7 @@ specknit review check
 ```
 
 ```text
-The change from 436ce78b5d2d to 1f0c5be27a90, with the settings of origin/main
-  Made by alice
+  Made by alice (unconfirmed)
 
 ✘ src/** needs a review
     src/card.rs
