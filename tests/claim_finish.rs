@@ -259,6 +259,19 @@ mod finished_work {
     }
 
     #[test]
+    fn can_get_reviews_after_it_was_submitted() {
+        let works = Works::with(CHECKED);
+        let claim = works.work("alice", "login/T001", "src/login.rs");
+        works.claim("alice", &["submit", &claim]).assert_code(0);
+        works.check_out("bob", &claim);
+        works.change("bob", ".specify/change-reviews/bob.json");
+        let branch = format!("HEAD:refs/heads/specknit/submitted/{claim}");
+        works.git("bob", &["push", "-q", "origin", &branch]);
+        works.check_out("ci", &claim);
+        works.finish("ci", &[&claim]).assert_code(0);
+    }
+
+    #[test]
     fn never_arrives_without_an_entry_that_counts() {
         let works = Works::open();
         // The claim is about another branch, which the main one does not have.

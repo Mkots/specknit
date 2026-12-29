@@ -35,6 +35,8 @@ schedule and before a release. The [example](../../examples/turborepo/.github/wo
 
 If your team [claims tasks](../guides/claims.md#in-ci), `specknit claim check --base main --commits` tells whether a change stays in the claims of its authors.
 
+If `coordination.reviews` demands [a signed review by somebody else](../guides/review-of-a-change.md#in-the-gate), the job of the gate needs `--trusted-base`, the whole history and `ssh-keygen`.
+
 To check signatures in a pull request, see [Approvals](../security/approvals.md).
 
 ## One job for each suite

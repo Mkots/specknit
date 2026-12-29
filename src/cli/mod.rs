@@ -7,6 +7,7 @@
 pub mod areas;
 mod args;
 mod auto;
+mod change_review;
 mod claim;
 mod overrides;
 
@@ -268,6 +269,10 @@ pub fn run_with(
         }
         Command::Review(args) => {
             let project = Project::find_or_at(cwd);
+            if let Some(command) = args.command {
+                return change_review::run(command, &project, cwd);
+            }
+            let args = args.view;
             let config = Config::load(&project, profile, runners)?;
             let owners = codeowners(&project, &config);
             let report = review::review(&Snapshot::of(&project), &args.base)?;

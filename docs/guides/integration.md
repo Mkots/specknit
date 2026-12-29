@@ -84,7 +84,7 @@ npm test                             # your tests, which write the reports
 specknit claim finish 5f2c9a1be07d4433-1
 ```
 
-Everybody can push to a branch, also to this one. So `finish` compares it with the commit that the owner submitted, and refuses commits on top of it that the verifier did not sign, such as a merge without `-S`.
+Everybody can push to a branch, also to this one. So `finish` compares it with the commit that the owner submitted, and refuses commits on top of it that the verifier did not sign, such as a merge without `-S`. Commits that contain only [verdicts of reviewers](review-of-a-change.md) are fine, because the gate checks their signatures.
 
 If the work is not good enough, send it back, so that its owner can go on: `specknit claim withdraw 5f2c9a1be07d4433-1 --reason "The tests fail"`. A claim that was submitted has to be withdrawn before somebody can take it over, release or renew it.
 

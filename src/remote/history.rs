@@ -2,8 +2,9 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use super::{Remote, line};
+use super::{Members, Remote, Signer, line};
 use crate::error::{Error, Result};
+use crate::ssh;
 
 /// Everything that a commit has behind it.
 #[derive(Clone)]
@@ -63,6 +64,14 @@ impl Remote {
         let packed = crate::files::read_text_optional(&self.root.join(line(&file)))?;
         let entry = format!("{tip} {name}");
         Ok(packed.is_some_and(|packed| packed.lines().any(|line| line == entry)))
+    }
+
+    /// Who signed one commit, with another list of people.
+    pub fn signer_of(&self, commit: &str, members: &Members) -> Result<Signer> {
+        let selection = ["--no-walk", commit];
+        let commits = ssh::signers(&|args| self.git(args), &selection, members)?;
+        let signer = commits.into_iter().next().map(|commit| commit.signer);
+        Ok(signer.unwrap_or(Signer::None))
     }
 
     /// Whether the clone has a commit.

@@ -11,7 +11,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::base::Base;
-use super::check::{By, CheckReport, Ground};
+use super::check::{By, CheckReport, Ground, is_record};
 use super::reading::{Reading, config_file, settings_of};
 use super::report::{Answer, ChangeReport, Verdict, short};
 use super::{Attempt, Change, Request, change, doctor, own_name, random_id};
@@ -249,7 +249,8 @@ pub fn finish(
     let changed_files = if wish.claims.is_empty() {
         let repository = Project::at(project.repository_root().to_path_buf());
         let change = git::Comparison::of_commits(&repository, &base.commit)?;
-        let files: Vec<String> = change.changed_files.into_keys().collect();
+        let files = change.changed_files.into_keys();
+        let files: Vec<String> = files.filter(|file| !is_record(file, base)).collect();
         if let Some(refusal) = ground.taken(&files) {
             return stopped(refused(wish, &now.tips.branch, &refusal));
         }

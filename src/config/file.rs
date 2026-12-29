@@ -103,6 +103,17 @@ pub struct Coordination {
     pub verifiers: BTreeMap<String, Vec<String>>,
     pub minimum_enforcement: Enforcement,
     pub enforced_by: EnforcedBy,
+    pub agents: BTreeSet<String>,
+    pub reviews: Vec<ReviewRule>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewRule {
+    pub paths: Vec<String>,
+    pub reviewers: Option<Vec<String>>,
+    #[serde(default)]
+    pub require_person: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -195,7 +206,67 @@ impl Coordination {
             verifiers: self.verifiers.clone(),
             minimum_enforcement: self.minimum_enforcement,
             enforced_by: self.enforced_by,
+            agents: self.agents.clone(),
+            reviews: match self.reviews() {
+                Ok(reviews) => reviews,
+                Err(message) => return refused(message),
+            },
         })
+    }
+
+    // [impl:change-review/fr-001#1]
+    fn reviews(&self) -> std::result::Result<Vec<super::ReviewRule>, String> {
+        let is_known =
+            |name: &String| self.members.contains_key(name) || self.verifiers.contains_key(name);
+        let unknown = |list: &str, name: &String| {
+            format!(
+                "coordination.{list} has {name}, who is neither in coordination.members nor in coordination.verifiers"
+            )
+        };
+        if let Some(name) = self.agents.iter().find(|name| !is_known(name)) {
+            return Err(unknown("agents", name));
+        }
+        let mut known = BTreeSet::new();
+        let rules = self.reviews.iter().map(|rule| {
+            if rule.paths.is_empty() {
+                return Err("an entry of coordination.reviews needs `paths`".to_string());
+            }
+            // Otherwise nobody could tell whether another reviewer makes it weaker.
+            if let Some(path) = rule.paths.iter().find(|path| !known.insert(*path)) {
+                return Err(format!("coordination.reviews has the path `{path}` twice"));
+            }
+            let named = rule.reviewers.iter().flatten();
+            for name in named {
+                if !is_known(name) {
+                    return Err(unknown("reviews", name));
+                }
+                if rule.require_person && self.agents.contains(name) {
+                    return Err(format!(
+                        "coordination.reviews has {name}, who is in coordination.agents, for paths that need a person"
+                    ));
+                }
+            }
+            let reviewers: BTreeSet<String> = match &rule.reviewers {
+                Some(names) => names.iter().cloned().collect(),
+                None => self.members.keys().cloned().collect(),
+            };
+            let may = |name: &String| !rule.require_person || !self.agents.contains(name);
+            let reviewers: BTreeSet<String> = reviewers.into_iter().filter(may).collect();
+            if reviewers.is_empty() {
+                return Err(format!(
+                    "coordination.reviews has nobody who may review `{}`",
+                    rule.paths.join("`, `")
+                ));
+            }
+            let paths = rule.paths.iter().cloned();
+            let paths = paths.map(|path| Pattern::new(path, "coordination.reviews"));
+            Ok(super::ReviewRule {
+                paths: paths.collect::<std::result::Result<_, _>>()?,
+                reviewers,
+                require_person: rule.require_person,
+            })
+        });
+        rules.collect()
     }
 }
 

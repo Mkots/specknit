@@ -7,6 +7,7 @@ use serde::Serialize;
 use super::scope::{Extent, Scope};
 use super::{Known, Proven, Removed};
 use crate::affected::Reason;
+use crate::change_review::Reviews;
 use crate::config::Profile;
 use crate::error::{Error, Outcome};
 use crate::impact::JointChanges;
@@ -43,6 +44,9 @@ pub struct GateReport {
     /// What the base has and the project does not. `None` if nobody asked or
     /// there is nothing to compare with.
     pub removed: Option<Vec<Removed>>,
+    /// Who looked at the change. Left out if the trusted base does not ask.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change_reviews: Option<Reviews>,
     /// Code and tests that changed together. They are no findings by themselves.
     /// `None` if there is nothing to compare with.
     pub joint_changes: Option<JointChanges>,
@@ -395,8 +399,14 @@ impl GateReport {
             exemptions: Vec::new(),
             revision_base: Compared::NotAsked,
             removed: None,
+            change_reviews: None,
             joint_changes: None,
         }
+    }
+
+    pub fn reviewed(mut self, reviews: Option<Reviews>) -> Self {
+        self.change_reviews = reviews;
+        self
     }
 
     // [impl:lifecycle/fr-011#1]
@@ -515,6 +525,10 @@ impl Report for GateReport {
                 lines.push(format!("{indent}{line}"));
                 indent = "      ";
             }
+        }
+        if let Some(reviews) = &self.change_reviews {
+            lines.extend([String::new(), "Reviews of the change".to_string()]);
+            lines.extend(reviews.lines().into_iter().map(|line| format!("  {line}")));
         }
         let mut shown = Vec::new();
         for requirement in &self.requirements {
@@ -650,6 +664,9 @@ impl Publish for GateReport {
         let removed = self.removed().iter();
         let removed = removed.map(|removed| format!("removed: {}", removed.lines().join(", ")));
         details.extend(removed);
+        let reviews = self.change_reviews.iter();
+        let reviews = reviews.flat_map(|reviews| reviews.lines());
+        details.extend(reviews.map(|line| format!("review of the change: {}", line.trim())));
         if !self.requirements.is_empty() {
             let kinds = self.summary.evidence.lines().into_iter();
             details.extend(kinds.map(|(kind, counts)| format!("{kind}: {counts}")));

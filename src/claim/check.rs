@@ -11,6 +11,7 @@ use super::base::Base;
 use super::reading::{Reading, keys};
 use super::stale::{Assessment, Freshness};
 use super::{Options, is_rule, own_name};
+use crate::change_review;
 use crate::context::tasks::without_box;
 use crate::error::{Error, Outcome, Result};
 use crate::files::{self, covers};
@@ -174,10 +175,14 @@ impl Ground<'_> {
         // The files of other projects in the repository count as well.
         let repository = Project::at(project.repository_root().to_path_buf());
         let is_committed = !matches!(by, By::Caller);
-        let comparison = match is_committed {
+        let mut comparison = match is_committed {
             true => Comparison::of_commits(&repository, &base.commit)?,
             false => Comparison::new(&repository, &base.commit)?,
         };
+        // [impl:change-review/fr-004-claims#1]
+        comparison
+            .changed_files
+            .retain(|file, _| !is_record(file, base));
         let change = Changes::read(&repository, base, &comparison, is_committed)?;
 
         let done = base.done();
@@ -278,7 +283,13 @@ impl Ground<'_> {
         }
         let keys = keys(&self.base.settings);
         for commit in self.remote.added(self.tips, &submitted, &keys)? {
-            if commit.signer != Signer::Member(caller.name.clone()) {
+            let is_own = commit.signer == Signer::Member(caller.name.clone());
+            // Reviews come after the work, and each has a signature that the gate checks.
+            let is_review = || -> Result<bool> {
+                let files = self.remote.changed_by(&commit)?;
+                Ok(!files.is_empty() && files.iter().all(|file| is_record(file, self.base)))
+            };
+            if !is_own && !is_review()? {
                 let name = &caller.name;
                 problems.push(Problem::Commit {
                     commit: commit.id,
@@ -309,6 +320,11 @@ impl Ground<'_> {
             })
         })
     }
+}
+
+/// Whether a file, from the root of the repository, is the verdict of a reviewer.
+pub(super) fn is_record(file: &str, base: &Base) -> bool {
+    base.in_project(file).is_some_and(change_review::is_record)
 }
 
 fn holders(ledger: &Ledger, ids: &[String]) -> Vec<Owner> {

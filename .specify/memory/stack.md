@@ -31,7 +31,7 @@ What specknit uses today, and where to verify it. The manifests have the version
 | Area | Technology | Evidence | Decision |
 |---|---|---|---|
 | Claims of tasks | Git, a branch of the remote | [remote](../../src/remote), [format](../../src/ledger) | [ADR-0014](adr/0014-keep-claims-on-a-branch-and-let-one-command-use-the-network.md) |
-| Signatures of claims | SSH signatures of Git, checked by `ssh-keygen` | [use](../../src/remote/signature.rs) | [ADR-0014](adr/0014-keep-claims-on-a-branch-and-let-one-command-use-the-network.md) |
+| Signatures of claims and of reviews | SSH, checked by `ssh-keygen` | [use](../../src/ssh/mod.rs) | [ADR-0014](adr/0014-keep-claims-on-a-branch-and-let-one-command-use-the-network.md), [ADR-0019](adr/0019-sign-the-verdict-about-a-change-in-a-file-of-the-change.md) |
 
 ## Reports
 

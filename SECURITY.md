@@ -14,7 +14,8 @@ in their free time, so there is no guaranteed response time. The advisory is pub
 ## Trust model
 
 specknit runs with your permissions on a project in your working directory. It makes no network requests, except for `specknit claim`, see
-[below](#the-command-that-uses-the-network). The only credential that it touches is the Minisign key that you give to `specknit approve`.
+[below](#the-command-that-uses-the-network). The only credential that it reads is the Minisign key that you give to `specknit approve`.
+`specknit review accept` and `reject` ask `ssh-keygen` to sign with the SSH key that Git is configured to use, and `specknit claim` asks Git. specknit does not see that key.
 
 | Input | Trust |
 |---|---|
@@ -23,6 +24,8 @@ specknit runs with your permissions on a project in your working directory. It m
 | `specknit.toml` | Sets the policy of `lint`, can turn on the report to GitHub Actions, and names the test results for `verify`. The paths in it are only read. That of `CODEOWNERS` must be inside the repository, the others inside the project. Whoever changes it can weaken the CI profile, so review it like a workflow. `specknit policy diff` shows what became weaker |
 | `.specknitignore` | Hides files from `specknit untraced` only. Review a change of it like one of `specknit.toml` |
 | `[coordination]` in `specknit.toml` | `specknit claim` takes it from the main branch of the remote and never from the change or the clone. Who can change that branch decides who is a member |
+| `coordination.reviews` and `coordination.agents` in `specknit.toml` | `specknit gate` and `specknit review check` take them from `--trusted-base`, with the names and keys, and never from the change |
+| `.specify/change-reviews/` | Not trusted. A verdict counts only with the signature of a key that the trusted base lists, for exactly this change. Without `require_signatures`, the authors of a change are statements in its commits, and shown as unconfirmed |
 | The branch `specknit/claims` | Not trusted. Entries that break the rules do not count and are shown. Without `require_signatures`, an owner is a statement of whoever wrote the entry, and is shown as unconfirmed. `worker`, `session` and the time are always statements |
 | Approvals in `specknit.toml`, `*.minisig` | Not trusted in a change. `--trusted-base` takes the policy from a revision that the change cannot influence, see below |
 | `CODEOWNERS` | Not trusted. It is read only if `specknit.toml` enables it. A link out of the repository is not followed, and owners are shown as text |
@@ -56,6 +59,7 @@ example in a computed path. Run the full gate on `main` and before a release.
 | the settings of the check | `specknit.toml`, ignore files, workflows, the configuration of the test runners | [`require_approved_policy`](docs/security/weaker-checks.md) with `--trusted-base` for what specknit understands, else a review |
 | the results of CI | Reports of the test runners | The job that runs the tests and the gate |
 | the reviews | `reviews.json`, `editorial.json`, columns of tables | Only a signature |
+| the reviews of a change | `.specify/change-reviews/` | The signature of the reviewer, as long as nobody else can use the key. Not that two names are two people |
 
 **Approvals.** With `approvals` in `specknit.toml`, a protected file needs the signature of an allowed person. That is worth as
 much as these conditions:
@@ -96,6 +100,8 @@ filters to run, as for `git diff`. The old files are copied to a temporary direc
 The commands that `tests` prints are made of names in the project and are quoted for a shell. Read them before you run
 them.
 
+`specknit review accept` and `reject` run `ssh-keygen`, as Git does for signed commits, or the program in `gpg.ssh.program`. `review accept`, `reject` and `check`, and `gate --trusted-base` if the base demands reviews, check signatures with `ssh-keygen`.
+
 `specknit check` looks for `git` and `claude` on `PATH` without running them.
 
 ### The command that uses the network
@@ -135,6 +141,7 @@ protects against everybody who can push, and not against people with access to t
 | `export --out DIR` | `DIR`, which must be outside of the repository and new or empty, after a confirmation. It is filled in a temporary directory next to it. Nothing with `--preview` |
 | `fingerprint` | `.specknit/runs/RUN.json`, and `.specknit/.gitignore` if it is missing. Removes all but the last 20 runs |
 | `approve` | `FILE.minisig` next to each approved file |
+| `review accept`, `review reject` | A record and its signature in `.specify/change-reviews/`, after a confirmation on the terminal unless the key belongs to an agent. Nothing with `--preview` |
 | `scenarios approve` | `reviews.json` of the feature. Nothing with `--preview` |
 | `revision bump` | The document that defines the requirement, only the revision in its ID |
 | `revision confirm` | `editorial.json` next to that document, after a confirmation on the terminal. Nothing with `--preview` |
@@ -143,7 +150,7 @@ protects against everybody who can push, and not against people with access to t
 | `auto pass`, `reopen`, `resume` | The same, and boxes in the `tasks.md` of the feature |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
 | `auto status`, `auto inspect`, `check`, `feature status`, `context`, `stack`, `adr list`, `adr show`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `hook`, `edges`, `scenarios`, `extract`, `baseline diff`, `export check`, `parity` | Nothing in the project |
-| `status`, `explain`, `review`, `revision check`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
+| `status`, `explain`, `review`, `review check`, `revision check`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
 The reporters for Vitest and Playwright write `SOURCE.json` in `.specknit/results/`, or where the option `output` says, and
 `.specknit/.gitignore` if it is missing. They remove the reports of the same source from an earlier division into shards.

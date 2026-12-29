@@ -13,7 +13,6 @@
 
 mod history;
 mod push;
-mod signature;
 
 use std::io::{Seek, Write};
 use std::path::{Path, PathBuf};
@@ -23,10 +22,11 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{Error, Result};
 use crate::project::Project;
+use crate::ssh;
 
+pub use crate::ssh::{Commit, Members, Signer};
 pub use history::History;
 pub use push::Move;
-pub use signature::{Commit, Members, Signer};
 
 pub const BRANCH: &str = "specknit/claims";
 /// Below this name are the commits that somebody handed over.
@@ -178,12 +178,26 @@ impl Remote {
         })
     }
 
+    // [impl:claims/fr-008-signer#1]
+    /// Whose key signs here. It signs an empty commit that is never pushed,
+    /// because Git has several ways to choose a key.
+    pub fn signer(&self, members: &Members) -> Result<Signer> {
+        let commit = self.commit(None, "", "Who am I?", true)?;
+        let commits = ssh::log(&|args| self.git(args), &commit, members)?;
+        let signer = commits.into_iter().next().map(|commit| commit.signer);
+        Ok(signer.unwrap_or(Signer::None))
+    }
+
     // [impl:stale-claims/fr-007-commits#1]
     /// The commits of `HEAD` that the main branch does not have. Merges are left out:
     /// they join what others made.
     pub fn own_commits(&self, tips: &Tips, members: &Members) -> Result<Vec<Commit>> {
         let main = format!("^{}", tips.main);
-        signature::signers(self, &["--no-merges", "HEAD", &main], members)
+        ssh::signers(
+            &|args| self.git(args),
+            &["--no-merges", "HEAD", &main],
+            members,
+        )
     }
 
     // [impl:integration/fr-005-vouched#1]
@@ -194,7 +208,26 @@ impl Remote {
         let known: Vec<String> = known.map(|commit| format!("^{commit}")).collect();
         let mut selection = vec!["HEAD"];
         selection.extend(known.iter().map(String::as_str));
-        signature::signers(self, &selection, members)
+        ssh::signers(&|args| self.git(args), &selection, members)
+    }
+
+    /// The files that a commit changed. None for a merge, which nobody can tell.
+    pub fn changed_by(&self, commit: &Commit) -> Result<Vec<String>> {
+        if commit.parents != 1 {
+            return Ok(Vec::new());
+        }
+        let args = [
+            "diff-tree",
+            "--no-commit-id",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            "-r",
+        ];
+        let files = self.git(&[&args[..], &[&commit.id]].concat())?;
+        let files = String::from_utf8_lossy(&files);
+        let files = files.split('\0').filter(|file| !file.is_empty());
+        Ok(files.map(str::to_string).collect())
     }
 
     fn fetch(&self, tips: &Tips) -> Result<()> {
@@ -285,7 +318,7 @@ impl Remote {
             Some(known) => format!("{known}..{tip}"),
             None => tip.to_string(),
         };
-        let commits = signature::log(self, &range, members)?;
+        let commits = ssh::log(&|args| self.git(args), &range, members)?;
         let names = commits
             .iter()
             .map(|commit| format!("{}:{FILE}\n", commit.id));
@@ -370,7 +403,7 @@ impl Remote {
         args.push(&tree);
         let commit = self.git_with(&args, message.as_bytes());
         let commit = commit.map_err(|error| match is_signed {
-            true => error.within(signature::HINT),
+            true => error.within(format!("the claim cannot be signed; {}", ssh::HINT)),
             false => error,
         })?;
         Ok(line(&commit))
