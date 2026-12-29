@@ -488,6 +488,34 @@ mod the_test {
         let never = "#[cfg(all(test, feature = \"never\"))]";
         edit(&project, "src/lib.rs", "#[cfg(test)]", never);
         assert_eq!(codes(&project), [pair("joint.changed", PAY)]);
+
+        // The same where the tests have a file of their own, and a module of the
+        // code that is switched off.
+        let declared = tag("impl:shop/fr-001#1") + "pub mod pay;\n";
+        let files = ["src/pay.rs", "src/pay/tests.rs"];
+        let project = crate_with_modules(&declared, files);
+        edit(&project, files[0], "n <= 100", "true");
+        assert_eq!(found(&project), Vec::<Value>::new());
+        edit(&project, files[0], "#[cfg(test)]", never);
+        assert_eq!(codes(&project), [pair("joint.changed", PAY)]);
+
+        let project = library();
+        let inline = |head: &str| {
+            let text = "pub fn pay(n: u32) -> bool {\n    n <= 100\n}\n";
+            let test = "#[test]\nfn pays() {\n    assert!(!pay::pay(101));\n}\n";
+            let code = tag("impl:shop/fr-001#1") + head + "pub mod pay {\n" + text + "}\n";
+            code + "#[cfg(test)]\nmod tests {\nuse super::*;\n"
+                + &tag("test:shop/fr-001#1")
+                + test
+                + "}\n"
+        };
+        project.write("src/lib.rs", inline(""));
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        project.write("src/lib.rs", inline("#[cfg(feature = \"never\")]\n"));
+        assert_eq!(found(&project), Vec::<Value>::new());
+        edit(&project, "src/lib.rs", "assert!(!pay", "assert!(pay");
+        assert_eq!(codes(&project), [pair("joint.changed", PAY)]);
     }
 
     #[test]

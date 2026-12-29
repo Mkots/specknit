@@ -11,9 +11,9 @@ use crate::review;
 
 const RULE: Rule = Rule::RequireReviewOnJointChange;
 
-// [impl:joint-change/fr-007#1]
 impl Gate<'_> {
     /// Look for them, and demand reviews as far as the policy does.
+    // [impl:joint-change/fr-007#1]
     pub(super) fn joint(&mut self, base: &str, compared: &review::Compared) -> JointChanges {
         let joint = match impact::joint(self.snapshot, compared) {
             Ok(joint) => joint,

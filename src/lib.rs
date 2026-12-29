@@ -64,6 +64,7 @@ mod export;
 mod extract;
 mod feature;
 mod gate;
+mod hook;
 mod impact;
 mod lint;
 mod matrix;

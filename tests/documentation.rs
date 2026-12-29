@@ -471,6 +471,7 @@ mod the_examples {
             ("docs/concepts/dependencies.md", "flowchart LR", diagram),
             ("docs/guides/changes.md", "req:greeting/fr-001#1", edited),
             ("docs/guides/claims.md", "  billing/T001  stale", claimed),
+            ("docs/guides/edit-hook.md", "Requirements that", hooked),
             (
                 "docs/guides/files-without-a-requirement.md",
                 "Files without",
@@ -551,6 +552,27 @@ fn not_printed(shown: &str, result: &CliResult) -> Option<String> {
     Some(format!(
         "specknit does not print this line here: {missing}\n{result}"
     ))
+}
+
+/// A file with the code of four requirements, one of which is about the edit.
+fn hooked() -> CliResult {
+    let project = Sandbox::initialized();
+    let texts = [
+        "Sessions MUST end after an hour.",
+        "Accounts MUST be locked after five attempts.",
+        "Every attempt MUST be logged.",
+        "Passwords MUST be hashed.",
+    ];
+    let (mut spec, mut code) = (String::new(), String::new());
+    for (number, text) in (1..).zip(texts) {
+        let id = format!("login/fr-{number:03}#1");
+        spec += &format!("`req:{id}`\n\n{text}\n\nNeeds: impl\n\n");
+        code += &tag(&format!("impl:{id}"));
+    }
+    project.write("specs/001-login/spec.md", spec);
+    project.write("src/login.rs", code + "fn hash() {}\n");
+    let input = r#"{"tool_input": {"file_path": "src/login.rs", "old_string": "fn hash()"}}"#;
+    project.run_with_input(&["hook", "pre-tool-use"], input)
 }
 
 const GREETING: &str = "specs/001-greeting/spec.md";

@@ -15,6 +15,7 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit init [DIR] [--agent claude] [--force]` | Create `.specify/` and the agent skills, or update them. Files you edited are kept unless `--force` is given |
 | `specknit init --minimal`, `--standard`, `--strict` or `--existing` | *Since 0.4.0.* Choose how much of specknit the project uses, see [Modes](../getting-started/modes.md) |
 | `specknit init --claude-md` | Also tell each Claude Code session about the constitution and the brief, see [A fresh session](../guides/brief.md) |
+| `specknit init --hooks` | *Since 0.9.0.* Also show Claude Code the requirements of a file when it reads or edits it, see [Requirements before an edit](../guides/edit-hook.md) |
 | `specknit init --dry-run`, `specknit init --diff` | Show what `init` would do, and change nothing, see [Upgrading](../getting-started/upgrading.md) |
 | `specknit check [--trusted-base REVISION]` | Report required tools and project health, and the approvals if they are enabled |
 | `specknit lint` | Find what flashtrace skips without a word, such as malformed IDs and indented keywords, and broken decision records |
@@ -56,6 +57,7 @@ Specify, plan and build with an agent. The [skills](../getting-started/workflow.
 | `specknit auto start`, `specknit auto status`, `specknit auto resume` and others `[--feature X]` | Keep the record of an implementation loop, see [Implementation loop](../guides/implementation-loop.md) |
 | `specknit context [--feature X] [--task T012 ...]` | Collect what an agent needs for its tasks, see [Several agents](../guides/brief.md#several-agents) |
 | `specknit context --brief` with `--feature X`, `--requirement ID` or `--base REVISION` | Export what a change is about, what it can affect and what is not verified, see [A fresh session](../guides/brief.md) |
+| `specknit hook pre-tool-use` | *Since 0.9.0.* What Claude Code runs after `specknit init --hooks`, see [Requirements before an edit](../guides/edit-hook.md) |
 | `specknit stack`, `specknit stack setup` | Show the technologies of the project with the current state of their evidence, see [Stack and decisions](../guides/stack-and-decisions.md) |
 | `specknit adr new <title>`, `specknit adr list [--status accepted]`, `specknit adr show 0001` | Create and look up decision records, see [Stack and decisions](../guides/stack-and-decisions.md) |
 
