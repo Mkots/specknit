@@ -21,7 +21,7 @@ use Direction::{Changed, Strengthened, Weakened};
 
 /// The settings in the JSON of a [`Config`] that have a comparison of their
 /// own, or that are none.
-const COMPARED: [&str; 26] = [
+const COMPARED: [&str; 28] = [
     "path",
     "profile",
     "lint.fail_on",
@@ -47,6 +47,8 @@ const COMPARED: [&str; 26] = [
     "coordination.verifiers",
     "coordination.minimum_enforcement",
     "coordination.enforced_by",
+    "coordination.agents",
+    "coordination.reviews",
     "export.aliases",
 ];
 
@@ -67,6 +69,7 @@ pub fn compare(before: &Config, after: &Config) -> Result<Vec<Change>> {
     found.approvals(before.approvals.as_ref(), after.approvals.as_ref());
     found.members(before);
     found.verifiers(before);
+    found.reviews(before);
     found.others("", &rest(before)?, &rest(after)?);
     Ok(found.changes)
 }
@@ -574,6 +577,49 @@ impl Found<'_> {
         });
         let code = "coordination.verifiers";
         self.list(code, code, sides, Strengthened, Weakened);
+    }
+
+    // [impl:change-review/fr-002#1]
+    /// No path is in two rules, so each has its own reviewers.
+    fn reviews(&mut self, before: &Config) {
+        let agents = [before, self.after].map(|config| {
+            let agents = config.coordination.agents.iter();
+            agents.map(|name| format!("`{name}`")).collect()
+        });
+        let code = "coordination.agents";
+        self.list(code, code, agents, Weakened, Strengthened);
+        let after = self.after;
+        let [old, new] = [before, after].map(|config| {
+            let rules = config.coordination.reviews.iter().flat_map(|rule| {
+                let paths = rule.paths.iter();
+                paths.map(move |path| (format!("`{}`", path.as_str()), rule))
+            });
+            rules.collect::<BTreeMap<_, _>>()
+        });
+        let paths = [&old, &new].map(|rules| rules.keys().cloned().collect());
+        let code = "coordination.reviews";
+        self.list(code, code, paths, Weakened, Strengthened);
+        for (path, old) in &old {
+            let Some(new) = new.get(path) else {
+                continue;
+            };
+            let subject = format!("{code}: {path}");
+            let names = [old, new].map(|rule| {
+                let names = rule.reviewers.iter();
+                names.map(|name| format!("the reviewer `{name}`")).collect()
+            });
+            let code = "coordination.reviews.reviewers";
+            self.list(code, &subject, names, Strengthened, Weakened);
+            self.level(
+                (
+                    "coordination.reviews.require_person",
+                    &format!("{subject}: require_person"),
+                ),
+                [old.require_person, new.require_person],
+                |value| *value,
+                ToString::to_string,
+            );
+        }
     }
 
     /// Rules overlap, and everybody counts whose rule fits a path. So what counts

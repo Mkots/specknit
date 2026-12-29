@@ -26,6 +26,7 @@ It compares the **effective** settings of both profiles with those of the merge 
 - **Weakened** by a rule of `approvals` (since 0.5.0): a protected path has one more signer, also if that comes from a new rule with a narrower or a wider
   pattern. A new rule for paths that nobody protected is stricter.
 - **Weakened** by `bindings.toml` (since 0.5.0): a file is bound to a requirement no more, so a change of it does not select the requirement.
+- **Weakened** in `[coordination]` (since 0.9.0): a path needs no [review](../guides/review-of-a-change.md) or no person any more, has one more reviewer, or a name is no agent any more.
 - **Strengthened**: the other way round.
 - **Changed**: nobody can order the two sides without looking. That is every other setting, a new review, a confirmed editorial change, and
   files that specknit does not understand: workflows, and the configuration of Playwright, Vitest, Vite, Jest and nextest. For these it says only that they changed.

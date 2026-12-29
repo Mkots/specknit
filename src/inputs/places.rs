@@ -7,9 +7,10 @@
 use std::collections::BTreeSet;
 
 use quote::ToTokens;
+use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{Attribute, ImplItemFn, Item, ItemMod, Meta, TraitItemFn};
+use syn::{Attribute, ImplItemFn, Item, ItemMod, Meta, Token, TraitItemFn};
 
 use super::{Content, Files, fingerprint};
 use crate::runners::js_tests::surroundings;
@@ -222,13 +223,24 @@ pub(super) fn is_for_tests(attribute: &Attribute) -> bool {
     if rust_tests::is_test(attribute) {
         return true;
     }
-    let Meta::List(list) = &attribute.meta else {
+    let is_condition = attribute.path().is_ident("cfg");
+    is_condition && attribute.parse_args().is_ok_and(|it| needs_test(&it))
+}
+
+/// Whether a condition can only be true for tests. With `any(test, unix)`, the
+/// code is there without them as well.
+fn needs_test(condition: &Meta) -> bool {
+    let Meta::List(list) = condition else {
+        return condition.path().is_ident("test");
+    };
+    let parts = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated);
+    let Ok(parts) = parts else {
         return false;
     };
-    let mut names = Vec::new();
-    tokens(list.tokens.clone(), &mut names);
-    let has = |wanted: &str| names.iter().any(|name| name == wanted);
-    attribute.path().is_ident("cfg") && has("test") && !has("not")
+    if list.path.is_ident("all") {
+        return parts.iter().any(needs_test);
+    }
+    list.path.is_ident("any") && !parts.is_empty() && parts.iter().all(needs_test)
 }
 
 /// The items of a file, with those inside of others.

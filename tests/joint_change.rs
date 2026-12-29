@@ -344,6 +344,31 @@ mod the_implementation {
     }
 
     #[test]
+    fn is_no_test_if_it_can_exist_without_tests() {
+        for (condition, is_code) in [
+            ("any(test, feature = \"payments\")", true),
+            ("not(test)", true),
+            ("all(unix, not(test))", true),
+            ("all(test, unix)", false),
+            ("any(test, all(test, unix))", false),
+        ] {
+            let project = library();
+            let code = "src/lib.rs";
+            let more = format!(
+                "\n#[cfg({condition})]\nmod limits {{\n    pub const LEAST: u32 = 1;\n}}\n"
+            );
+            project.write(code, project.read(code) + &more);
+            commit(&project);
+            git(&project, &["branch", "--force", "main"]);
+            edit(&project, code, "LEAST: u32 = 1", "LEAST: u32 = 0");
+            edit(&project, code, "rejected(101)", "rejected(500)");
+            let expected = [pair("joint.changed", PAY)];
+            let expected = &expected[..usize::from(is_code)];
+            assert_eq!(codes(&project), expected, "{condition}");
+        }
+    }
+
+    #[test]
     fn can_be_in_a_module_or_a_bound_file() {
         let project = library();
         project.write("src/lib.rs", tag("impl:shop/fr-001#1") + "pub mod pay;\n");
