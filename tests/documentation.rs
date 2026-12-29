@@ -471,6 +471,7 @@ mod the_examples {
             ("docs/concepts/dependencies.md", "flowchart LR", diagram),
             ("docs/guides/changes.md", "req:greeting/fr-001#1", edited),
             ("docs/guides/claims.md", "  billing/T001  stale", claimed),
+            ("docs/guides/edit-hook.md", "Requirements that", hooked),
             (
                 "docs/guides/files-without-a-requirement.md",
                 "Files without",
@@ -498,6 +499,11 @@ mod the_examples {
             ("docs/security/weaker-checks.md", "POLICY WEAKENED", less),
             ("docs/verification/gate.md", "FAIL  policy", declined),
             ("docs/verification/gate.md", "Evidence", declined),
+            (
+                "docs/verification/joint-changes.md",
+                "Code and tests",
+                adjusted,
+            ),
             ("docs/verification/matrix.md", "Requirement  ", matrix),
             ("docs/verification/rust.md", "app/fr-001#1", evidence),
             ("docs/verification/scenarios.md", "? The payment", weakened),
@@ -541,6 +547,27 @@ fn not_printed(shown: &str, result: &CliResult) -> Option<String> {
     Some(format!(
         "specknit does not print this line here: {missing}\n{result}"
     ))
+}
+
+/// A file with the code of four requirements, one of which is about the edit.
+fn hooked() -> CliResult {
+    let project = Sandbox::initialized();
+    let texts = [
+        "Sessions MUST end after an hour.",
+        "Accounts MUST be locked after five attempts.",
+        "Every attempt MUST be logged.",
+        "Passwords MUST be hashed.",
+    ];
+    let (mut spec, mut code) = (String::new(), String::new());
+    for (number, text) in (1..).zip(texts) {
+        let id = format!("login/fr-{number:03}#1");
+        spec += &format!("`req:{id}`\n\n{text}\n\nNeeds: impl\n\n");
+        code += &tag(&format!("impl:{id}"));
+    }
+    project.write("specs/001-login/spec.md", spec);
+    project.write("src/login.rs", code + "fn hash() {}\n");
+    let input = r#"{"tool_input": {"file_path": "src/login.rs", "old_string": "fn hash()"}}"#;
+    project.run_with_input(&["hook", "pre-tool-use"], input)
 }
 
 const GREETING: &str = "specs/001-greeting/spec.md";
@@ -628,6 +655,36 @@ fn deleted() -> CliResult {
     commit(&project);
     std::fs::remove_dir_all(project.path().join("specs/001-auth")).unwrap();
     project.run(&["--profile", "ci", "gate", "--base", "main"])
+}
+
+/// Code that was broken, with a test that was changed to match.
+fn adjusted() -> CliResult {
+    const CODE: &str = "web/shop.ts";
+    const TEST: &str = "web/shop.test.ts";
+    let project = Sandbox::initialized();
+    project.write(
+        "specs/001-shop/spec.md",
+        "# Feature Specification: Shop\n\n#### FR-001: Limit\n\n`req:shop/fr-001#1`\n\n\
+         The shop MUST reject amounts over 100.\n\nNeeds: impl, test\n",
+    );
+    let code = "export const pay = (n: number) => n <= 100;\n";
+    project.write(CODE, tag("impl:shop/fr-001#1") + code);
+    let test = "test(\"rejects 101\", () => {\n  expect(pay(101)).toBe(false);\n});\n";
+    project.write(
+        TEST,
+        "import { expect, test } from \"vitest\";\nimport { pay } from \"./shop\";\n\n".to_string()
+            + &tag("test:shop/fr-001#1")
+            + test,
+    );
+    git(&project, &["init", "--quiet", "--initial-branch=main"]);
+    commit(&project);
+    git(
+        &project,
+        &["update-ref", "refs/remotes/origin/main", "main"],
+    );
+    edit(&project, CODE, "n <= 100", "true");
+    edit(&project, TEST, "toBe(false)", "toBe(true)");
+    project.run(&["impact", "--base", "origin/main"])
 }
 
 /// Settings that ask for less than those of `main`.

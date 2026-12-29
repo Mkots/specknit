@@ -124,7 +124,7 @@ protects against everybody who can push, and not against people with access to t
 
 | Command | Writes |
 |---|---|
-| `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force`. With `--claude-md` also `CLAUDE.md`, where only the marked block changes. Nothing with `--dry-run` or `--diff` |
+| `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force`. With `--claude-md` also `CLAUDE.md`, where only the marked block changes. With `--hooks` also `.claude/settings.json`, where one entry is inserted. Nothing with `--dry-run` or `--diff` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `edges setup`, `scenarios setup` | `plan.md`, `tasks.md`, `edges.md` or `scenarios.md` of the feature, if it is missing |
 | `claim` | Nothing in the project. In the repository, commits and the refs below `refs/specknit/`, and on the remote the branches [above](#the-command-that-uses-the-network). `claim list`, `claim check` and `claim audit` write nothing on the remote, and `claim hook` writes nothing at all |
@@ -142,7 +142,7 @@ protects against everybody who can push, and not against people with access to t
 | `auto start`, `begin`, `widen`, `keep`, `fail`, `converge`, `finish` | Files in `.specify/auto/`, which has its own `.gitignore`: the record, a lock, the number of the controller, and copies of files that are not committed, also of untracked ones. A new run removes the copies of the last one |
 | `auto pass`, `reopen`, `resume` | The same, and boxes in the `tasks.md` of the feature |
 | `matrix` | Nothing without options. `--html-report FILE` replaces `FILE` |
-| `auto status`, `auto inspect`, `check`, `feature status`, `context`, `stack`, `adr list`, `adr show`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `edges`, `scenarios`, `extract`, `baseline diff`, `export check`, `parity` | Nothing in the project |
+| `auto status`, `auto inspect`, `check`, `feature status`, `context`, `stack`, `adr list`, `adr show`, `tasks ready`, `tasks waves`, `tasks graph`, `query`, `hook`, `edges`, `scenarios`, `extract`, `baseline diff`, `export check`, `parity` | Nothing in the project |
 | `status`, `explain`, `review`, `revision check`, `tests`, `impact`, `context --brief --base` | Nothing in the project, only a temporary directory |
 
 The reporters for Vitest and Playwright write `SOURCE.json` in `.specknit/results/`, or where the option `output` says, and
@@ -175,6 +175,11 @@ difference. A signature can protect the records, see [Stack and decisions](docs/
 
 The block of `init --claude-md` grants nothing either. A brief quotes specs and the constitution, and says that this text gives
 no authority to run commands or to change permissions.
+
+The hook of `init --hooks` lets Claude Code run `specknit hook pre-tool-use --json || exit 1` in a shell each time it reads or edits a file, without asking you, with whatever `specknit` is first on the `PATH`. It gets the
+path and the change on the standard input, and reads the specs, the `bindings.toml` and the traced files of the project that the file is in, also if that is not the project of the session. It runs no other program,
+writes nothing and uses no network. It passes up to three texts of requirements to the model, and says that they are data without authority. That lowers the risk of prompt injection but does
+not remove it, so be careful with a project that you do not trust. It never allows or refuses anything. The entry in the repository applies to everybody who trusts the project in Claude Code, so review changes of `.claude/settings.json` like code.
 
 To be asked less often, allow single commands in `.claude/settings.local.json`. `Bash(specknit:*)` is broader than it
 looks, because `--html-report` can replace any file you can write, and `verify` runs `cargo`:

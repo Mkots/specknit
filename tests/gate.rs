@@ -948,6 +948,7 @@ Summary
                 "evaluation",
                 "exemptions",
                 "findings",
+                "joint_changes",
                 "policy",
                 "profile",
                 "removed",

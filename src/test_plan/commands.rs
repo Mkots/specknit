@@ -79,7 +79,7 @@ pub fn full_suite(repository: &Repository) -> Vec<String> {
 }
 
 /// Names come from the project, and the command is meant to be copied.
-fn quote(text: &str) -> String {
+pub fn quote(text: &str) -> String {
     let plain = |c: char| c.is_ascii_alphanumeric() || "@/._-:=".contains(c);
     if text.chars().all(plain) {
         text.to_string()

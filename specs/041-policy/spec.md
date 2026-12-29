@@ -56,7 +56,7 @@ Some requirements cannot have a test. The maintainer writes down which one, whic
 
 #### FR-001: Three policies
 
-`req:policy/fr-001#4`
+`req:policy/fr-001#5`
 
 `policy` in `specknit.toml` MUST select `"basic"`, `"standard"` or `"strict"`, and with it what `specknit gate` demands of each
 evaluated requirement:
@@ -73,6 +73,7 @@ evaluated requirement:
 | `require_current_review`: a current review of each scenario that applies, and at least one | no | no | yes |
 | `require_resolved_dependencies`: everything that its tests rely on is known | warning | warning | yes |
 | `require_execution_evidence`: evidence that a test ran its code | no | no | no |
+| `require_review_on_joint_change`: a current review of a test that changed together with its code, see `req:joint-change/fr-007` | no | no | no |
 | `require_exemption_reason`: a reason in each exemption | warning | yes | yes |
 
 Nothing can switch off what always counts.

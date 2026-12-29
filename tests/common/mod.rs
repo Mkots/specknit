@@ -17,8 +17,9 @@ pub mod terminal;
 pub mod workspace;
 
 use std::fmt;
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
 use tempfile::TempDir;
@@ -151,6 +152,35 @@ impl Sandbox {
         let program = env!("CARGO_BIN_EXE_specknit");
         let dir = self.path().to_path_buf();
         CliResult::from(program, args, dir, &[], terminal::without)
+    }
+
+    /// Run `specknit` in the sandbox directory with this standard input.
+    #[track_caller]
+    pub fn run_with_input(&self, args: &[&str], input: &str) -> CliResult {
+        let program = env!("CARGO_BIN_EXE_specknit");
+        self.run_program_with_input(program, args, input, &[])
+    }
+
+    /// Run another program with this standard input and environment variables.
+    #[track_caller]
+    pub fn run_program_with_input(
+        &self,
+        program: &str,
+        args: &[&str],
+        input: &str,
+        env: &[(&str, &str)],
+    ) -> CliResult {
+        let dir = self.path().to_path_buf();
+        CliResult::from(program, args, dir, env, |mut command| {
+            let piped = [Stdio::piped(), Stdio::piped(), Stdio::piped()];
+            let [stdin, stdout, stderr] = piped;
+            let mut child = command.stdin(stdin).stdout(stdout).stderr(stderr).spawn()?;
+            let mut stdin = child.stdin.take().expect("it is piped");
+            // A program that does not read its input may be gone already.
+            let _ = stdin.write_all(input.as_bytes());
+            drop(stdin);
+            child.wait_with_output()
+        })
     }
 
     /// Joining an absolute path or `..` would leave the sandbox.

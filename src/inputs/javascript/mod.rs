@@ -12,7 +12,7 @@ use std::ops::Range;
 use resolve::Target;
 
 use super::files::{name_of, parent};
-use super::{Content, Doubt, Files, Input, Kind, Node, Step};
+use super::{Content, Doubt, Files, Import, Input, Kind, Node, Step};
 use crate::runners::js_tests::surroundings;
 use crate::sources::javascript::language;
 use crate::sources::javascript::module::{Export, Load, Module, Part};
@@ -97,6 +97,24 @@ impl Files {
             Node::Name(_, name) => self.name(file, module, name, &mut step),
             Node::Export(_, name) => {
                 step.next.push(Node::Load(file.to_string()));
+                // `export { a as b }` can change like an import.
+                match module.exports.get(name) {
+                    Some(Export::From(specifier, original)) => {
+                        self.note(&mut step, || {
+                            let name = format!("export {name}");
+                            self.origin(file, 1, &name, specifier, original.clone())
+                        });
+                    }
+                    Some(Export::Local(local)) => self.note(&mut step, || Import {
+                        file: file.to_string(),
+                        name: format!("export {name}"),
+                        from: file.to_string(),
+                        original: Some(local.clone()),
+                        written: String::new(),
+                        line: 1,
+                    }),
+                    None => {}
+                }
                 let mut seen = BTreeSet::new();
                 match self.export(file, name, &mut seen) {
                     Some(found) => step.next.push(found),
@@ -144,6 +162,9 @@ impl Files {
             self.follow(file, module, part, step);
         }
         if let Some((specifier, imported, line)) = module.imports.get(name) {
+            self.note(step, || {
+                self.origin(file, *line, name, specifier, imported.clone())
+            });
             self.import(file, *line, specifier, imported.as_deref(), step);
         }
     }
@@ -248,6 +269,29 @@ impl Files {
             step.inputs.append(&mut inner.inputs);
             step.next.append(&mut inner.next);
             step.doubts.append(&mut inner.doubts);
+        }
+    }
+
+    /// Where a name comes from, with the file instead of how it is written.
+    fn origin(
+        &self,
+        file: &str,
+        line: usize,
+        name: &str,
+        specifier: &str,
+        original: Option<String>,
+    ) -> Import {
+        let from = match self.resolve(file, specifier) {
+            Target::File(target) => target,
+            _ => specifier.to_string(),
+        };
+        Import {
+            file: file.to_string(),
+            name: name.to_string(),
+            from,
+            original,
+            written: specifier.to_string(),
+            line,
         }
     }
 

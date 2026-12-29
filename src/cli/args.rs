@@ -78,6 +78,11 @@ pub enum Command {
     /// Collect what an agent needs to work on tasks of a feature, or with
     /// --brief to start on a change
     Context(ContextArgs),
+    /// Tell Claude Code which requirements a file has when it reads or edits the
+    /// file.
+    /// `specknit init --hooks` sets that up
+    #[command(subcommand)]
+    Hook(HookCommand),
     /// Show which requirements changed since a Git revision, and what is
     /// linked to them
     Review(BaseArgs),
@@ -654,6 +659,10 @@ pub struct InitArgs {
     /// asks for a fresh brief. Everything around it stays as it is
     #[arg(long)]
     pub claude_md: bool,
+    /// Also add a hook to .claude/settings.json that shows Claude Code the
+    /// requirements of a file when it reads or edits the file
+    #[arg(long)]
+    pub hooks: bool,
     /// Only list what would be created, updated or kept
     #[arg(long)]
     pub dry_run: bool,
@@ -693,6 +702,13 @@ impl InitModeArgs {
         let mut chosen = modes.into_iter().filter(|(is_chosen, _)| *is_chosen);
         chosen.next().map(|(_, setup)| setup)
     }
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HookCommand {
+    /// Answer the event `PreToolUse` of Claude Code, which is on the standard
+    /// input
+    PreToolUse(JsonArgs),
 }
 
 #[derive(Debug, Subcommand)]

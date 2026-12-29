@@ -19,8 +19,8 @@ use clap::FromArgMatches;
 pub use args::Cli;
 use args::{
     AdoptionCommand, AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand,
-    FeatureArgs, FeatureCommand, PolicyCommand, ReporterCommand, RevisionCommand, ScenariosCommand,
-    SetupCommand, StackCommand, TasksCommand,
+    FeatureArgs, FeatureCommand, HookCommand, PolicyCommand, ReporterCommand, RevisionCommand,
+    ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
 };
 
 use crate::codeowners::Codeowners;
@@ -35,9 +35,9 @@ use crate::scaffold::init;
 use crate::snapshot::Snapshot;
 use crate::verify::fingerprint;
 use crate::{
-    adoption, approval, baseline, check, context, edges, export, extract, feature, gate, impact,
-    lint, matrix, memory, parity, policy_diff, query, reporter, review, revision, scenarios,
-    status,
+    adoption, approval, baseline, check, context, edges, export, extract, feature, gate, hook,
+    impact, lint, matrix, memory, parity, policy_diff, query, reporter, review, revision,
+    scenarios, status,
     task_graph::{self, Header},
     test_plan, trace, untraced, verify,
 };
@@ -90,6 +90,7 @@ pub fn run_with(
                 agent: args.agent,
                 force: args.force,
                 claude_md: args.claude_md,
+                hooks: args.hooks,
                 setup: args.mode.setup(),
                 mode: if args.dry_run || args.diff {
                     init::Mode::Preview { diff: args.diff }
@@ -262,6 +263,9 @@ pub fn run_with(
             let report = context::context(&project, feature, &args.tasks)?;
             emit(&report, args.feature.json)
         }
+        Command::Hook(HookCommand::PreToolUse(args)) => {
+            emit(&hook::pre_tool_use(&hook::input()?, cwd)?, args.json)
+        }
         Command::Review(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners)?;
@@ -330,7 +334,7 @@ pub fn run_with(
             };
             emit(
                 &impact::impact(
-                    &Snapshot::of(&project),
+                    &Snapshot::of(&project).declaring(&config.scenarios.inputs),
                     cwd,
                     &change,
                     args.depth,
