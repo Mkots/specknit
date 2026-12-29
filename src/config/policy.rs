@@ -32,6 +32,7 @@ struct Table {
     require_current_review: Option<Demand>,
     require_resolved_dependencies: Option<Demand>,
     require_execution_evidence: Option<Demand>,
+    require_review_on_joint_change: Option<Demand>,
     require_exemption_reason: Option<Demand>,
     /// Only in the shared one.
     exemptions: Vec<ExemptionEntry>,
@@ -118,6 +119,7 @@ impl Table {
             Rule::RequireCurrentReview => self.require_current_review,
             Rule::RequireResolvedDependencies => self.require_resolved_dependencies,
             Rule::RequireExecutionEvidence => self.require_execution_evidence,
+            Rule::RequireReviewOnJointChange => self.require_review_on_joint_change,
             Rule::RequireExemptionReason => self.require_exemption_reason,
         };
         demand.map(|demand| demand.0)

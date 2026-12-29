@@ -10,6 +10,7 @@ use crate::affected::Reason;
 use crate::change_review::Reviews;
 use crate::config::Profile;
 use crate::error::{Error, Outcome};
+use crate::impact::JointChanges;
 use crate::output::Report;
 use crate::policy::{Exemption, Policy, Rule, Strength};
 use crate::publish::{self, Publish};
@@ -46,6 +47,9 @@ pub struct GateReport {
     /// Who looked at the change. Left out if the trusted base does not ask.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub change_reviews: Option<Reviews>,
+    /// Code and tests that changed together. They are no findings by themselves.
+    /// `None` if there is nothing to compare with.
+    pub joint_changes: Option<JointChanges>,
 }
 
 /// Whether changed texts and removed requirements were looked for.
@@ -396,6 +400,7 @@ impl GateReport {
             revision_base: Compared::NotAsked,
             removed: None,
             change_reviews: None,
+            joint_changes: None,
         }
     }
 
@@ -405,7 +410,12 @@ impl GateReport {
     }
 
     // [impl:lifecycle/fr-011#1]
-    pub fn comparing(mut self, compared: Compared, removed: Option<Vec<Removed>>) -> Self {
+    pub fn comparing(
+        mut self,
+        compared: Compared,
+        removed: Option<Vec<Removed>>,
+        joint_changes: Option<JointChanges>,
+    ) -> Self {
         let is_affected = removed.as_ref().is_some_and(|removed| !removed.is_empty());
         if is_affected {
             self.scope.no_impact = false;
@@ -415,6 +425,7 @@ impl GateReport {
         }
         self.revision_base = compared;
         self.removed = removed;
+        self.joint_changes = joint_changes;
         self
     }
 
@@ -497,6 +508,14 @@ impl Report for GateReport {
                 }
             }
         }
+        let rule = Rule::RequireReviewOnJointChange;
+        let policy = self.policy.as_ref();
+        if self.joint_changes.is_none()
+            && policy.is_some_and(|policy| policy.strength(rule) != Strength::Off)
+        {
+            let what = "Code and tests that changed together were not looked for";
+            lines.push(format!("{what}, because there is no --revision-base"));
+        }
         for (at, removed) in self.removed().iter().enumerate() {
             if at == 0 {
                 lines.extend([String::new(), "Removed requirements".to_string()]);
@@ -555,6 +574,12 @@ impl Report for GateReport {
         if self.of(None).next().is_some() {
             lines.extend([String::new(), "Project".to_string()]);
             self.of(None).for_each(|found| found.lines(&mut lines));
+        }
+        let joint = self.joint_changes.iter().flat_map(JointChanges::lines);
+        let joint: Vec<String> = joint.collect();
+        if !joint.is_empty() {
+            lines.push(String::new());
+            lines.extend(joint);
         }
         if !self.warnings.is_empty() {
             lines.extend([String::new(), "Warnings".to_string()]);

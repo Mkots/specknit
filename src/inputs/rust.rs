@@ -13,7 +13,8 @@ use syn::spanned::Spanned;
 use syn::{ImplItem, Item, ItemMod, TraitItem, UseTree};
 
 use super::files::{below, fingerprint, is_inside, name_of, parent};
-use super::{Content, Doubt, Files, Input, Node, Step};
+use super::places::is_for_tests;
+use super::{Content, Doubt, Files, Import, Input, Node, Step};
 use crate::runners::rust_tests::{path_attribute, tokens};
 
 /// Module path from the root of a crate.
@@ -34,6 +35,8 @@ struct Module {
     path: Path,
     explicit: Option<String>,
     has_body: bool,
+    /// `#[cfg(test)]`
+    is_for_tests: bool,
 }
 
 #[derive(Debug)]
@@ -80,6 +83,8 @@ pub(super) struct Crate {
 pub(super) struct Tree {
     files: BTreeMap<Path, String>,
     missing: BTreeMap<Path, String>,
+    /// The modules that only tests have.
+    tests: BTreeSet<Path>,
 }
 
 impl Source {
@@ -91,6 +96,11 @@ impl Source {
         };
         source.add(&file.items, &[]);
         source
+    }
+
+    /// The fingerprint of the file.
+    pub fn whole(&self) -> &str {
+        &self.source
     }
 
     fn add(&mut self, items: &[Item], inside: &[String]) {
@@ -114,6 +124,7 @@ impl Module {
             path,
             explicit: module.attrs.iter().find_map(path_attribute),
             has_body: module.content.is_some(),
+            is_for_tests: module.attrs.iter().any(is_for_tests),
         }
     }
 }
@@ -431,6 +442,9 @@ impl Files {
                                 && self.may_be_trait(file, start, scope, path))
                     });
                     for path in paths {
+                        self.note(step, || {
+                            self.used(file, start, scope, path, other.first_line)
+                        });
                         self.follow_path(file, start, scope, path, step);
                     }
                     continue;
@@ -442,6 +456,47 @@ impl Files {
             }
         }
         self.follow_paths(file, start, part, step);
+    }
+
+    /// What a path of a `use` gives a name to.
+    fn used(
+        &self,
+        file: &str,
+        start: &str,
+        scope: &[String],
+        path: &[String],
+        line: usize,
+    ) -> Import {
+        let last = path.last().map(String::as_str).unwrap_or_default();
+        let (from, original) = match self.place(file, start, scope, path) {
+            Place::Module(found, inside, rest) => (found, [inside, rest].concat()),
+            _ => (path.join("::"), Vec::new()),
+        };
+        Import {
+            file: file.to_string(),
+            name: on(scope, last.strip_prefix("as ").unwrap_or(last)).join("::"),
+            from,
+            original: Some(original.join("::")),
+            written: path.join("::"),
+            line,
+        }
+    }
+
+    /// The files of a module that is declared in a file, without those that only
+    /// tests have. `None` if nobody can tell.
+    pub(super) fn module_files(&self, file: &str, module: &[String]) -> Option<BTreeSet<String>> {
+        let (at, base) = self.crate_of(file, file)?;
+        let tree = self.tree(at);
+        let path = [base.as_slice(), module].concat();
+        if !tree.files.contains_key(&path) || tree.missing.keys().any(|m| m.starts_with(&path)) {
+            return None;
+        }
+        let is_code = |found: &&Path| {
+            let is_test = |test: &Path| test.len() > path.len() && found.starts_with(test);
+            found.starts_with(&path) && !tree.tests.iter().any(is_test)
+        };
+        let paths = tree.files.keys().filter(is_code);
+        Some(paths.map(|path| tree.files[path].clone()).collect())
     }
 
     /// Whether an import that is not named can matter, through a method of it.
@@ -683,6 +738,9 @@ impl Files {
         }
         for child in &source.modules {
             let path: Path = module.iter().chain(&child.path).cloned().collect();
+            if child.is_for_tests {
+                tree.tests.insert(path.clone());
+            }
             if child.has_body {
                 tree.files.insert(path, file.to_string());
                 continue;

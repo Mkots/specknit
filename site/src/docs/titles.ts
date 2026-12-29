@@ -23,6 +23,7 @@ export const titles: Record<string, string> = {
   'guides/writing-a-reporter.md': 'Write a test reporter for specknit',
   'verification/focused-test-runs.md': 'Run only the tests that a change affects',
   'verification/gate.md': 'Check requirements before a merge or a release',
+  'verification/joint-changes.md': 'Find tests that were changed to match the code',
   'verification/matrix.md': 'Requirements traceability matrix',
   'verification/policies.md': 'Quality policies for requirements',
   'verification/review-of-assertions.md': 'Review whether tests check what a requirement says',

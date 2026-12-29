@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
+use super::joint::JointChanges;
 use crate::bindings::{Bound, Rebound};
 use crate::git::Comparison;
 use crate::output::Report;
@@ -31,6 +32,9 @@ pub struct ImpactReport {
     /// Changed files that lead to no requirement, not even by a binding, so
     /// their effect is unknown.
     pub untraced_files: Vec<String>,
+    /// Code and tests that changed together. Set like `comparison`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub joint_changes: Option<JointChanges>,
 }
 
 /// How sure it is that something is affected.
@@ -189,6 +193,7 @@ impl ImpactReport {
             removed_links,
             tests,
             untraced_files,
+            joint_changes: None,
         }
     }
 }
@@ -274,6 +279,12 @@ impl Report for ImpactReport {
             "Files without a link to a requirement, whose effect is unknown",
             self.untraced_files.clone(),
         );
+        if let Some(joint) = self.joint_changes.as_ref().map(JointChanges::lines)
+            && !joint.is_empty()
+        {
+            lines.extend(joint);
+            lines.push(String::new());
+        }
         if self.changed.is_empty() {
             lines.push("No requirement is linked to this change.".to_string());
         }

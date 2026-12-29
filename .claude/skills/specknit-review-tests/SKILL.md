@@ -38,7 +38,7 @@ Note `git rev-parse HEAD` and `git --no-optional-locks status --porcelain`. Exit
 
 - **Feature**: `specknit query --feature <feature> --json` lists its requirements.
 - **Requirement**: `specknit query <group>/fr-001 --json`.
-- **Base**: `specknit impact --base <revision> --json`. Take every requirement in `changed`, whatever the reason. If the reason is a `test`, only the test changed, and it counts just as much. `removed-evidence` means that a test or code is gone. Requirements that are only in `affected` rely on a changed one: leave them out, and list them as skipped.
+- **Base**: `specknit impact --base <revision> --json`. Take every requirement in `changed`, whatever the reason. If the reason is a `test`, only the test changed, and it counts just as much. `removed-evidence` means that a test or code is gone. Begin with the entries of `joint_changes.findings`: there, the code and its test changed and the requirement did not, so ask whether the test was fitted to the code. `joint.unknown` means that nobody could tell. Requirements that are only in `affected` rely on a changed one: leave them out, and list them as skipped.
 
 With `--base`, also go through `untraced_files`. A changed helper, fixture, mock or test configuration has no tag of its own. Search for the tests that use it, and add their requirements. Follow a chain of helpers to its end. If you find no linked test for such a file, or only tests without a tag, list it as unresolved.
 

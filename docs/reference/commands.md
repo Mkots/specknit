@@ -27,7 +27,7 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit review accept`, `specknit review reject --reason TEXT` with `[--trusted-base origin/main] [--preview]` | Sign your verdict about the change of somebody else, see [Review of a change](../guides/review-of-a-change.md) |
 | `specknit review check [--trusted-base origin/main]` | Show who made a change, which reviews it needs and which count. Exits with `1` if one is missing |
 | `specknit revision check`, `bump`, `confirm` | *Since 0.4.0.* Find texts that changed without a new revision, and raise or confirm them, see [Changed texts](../guides/revisions.md) |
-| `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, see [Before and after a change](../guides/changes.md) |
+| `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, and *since 0.9.0* [tests that changed with the code](../verification/joint-changes.md), see [Before and after a change](../guides/changes.md) |
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](../verification/focused-test-runs.md) |
 | `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, and *since 0.4.0* [what became of them](../guides/history.md), see [Dependencies](../concepts/dependencies.md) |
 | `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](../verification/matrix.md) |
