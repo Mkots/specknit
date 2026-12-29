@@ -10,6 +10,7 @@ use serde::Serialize;
 use super::base::Base;
 use super::stale::{Assessment, Freshness};
 use super::{Options, Reading, is_rule, own_name};
+use crate::change_review;
 use crate::context::tasks::without_box;
 use crate::error::{Error, Outcome, Result};
 use crate::files::{self, covers};
@@ -110,10 +111,13 @@ pub fn check(project: &Project, options: &Options, subject: &Subject) -> Result<
 
     // The files of other projects in the repository count as well.
     let repository = Project::at(project.repository_root().to_path_buf());
-    let comparison = match subject.commits {
+    let mut comparison = match subject.commits {
         true => Comparison::of_commits(&repository, &tips.main)?,
         false => Comparison::new(&repository, &tips.main)?,
     };
+    // [impl:change-review/fr-004-claims#1]
+    let is_record = |file: &str| base.in_project(file).is_some_and(change_review::is_record);
+    comparison.changed_files.retain(|file, _| !is_record(file));
     let change = Changes::read(&repository, &base, &comparison, subject.commits)?;
 
     let ledger = &reading.ledger;

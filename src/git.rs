@@ -155,6 +155,63 @@ fn copy_excludes(root: &Path, top: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Runs `git` in the project with these arguments.
+pub fn runner(project: &Project) -> impl Fn(&[&str]) -> Result<Vec<u8>> + Sync {
+    |args| git(project.root(), args)
+}
+
+/// Whether the clone can miss a part of the history.
+pub fn is_shallow(project: &Project) -> Result<bool> {
+    let answer = git(project.root(), &["rev-parse", "--is-shallow-repository"])?;
+    Ok(line(&answer) != "false")
+}
+
+/// The mode of a file and the ID of its content, or `None` if it is not there.
+type Blob = Option<String>;
+
+// [impl:change-review/fr-003#1]
+/// The files of the project that differ between two commits, with both sides.
+pub fn sides(project: &Project, from: &str, to: &str) -> Result<BTreeMap<String, [Blob; 2]>> {
+    let options = [
+        "diff",
+        "--raw",
+        "-z",
+        "--no-abbrev",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--ignore-submodules=none",
+        "--relative",
+        from,
+        to,
+        "--",
+        ".",
+    ];
+    let diff = git(project.root(), &options)?;
+    let mut files = BTreeMap::new();
+    // `:<mode> <mode> <ID> <ID> <status>`, and then the name
+    let mut parts = diff.split(|byte| *byte == 0);
+    while let (Some([b':', entry @ ..]), Some(name)) = (parts.next(), parts.next()) {
+        let entry = String::from_utf8_lossy(entry);
+        let entry: Vec<&str> = entry.split(' ').collect();
+        let [old_mode, new_mode, old, new, _] = entry[..] else {
+            return Err(Error::usage("git diff gave an answer that cannot be read"));
+        };
+        let blob = |mode: &str, id: &str| {
+            let exists = mode.bytes().any(|byte| byte != b'0');
+            exists.then(|| format!("{mode} {id}"))
+        };
+        let sides = [blob(old_mode, old), blob(new_mode, new)];
+        // With a replacement character, two files could look like one.
+        let name = std::str::from_utf8(name).map_err(|_| {
+            let name = String::from_utf8_lossy(name);
+            Error::usage(format!("the name of {name} is not UTF-8; rename the file"))
+        })?;
+        files.insert(name.to_string(), sides);
+    }
+    Ok(files)
+}
+
 /// The place of the project in its repository: empty, or with a slash at the end.
 pub fn prefix(project: &Project) -> Result<String> {
     git(project.root(), &["rev-parse", "--show-prefix"]).map(|prefix| line(&prefix))

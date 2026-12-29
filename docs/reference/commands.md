@@ -25,6 +25,8 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit gate [--base origin/main]` | One verdict from links, test results, scenarios, edge cases and reviews, for everything or for what a change affects, see [One gate](../verification/gate.md) |
 | `specknit policy diff [--base origin/main]` | *Since 0.4.0.* Show how a change weakens or strengthens the checks themselves, see [Weaker checks](../security/weaker-checks.md) |
 | `specknit review [--base origin/main]` | Show which requirements changed and what is linked to them, see [Review a change](../guides/changes.md#review-a-change) |
+| `specknit review accept`, `specknit review reject --reason TEXT` with `[--trusted-base origin/main] [--preview]` | Sign your verdict about the change of somebody else, see [Review of a change](../guides/review-of-a-change.md) |
+| `specknit review check [--trusted-base origin/main]` | Show who made a change, which reviews it needs and which count. Exits with `1` if one is missing |
 | `specknit revision check`, `bump`, `confirm` | *Since 0.4.0.* Find texts that changed without a new revision, and raise or confirm them, see [Changed texts](../guides/revisions.md) |
 | `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, and *since 0.9.0* [tests that changed with the code](../verification/joint-changes.md), see [Before and after a change](../guides/changes.md) |
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](../verification/focused-test-runs.md) |
@@ -89,7 +91,7 @@ From an existing application to a new one, see [the guide](../guides/rewrite.md)
 These are the codes of flashtrace. If the output cannot be written, a clean result becomes `2` as well. The exception is the text of
 `specknit trace` for the whole project: flashtrace prints it and ignores the failure. `--json` does not.
 
-`review`, `impact`, `matrix`, `tests` and, without `--strict`, `untraced` are for information. They exit with `0` whatever they find.
+`review`, `impact`, `matrix`, `tests` and, without `--strict`, `untraced` are for information. They exit with `0` whatever they find. `review check` does not belong to them.
 
 ## The active feature
 

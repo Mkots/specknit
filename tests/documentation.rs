@@ -494,6 +494,11 @@ mod the_examples {
                 "$ specknit baseline diff",
                 rewritten,
             ),
+            (
+                "docs/guides/review-of-a-change.md",
+                "  Made by alice",
+                unreviewed,
+            ),
             ("docs/guides/revisions.md", "FAIL  policy", changed_text),
             ("docs/guides/stack-and-decisions.md", "Platform", stack),
             ("docs/security/weaker-checks.md", "POLICY WEAKENED", less),
@@ -743,6 +748,30 @@ fn claimed() -> CliResult {
     team.dir.write(spec, text.replace("fr-001#1", "fr-001#2"));
     team.commit("Raise a revision");
     team.claim("alice", &["check", "5f2c9a1be07d4433-1"])
+}
+
+/// A change under the settings that the page shows.
+fn unreviewed() -> CliResult {
+    let project = Sandbox::initialized();
+    let page = read("docs/guides/review-of-a-change.md");
+    let (_, blocks) = split(&page);
+    let settings = blocks.iter().find(|block| block.language == "toml");
+    project.write("specknit.toml", &settings.unwrap().text);
+    let commit = || {
+        let who = ["-c", "user.name=alice", "-c", "user.email=alice@localhost"];
+        let what = ["commit", "-q", "--no-gpg-sign", "-m", "Work"];
+        for args in [&["add", "-A"][..], &[&who[..], &what].concat()] {
+            project.run_program("git", args).assert_code(0);
+        }
+    };
+    let init = ["init", "-q", "--initial-branch=main"];
+    project.run_program("git", &init).assert_code(0);
+    commit();
+    let branch = ["switch", "-q", "--create", "work"];
+    project.run_program("git", &branch).assert_code(0);
+    project.write("src/card.rs", "fn pay() {}\n");
+    commit();
+    project.run(&["review", "check", "--trusted-base", "main"])
 }
 
 /// The task list is the one that the page shows.
