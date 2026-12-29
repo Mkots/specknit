@@ -202,7 +202,12 @@ pub fn sides(project: &Project, from: &str, to: &str) -> Result<BTreeMap<String,
             exists.then(|| format!("{mode} {id}"))
         };
         let sides = [blob(old_mode, old), blob(new_mode, new)];
-        files.insert(String::from_utf8_lossy(name).into_owned(), sides);
+        // With a replacement character, two files could look like one.
+        let name = std::str::from_utf8(name).map_err(|_| {
+            let name = String::from_utf8_lossy(name);
+            Error::usage(format!("the name of {name} is not UTF-8; rename the file"))
+        })?;
+        files.insert(name.to_string(), sides);
     }
     Ok(files)
 }

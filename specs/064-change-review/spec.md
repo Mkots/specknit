@@ -78,7 +78,7 @@ A verdict MUST be bound to
 - the revision and text of each requirement that a changed file defines, is linked to or is bound to, and of those that these rely on
 - the settings in `specknit.toml` of the trusted base
 
-If one of these is different, the verdict is outdated, and the report names what changed. Comments and line breaks in the settings, and everything else on the main branch, leave it valid. Records of reviews are no part of the change. If there are several merge bases, the change cannot be reviewed, exit code `2`.
+If one of these is different, the verdict is outdated, and the report names what changed. Comments and line breaks in the settings, and everything else on the main branch, leave it valid. Records of reviews are no part of the change. If there are several merge bases, or a changed file has a name that is not UTF-8, the change cannot be reviewed, exit code `2`.
 
 Needs: impl, test, impl:change-review/fr-003-requirements, impl:change-review/fr-003-reasons, req:bindings/fr-001#*, req:dependencies/fr-005#*
 
@@ -122,7 +122,7 @@ Needs: impl, test, req:change-review/fr-003#1, req:change-review/fr-006#1
 
 `req:change-review/fr-008#1`
 
-With a trusted base whose settings have `coordination.reviews`, `specknit gate` MUST fail if a changed file does not have the reviews that the rules there demand, with the files and who may review. Rules, names and keys of the change itself do not count. If only the change has rules, or no trusted base is named, the profile `ci` fails with exit code `2` in the second case, and `local`
+With a trusted base whose settings have `coordination.reviews`, `specknit gate` MUST fail if a changed file does not have the reviews that the rules there demand, with the files and who may review. Rules, names and keys of the change itself do not count, so rules that only the change has demand nothing yet. If the settings have rules and no trusted base is named, the profile `ci` fails with exit code `2`, and `local`
 warns. A file with changes that are not committed counts as not reviewed. The report MUST say whose key signed each accepted verdict, and that this proves neither that the verdict is right nor that the reviewer was independent. Without the setting, the result is the same as before.
 
 Needs: impl, test, impl:change-review/fr-008-report, req:gate/fr-001#*, req:change-review/fr-007#1

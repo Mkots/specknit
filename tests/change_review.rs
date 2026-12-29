@@ -375,6 +375,19 @@ mod a_verdict {
         shop.check(0);
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn needs_names_that_everybody_can_read() {
+        use std::os::unix::ffi::OsStrExt;
+        let shop = Shop::changed();
+        let name = std::ffi::OsStr::from_bytes(b"src/\xff.rs");
+        std::fs::write(shop.dir.path().join(name), "").unwrap();
+        shop.commit("alice");
+        let result = shop.dir.run(&["review", "check", "--trusted-base", "main"]);
+        result.assert_code(2);
+        assert!(result.stderr().contains("not UTF-8"), "{result}");
+    }
+
     #[test]
     fn needs_one_merge_base() {
         let shop = Shop::changed();
