@@ -14,7 +14,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub use finish::{Closed, Finish, Passed, Verdict, can_finish, can_submit, can_withdraw};
+pub use finish::{
+    Closed, Finish, Integrated, Passed, Verdict, can_finish, can_submit, can_withdraw,
+};
 pub use rules::{
     Holder, Refusal, Terms, Wanted, can_release, can_take_over, can_widen, own, own_active, renew,
     take,

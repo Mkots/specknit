@@ -5,7 +5,7 @@ mod common;
 
 use std::thread;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use common::integration::Works;
 #[cfg(unix)]
@@ -229,7 +229,7 @@ mod finished_work {
         works.check_out("ci", &claim);
         let result = works.finish("ci", &[&claim]);
         assert_eq!(results(&result.json()), ["main-moved"]);
-        works.git("ci", &["merge", "-q", "--no-edit", "origin/main"]);
+        works.git("ci", &["merge", "-q", "-S", "--no-edit", "origin/main"]);
         let result = works.finish("ci", &[&claim]);
         result.assert_code(0);
         assert_eq!(result.json()["attested"], true);
@@ -237,6 +237,45 @@ mod finished_work {
         let expected = ["login/T001 finished", "login/T002 finished"];
         assert_eq!(states(&works, "bob"), expected);
         works.claim("alice", &["audit"]).assert_code(0);
+    }
+
+    #[test]
+    fn is_what_its_owner_submitted() {
+        let works = Works::with(CHECKED);
+        let claim = works.work("alice", "login/T001", "src/login.rs");
+        works.claim("alice", &["submit", &claim]).assert_code(0);
+        // Bob adds something to the branch, which everybody can push to.
+        works.check_out("bob", &claim);
+        works.change("bob", "src/login.rs");
+        let branch = format!("HEAD:refs/heads/specknit/submitted/{claim}");
+        works.git("bob", &["push", "-q", "origin", &branch]);
+        works.check_out("ci", &claim);
+        let before = works.state();
+        let result = works.finish("ci", &[&claim]);
+        result.assert_code(1);
+        let problem = &result.json()["check"]["problems"][0];
+        assert_eq!(problem["commit"], works.head("ci"), "{result}");
+        assert_eq!(works.state(), before);
+    }
+
+    #[test]
+    fn never_arrives_without_an_entry_that_counts() {
+        let works = Works::open();
+        // The claim is about another branch, which the main one does not have.
+        works.change("alice", "README.md");
+        works.git("alice", &["push", "-q", "origin", "HEAD:refs/heads/dev"]);
+        works.git("alice", &["checkout", "-q", "-B", "work", "origin/main"]);
+        let result = works.claim(
+            "alice",
+            &["take", "login/T001", "--branch", "dev", "--json"],
+        );
+        let claim = common::team::id(&result.json());
+        works.change("alice", "src/login.rs");
+        let before = works.state();
+        let result = works.finish("alice", &[&claim]);
+        result.assert_code(2);
+        assert!(result.stderr().contains("older than the claim"), "{result}");
+        assert_eq!(works.state(), before);
     }
 
     #[test]
@@ -399,6 +438,70 @@ mod the_level {
     }
 
     #[test]
+    fn opens_no_task_again_that_was_taken_over() {
+        let works = Works::with(&format!("{CHECKED}\nrequire_signatures = true"));
+        works.taken("alice", "login/T001");
+        let takeover = ["takeover", "login/T001", "--reason", "r", "--json"];
+        let claim = common::team::id(&works.claim("bob", &takeover).json());
+        works.change("bob", "src/login.rs");
+        works.claim("bob", &["submit", &claim]).assert_code(0);
+        works.check_out("ci", &claim);
+        works.finish("ci", &[&claim]).assert_code(0);
+        // Bob leaves.
+        works.git("ci", &["checkout", "-q", "main"]);
+        works.git("ci", &["pull", "-q", "origin", "main"]);
+        let text = works.dir.read("ci/specknit.toml");
+        let lines = text.lines().filter(|line| !line.starts_with("bob"));
+        let text: Vec<&str> = lines.collect();
+        works.dir.write("ci/specknit.toml", text.join("\n"));
+        works.git("ci", &["commit", "-qam", "Bob leaves"]);
+        works
+            .finish("ci", &["--without-claim", "Bob leaves"])
+            .assert_code(0);
+        let list = works.list("alice");
+        assert_eq!(list["claims"][1]["state"], "finished", "{list:#}");
+        works.claim("alice", &["audit"]).assert_code(0);
+    }
+
+    #[test]
+    fn is_not_that_of_an_old_commit() {
+        let works = Works::with(&format!("{CHECKED}\nrequire_signatures = true"));
+        let old = works.git("alice", &["rev-list", "--max-parents=0", "HEAD"]);
+        // The first claim says that the main branch had the new settings by then.
+        works.taken("bob", "login/T002");
+        let commit = works.change("alice", "README.md");
+        works.push("alice", &commit, None).unwrap();
+        let from = ["--without-claim", "Mine", "--merged", "--from", &old];
+        let result = works.finish("alice", &from);
+        result.assert_code(2);
+        assert!(result.stderr().contains("`checked`"), "{result}");
+
+        // Nor does it help to write the entries by hand.
+        let next = works.git("alice", &["rev-list", "--reverse", "HEAD"]);
+        let next = next.lines().nth(1).unwrap().to_string();
+        let take = json!({
+            "version": 1, "request": "eve", "owner": "eve", "at": "2026-12-29T00:00:00Z",
+            "kind": "take", "base": old,
+            "claims": [{"id": "eve-1", "task": "login/T001", "generation": 1, "paths": [], "inputs": {}}]
+        });
+        works.forge("alice", &take.to_string(), false);
+        let mut finish = works.verdict("eve", "eve-1", &next);
+        finish["base"] = json!(old);
+        let empty = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        finish["policy"] = json!(empty);
+        works.forge("alice", &finish.to_string(), false);
+        let list = works.list("bob");
+        assert_eq!(
+            list["not_counted"].as_array().map(Vec::len),
+            Some(2),
+            "{list:#}"
+        );
+        let ready = works.take("alice", &["login/T001"]);
+        assert_eq!(results(&ready.json()), ["claimed"], "{ready}");
+        assert_eq!(works.claim("bob", &["audit"]).code(), 1);
+    }
+
+    #[test]
     fn above_the_remote_stops_the_verifier() {
         let works = Works::with("minimum_enforcement = \"enforced\"");
         let claim = works.work("alice", "login/T001", "src/login.rs");
@@ -448,6 +551,34 @@ mod the_doctor {
         assert_guard(&Works::open(), 0, "nothing");
         let works = Works::with("minimum_enforcement = \"enforced\"");
         assert_guard(&works, 1, "nothing");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn is_not_misled_by_a_probe_that_stayed() {
+        let works = Works::with("minimum_enforcement = \"enforced\"\nenforced_by = \"forge\"");
+        works.git("remote.git", &["config", "receive.denyDeletes", "true"]);
+        works.git(
+            "remote.git",
+            &["config", "receive.denyNonFastForwards", "true"],
+        );
+        for _ in 0..2 {
+            let result = works.claim("alice", &["doctor", "--json"]);
+            result.assert_code(1);
+            assert_eq!(result.json()["guard"], "nothing", "{result}");
+            let commit = works.change("bob", "README.md");
+            works.push("bob", &commit, None).unwrap();
+        }
+    }
+
+    #[test]
+    fn names_a_branch_that_git_confuses_with_its_own() {
+        let works = Works::open();
+        let decoy = "HEAD:refs/heads/refs/heads/specknit/claims";
+        works.git("bob", &["push", "-q", "origin", decoy]);
+        let result = works.take("alice", &["login/T001"]);
+        result.assert_code(2);
+        assert!(result.stderr().contains("Git confuses"), "{result}");
     }
 
     #[cfg(unix)]
@@ -545,6 +676,26 @@ mod the_audit {
     }
 
     #[test]
+    fn finds_what_a_later_merge_has_as_well() {
+        let works = Works::open();
+        works.taken("alice", "login/T002");
+        works.git("seed", &["pull", "-q", "origin", "main"]);
+        works.dir.write("seed/direct.md", "Hello\n");
+        works.commit("Push directly");
+        works.git("seed", &["checkout", "-q", "-b", "side"]);
+        works.git("seed", &["commit", "-q", "--allow-empty", "-m", "Side"]);
+        works.git("seed", &["checkout", "-q", "-"]);
+        works.git("seed", &["merge", "-q", "--no-ff", "-m", "Merge", "side"]);
+        works.git("seed", &["push", "-q", "origin", "HEAD:refs/heads/main"]);
+        let audit = works.claim("alice", &["audit", "--json"]).json();
+        let found = audit["without_entry"].as_array().unwrap().iter();
+        let found: Vec<_> = found
+            .map(|commit| commit["title"].as_str().unwrap())
+            .collect();
+        assert_eq!(found, ["Merge", "Push directly"]);
+    }
+
+    #[test]
     fn begins_where_somebody_says() {
         let works = Works::open();
         works.claim("alice", &["audit"]).assert_code(0);
@@ -579,4 +730,34 @@ fn a_finished_task_releases_those_of_other_features() {
     ready.assert_code(0);
     let text = ready.stdout();
     assert!(text.contains("login/T003"), "{text}");
+}
+
+#[test]
+fn projects_of_a_repository_accept_each_others_entries() {
+    let works = Works::open();
+    // The same project once more, in a directory and with settings of its own.
+    for file in [
+        "specs/001-login/spec.md",
+        "specs/001-login/tasks.md",
+        ".specify/memory/constitution.md",
+        "src/login.rs",
+    ] {
+        let text = works.dir.read(format!("seed/{file}"));
+        works.dir.write(format!("seed/inner/{file}"), text);
+    }
+    works.dir.write(
+        "seed/inner/specknit.toml",
+        "[coordination]\nmax_active = 3\n",
+    );
+    works.commit("Add a project");
+    works.git("alice", &["pull", "-q", "origin", "main"]);
+    let result = works.claim("alice/inner", &["take", "login/T001", "--json"]);
+    let claim = common::team::id(&result.json());
+    works.change("alice", "inner/src/login.rs");
+    works
+        .claim("alice/inner", &["finish", &claim])
+        .assert_code(0);
+    let list = works.list("bob");
+    assert_eq!(list["claims"][0]["state"], "finished", "{list:#}");
+    works.claim("bob", &["audit"]).assert_code(0);
 }

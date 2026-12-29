@@ -1,6 +1,6 @@
 //! What is sent to the remote: the ledger alone, or together with other branches.
 
-use super::{BRANCH, PROBE, Pushed, Remote, Tips};
+use super::{BRANCH, PROBE, Pushed, Remote, Tips, check_names};
 use crate::error::{Error, Result};
 
 /// What Git says if the hook `reference-transaction` of the remote refused. The
@@ -82,8 +82,10 @@ impl Remote {
         let args = ["ls-remote", "--end-of-options", &self.name, &name];
         let listing = self.git(&args)?;
         let listing = String::from_utf8_lossy(&listing);
-        let commit = listing.split_whitespace().next();
-        Ok(commit.map(str::to_string))
+        check_names(&listing, &name)?;
+        let mut lines = listing.lines().filter_map(|line| line.split_once('\t'));
+        let own = lines.find(|(_, other)| *other == name);
+        Ok(own.map(|(commit, _)| commit.to_string()))
     }
 
     /// Clean up. Nothing depends on whether that works.
@@ -93,13 +95,19 @@ impl Remote {
     }
 
     // [impl:integration/fr-007-probe#1]
-    /// Try to move the branch for probes to a new commit on top of the main one,
-    /// without an entry.
+    /// Try to move the branch for probes to a new commit without an entry. If an older
+    /// probe could not be deleted, the new one continues it: otherwise the remote
+    /// could refuse it for that alone.
     pub fn probe(&self, tips: &Tips) -> Result<Probed> {
         let title = "Does the remote let this through?";
-        let commit = self.commit(Some(&tips.main), "", title, false)?;
+        let before = self.tip_of(PROBE)?;
+        if let Some(before) = &before {
+            self.fetch_commit(before)?;
+        }
+        let parent = before.as_ref().unwrap_or(&tips.main);
+        let commit = self.commit(Some(parent), "", title, false)?;
         let target = format!("refs/heads/{PROBE}");
-        let before = self.tip_of(PROBE)?.unwrap_or_default();
+        let before = before.unwrap_or_default();
         let options = [format!("--force-with-lease={target}:{before}")];
         let answer = self.send(&target, &options, &[format!("{commit}:{target}")])?;
         let is_there = self.tip_of(PROBE)?.as_deref() == Some(&*commit);

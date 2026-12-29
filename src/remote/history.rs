@@ -6,6 +6,7 @@ use super::{Remote, line};
 use crate::error::{Error, Result};
 
 /// Everything that a commit has behind it.
+#[derive(Clone)]
 pub struct History {
     /// From the newest, and a commit always before its parents.
     order: Vec<String>,
@@ -62,6 +63,12 @@ impl Remote {
         let packed = crate::files::read_text_optional(&self.root.join(line(&file)))?;
         let entry = format!("{tip} {name}");
         Ok(packed.is_some_and(|packed| packed.lines().any(|line| line == entry)))
+    }
+
+    /// Whether the clone has a commit.
+    pub fn has(&self, commit: &str) -> bool {
+        let name = format!("{commit}^{{commit}}");
+        self.git(&["cat-file", "-e", &name]).is_ok()
     }
 
     /// Where the working tree is.

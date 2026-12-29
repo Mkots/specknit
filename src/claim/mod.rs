@@ -269,6 +269,15 @@ pub fn change(project: &Project, request: &Request, change: &Change) -> Result<C
         let commit = remote.commit(parent, &entry.to_json(), &entry.title(), attempt.is_signed)?;
         attempts += 1;
         let moves = attempt.moves(&remote, &tips)?;
+        if let Change::Finish { work, .. } = change {
+            let moved = work.as_ref().and_then(|_| moves.first());
+            let after = Tips {
+                branch: tips.branch.clone(),
+                main: moved.map_or(&tips.main, |one| &one.to).clone(),
+                ledger: Some(commit.clone()),
+            };
+            finish::rehearse(&remote, reading.clone(), &after, base)?;
+        }
         let reason = match remote.push_with(&tips, &commit, &moves)? {
             Pushed::Accepted => {
                 let owner = &attempt.owner;

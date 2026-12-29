@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use super::base::Base;
-use super::reading::Reading;
+use super::reading::{Reading, keys};
 use super::stale::{Assessment, Freshness};
 use super::{Options, is_rule, own_name};
 use crate::context::tasks::without_box;
@@ -162,7 +162,10 @@ impl Ground<'_> {
                     held.is_some_and(|held| held.state == State::Submitted || held.is_of(&caller))
                 };
                 match ids.iter().all(is_vouched) {
-                    true => holders(ledger, ids),
+                    true => {
+                        self.check_added(ids, &caller, &mut problems)?;
+                        holders(ledger, ids)
+                    }
                     false => makers(remote, tips, base, &mut problems)?,
                 }
             }
@@ -252,6 +255,41 @@ impl Ground<'_> {
             changed_files: comparison.changed_files.into_keys().collect(),
             problems,
         })
+    }
+
+    /// Everybody can push to the branch with submitted work. So what is on top of the
+    /// commit that its owner named needs the signature of who finishes it.
+    fn check_added(
+        &self,
+        ids: &[String],
+        caller: &Owner,
+        problems: &mut Vec<Problem>,
+    ) -> Result<()> {
+        let held = ids.iter().filter_map(|id| self.ledger.find(id));
+        let held: Vec<&Held> = held.collect();
+        if !caller.confirmed || held.iter().all(|held| held.is_of(caller)) {
+            return Ok(());
+        }
+        let submitted = held.iter().filter_map(|held| held.candidate.as_deref());
+        let submitted: Vec<&str> = submitted.collect();
+        if !submitted.iter().all(|commit| self.remote.has(commit)) {
+            // Then the work does not contain it either, which gets an answer of its own.
+            return Ok(());
+        }
+        let keys = keys(&self.base.settings);
+        for commit in self.remote.added(self.tips, &submitted, &keys)? {
+            if commit.signer != Signer::Member(caller.name.clone()) {
+                let name = &caller.name;
+                problems.push(Problem::Commit {
+                    commit: commit.id,
+                    reason: format!(
+                        "it is on top of what was submitted, and not signed by {name}; if you made it, \
+                         sign it, for example with `git merge -S`"
+                    ),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// The files of `HEAD` that somebody has a claim for, although the change has none.

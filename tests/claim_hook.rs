@@ -214,6 +214,51 @@ mod the_hook {
     }
 
     #[test]
+    fn looks_at_the_real_settings() {
+        let works = Works::enforced();
+        // Git can be told to show another commit in place of the main branch.
+        let main = works.main();
+        works.dir.write("bob/specknit.toml", "");
+        works.git("bob", &["commit", "-qam", "No rules"]);
+        let weak = format!("HEAD:refs/replace/{main}");
+        works.git("bob", &["push", "-q", "origin", &weak]);
+        let commit = works.head("bob");
+        let alone = "only together with a finish entry";
+        assert_kept(&works, alone, || works.push("bob", &commit, None));
+    }
+
+    #[test]
+    fn keeps_the_names_free_that_specknit_needs() {
+        let works = Works::enforced();
+        for name in [
+            "specknit/probe/x",
+            "specknit/claims/x",
+            "specknit/submitted/a-1/x",
+            "refs/heads/specknit/claims",
+        ] {
+            let push = ["push", "origin", &format!("HEAD:refs/heads/{name}")];
+            assert_kept(&works, "is in the way", || works.try_git("bob", &push));
+        }
+    }
+
+    #[test]
+    fn refuses_settings_that_nobody_can_read() {
+        let works = Works::enforced();
+        works.dir.write(
+            "ci/specknit.toml",
+            "[coordination]\nminimum_enforcement = \"enforced\"\n",
+        );
+        works.git("ci", &["commit", "-qam", "Lose the verifiers"]);
+        let result = works.finish("ci", &WITHOUT);
+        result.assert_code(2);
+        assert!(result.stderr().contains("would stop everybody"), "{result}");
+        let mut entry = works.verdict("ci", "x", &works.head("ci"));
+        entry["claims"] = json!([]);
+        entry["reason"] = json!("No task");
+        assert_refused(&works, "ci", &entry, true, "the new settings are broken");
+    }
+
+    #[test]
     fn does_nothing_below_the_level() {
         let works = Works::with("minimum_enforcement = \"checked\"");
         works.guard();
@@ -267,7 +312,7 @@ mod the_hook {
                         }
                         assert_eq!(results(&result.json()), ["main-moved"], "{result}");
                         works.git(name, &["fetch", "-q", "origin"]);
-                        works.git(name, &["merge", "-q", "--no-edit", "origin/main"]);
+                        works.git(name, &["merge", "-q", "-S", "--no-edit", "origin/main"]);
                     }
                     panic!("{name} never got through");
                 });

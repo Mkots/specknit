@@ -128,6 +128,7 @@ impl Remote {
         let listing = String::from_utf8_lossy(&listing);
         let mut branch = self.branch.clone();
         let (mut main_at, mut ledger_at) = (None, None);
+        check_names(&listing, &ledger)?;
         for line in listing.lines() {
             let Some((value, name)) = line.split_once('\t') else {
                 continue;
@@ -185,8 +186,27 @@ impl Remote {
         signature::signers(self, &["--no-merges", "HEAD", &main], members)
     }
 
+    // [impl:integration/fr-005-vouched#1]
+    /// The commits of `HEAD` that are neither on the main branch nor behind one of
+    /// `submitted`, merges included.
+    pub fn added(&self, tips: &Tips, submitted: &[&str], members: &Members) -> Result<Vec<Commit>> {
+        let known = submitted.iter().copied().chain([&*tips.main]);
+        let known: Vec<String> = known.map(|commit| format!("^{commit}")).collect();
+        let mut selection = vec!["HEAD"];
+        selection.extend(known.iter().map(String::as_str));
+        signature::signers(self, &selection, members)
+    }
+
     fn fetch(&self, tips: &Tips) -> Result<()> {
         let wanted = std::iter::once(&tips.main).chain(&tips.ledger);
+        self.fetch_commits(wanted)
+    }
+
+    fn fetch_commit(&self, commit: &String) -> Result<()> {
+        self.fetch_commits(std::iter::once(commit))
+    }
+
+    fn fetch_commits<'a>(&self, wanted: impl Iterator<Item = &'a String>) -> Result<()> {
         let missing = wanted.filter(|commit| {
             let commit = format!("{commit}^{{commit}}");
             self.git(&["cat-file", "-e", &commit]).is_err()
@@ -392,9 +412,27 @@ impl Remote {
             // The answers are read.
             .env("LC_ALL", "C")
             .env("GIT_OPTIONAL_LOCKS", "0")
+            // Everybody who can push could show another commit in place of this one.
+            .env("GIT_NO_REPLACE_OBJECTS", "1")
             .stdin(Stdio::from(file))
             .output();
         output.map_err(failed)
+    }
+}
+
+/// Git looks for a branch by the end of its name. So `refs/heads/refs/heads/x` would
+/// get what is meant for `refs/heads/x`.
+fn check_names(listing: &str, name: &str) -> Result<()> {
+    let end = format!("/{name}");
+    let names = listing.lines().filter_map(|line| line.split_once('\t'));
+    match names
+        .map(|(_, name)| name)
+        .find(|name| name.ends_with(&end))
+    {
+        Some(other) => Err(Error::usage(format!(
+            "the remote has {other}, which Git confuses with {name}; delete it first"
+        ))),
+        None => Ok(()),
     }
 }
 

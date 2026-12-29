@@ -11,7 +11,7 @@ use super::reading::{Reading, config_file, policy_digest, settings_of};
 use crate::config::{Coordination, Enforcement};
 use crate::error::{Error, Result};
 use crate::ledger::{Action, Entry};
-use crate::remote::{BRANCH, Members, PROBE, Remote, Tips};
+use crate::remote::{BRANCH, Members, PROBE, Remote, SUBMITTED, Tips};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hook {
@@ -51,7 +51,21 @@ pub fn hook(
     let ledger = format!("refs/heads/{BRANCH}");
     let probe = format!("refs/heads/{PROBE}");
     let ours = [guarded.as_str(), &ledger, &probe];
-    if !updates.iter().any(|update| ours.contains(&update.name)) {
+    let blocking = updates.iter().find(|update| {
+        // A branch below another one keeps that from being created, and Git confuses
+        // `refs/heads/refs/heads/x` with `refs/heads/x`.
+        let is_below = |own: &&str| {
+            let rest = update.name.strip_prefix(*own);
+            rest.is_some_and(|rest| rest.starts_with('/'))
+        };
+        let inside = update
+            .name
+            .strip_prefix(&format!("refs/heads/{SUBMITTED}/"));
+        let is_deep = inside.is_some_and(|name| name.contains('/'));
+        let is_double = update.name.starts_with("refs/heads/refs/");
+        update.to.is_some() && (ours.iter().any(is_below) || is_deep || is_double)
+    });
+    if blocking.is_none() && !updates.iter().any(|update| ours.contains(&update.name)) {
         return Ok(Ok(Vec::new()));
     }
     let guard = Guarded {
@@ -66,6 +80,7 @@ pub fn hook(
         main: find(&guarded).filter(|update| update.to != guard.main.as_deref()),
         ledger: find(&ledger).filter(|update| update.to != guard.ledger.as_deref()),
         probe: find(&probe),
+        blocking,
     };
     // The second part says it for itself, so that one of them missing is seen.
     let is_probed = moves.probe.is_some_and(|update| update.to.is_some());
@@ -78,6 +93,8 @@ struct Moves<'a> {
     main: Option<&'a Update<'a>>,
     ledger: Option<&'a Update<'a>>,
     probe: Option<&'a Update<'a>>,
+    /// A name that would be in the way of a branch of specknit.
+    blocking: Option<&'a Update<'a>>,
 }
 
 /// The repository before the push.
@@ -108,6 +125,12 @@ impl Guarded<'_> {
         let settings = settings_of(main, text.as_deref())?;
         if settings.minimum_enforcement < Enforcement::Enforced {
             return Ok(Ok(()));
+        }
+        if let Some(update) = moves.blocking {
+            let name = update.name;
+            return Ok(Err(format!(
+                "{name} is in the way of a branch that specknit needs"
+            )));
         }
         for (update, is_packed) in [
             (moves.main, self.remote.is_packed(name)?),
@@ -215,22 +238,22 @@ impl Guarded<'_> {
         if finish.merged {
             return Ok(Err("the main branch does not have the work yet".to_string()));
         }
-        if finish.policy != policy_digest(text) {
+        if entry.project == self.project && finish.policy != policy_digest(text) {
             return Ok(Err("the verdict was made with other settings".to_string()));
+        }
+        // Nobody could repair settings that cannot be read, because each repair needs them.
+        let new = self
+            .remote
+            .files(&[&tips.main], &config_file(self.project))?;
+        let new = new.into_iter().next().flatten();
+        if let Err(error) = settings_of(&tips.main, new.as_deref()) {
+            return Ok(Err(format!("the new settings are broken: {error}")));
         }
         let mut reading = Reading::default();
         reading.update(self.remote, tips, settings, self.project)?;
-        let ledger = &reading.ledger;
-        let own = ledger.integrated().last();
-        let counts = own.is_some_and(|own| Some(&own.place) == tips.ledger.as_ref());
-        if counts {
-            return Ok(Ok(()));
-        }
         let place = tips.ledger.as_deref().unwrap_or_default();
-        let mut others = ledger.not_counted.iter();
-        let reason = others.find(|entry| entry.place == place);
-        let reason = reason.map_or("it is not the last one", |entry| &entry.reason);
-        Ok(Err(format!("the finish entry does not count: {reason}")))
+        let counts = reading.accepted(place);
+        Ok(counts.map_err(|reason| format!("the finish entry does not count: {reason}")))
     }
 }
 

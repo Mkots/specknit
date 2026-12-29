@@ -83,7 +83,11 @@ pub fn audit(project: &Project, options: &Options, since: Option<&str>) -> Resul
         Some(since) => history.between(Some(since), &tips.main),
         None => HashSet::new(),
     };
-    for entry in ledger.integrated() {
+    for entry in ledger
+        .integrated()
+        .iter()
+        .filter(|entry| reading.covers(entry))
+    {
         let finish = &entry.finish;
         for commit in history.between(Some(&finish.base), &finish.candidate) {
             open.remove(commit);
@@ -125,11 +129,18 @@ pub fn audit(project: &Project, options: &Options, since: Option<&str>) -> Resul
 fn steps<'a>(history: &'a History, open: &HashSet<&str>) -> Vec<&'a str> {
     let mut found = Vec::new();
     let mut brought: HashSet<&str> = HashSet::new();
+    // What the main branch itself went through is a step, even if a merge has it too.
+    let mut own: HashSet<&str> = HashSet::new();
+    let mut next = history.newest_first().next();
+    while let Some(commit) = next {
+        own.insert(commit);
+        next = history.parents(commit).first().map(String::as_str);
+    }
     for commit in history.newest_first() {
         if !open.contains(commit) {
             continue;
         }
-        let is_brought = brought.contains(commit);
+        let is_brought = brought.contains(commit) && !own.contains(commit);
         if !is_brought {
             found.push(commit);
         }

@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 
 use super::base::Base;
 use super::check::{By, CheckReport, Ground};
-use super::reading::{Reading, config_file};
+use super::reading::{Reading, config_file, settings_of};
 use super::report::{Answer, ChangeReport, Verdict, short};
 use super::{Attempt, Change, Request, change, doctor, own_name, random_id};
 use crate::config::{self, Config, Enforcement, Profile};
@@ -229,6 +229,11 @@ pub fn finish(
     };
     let base = older.as_ref().unwrap_or(&now.base);
     refuse_changes(project)?;
+    check_settings(&now.remote, base, &candidate)?;
+    if older.is_some() {
+        // The rules that are there now, and not only those of an old commit.
+        reach(&now, &now.base.settings, &owner, true)?;
+    }
     let (level, statement) = reach(&now, &base.settings, &owner, wish.merged)?;
     if !wish.merged && !now.remote.is_ancestor(&now.tips.main, &candidate) {
         let now = now.tips.main.clone();
@@ -329,6 +334,37 @@ pub fn finish(
         change: Some(change),
         ..FinishReport::stopped()
     })
+}
+
+// [impl:integration/fr-005-rehearse#1]
+/// Read the ledger as everybody will read it after the push. The main branch must not
+/// move with an entry that has no effect.
+pub(super) fn rehearse(
+    remote: &Remote,
+    mut reading: Reading,
+    after: &Tips,
+    base: &Base,
+) -> Result<()> {
+    reading.update(remote, after, &base.settings, &base.project)?;
+    let place = after.ledger.as_deref().unwrap_or_default();
+    reading.accepted(place).map_err(|reason| {
+        Error::usage(format!(
+            "the finish entry would not count, so nothing was integrated: {reason}"
+        ))
+    })
+}
+
+/// Settings that nobody can read would stop everybody, also whoever repairs them.
+fn check_settings(remote: &Remote, base: &Base, candidate: &str) -> Result<()> {
+    let text = remote.files(&[candidate], &config_file(&base.project))?;
+    let text = text.into_iter().next().flatten();
+    settings_of("HEAD", text.as_deref())
+        .map(drop)
+        .map_err(|error| {
+            error.within(
+                "the work has settings that would stop everybody, so nothing was integrated",
+            )
+        })
 }
 
 /// Where work begins that the main branch has already.

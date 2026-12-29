@@ -107,18 +107,18 @@ Needs: impl, test, impl:integration/fr-004-command, impl:integration/fr-004-with
 `req:integration/fr-005#1`
 
 `specknit claim finish` MUST judge the commit of `HEAD` and then move the main branch to exactly this commit in one atomic push with a finish entry. The entry names the claims with their generations, the base, the commit, digests of the settings of the base and of the requirements, and the verdict of
-the gate with its profile and version. Nothing is sent if the working tree has changes, the commit does not contain the tip of the main branch, a claim is stale, ended or somebody else's, a file is outside of the claims, submitted work is missing, or the gate does not pass. If the main branch moved or a
+the gate with its profile and version. Nothing is sent if the working tree has changes, the commit does not contain the tip of the main branch, a claim is stale, ended or somebody else's, a file is outside of the claims, submitted work is missing or somebody else added to it, the settings of the work cannot be read, the entry would not count, or the gate does not pass. If the main branch moved or a
 claim changed after the check, both branches stay as they are.
 
 `--without-claim REASON` integrates a change that is about no task, and is refused if somebody has a claim for one of its files. `--merged` records a verdict for work that the main branch has already.
 
-Needs: impl, test, impl:integration/fr-005-verdict, impl:integration/fr-005-judge, impl:integration/fr-005-again, impl:integration/fr-005-push, req:claims/fr-002#1, req:stale-claims/fr-006#1
+Needs: impl, test, impl:integration/fr-005-verdict, impl:integration/fr-005-judge, impl:integration/fr-005-again, impl:integration/fr-005-vouched, impl:integration/fr-005-rehearse, impl:integration/fr-005-push, req:claims/fr-002#1, req:stale-claims/fr-006#1
 
 #### FR-006: The base decides who may judge
 
 `req:integration/fr-006#1`
 
-The policy, the level, the members and the verifiers MUST be those of the base, for the command and for everybody who reads the entry later. An entry that does not reach the level of its base has no effect and is listed. A finished task stays finished if the settings or the members change later. A verdict that no verifier signed is shown as reported, and one with such a signature
+The policy, the level, the members and the verifiers MUST be those of the base, for the command and for everybody who reads the entry later. An entry that does not reach the level of its base has no effect and is listed. A finished task stays finished if the settings or the members change later. A verdict that somebody adds later MUST reach the level that the main branch had by then, as earlier entries of members show. Each entry counts by the settings of its own project. A verdict that no verifier signed is shown as reported, and one with such a signature
 as attested. Below the demanded level, `specknit claim finish` stops before the gate with exit code `2` and names what is missing. `checked` needs an attested verdict. `enforced` also needs the hook, or the statement of the administrator, which the output repeats.
 
 Needs: impl, test, impl:integration/fr-006-base, impl:integration/fr-006-settled, req:integration/fr-001#1, req:integration/fr-002#1
@@ -153,7 +153,7 @@ Needs: impl, test, impl:integration/fr-009-plan, req:claims/fr-003#1, req:projec
 `req:integration/fr-010#1`
 
 `specknit claim hook` MUST refuse a push to a bare repository whose main branch demands `enforced`, unless the main branch and the ledger move together, with one new finish entry that counts and is about exactly this move. This also holds for changes while the hook runs. It refuses `specknit/probe` like a
-main branch without an entry, and to delete the main branch or the ledger. It reads the settings from the main branch, never from the push, runs no code of the project, and leaves other branches and the maintenance of Git alone.
+main branch without an entry, and to delete the main branch or the ledger. It reads the settings from the main branch, never from the push, runs no code of the project, and leaves the maintenance of Git and other branches alone, except for names that would block those of specknit. It refuses settings that cannot be read.
 
 Needs: impl, test, req:integration/fr-006#1
 

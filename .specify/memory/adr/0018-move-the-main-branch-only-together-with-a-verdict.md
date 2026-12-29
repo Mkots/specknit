@@ -20,6 +20,7 @@ A claim can be taken over between the check of a change and its push, and the pu
 - **An attested verdict has the signature of a verifier**, who is no member. `checked` and `enforced` demand one.
 - **`enforced` has to be shown or stated.** specknit tries the hook with a branch for probes. Rights on a forge are a statement of the administrator, `enforced_by = "forge"`, which each answer repeats.
 - **The hook has two parts.** `pre-receive` explains a refusal on every connection. `reference-transaction` looks while the branches are locked, and also stops programs on the server.
+- **An entry is read before it is sent**, as everybody will read it. If it would not count, nothing moves.
 - **Work without a task is integrated with a reason**, `--without-claim`, if nobody has a claim for its files.
 
 ## Alternatives
@@ -37,6 +38,7 @@ A claim can be taken over between the check of a change and its push, and the pu
 - After each integration, others have to merge or rebase before theirs. Many small tasks are integrated one after the other.
 - A merge in a web interface reaches at most `checked`. `finish --merged` adds its verdict, and `audit` shows what has none.
 - The gate believes the reports that it reads. The verifier has to run the tests, and the changed code must not see its key.
+- Nobody can prove when an entry was written. An earlier entry of a member shows which settings the main branch had by then, so a higher level is safe from verdicts about older commits only from the next entry on.
 - Everybody has to update first, because version 0.8 refuses a ledger with the new entries.
 - Whoever administrates the server or the forge can go around all of it, and `audit` finds that.
 

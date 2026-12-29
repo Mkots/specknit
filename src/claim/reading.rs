@@ -1,18 +1,18 @@
 //! The ledger as it is on the remote, with only the entries that count.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
 use crate::config::{Config, Coordination, Enforcement, Profile};
 use crate::error::{Error, Result};
-use crate::ledger::{Action, Entry, Finish, Ledger, Owner, ParseError};
+use crate::ledger::{Action, Entry, Finish, Integrated, Ledger, Owner, ParseError};
 use crate::project::CONFIG_FILE;
 use crate::remote::{History, Members, Record, Remote, Signer, Tips};
 
 /// The ledger as far as it was read.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Reading {
     pub ledger: Ledger,
     /// The last commit in `ledger`.
@@ -23,8 +23,14 @@ pub struct Reading {
     /// Whether an entry did not count because the main branch does not have its commit.
     /// Both branches are read one after the other, so that can change.
     is_behind: bool,
-    /// The settings of commits that entries name.
-    policies: HashMap<String, Policy>,
+    /// The settings of commits that entries name, by commit and project.
+    policies: HashMap<(String, String), Policy>,
+    project: String,
+    /// Commits that were on the main branch before the next entry, as members with a
+    /// key say.
+    known: BTreeSet<String>,
+    /// Finish entries of other projects that do not reach the level of this one.
+    partial: BTreeSet<String>,
 }
 
 /// The settings that a verdict was made with.
@@ -77,9 +83,10 @@ impl Reading {
             .main
             .as_ref()
             .is_some_and(|(main, _)| *main != tips.main);
-        if self.settings != *settings || (self.is_behind && is_moved) {
+        if self.settings != *settings || self.project != project || (self.is_behind && is_moved) {
             *self = Self {
                 settings: settings.clone(),
+                project: project.to_string(),
                 ..Self::default()
             };
         }
@@ -99,15 +106,15 @@ impl Reading {
         }
         let finishes = entries.iter().flatten();
         let finishes = finishes.filter_map(|entry| match &entry.action {
-            Action::Finish(finish) => Some(finish.base.as_str()),
+            Action::Finish(finish) => Some((finish.base.as_str(), entry.project.as_str())),
             _ => None,
         });
-        let bases: Vec<&str> = finishes.collect();
+        let bases: Vec<(&str, &str)> = finishes.collect();
         if !bases.is_empty() {
             if self.main.is_none() {
                 self.main = Some((tips.main.clone(), remote.history(&tips.main)?));
             }
-            self.read_policies(remote, &bases, project)?;
+            self.read_policies(remote, &bases)?;
         }
         for (record, entry) in records.iter().zip(entries) {
             let Some(entry) = entry else {
@@ -117,7 +124,11 @@ impl Reading {
                 Action::Finish(finish) => self.judge(remote, record, &entry, finish)?,
                 _ => writer(&record.signer, &entry.owner, &self.settings),
             };
+            let is_known = writer.as_ref().is_ok_and(|owner| owner.confirmed);
             self.ledger.apply(&record.commit, &entry, writer);
+            if is_known {
+                self.remember(&entry);
+            }
         }
         self.tip = Some(tip.clone());
         Ok(())
@@ -146,27 +157,122 @@ impl Reading {
         }
     }
 
-    fn read_policies(&mut self, remote: &Remote, bases: &[&str], project: &str) -> Result<()> {
-        let mut bases: Vec<&str> = bases.to_vec();
-        bases.sort_unstable();
-        bases.dedup();
+    /// Whether the last entry is the finish entry at `place`, and counts. Otherwise
+    /// why not.
+    pub fn accepted(&self, place: &str) -> std::result::Result<(), String> {
+        let last = self.ledger.integrated().last();
+        if let Some(own) = last.filter(|own| own.place == place) {
+            return match self.covers(own) {
+                true => Ok(()),
+                false => Err("its project has other rules than this one".to_string()),
+            };
+        }
+        let mut others = self.ledger.not_counted.iter();
+        let reason = others.find(|entry| entry.place == place);
+        Err(
+            reason.map_or("it is not the last one".to_string(), |entry| {
+                entry.reason.clone()
+            }),
+        )
+    }
+
+    /// Whether an entry also stands for the commits, and not only for its tasks.
+    pub fn covers(&self, entry: &Integrated) -> bool {
+        !self.partial.contains(&entry.place)
+    }
+
+    fn remember(&mut self, entry: &Entry) {
+        let commit = match &entry.action {
+            Action::Take { base, .. }
+            | Action::Takeover { base, .. }
+            | Action::Renew { base, .. } => base,
+            Action::Finish(finish) if self.ledger.answered(&entry.request) == Some(entry) => {
+                &finish.candidate
+            }
+            _ => return,
+        };
+        self.known.insert(commit.clone());
+    }
+
+    fn read_policies(&mut self, remote: &Remote, bases: &[(&str, &str)]) -> Result<()> {
         // The names of objects, and nothing that Git could read in another way.
-        let is_id = |base: &&str| base.len() >= 40 && base.chars().all(|c| c.is_ascii_hexdigit());
-        bases.retain(|base| is_id(base) && !self.policies.contains_key(*base));
-        let texts = remote.files(&bases, &config_file(project))?;
-        let mut known: HashMap<String, Policy> = HashMap::new();
-        for (base, text) in bases.iter().zip(texts) {
-            let digest = policy_digest(text.as_deref());
-            let policy = known.entry(digest.clone()).or_insert_with(|| {
-                let settings = settings_of(base, text.as_deref());
-                Policy {
-                    digest,
-                    settings: settings.map_err(|error| error.to_string()),
+        let is_id = |base: &str| base.len() >= 40 && base.chars().all(|c| c.is_ascii_hexdigit());
+        let is_place = |project: &str| !project.chars().any(char::is_control);
+        let mut wanted: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (base, project) in bases {
+            for project in [*project, &*self.project] {
+                let key = ((*base).to_string(), project.to_string());
+                if is_id(base) && is_place(project) && !self.policies.contains_key(&key) {
+                    wanted.entry(key.1).or_default().insert(key.0);
                 }
-            });
-            self.policies.insert((*base).to_string(), policy.clone());
+            }
+        }
+        for (project, bases) in wanted {
+            let bases: Vec<&str> = bases.iter().map(String::as_str).collect();
+            let texts = remote.files(&bases, &config_file(&project))?;
+            let mut known: HashMap<String, Policy> = HashMap::new();
+            for (base, text) in bases.iter().zip(texts) {
+                let digest = policy_digest(text.as_deref());
+                let policy = known.entry(digest.clone()).or_insert_with(|| {
+                    let settings = settings_of(base, text.as_deref());
+                    Policy {
+                        digest,
+                        settings: settings.map_err(|error| error.to_string()),
+                    }
+                });
+                let key = ((*base).to_string(), project.clone());
+                self.policies.insert(key, policy.clone());
+            }
         }
         Ok(())
+    }
+
+    /// The settings of a project in a commit of the main branch.
+    fn policy(&self, base: &str, project: &str) -> std::result::Result<&Policy, String> {
+        let key = (base.to_string(), project.to_string());
+        let policy = self.policies.get(&key);
+        policy.ok_or_else(|| "its base is no commit".to_string())
+    }
+
+    /// Who wrote an entry, if `settings` let them judge.
+    fn judge_of(
+        &self,
+        remote: &Remote,
+        record: &Record,
+        entry: &Entry,
+        settings: &std::result::Result<Coordination, String>,
+        merged: bool,
+    ) -> Result<std::result::Result<Owner, String>> {
+        let settings = match settings {
+            Ok(settings) => settings,
+            Err(reason) => {
+                return Ok(Err(format!(
+                    "the settings of its base are broken: {reason}"
+                )));
+            }
+        };
+        let owner = if keys(settings) == keys(&self.settings) {
+            writer(&record.signer, &entry.owner, settings)
+        } else {
+            let signer = remote.signer_of(&record.commit, &keys(settings))?;
+            writer(&signer, &entry.owner, settings)
+        };
+        let level = settings.minimum_enforcement;
+        Ok(owner.and_then(|owner| {
+            let name = level.as_str();
+            if merged && level == Enforcement::Enforced {
+                return Err(format!(
+                    "the work got there without a verdict, and the level is `{name}`"
+                ));
+            }
+            match owner.verifier || level == Enforcement::Advisory {
+                true => Ok(owner),
+                false => Err(format!(
+                    "{} is no verifier, and the level is `{name}`",
+                    owner.name
+                )),
+            }
+        }))
     }
 
     // [impl:integration/fr-006-base#1]
@@ -184,74 +290,103 @@ impl Reading {
             return Ok(Err("nobody knows the main branch".to_string()));
         };
         let refused = |reason: String| Ok(Err(reason));
-        if !history.has(&finish.candidate) {
+        let (base, candidate) = (&finish.base, &finish.candidate);
+        if !history.has(candidate) {
             self.is_behind = true;
             return refused(format!(
-                "the main branch does not have its commit {}",
-                finish.candidate
+                "the main branch does not have its commit {candidate}"
             ));
         }
-        if finish.base == finish.candidate || !history.continues(&finish.base, &finish.candidate) {
+        if base == candidate || !history.continues(base, candidate) {
             return refused("its commit does not continue the one that it names as base".into());
         }
-        let Some(policy) = self.policies.get(&finish.base) else {
-            return refused("its base is no commit".to_string());
+        // Otherwise an old commit with weaker settings, or old work, would do.
+        for closed in &finish.claims {
+            let held = self.ledger.find(&closed.id).map(|held| &held.base);
+            let entry = self.ledger.without_effect(&closed.id);
+            let taken = held.or_else(|| match &entry?.1.action {
+                Action::Take { base, .. } | Action::Takeover { base, .. } => Some(base),
+                _ => None,
+            });
+            if taken.is_some_and(|taken| !history.continues(taken, base)) {
+                return refused(format!("its base is older than the claim {}", closed.id));
+            }
+        }
+        let known = self.known.iter().map(String::as_str);
+        let newest = known
+            .filter(|commit| history.has(commit) && !history.continues(commit, base))
+            .reduce(|a, b| if history.continues(a, b) { b } else { a });
+        if let Some(newest) = newest.filter(|_| !finish.merged) {
+            return refused(format!(
+                "the main branch had {newest} already, which its base does not have"
+            ));
+        }
+        let policy = match self.policy(base, &entry.project) {
+            Ok(policy) => policy.clone(),
+            Err(reason) => return refused(reason),
         };
         if policy.digest != finish.policy {
             return refused("it names other settings than its base has".to_string());
         }
-        let settings = match &policy.settings {
-            Ok(settings) => settings,
-            Err(reason) => {
-                return refused(format!("the settings of its base are broken: {reason}"));
-            }
-        };
-        let owner = if keys(settings) == keys(&self.settings) {
-            writer(&record.signer, &entry.owner, settings)
-        } else {
-            let signer = remote.signer_of(&record.commit, &keys(settings))?;
-            writer(&signer, &entry.owner, settings)
-        };
-        // The members can be others now, and then the claim does not count any more.
-        let mut settled = Vec::new();
-        for closed in &finish.claims {
-            if let Some((place, entry)) = self.ledger.without_effect(&closed.id) {
-                let signer = remote.signer_of(place, &keys(settings))?;
-                if let Ok(owner) = writer(&signer, &entry.owner, settings) {
-                    settled.push((&closed.id, owner));
-                }
-            }
-        }
-        let level = settings.minimum_enforcement;
-        let owner =
-            owner.and_then(
-                |owner| match owner.verifier || level == Enforcement::Advisory {
-                    true => Ok(owner),
-                    false => Err(format!(
-                        "{} is no verifier, and the level is `{}`",
-                        owner.name,
-                        level.as_str()
-                    )),
-                },
-            );
+        let owner = self.judge_of(remote, record, entry, &policy.settings, finish.merged)?;
         let owner = match owner {
             Ok(owner) => owner,
             Err(reason) => return refused(reason),
         };
-        for (id, owner) in settled {
-            self.ledger.settle(id, owner);
-        }
-        // Otherwise an old commit with weaker settings, or old work, would do.
-        let claims = finish.claims.iter();
-        for held in claims.filter_map(|closed| self.ledger.find(&closed.id)) {
-            if !history.continues(&held.base, &finish.base) {
-                return refused(format!(
-                    "its base is older than the claim {}",
-                    held.claim.id
-                ));
+        // Whoever adds a verdict later could choose a base from before the rules.
+        if let Some(newest) = newest.map(str::to_string) {
+            self.read_policies(remote, &[(&newest, &entry.project)])?;
+            let newer = match self.policy(&newest, &entry.project) {
+                Ok(policy) => policy.settings.clone(),
+                Err(reason) => return refused(reason),
+            };
+            if let Err(reason) = self.judge_of(remote, record, entry, &newer, true)? {
+                return refused(reason);
             }
         }
+        if entry.project != self.project {
+            let own = self
+                .policy(base, &self.project)
+                .map(|own| own.settings.clone());
+            let own = match own {
+                Ok(own) => self.judge_of(remote, record, entry, &own, finish.merged)?,
+                Err(reason) => Err(reason),
+            };
+            if own.is_err() {
+                self.partial.insert(record.commit.clone());
+            }
+        }
+        if let Ok(settings) = &policy.settings {
+            self.settle(remote, entry, finish, &owner, settings)?;
+        }
         Ok(Ok(owner))
+    }
+
+    /// The members can be others now, and then the claims do not count any more. They
+    /// did when the entry was written, or it does not count either.
+    fn settle(
+        &mut self,
+        remote: &Remote,
+        entry: &Entry,
+        finish: &Finish,
+        owner: &Owner,
+        settings: &Coordination,
+    ) -> Result<()> {
+        let mut ledger = None;
+        for closed in &finish.claims {
+            let Some((place, taken)) = self.ledger.without_effect(&closed.id) else {
+                continue;
+            };
+            let signer = remote.signer_of(place, &keys(settings))?;
+            if let Ok(owner) = writer(&signer, &taken.owner, settings) {
+                let ledger = ledger.get_or_insert_with(|| self.ledger.clone());
+                ledger.settle(&closed.id, owner);
+            }
+        }
+        if let Some(ledger) = ledger.filter(|ledger| ledger.accepts(entry, owner)) {
+            self.ledger = ledger;
+        }
+        Ok(())
     }
 }
 

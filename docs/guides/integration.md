@@ -59,6 +59,11 @@ ci = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICgU4xjuae5mhdjIpF1PaNbTXKyOTF+Wq3jcp
 
 Below this level, `finish` stops with exit code `2` before it begins, and says what is missing. `specknit policy diff` shows a lower level and a new verifier as weaker.
 
+Bring a higher level to the main branch with `specknit claim finish --without-claim "Raise the level"`, and not with a plain push. From this entry on, nobody can add a verdict about older commits with the rules that they had. Settings that specknit
+cannot read are refused, because they would stop everybody.
+
+If a repository has several projects, each entry counts by the settings of its own project. Commits stand as integrated for another project only if its level is reached, too. A hook guards with the settings of one project, see `--project`.
+
 ## Hand work over to a verifier
 
 From `checked` on, a developer cannot finish their own work. They submit it:
@@ -74,10 +79,12 @@ The verifier takes the branch, runs the tests, and finishes the claim:
 ```sh
 git fetch origin
 git checkout --detach origin/specknit/submitted/5f2c9a1be07d4433-1
-git merge --no-edit origin/main      # only if the main branch moved
+git merge -S --no-edit origin/main   # only if the main branch moved
 npm test                             # your tests, which write the reports
 specknit claim finish 5f2c9a1be07d4433-1
 ```
+
+Everybody can push to a branch, also to this one. So `finish` compares it with the commit that the owner submitted, and refuses commits on top of it that the verifier did not sign, such as a merge without `-S`.
 
 If the work is not good enough, send it back, so that its owner can go on: `specknit claim withdraw 5f2c9a1be07d4433-1 --reason "The tests fail"`. A claim that was submitted has to be withdrawn before somebody can take it over, release or renew it.
 
@@ -128,12 +135,15 @@ Then set `minimum_enforcement = "enforced"`. The hooks do nothing as long as the
 
 - the main branch without a finish entry, and an entry without the main branch
 - a verdict that no verifier of the main branch signed, or one about another commit, base or settings
-- to delete the main branch, or to delete or shorten the ledger
+- a push that deletes the main branch, or deletes or shortens the ledger
+- settings that specknit cannot read
+- names that would block branches of specknit, such as `specknit/probe/x`
 
 Other branches stay free. If the main branch has another name than `HEAD` of the bare repository, add `--branch NAME` to both. If `specknit.toml` is in a directory, add `--project DIR`.
 
 - Git 2.28 or later is needed on the server, for `reference-transaction`, and `ssh-keygen` for the signatures.
 - If only the second hook refuses, Git breaks the connection. You see `ref updates aborted by hook`, or over HTTP only that the connection ended.
+- A program on the server can still delete the main branch after Git packed it (`git gc`), because Git asks the hook the same question for both.
 - Whoever has a shell on the server can go around all this. In an emergency that is intended: `git -c core.hooksPath=/dev/null update-ref refs/heads/main COMMIT`. `specknit claim audit` shows it afterwards.
 
 ### Bare Git, without access to the server
@@ -166,6 +176,8 @@ The same with two differences:
   protected branch `main`. Set *allowed to merge* to *No one*.
 - **Who creates that key.** GitLab gives the account that added the deploy key the same right, also without the key. Add it from an account that nobody works with, and that is a member of the project. Otherwise its owner, and all agents that push as this person, can push to `main`.
 
+GitLab lets everybody merge who may push to the branch, also with *No one* under *allowed to merge*. So the account that added the key can probably merge as well.
+
 The verifier then pushes over SSH with the deploy key, which need not be the key that signs. `specknit/probe` gets the same protection as `main`.
 
 If you want to merge in the web interface, use `checked`, see below.
@@ -197,7 +209,7 @@ specknit claim audit
 
 It lists every commit on the main branch that no finish entry covers, on every level, and exits with `1` if there is one. It begins where the first task was claimed, or after `--since COMMIT`. Run it regularly, for example each night in CI.
 
-To clear a commit that is fine, let a verifier judge it: `specknit claim finish --without-claim "Merged by hand" --merged` on that commit.
+To clear a commit that is fine, let a verifier judge it: `specknit claim finish --without-claim "Merged by hand" --merged` on that commit. At `enforced` nothing clears it, because the promise was broken. Look at the commit, and go on with `--since`.
 
 ## What was tried
 
@@ -205,5 +217,5 @@ To clear a commit that is fine, let a verifier judge it: `specknit claim finish 
 |---|---|---|
 | Bare Git | All levels, both hooks, races and forged entries, in the tests of specknit | A server over SSH or HTTP, only a path on the same computer |
 | Gitea 28.5 | `enforced` with three accounts: a race, submit, finish, a direct push and a merge through the API, which were refused | Gitea Actions |
-| GitLab.com, free tier | Nothing yet. Plain Git: an atomic push of two branches, which GitLab refuses as a whole if one of them moved | The commands on this page, and a deploy key from a second account |
+| GitLab.com, free tier | Submit, finish, audit, and a takeover and another commit during the push, which GitLab refused as a whole. All with one account that may push to `main` | A deploy key as the only one that may push, and a second account |
 | GitHub | Nothing yet | The commands on this page, and rulesets |

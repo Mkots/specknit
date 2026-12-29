@@ -241,8 +241,16 @@ impl Ledger {
         let claims = entry.claims().iter();
         for claim in claims.filter(|claim| claim.id == id) {
             let held = Held::new(claim, &entry, owner.clone(), base, None);
-            // Somebody else has the task now.
-            if !self.active.contains_key(&held.key()) {
+            if let Some(active) = self.active.get(&held.key()).copied() {
+                // Somebody else has the task now, unless this one took it from them.
+                if !self.replaced(&entry, &self.claims[active].claim.id) {
+                    continue;
+                }
+                let old = &mut self.claims[active];
+                old.state = State::Superseded;
+                old.superseded_by = Some(claim.id.clone());
+            }
+            {
                 self.hold(held);
                 for other in &mut self.not_counted {
                     other
@@ -253,6 +261,25 @@ impl Ledger {
         }
         let is_settled = |other: &NotCounted| other.place == place && other.tasks.is_empty();
         self.not_counted.retain(|other| !is_settled(other));
+    }
+
+    /// Whether a takeover replaces the claim `id`, also by others that do not count.
+    fn replaced(&self, entry: &Entry, id: &str) -> bool {
+        let mut entry = entry;
+        // Nobody can write an endless chain, but one with a circle.
+        for _ in 0..=self.without_effect.len() {
+            let Action::Takeover { replaces, .. } = &entry.action else {
+                return false;
+            };
+            if replaces == id {
+                return true;
+            }
+            match self.without_effect(replaces) {
+                Some((_, older)) => entry = older,
+                None => return false,
+            }
+        }
+        false
     }
 
     fn hold(&mut self, held: Held) {
@@ -270,6 +297,11 @@ impl Ledger {
             tasks: Vec::new(),
             reason,
         });
+    }
+
+    /// Whether the entry would count.
+    pub fn accepts(&self, entry: &Entry, owner: &Owner) -> bool {
+        self.check(entry, owner).is_ok()
     }
 
     /// What every program that writes entries keeps to. Whether a task was ready
@@ -311,7 +343,9 @@ impl Ledger {
             {
                 return Err(format!("{key} is submitted"));
             }
-            if current != replaces {
+            // The one who had it before can be no member any more.
+            let is_gone = |id| self.without_effect(id).is_some();
+            if current != replaces && !(current.is_none() && replaces.is_some_and(is_gone)) {
                 return Err(match current {
                     Some(id) => format!("{key} was claimed already, as {id}"),
                     None => format!("nobody had {key}"),
@@ -339,6 +373,9 @@ impl Ledger {
                 for closed in &finish.claims {
                     let held = can_finish(self, &closed.id, owner);
                     let held = held.map_err(|refusal| refusal.text())?;
+                    if held.project != entry.project {
+                        return Err(format!("{} is of another project", closed.id));
+                    }
                     if held.claim.generation != closed.generation {
                         return Err(format!("{} has another generation", closed.id));
                     }
@@ -365,9 +402,11 @@ impl Ledger {
                 replaces,
                 claim,
             } => {
-                let old = &mut self.claims[self.by_id[replaces]];
-                old.state = State::Superseded;
-                old.superseded_by = Some(claim.id.clone());
+                if let Some(&old) = self.by_id.get(replaces) {
+                    let old = &mut self.claims[old];
+                    old.state = State::Superseded;
+                    old.superseded_by = Some(claim.id.clone());
+                }
                 (base.clone(), Some(reason.clone()))
             }
             Action::Release { claims } => {
