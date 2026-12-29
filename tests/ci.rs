@@ -68,7 +68,7 @@ fn a_change_selects_the_jobs_that_it_can_affect() {
         (".github/workflows/site.yml", &[]),
         ("packages/vitest/test/focus.test.ts", &[]),
         ("packages/vitest/src/index.ts", &["example", "reporters"]),
-        ("pnpm-lock.yaml", &["example", "reporters"]),
+        ("pnpm-lock.yaml", &JOBS),
         ("npm/build.mjs", &["package", "npm"]),
         ("npm/targets.mjs", &["package", "npm", "reporters"]),
         ("npm/verify-reporters.mjs", &["reporters"]),
@@ -111,7 +111,8 @@ fn a_pull_request_leaves_the_slow_jobs_of_the_program_to_main() {
         ("src/main.rs", &[]),
         ("assets/skills/specknit-plan/SKILL.md", &[]),
         ("tests/lint.rs", &[]),
-        ("Cargo.lock", &[]),
+        ("Cargo.lock", &JOBS),
+        ("pnpm-lock.yaml", &JOBS),
         ("specknit.toml", &[]),
         ("tests/fixtures/runners/package.json", &["reporters"]),
         ("npm/build.mjs", &["package", "npm"]),
@@ -217,6 +218,12 @@ fn result(changes: &str, jobs: &Value) -> CliResult {
 }
 
 #[test]
+fn a_missing_job_is_not_an_intentional_skip() {
+    result("success", &json!({ "package": "success" })).assert_code(1);
+    result("success", &json!({ "example": "skipped" })).assert_code(1);
+}
+
+#[test]
 fn ci_passes_when_all_selected_jobs_passed() {
     let jobs = json!({ "test": "success", "package": "success", "example": "skipped" });
     result("success", &jobs).assert_code(0);
@@ -294,4 +301,52 @@ fn the_required_job_waits_for_all_others() {
         let output = format!("      {job}: ${{{{ steps.changes.outputs.{job} }}}}\n");
         assert!(jobs.contains(&output), "{job}");
     }
+}
+
+#[test]
+fn both_web_suites_must_be_complete_and_from_this_run() {
+    let project = Sandbox::new();
+    let check = || {
+        project.run_program(
+            "env",
+            &[
+                "GITHUB_SHA=head",
+                "GITHUB_RUN_ID=42",
+                &script("check-web.sh"),
+            ],
+        )
+    };
+    let report = |source: &str, commit: &str, run: &str, complete: bool| {
+        let result = json!({
+            "sourceId": source,
+            "commit": commit,
+            "runId": run,
+            "complete": complete,
+        });
+        project.write(
+            format!(".specknit/results/{source}.json"),
+            result.to_string(),
+        );
+    };
+    report("reporters", "head", "github-42", true);
+    check().assert_code(1);
+    report("site", "old", "github-42", true);
+    check().assert_code(1);
+    report("site", "head", "github-41", true);
+    check().assert_code(1);
+    report("site", "head", "github-42", false);
+    check().assert_code(1);
+    report("site", "head", "github-42", true);
+    check().assert_code(0);
+}
+
+// [test:scale/fr-010#1]
+#[test]
+fn the_partition_comparison_rejects_incomplete_and_duplicate_results() {
+    let workflow = include_str!("../.github/workflows/partitions.yml");
+    assert!(workflow.contains("needs: [build, reuse]"));
+    assert!(workflow.contains("python3 scripts/ci/compare-partitions.py target/parts"));
+    Sandbox::new()
+        .run_program("python3", &[&script("test-partitions.py")])
+        .assert_code(0);
 }

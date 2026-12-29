@@ -6,11 +6,18 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export ASTRO_TELEMETRY_DISABLED=1
 
-pnpm install --frozen-lockfile
-# for the reporter
-pnpm run build
+if [ "${1:-}" != --prepared ]; then
+  pnpm install --frozen-lockfile
+  pnpm run build
+fi
 cd site
 pnpm run check
+if [ "${1:-}" = --prepared ] && [ -z "${CHROMIUM_PATH:-}" ] && command -v chromium >/dev/null; then
+  if pnpm exec node -e 'require("@playwright/test").chromium.launch({executablePath: process.argv[1]}).then(b => b.close())' "$(command -v chromium)"; then
+    CHROMIUM_PATH=$(command -v chromium)
+    export CHROMIUM_PATH
+  fi
+fi
 if [ -z "${CHROMIUM_PATH:-}" ]; then
   # Only CI may install packages of the system.
   pnpm exec playwright install ${CI:+--with-deps} chromium

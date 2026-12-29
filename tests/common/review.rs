@@ -46,3 +46,21 @@ pub fn show(
         })
         .map_err(|error| error.to_string())
 }
+
+/// The packages have separate review files but share one unchanged set of
+/// sources and test results. Never reuse the snapshot between sandboxes.
+pub fn approve_packages<'a>(sandbox: &Sandbox, packages: impl Iterator<Item = &'a str>) {
+    let project = Project::at(sandbox.path());
+    let inputs = [Input {
+        runner: Some("specknit".into()),
+        root: project.root().to_path_buf(),
+        ..Input::default()
+    }];
+    let config = Config::load(&project, Profile::Local, RUNNERS).unwrap();
+    let snapshot = Snapshot::new(&project, RUNNERS, &inputs, &config.scenarios.inputs);
+    for name in packages {
+        let scenario = format!("{name} works");
+        let shown = preview(&snapshot, Some(name), &scenario, Settings::default()).unwrap();
+        record(&project, &shown).unwrap();
+    }
+}
