@@ -339,3 +339,14 @@ fn both_web_suites_must_be_complete_and_from_this_run() {
     report("site", "head", "github-42", true);
     check().assert_code(0);
 }
+
+// [test:scale/fr-010#1]
+#[test]
+fn the_partition_comparison_rejects_incomplete_and_duplicate_results() {
+    let workflow = include_str!("../.github/workflows/partitions.yml");
+    assert!(workflow.contains("needs: [build, reuse]"));
+    assert!(workflow.contains("python3 scripts/ci/compare-partitions.py target/parts"));
+    Sandbox::new()
+        .run_program("python3", &[&script("test-partitions.py")])
+        .assert_code(0);
+}

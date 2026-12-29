@@ -1,3 +1,4 @@
+# [impl:scale/fr-010#1]
 name: Compare nextest partitions
 on:
   workflow_dispatch:

@@ -16,5 +16,6 @@ this repository demands at least one scenario for each requirement.
 | Tag several tests with one ID, and one test with several: all of them count | success | yes | FR-007 | | test:scale/fr-007 | | no |
 | Change every requirement of a feature four times as large: the work grows no faster than the feature | success | yes | FR-008 | | test:scale/fr-008 | | no |
 | Plan four times as many tasks that wait for each other: the work grows no faster than the plan | success | yes | FR-009 | | test:scale/fr-009 | | no |
+| Compare partitioned and complete runs with incomplete or duplicated results | validation | yes | FR-010 | | test:scale/fr-010 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.
