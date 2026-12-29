@@ -122,3 +122,8 @@ src/trace/graph.rs        # items by ID
 ## Complexity Tracking
 
 No violations.
+
+## Intermediate sizes
+
+Use 100 packages with 4 or 10 modules and 50 tests per module for the 20k and 50k measurements.
+Only the shape arithmetic runs in ordinary CI. Generate these workspaces on demand.

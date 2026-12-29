@@ -59,14 +59,24 @@ pub fn measure(
     let mut evidence = Evidence::open(&settings.path, files)?;
     let mut read: HashMap<&Attempt, std::result::Result<Coverage, String>> = HashMap::new();
 
+    // A test can back several requirements. Keep its export only until the
+    // last pair that needs it, without changing pair or diagnostic order.
+    let mut last = HashMap::new();
+    for (index, (_, linked)) in found.iter().enumerate() {
+        if let Ok(attempt) = linked.attempt() {
+            last.insert(attempt, index);
+        }
+    }
+
     let mut pairs = Vec::new();
-    for (requirement, linked) in &found {
+    for (index, (requirement, linked)) in found.iter().enumerate() {
         let attempt = linked.attempt();
         if let Ok(attempt) = attempt
             && !read.contains_key(attempt)
         {
             read.insert(attempt, evidence.of(attempt)?);
         }
+        let finished = attempt.as_ref().ok().copied().filter(|a| last[a] == index);
         let coverage = attempt.and_then(|attempt| read[attempt].as_ref().map_err(String::clone));
         let targets = targets(requirement).map(|link| {
             let code = &code[&key(link)];
@@ -84,6 +94,9 @@ pub fn measure(
         let mut reason = coverage.err();
         if targets.is_empty() {
             reason.get_or_insert_with(|| "no code is linked to the requirement".into());
+        }
+        if let Some(attempt) = finished {
+            read.remove(attempt);
         }
         let test = linked.reports.first();
         pairs.push(Pair {

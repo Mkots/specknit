@@ -21,7 +21,7 @@ use Direction::{Changed, Strengthened, Weakened};
 
 /// The settings in the JSON of a [`Config`] that have a comparison of their
 /// own, or that are none.
-const COMPARED: [&str; 23] = [
+const COMPARED: [&str; 26] = [
     "path",
     "profile",
     "lint.fail_on",
@@ -44,6 +44,9 @@ const COMPARED: [&str; 23] = [
     "approvals",
     "coordination.require_signatures",
     "coordination.members",
+    "coordination.verifiers",
+    "coordination.minimum_enforcement",
+    "coordination.enforced_by",
     "export.aliases",
 ];
 
@@ -63,6 +66,7 @@ pub fn compare(before: &Config, after: &Config) -> Result<Vec<Change>> {
     );
     found.approvals(before.approvals.as_ref(), after.approvals.as_ref());
     found.members(before);
+    found.verifiers(before);
     found.others("", &rest(before)?, &rest(after)?);
     Ok(found.changes)
 }
@@ -203,6 +207,22 @@ impl Found<'_> {
                 Some(Mode::NewAndChanged) => 2,
             },
             |mode| mode.map_or("off", Mode::as_str).to_string(),
+        );
+        // [impl:integration/fr-003#1]
+        let code = "coordination.minimum_enforcement";
+        self.level(
+            (code, code),
+            [before, after].map(|config| config.coordination.minimum_enforcement),
+            |level| *level,
+            |level| level.as_str().to_string(),
+        );
+        // A hook can be seen from outside, and the rights on a forge cannot.
+        let code = "coordination.enforced_by";
+        self.level(
+            (code, code),
+            [before, after].map(|config| config.coordination.enforced_by),
+            |by| Reverse(*by),
+            |by| by.as_str().to_string(),
         );
         for rule in Rule::ALL {
             let values = [before.policy.strength(rule), after.policy.strength(rule)];
@@ -540,6 +560,20 @@ impl Found<'_> {
             let (before, after) = (shown(before), shown(after));
             self.add(direction, code, &format!("{code}: `{name}`"), before, after);
         }
+    }
+
+    // [impl:integration/fr-003-verifiers#1]
+    /// Each new key can attest work from now on, also that of a new verifier.
+    fn verifiers(&mut self, before: &Config) {
+        let sides = [before, self.after].map(|config| {
+            let verifiers = config.coordination.verifiers.iter();
+            let keys = verifiers.flat_map(|(name, keys)| {
+                keys.iter().map(move |key| format!("`{name}` with {key}"))
+            });
+            keys.collect()
+        });
+        let code = "coordination.verifiers";
+        self.list(code, code, sides, Strengthened, Weakened);
     }
 
     /// Rules overlap, and everybody counts whose rule fits a path. So what counts

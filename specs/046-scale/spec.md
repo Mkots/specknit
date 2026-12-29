@@ -179,6 +179,16 @@ tasks needs about four times the memory and allocations. What the output lists f
 
 Needs: impl, test
 
+#### FR-010: Partition comparison
+
+`req:scale/fr-010#1`
+
+The manual nextest benchmark MUST compare two and three hash partitions with an unpartitioned run
+of the same commit, both with independent builds and with a shared archive. Missing or duplicate
+executions, different fingerprints and changes to skips, failures or retries MUST fail the comparison.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Size**: the number of packages, and of requirements and tests in each.

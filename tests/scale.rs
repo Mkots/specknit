@@ -57,6 +57,8 @@ fn a_subject_is_a_size_or_a_project() {
     for size in [
         ("small", 100, 500, 5),
         ("medium", 1_000, 10_000, 50),
+        ("20k", 2_000, 20_000, 100),
+        ("50k", 5_000, 50_000, 100),
         ("large", 10_000, 100_000, 200),
         ("stress", 50_000, 500_000, 500),
     ] {
@@ -274,4 +276,15 @@ fn a_run_without_a_result_says_why() {
 
     let failed = run(&["query", "nothing", "--json"], minute).err().unwrap();
     assert!(failed.contains("exit status: 2 and no report"), "{failed}");
+}
+
+#[test]
+fn shared_gates_match_both_standalone_reports() {
+    let _alone = alone();
+    let project = common::workspace::workspace();
+    common::example::edit(&project, "packages/cart/cart.ts", "=> 1", "=> 2");
+    for status in ["passed", "failed"] {
+        common::workspace::result(&project, "cart", status);
+        measure::shared_gates(project.path(), "main", Duration::from_secs(60)).unwrap();
+    }
 }
