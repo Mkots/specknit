@@ -344,9 +344,8 @@ fn a_branch_cannot_remove_the_approvals_of_the_trusted_base() {
     let result = project.run(&["gate", "--json", "--trusted-base", "main"]);
     let report = result.assert_code(1).json();
     let findings = report["findings"].as_array().unwrap().iter();
-    let missing = findings.filter(|finding| finding["code"] == "approval.missing");
-    let files: Vec<_> = missing.map(|finding| finding["file"].clone()).collect();
-    assert!(files.contains(&json!(SPEC)), "{result}");
+    let mut missing = findings.filter(|finding| finding["code"] == "approval.missing");
+    assert!(missing.any(|finding| finding["file"] == SPEC), "{result}");
 }
 
 // [test:gate/fr-004#1]
@@ -398,6 +397,24 @@ mod the_results {
         let project = shop();
         results(&project, "flaky", "passed");
         gate(&project, 0);
+        project.write("specknit.toml", "[verify.retries]\npolicy = \"fail\"\n");
+        assert!(codes(&gate(&project, 1)).contains(&"tests.flaky"));
+    }
+
+    #[test]
+    fn of_another_test_with_the_same_title_do_not_count() {
+        let project = shop();
+        project.write(
+            "web/other.test.ts",
+            project.read(TESTS).replace("// [", "// "),
+        );
+        Report::new("vitest", "web", "web")
+            .test(&project, "shop.test.ts", "pays", "passed")
+            .test(&project, "other.test.ts", "refunds", "passed")
+            .write(&project);
+        let report = gate(&project, 1);
+        let absent = finding(&report, "tests.no_result");
+        assert_eq!(absent["requirement"], "req:shop/fr-002#1");
     }
 
     #[test]
@@ -409,6 +426,13 @@ mod the_results {
             .test(&project, "shop.test.ts", "refunds", "passed")
             .write(&project);
         assert_eq!(codes(&gate(&project, 1)), ["tests.partial_run"]);
+        Report::new("vitest", "web", "web")
+            .with("complete", false)
+            .with("status", "interrupted")
+            .test(&project, "shop.test.ts", "pays", "passed")
+            .test(&project, "shop.test.ts", "refunds", "passed")
+            .write(&project);
+        assert!(codes(&gate(&project, 1)).contains(&"tests.partial_run"));
     }
 
     #[test]
@@ -672,6 +696,12 @@ mod a_review {
             "specknit.toml",
             "[scenarios]\nrequire_current_review = true\n",
         );
+        edit(
+            &project,
+            SCENARIOS,
+            "test:shop/fr-002 | | no |",
+            "test:shop/fr-002 | | yes, Ada |",
+        );
         let report = gate(&project, 1);
         assert_eq!(codes(&report), ["review.missing", "review.missing"]);
         assert_eq!(states(&report, "req:shop/fr-003#1")[4], "not_configured");
@@ -729,6 +759,8 @@ mod a_document {
     #[test]
     fn is_optional_unless_the_profile_wants_it() {
         let project = without_documents();
+        // This one has no requirement, so nothing demands a document of it.
+        project.write("specs/002-idea/spec.md", "# Feature Specification: Idea\n");
         let report = gate(&project, 0);
         assert_eq!(
             states(&report, "req:shop/fr-001#1")[2..],
@@ -786,9 +818,15 @@ mod a_document {
         ] {
             let project = shop();
             project.write(file, "# Nothing\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
-            let report = gate(&project, 2);
-            assert_eq!(finding(&report, code)["file"], file);
-            assert_eq!(states(&report, "req:shop/fr-001#1")[3], "error:unknown");
+            for settings in [
+                "",
+                "[gate]\nrequire_scenarios = true\nrequire_edges = true\n",
+            ] {
+                project.write("specknit.toml", settings);
+                let report = gate(&project, 2);
+                assert_eq!(finding(&report, code)["file"], file);
+                assert_eq!(states(&report, "req:shop/fr-001#1")[3], "error:unknown");
+            }
         }
     }
 }
@@ -858,9 +896,14 @@ Summary
 
     #[test]
     fn claims_no_more_than_that_the_policy_is_satisfied() {
-        let result = shop().run(&["gate"]);
+        let project = shop();
+        let result = project.run(&["gate"]);
         let first = result.assert_code(0).stdout().lines().next();
         assert_eq!(first, Some("PASS  policy basic satisfied"));
+        project.write("specknit.toml", "policy = \"standard\"\n");
+        let result = project.run(&["gate"]);
+        let first = result.assert_code(1).stdout().lines().next();
+        assert_eq!(first, Some("FAIL  policy standard not satisfied"));
     }
 
     #[test]
@@ -1094,7 +1137,14 @@ fn the_report_goes_to_other_places_too() {
             outputs.contains(&format!("ok={}\n", code == 0)),
             "{outputs}"
         );
-        (project.read("summary.md"), project.read("gate.html"))
+        let (summary, html) = (project.read("summary.md"), project.read("gate.html"));
+        let words = ["clean", "defects found", "could not run"];
+        let title = html.split("</title>").next().unwrap();
+        assert!(
+            title.contains(words[usize::try_from(code).unwrap()]),
+            "{title}"
+        );
+        (summary, html)
     };
     let (summary, html) = publish(0, "clean");
     assert!(
@@ -1147,6 +1197,15 @@ fn a_destination_that_cannot_be_written_is_no_clean_result() {
             "{outputs}"
         );
     }
+    // The other way round, the page is there.
+    let project = shop();
+    std::fs::create_dir(project.path().join("summary.md")).unwrap();
+    let result = publish_to(&project, "gate.html");
+    assert!(
+        result.assert_code(2).stderr().contains("summary.md"),
+        "{result}"
+    );
+    assert!(project.read("gate.html").contains("FR-001: Pay"));
 }
 
 // [test:gate/fr-009-not-started#1]
@@ -1154,14 +1213,13 @@ fn a_destination_that_cannot_be_written_is_no_clean_result() {
 fn no_earlier_report_stays_if_the_gate_cannot_start() {
     let project = shop();
     publish_to(&project, "gate.html").assert_code(0);
-    let earlier = project.read("gate.html");
+    assert!(project.read("gate.html").contains("FR-001: Pay"));
     std::fs::remove_file(project.path().join("outputs")).unwrap();
     std::fs::remove_file(project.path().join("summary.md")).unwrap();
     project.write("specknit.toml", "[gate]\nrequire = true\n");
     publish_to(&project, "gate.html").assert_code(2);
     let html = project.read("gate.html");
-    assert_ne!(html, earlier);
-    assert!(!html.contains("req:shop/fr-001#1"), "{html}");
+    assert!(!html.contains("FR-001: Pay"), "{html}");
     for text in [html, project.read("summary.md")] {
         assert!(text.contains("specknit.toml"), "{text}");
     }
@@ -1280,6 +1338,11 @@ fn it_agrees_with_the_other_commands() {
         "req:shop/fr-002#1"
     );
 
+    assert_eq!(
+        finding(&report, "scenarios.open")["requirement"],
+        scenarios["scenarios"][1]["requirement"]["id"]
+    );
+
     // Each command says the same about each requirement.
     let all = |command: &str| project.run(&[command, "--json"]).json();
     let (verified, matrix, status) = (all("verify"), all("matrix"), all("status"));
@@ -1312,4 +1375,9 @@ fn it_agrees_with_the_other_commands() {
     assert_eq!(status["verified"]["done"], proven, "{status:#}");
     let reviewed = &report["summary"]["evidence"]["reviewed"]["yes"];
     assert_eq!(status["reviewed"]["done"], *reviewed, "{status:#}");
+    for problem in status["problems"].as_array().unwrap() {
+        let own = finding(&report, problem["code"].as_str().unwrap());
+        assert_eq!(problem["requirements"], json!([own["requirement"]]));
+    }
+    assert_eq!(status["problems"].as_array().unwrap().len(), codes.len());
 }
