@@ -203,7 +203,7 @@ To clear a commit that is fine, let a verifier judge it: `specknit claim finish 
 
 | Remote | Tried with specknit | Not tried |
 |---|---|---|
-| Bare Git | All levels, both hooks, races and forged entries, in the tests of specknit | Over SSH and HTTP only single pushes |
+| Bare Git | All levels, both hooks, races and forged entries, in the tests of specknit | A server over SSH or HTTP, only a path on the same computer |
 | Gitea 28.5 | `enforced` with three accounts: a race, submit, finish, a direct push and a merge through the API, which were refused | Gitea Actions |
 | GitLab.com, free tier | Nothing yet. Plain Git: an atomic push of two branches, which GitLab refuses as a whole if one of them moved | The commands on this page, and a deploy key from a second account |
 | GitHub | Nothing yet | The commands on this page, and rulesets |
