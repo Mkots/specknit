@@ -34,6 +34,7 @@ pub enum Signer {
     None,
 }
 
+// [impl:change-review/fr-004-purpose#1]
 /// The list that `ssh-keygen` reads. A signature for another purpose, which is its
 /// namespace, does not count.
 fn allowed_signers(members: &Members, namespace: &str) -> Result<NamedTempFile> {

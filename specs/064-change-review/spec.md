@@ -89,7 +89,7 @@ Needs: impl, test, impl:change-review/fr-003-requirements, impl:change-review/fr
 A verdict MUST be a file in `.specify/change-reviews/` with a signature beside it, so that it needs no network and no forge. `ssh-keygen -Y verify` MUST accept the signature with the namespace `specknit-change-review`. No signature that Git makes for a commit counts as one of a verdict, and the other way round.
 `specknit claim check` MUST NOT count these files as a part of the change.
 
-Needs: impl, test, impl:change-review/fr-004-signature, impl:change-review/fr-004-claims, req:stale-claims/fr-006#1
+Needs: impl, test, impl:change-review/fr-004-signature, impl:change-review/fr-004-purpose, impl:change-review/fr-004-claims, req:stale-claims/fr-006#1
 
 #### FR-005: Accept or reject a change
 
