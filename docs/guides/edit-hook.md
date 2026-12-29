@@ -44,7 +44,7 @@ The hook informs. It allows and refuses nothing, so the usual permission prompts
 If specknit is only a development dependency of a Node.js project, change the command in the entry to `npx specknit hook pre-tool-use --json || exit 1`. Keep the end of the line: Claude Code takes the exit
 code `2`, with which specknit says that it could not run, as a refusal.
 
-`init` leaves the settings alone and says why if they are not valid JSON, name a key twice, or already have another hook with `specknit hook pre-tool-use`, also with `--force`.
+`init` leaves the settings alone and says why if they are not valid JSON, name a key twice, or already have a hook with `specknit hook pre-tool-use` that differs in any way, also with `--force`.
 
 ## How long it takes
 

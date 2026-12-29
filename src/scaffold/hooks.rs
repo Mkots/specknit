@@ -96,14 +96,18 @@ fn add(text: &str) -> Result<Option<String>, String> {
     };
     let entries: Vec<Value> = serde_json::from_str(event.get())
         .map_err(|_| format!("`{EVENT}` in it is not a list; repair it by hand"))?;
-    let handlers = entries.iter().filter_map(|entry| entry[HOOKS].as_array());
-    let own = handlers.flatten().find(|handler| runs_specknit(handler));
-    match own {
+    let handlers = entries.iter().flat_map(|entry| {
+        let handlers = entry[HOOKS].as_array().into_iter().flatten();
+        handlers.map(move |handler| (&entry["matcher"], handler))
+    });
+    let mut own = handlers.filter(|(_, handler)| runs_specknit(handler));
+    let shipped = serde_json::json!(ENTRY.hooks[0]);
+    match own.next() {
         None => {
             let entry = layout.render(&ENTRY, 3);
             Ok(Some(layout.append(text, event, &entry, 3)))
         }
-        Some(handler) if handler["command"] == ENTRY.hooks[0].command => Ok(None),
+        Some((matcher, handler)) if *matcher == ENTRY.matcher && *handler == shipped => Ok(None),
         Some(_) => Err(format!(
             "it has another hook with `{NAME}`. To get the one of this version, delete that entry and run the \
              command again"

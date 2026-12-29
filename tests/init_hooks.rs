@@ -219,6 +219,15 @@ mod settings_of_the_user {
         let edited = json!({ "hooks": { "PreToolUse": [{ "matcher": "Edit", "hooks": [
             { "type": "command", "command": "npx", "args": ["specknit", "hook", "pre-tool-use"] }
         ] }] } });
+        // the right command, but not when a file is read, or without the limit
+        let [mut narrow, mut unlimited] = [entry(), entry()];
+        narrow["matcher"] = json!("Edit");
+        unlimited["hooks"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("timeout");
+        let [narrow, unlimited] = [narrow, unlimited]
+            .map(|entry| json!({ "hooks": { "PreToolUse": [entry] } }).to_string());
         for (before, reason) in [
             (&b""[..], "not valid JSON"),
             (b"{ // comment\n}", "not valid JSON"),
@@ -228,6 +237,8 @@ mod settings_of_the_user {
             (b"{\"hooks\": {}, \"hooks\": {}}", "is there twice"),
             (b"{\"hooks\": {\"PreToolUse\": {}}}", "is not a list"),
             (edited.to_string().as_bytes(), "another hook"),
+            (narrow.as_bytes(), "another hook"),
+            (unlimited.as_bytes(), "another hook"),
         ] {
             let project = Sandbox::initialized();
             project.write(FILE, before);
