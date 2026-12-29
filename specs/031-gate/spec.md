@@ -72,7 +72,7 @@ The verdict MUST be `pass` with exit code `0` if all required checks passed, `fa
 `error` with `2` if something could not be evaluated, also if there are defects as well. Then the known defects are still
 shown. Every independent reason is a finding of its own.
 
-Needs: impl, test
+Needs: impl, test, test:gate/fr-002-two-features
 
 #### FR-003: Traceability
 
@@ -82,7 +82,7 @@ Each defect and problem that `specknit trace` finds anywhere in the project MUST
 the requirement that it is about, or at the project if there is none. So is each approval that the policy, or that of
 `--trusted-base`, demands and that is missing.
 
-Needs: impl, test, req:approval/fr-005#*
+Needs: impl, test, test:gate/fr-003-trusted-base, req:approval/fr-005#*
 
 #### FR-004: Test results
 
@@ -93,7 +93,7 @@ age. A failed, skipped, outdated or absent result, a tag that leads to no test, 
 defects. A configured report that is missing or cannot be read, and tagged tests without any report, are errors. If execution
 evidence is configured, its minimum counts too.
 
-Needs: impl, test, req:verify/fr-001#*, req:reporters/fr-007#*
+Needs: impl, test, test:gate/fr-004-no-test, test:gate/fr-004-projects, test:gate/fr-004-execution, req:verify/fr-001#*, req:reporters/fr-007#*
 
 #### FR-005: Scenarios and edge cases
 
@@ -103,7 +103,7 @@ An outcome that applies MUST have passed as `specknit scenarios` defines it, and
 `specknit edges` defines it. A missing, unresolved or outdated decision is a defect. A valid dismissal and what does not apply
 need no test. The state of an edge case is shown apart from the results of its tests.
 
-Needs: impl, test, req:scenarios/fr-004#*, req:edges/fr-004#*
+Needs: impl, test, test:gate/fr-005-unknown-requirement, req:scenarios/fr-004#*, req:edges/fr-004#*
 
 #### FR-006: Reviews
 
@@ -112,7 +112,7 @@ Needs: impl, test, req:scenarios/fr-004#*, req:edges/fr-004#*
 A recorded review that is not current MUST be a defect. If the project requires current reviews, so is a missing one. Neither the
 word "yes" in the table nor a passed test makes a review current.
 
-Needs: impl, test, req:scenario-review/fr-005#*
+Needs: impl, test, test:gate/fr-006-unverifiable, req:scenario-review/fr-005#*
 
 #### FR-007: What nobody asked for
 
@@ -142,7 +142,7 @@ Needs: impl, test
 
 `--html-report` and `--github-actions` MUST publish the report as for `specknit verify`.
 
-Needs: impl, test, req:reports/fr-006#*
+Needs: impl, test, test:gate/fr-009-unwritable, test:gate/fr-009-not-started, req:reports/fr-006#*
 
 #### FR-010: Results and what tests rely on
 
@@ -152,7 +152,7 @@ A passed result MUST NOT count if something that its test relies on (`req:review
 also if it is a file without a part in the trace, such as test data. A renewed review does not change that, and a new run renews no
 review.
 
-Needs: impl, test, req:review-inputs/fr-001#*
+Needs: impl, test, test:gate/fr-010-new-run, req:review-inputs/fr-001#*
 
 #### FR-011: One evaluation
 
