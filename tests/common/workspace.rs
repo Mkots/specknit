@@ -65,6 +65,10 @@ pub fn workspace() -> Sandbox {
 
 /// Committed as `main`, with the branch `work` on top.
 pub fn workspace_of(packages: &[Package]) -> Sandbox {
+    super::timed("workspace", || create_workspace(packages))
+}
+
+fn create_workspace(packages: &[Package]) -> Sandbox {
     let project = Sandbox::initialized();
     project.write(".gitignore", ".specknit/\n");
     project.write("package.json", "{\"private\": true}\n");

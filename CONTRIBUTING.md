@@ -483,3 +483,8 @@ upload, download and scheduling. Sum all jobs used by each alternative to price 
 The comparison uses the unpartitioned JUnit inventory as the reference for genuine skips,
 failures and retry counts. It never supplies results to dogfood. Keep the ordinary test job
 until repeated measurements show an improvement and the comparison passes.
+
+Run **CI** manually on the same main commit after its push finishes to measure warm restores.
+The separate partition experiment is manual too. Its checker has offline regression tests
+in `python3 scripts/ci/test-partitions.py`. Use `BENCHMARK_BASE=origin/main mise run benchmark .`
+to compare the two gate scopes with one snapshot against the standalone CLI commands.

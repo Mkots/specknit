@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Repeat full checks on the same commit to measure warm caches.
+  workflow_dispatch:
   # release.yml runs the same checks before it publishes
   workflow_call:
     inputs:

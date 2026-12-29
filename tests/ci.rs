@@ -218,6 +218,12 @@ fn result(changes: &str, jobs: &Value) -> CliResult {
 }
 
 #[test]
+fn a_missing_job_is_not_an_intentional_skip() {
+    result("success", &json!({ "package": "success" })).assert_code(1);
+    result("success", &json!({ "example": "skipped" })).assert_code(1);
+}
+
+#[test]
 fn ci_passes_when_all_selected_jobs_passed() {
     let jobs = json!({ "test": "success", "package": "success", "example": "skipped" });
     result("success", &jobs).assert_code(0);

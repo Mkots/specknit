@@ -264,3 +264,46 @@ fn peak_memory(child: &Child) -> Option<u64> {
     let kilobytes: u64 = line.strip_suffix("kB")?.trim().parse().ok()?;
     Some(kilobytes * 1024)
 }
+
+/// Prototype the two read-only dogfood gates against a single workspace.
+/// Keep the comparison with standalone commands outside the timed region.
+pub fn shared_gates(root: &Path, base: &str, limit: Duration) -> Result<Duration, String> {
+    let start = Instant::now();
+    let project = Project::at(root);
+    let config = Config::load(&project, Profile::Ci, RUNNERS).map_err(|e| e.to_string())?;
+    let snapshot = Snapshot::new(
+        &project,
+        RUNNERS,
+        &inputs(&project, &config),
+        &config.scenarios.inputs,
+    );
+    let evaluate = |affected: bool| {
+        gate::gate(&gate::Request {
+            snapshot: &snapshot,
+            cwd: root,
+            config: &config,
+            execution: configured_evidence(&project, &config),
+            trusted_base: (!affected).then_some(base),
+            base: affected.then_some(base),
+            revision_base: (!affected).then_some(base),
+        })
+    };
+    let full = evaluate(false);
+    let affected = evaluate(true);
+    let elapsed = start.elapsed();
+    let scopes: [(&GateReport, &[&str]); 2] = [
+        (&full, &["--revision-base", base, "--trusted-base", base]),
+        (&affected, &["--base", base]),
+    ];
+    for (report, options) in scopes {
+        let mut args = vec!["--profile", "ci", "gate", "--json", "--no-github-actions"];
+        args.extend_from_slice(options);
+        let standalone = run(root, &args, limit)?;
+        let shared = serde_json::to_value(report).map_err(|e| e.to_string())?;
+        if shared != standalone.report {
+            return Err(format!("shared gate differs for {options:?}"));
+        }
+        eprintln!("standalone {options:?}: {:?}", standalone.time);
+    }
+    Ok(elapsed)
+}

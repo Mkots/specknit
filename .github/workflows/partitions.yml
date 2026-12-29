@@ -1,8 +1,6 @@
 name: Compare nextest partitions
 on:
   workflow_dispatch:
-  pull_request:
-    paths: ['.github/workflows/partitions.yml']
 
 permissions:
   contents: read
@@ -103,4 +101,5 @@ jobs:
         with:
           pattern: part-*-${{ github.sha }}
           path: target/parts
+      - run: python3 scripts/ci/test-partitions.py
       - run: python3 scripts/ci/compare-partitions.py target/parts

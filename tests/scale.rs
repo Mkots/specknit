@@ -277,3 +277,14 @@ fn a_run_without_a_result_says_why() {
     let failed = run(&["query", "nothing", "--json"], minute).err().unwrap();
     assert!(failed.contains("exit status: 2 and no report"), "{failed}");
 }
+
+#[test]
+fn shared_gates_match_both_standalone_reports() {
+    let _alone = alone();
+    let project = common::workspace::workspace();
+    common::example::edit(&project, "packages/cart/cart.ts", "=> 1", "=> 2");
+    for status in ["passed", "failed"] {
+        common::workspace::result(&project, "cart", status);
+        measure::shared_gates(project.path(), "main", Duration::from_secs(60)).unwrap();
+    }
+}
