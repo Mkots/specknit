@@ -33,8 +33,9 @@ req:checkout/fr-002#1  trace=pass  tests=failed  scenarios=open  edges=covered  
   [Policies](policies.md).
 - **What is gone.** With a base, a requirement that was removed needs a [record of what became of it](../guides/history.md#the-gate-demands-a-record), or
   the gate fails with the profile `ci`. *Since 0.5.0.*
-- **What is optional.** With the default policy, a feature without `scenarios.md` or `edges.md` passes, and the check is shown as `not_configured`. To demand
-  the documents, set `gate.require_scenarios` or `gate.require_edges`, for both profiles or for one.
+- **What is optional.** With the default policy, a feature without `scenarios.md` or `edges.md` passes, and the check is shown as `not_configured`.
+  To demand the documents, set `gate.require_scenarios` or `gate.require_edges`, for both profiles or for one. If a feature has recorded reviews,
+  the review of a requirement without a scenario that applies is `not_applicable`. *Since 0.9.0.*
 - **Covered is not passed.** An edge case can be covered while its test fails. Both are shown.
 - **Results have to be newer** than everything that the test [relies on](scenarios.md#what-a-test-relies-on), test data included.
 - `lint` and `untraced` are about documents and files and stay commands of their own.
@@ -65,8 +66,8 @@ Evidence
 ```
 
 These are no levels: a review is possible without knowing what the test ran. Evidence that nobody measured is called that, and is no zero. The
-policy decides what is demanded, and does not change these numbers. `--json` has them in `summary.evidence` and for each requirement, the HTML report
-and the run summary show them as well, and [`specknit matrix`](matrix.md) has the kinds for each requirement.
+policy decides what is demanded, and does not change these numbers. `--json` has them in `summary.evidence` and for each requirement, and so has the HTML
+report (for each requirement *since 0.9.0*). The run summary shows the numbers, and [`specknit matrix`](matrix.md) has the kinds for each requirement.
 
 ## Tests that changed with the code
 

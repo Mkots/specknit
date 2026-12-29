@@ -46,3 +46,6 @@ node_modules/
 /site/.astro/
 /site/test-results/
 /site/playwright-report/
+
+# Left by programs that are built to measure coverage
+*.profraw

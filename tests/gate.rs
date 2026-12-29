@@ -619,7 +619,7 @@ mod outcomes_and_edge_cases {
         let report = gate(&project, 0);
         assert_eq!(
             states(&report, "req:shop/fr-002#1")[2..],
-            ["not_applicable", "pass:not_applicable", "not_configured"]
+            ["not_applicable", "pass:not_applicable", "not_applicable"]
         );
     }
 }
@@ -744,6 +744,22 @@ fn a_review_of_a_test_that_cannot_be_found_is_not_current() {
     assert_eq!(states(&report, "req:shop/fr-001#1")[4], "pass:current");
 }
 
+// [test:gate/fr-006-without-scenarios#1]
+#[test]
+fn reviews_do_not_disappear_with_the_scenarios() {
+    let project = shop();
+    for file in [SCENARIOS, EDGES] {
+        std::fs::remove_file(project.path().join(file)).unwrap();
+    }
+    let report = gate(&project, 1);
+    assert_eq!(codes(&report), ["review.obsolete", "review.obsolete"]);
+    assert_eq!(field(&report["findings"], "file"), [REVIEWS, REVIEWS]);
+    let messages = field(&report["findings"], "message");
+    for (message, name) in messages.iter().zip([PAID, DECLINED]) {
+        assert!(message.contains(name), "{messages:?}");
+    }
+}
+
 // [test:gate/fr-007#2]
 mod a_document {
     use super::*;
@@ -805,9 +821,21 @@ mod a_document {
                 "not_applicable",
                 "not_applicable",
                 "not_applicable",
-                "not_configured"
+                "not_applicable"
             ]
         );
+    }
+
+    #[test]
+    fn with_reviews_tells_what_nobody_asked_for_from_what_does_not_apply() {
+        let project = shop();
+        std::fs::remove_file(project.path().join(REVIEWS)).unwrap();
+        approve(&project, "shop", PAID);
+        let report = gate(&project, 0);
+        let review = |id| states(&report, id)[4].clone();
+        assert_eq!(review("req:shop/fr-001#1"), "pass:current");
+        assert_eq!(review("req:shop/fr-002#1"), "not_configured");
+        assert_eq!(review("req:shop/fr-003#1"), "not_applicable");
     }
 
     #[test]
@@ -886,7 +914,7 @@ Summary
   tests      1 fail, 1 pass, 1 not_applicable
   scenarios  1 fail, 1 pass, 1 not_applicable
   edges      2 pass, 1 not_applicable
-  review     1 fail, 1 pass, 1 not_configured
+  review     1 fail, 1 pass, 1 not_applicable
   defects    3
   errors     0
   warnings   1
@@ -975,7 +1003,7 @@ Summary
         assert_eq!(report["summary"]["not_evaluated"], 0);
         assert_eq!(
             report["summary"]["checks"]["review"],
-            json!({"not_configured": 1, "pass": 1, "fail": 1})
+            json!({"not_applicable": 1, "pass": 1, "fail": 1})
         );
         assert_eq!(report["work"]["reports"], 1);
         assert_eq!(
@@ -991,7 +1019,7 @@ Summary
     }
 }
 
-// [test:gate/fr-012#1]
+// [test:gate/fr-012#2]
 mod the_evidence {
     use super::*;
 
@@ -1060,6 +1088,21 @@ mod the_evidence {
             assert!(summary.contains(&format!("{kind}: {counts}")), "{summary}");
         }
         let html = project.read("gate.html");
+        // and in the page those of each requirement
+        let own = html.split("Evidence of each requirement").nth(1).unwrap();
+        let own = own.split("</table>").next().unwrap();
+        for (id, proofs) in [
+            ("fr-001", ["yes", "yes", "not measured", "yes"]),
+            ("fr-002", ["yes", "yes", "not measured", "no"]),
+            ("fr-003", ["yes", "not needed", "not needed", "no"]),
+        ] {
+            let row = own.split("<tr>").find(|row| row.contains(id)).unwrap();
+            let shown: Vec<&str> = row
+                .split("</span>")
+                .filter_map(|cell| cell.rsplit_once('>').map(|(_, proof)| proof))
+                .collect();
+            assert_eq!(shown[..4], proofs, "{row}");
+        }
         for row in [
             "<td>Traced</td><td>3</td><td></td><td></td><td></td><td></td>",
             "<td>Tests passed</td><td>2</td><td></td><td>1</td><td></td><td></td>",

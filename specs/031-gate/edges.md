@@ -14,6 +14,7 @@ where each one stands. The tests of an accepted case are in `scenarios.md`, on a
 | Demand 50 and then 51 percent of execution evidence from a project that has 50 | FR-004 | accepted | 50 passes, and 51 is a defect | spec.md FR-004 | | | 1-d72c7f20 |
 | Name FR-009 in a scenario and in an edge case, and have no such requirement | FR-005 | accepted | Each line is a defect of the project that names FR-009 | spec.md FR-005 | | | 1-29106e40 |
 | Remove a reviewed test and leave its tag | FR-006 | accepted | The review is no longer current, which is a defect | spec.md FR-006 | | | 1-d5a4fc82 |
+| Delete scenarios.md and keep reviews.json | FR-006 | accepted | Each recorded review is a defect that names reviews.json | spec.md FR-006 | | | 1-d5a4fc82 |
 | Name a directory as the file of the HTML report | FR-009 | accepted | A clean result becomes exit code `2`, defects keep `1`, and the other destinations are written | ../003-reports/spec.md FR-006 | | | 1-90000bc5 |
 | Damage specknit.toml when there is an HTML report of an earlier run | FR-009 | accepted | Each destination has the error, and nothing of the earlier report is left | ../003-reports/spec.md FR-005 | | | 1-90000bc5 |
 | Change the test data and run the tests again, but renew no review | FR-010 | accepted | The new result counts, and the review is outdated | spec.md FR-010 | | | 1-81deafc6 |

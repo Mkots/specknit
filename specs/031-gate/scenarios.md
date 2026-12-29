@@ -20,6 +20,7 @@ this repository demands at least one scenario for each requirement.
 | Name FR-009 in a scenario and in an edge case, and have no such requirement | validation | yes | FR-005 | | test:gate/fr-005-unknown-requirement | | no |
 | Change a reviewed test and pass it again: the gate still calls the review outdated | failure | yes | FR-006 | | test:gate/fr-006 | | no |
 | Remove a reviewed test and leave its tag | change | yes | FR-006 | | test:gate/fr-006-unverifiable | | no |
+| Delete scenarios.md and keep reviews.json | change | yes | FR-006 | | test:gate/fr-006-without-scenarios | | no |
 | Run the gate without scenarios: the check is not configured and does not fail, unless the settings demand it | empty | yes | FR-007 | | test:gate/fr-007 | | no |
 | Read the report: the first line names the policy, the text has the findings, and the JSON every requirement | success | yes | FR-008 | | test:gate/fr-008 | | no |
 | Ask for an HTML report and the report to GitHub Actions: both have the verdict of the gate | success | yes | FR-009 | | test:gate/fr-009 | | no |
