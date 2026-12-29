@@ -122,7 +122,7 @@ impl Base {
         Ok(())
     }
 
-    // [impl:integration/fr-009-plan#1]
+    // [impl:integration/fr-009-plan#2]
     /// Tasks whose work was integrated are done, whatever their box says.
     pub fn settle(&mut self, finished: &BTreeSet<String>) {
         let done = self.done();

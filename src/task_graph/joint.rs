@@ -170,6 +170,18 @@ impl Joint {
         last.map_or(0, |part| part.tasks.end)
     }
 
+    /// Take the tasks with these IDs as done.
+    pub fn finish(&mut self, ids: &[&str]) {
+        let tasks = self.tasks.iter_mut();
+        for task in tasks.filter(|task| ids.contains(&task.id.as_str())) {
+            task.done = true;
+        }
+        for part in &mut self.parts {
+            let tasks = self.tasks[part.tasks.clone()].iter();
+            part.open = tasks.filter(|task| !task.done).count();
+        }
+    }
+
     pub fn done(&self) -> Vec<bool> {
         self.tasks.iter().map(|task| task.done).collect()
     }

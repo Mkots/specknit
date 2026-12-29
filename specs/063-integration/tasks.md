@@ -14,12 +14,12 @@
 
 ## Phase 2: User Story 2 - Bring checked work to the main branch in one step (P1)
 
-- [x] T004 [US2] Add the entries for submitted, withdrawn and finished work in src/ledger/finish.rs, src/ledger/mod.rs, src/ledger/state.rs and src/ledger/rules.rs (`req:integration/fr-004#1`, `req:integration/fr-005#1`, `req:integration/fr-009#1`)
+- [x] T004 [US2] Add the entries for submitted, withdrawn and finished work in src/ledger/finish.rs, src/ledger/mod.rs, src/ledger/state.rs and src/ledger/rules.rs (`req:integration/fr-004#1`, `req:integration/fr-005#1`, `req:integration/fr-009#2`)
 - [x] T005 [US2] Push several branches in one step in src/remote/push.rs, and read the history in src/remote/history.rs (`req:integration/fr-005#1`)
 - [x] T006 [US2] Judge entries with the settings of their base in src/claim/reading.rs and src/claim/base.rs (`req:integration/fr-006#1`)
 - [x] T007 [US2] Submit and finish work in src/claim/finish.rs, src/claim/check.rs and src/claim/mod.rs (`req:integration/fr-004#1`, `req:integration/fr-005#1`, `req:integration/fr-006#1`)
-- [x] T008 [US2] Take finished tasks as done in src/task_graph/mod.rs and src/cli/claim.rs (`req:integration/fr-009#1`)
-- [x] T009 [US2] Test levels, races and four clones in tests/claim_finish.rs (`req:integration/fr-004#1`, `req:integration/fr-005#1`, `req:integration/fr-006#1`, `req:integration/fr-009#1`)
+- [x] T008 [US2] Take finished tasks as done in src/task_graph/mod.rs, src/claim/mod.rs and src/cli/mod.rs (`req:integration/fr-009#2`)
+- [x] T009 [US2] Test levels, races and four clones in tests/claim_finish.rs (`req:integration/fr-004#1`, `req:integration/fr-005#1`, `req:integration/fr-006#1`, `req:integration/fr-009#2`)
 
 ## Phase 3: User Story 3 - Know that nothing goes around it (P2)
 

@@ -64,7 +64,7 @@ ID group of its feature in front, as in a prerequisite: `login/T001`.
 - A task that names **no file**, or has a prerequisite in words, runs alone. While it is ready, nothing else is, so name the files.
 
 If somebody [claimed](claims.md) tasks, `ready --all` leaves these out, lists them with what became stale, and lets others wait that are in conflict with them. It asks no remote and uses what your last `specknit claim` has seen.
-In the JSON, that is `last_seen`.
+In the JSON, that is `last_seen`. A task whose work was [integrated](integration.md) is done in every plan, also with an empty box. If your remote is not `origin`, name it with `--remote`.
 
 A feature with a broken plan is left out, and so is one without a `tasks.md`. Both are listed under "Not in this plan". The others are
 planned as usual, but the exit code is `1` if a plan is broken. A cycle breaks all features that it goes through. In the JSON,

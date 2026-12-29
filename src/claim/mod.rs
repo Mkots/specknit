@@ -30,6 +30,7 @@ use crate::ledger::{
 };
 use crate::project::Project;
 use crate::remote::{BRANCH, Pushed, Remote, Signer, Tips};
+use crate::task_graph::{self, Plan, ProjectPlan};
 use base::Base;
 use check::Ground;
 use reading::Reading;
@@ -145,6 +146,24 @@ pub fn list(project: &Project, options: &Options, all: bool) -> Result<ListRepor
     ListReport::new(&remote.name, &tips, &base, &reading.ledger, all)
 }
 
+// [impl:integration/fr-009-feature#2]
+/// The plan of a feature, by default the active one. The boxes in this clone can be
+/// older than the ledger, so what the last command has seen there counts, too.
+pub fn plan(project: &Project, feature: Option<&str>, remote: &str) -> Result<Plan> {
+    let mut plan = task_graph::load(project, feature)?;
+    let seen = last_seen(project, remote)?;
+    plan.finish(&seen.finished());
+    Ok(plan)
+}
+
+/// The same for all features, with the claims.
+pub fn plan_all(project: &Project, remote: &str) -> Result<(ProjectPlan, Option<ListReport>)> {
+    let mut plan = task_graph::load_all(project)?;
+    let seen = last_seen(project, remote)?;
+    plan.finish(&seen.finished());
+    Ok((plan, seen.claims))
+}
+
 // [impl:stale-claims/fr-003#1]
 /// The ledger as the last command in this clone has seen it. This asks nobody.
 #[derive(Default)]
@@ -156,7 +175,13 @@ pub struct LastSeen {
     pub claims: Option<ListReport>,
 }
 
-pub fn last_seen(project: &Project, remote: &str) -> Result<LastSeen> {
+impl LastSeen {
+    fn finished(&self) -> Vec<&str> {
+        self.finished.iter().map(String::as_str).collect()
+    }
+}
+
+fn last_seen(project: &Project, remote: &str) -> Result<LastSeen> {
     // Without a repository, nobody claimed anything.
     let Ok(remote) = Remote::new(project, remote, None) else {
         return Ok(LastSeen::default());

@@ -77,6 +77,14 @@ impl Plan {
     pub(crate) fn tasks(&self) -> &[Task] {
         &self.joint.tasks[..self.joint.own()]
     }
+
+    /// Take these tasks as done, although their boxes say something else. All IDs
+    /// have the group in front, also those of this feature.
+    pub(crate) fn finish(&mut self, ids: &[&str]) {
+        let own = format!("{}/", self.head.group);
+        let ids = ids.iter().map(|id| id.strip_prefix(&own).unwrap_or(id));
+        self.joint.finish(&ids.collect::<Vec<_>>());
+    }
 }
 
 /// What a claim has to know about a task.
@@ -104,14 +112,7 @@ impl ProjectPlan {
 
     /// Take these tasks as done, although their boxes say something else.
     pub(crate) fn finish(&mut self, ids: &[&str]) {
-        let tasks = self.joint.tasks.iter_mut();
-        for task in tasks.filter(|task| ids.contains(&task.id.as_str())) {
-            task.done = true;
-        }
-        for part in &mut self.joint.parts {
-            let tasks = self.joint.tasks[part.tasks.clone()].iter();
-            part.open = tasks.filter(|task| !task.done).count();
-        }
+        self.joint.finish(ids);
     }
 
     /// The IDs of the tasks that are done, also in a feature whose plan has problems.

@@ -719,7 +719,7 @@ mod the_audit {
     }
 }
 
-// [test:integration/fr-009#1]
+// [test:integration/fr-009#2]
 #[test]
 fn a_finished_task_releases_those_of_other_features() {
     let works = Works::open();
@@ -743,6 +743,45 @@ fn a_finished_task_releases_those_of_other_features() {
     ready.assert_code(0);
     let text = ready.stdout();
     assert!(text.contains("login/T003"), "{text}");
+
+    // The other plans agree, for one feature and for all.
+    let ids = |list: &Value| -> Vec<String> {
+        let tasks = list.as_array().into_iter().flatten();
+        let ids = tasks.map(|task| task["id"].as_str().unwrap_or_default().to_string());
+        ids.collect()
+    };
+    let plan = |arguments: &[&str]| {
+        let result = works
+            .dir
+            .run_in("alice", &[&["tasks"], arguments, &["--json"]].concat());
+        result.assert_code(0);
+        result.json()
+    };
+    let ready = plan(&["ready", "--feature", "login"]);
+    assert_eq!(ids(&ready["completed"]), ["T001"], "{ready:#}");
+    assert!(!ids(&ready["ready"]).contains(&"T001".to_string()));
+    let ready = plan(&["ready", "--feature", "billing"]);
+    assert!(
+        ids(&ready["ready"]).contains(&"T005".to_string()),
+        "{ready:#}"
+    );
+    for arguments in [&["waves", "--feature", "login"][..], &["waves", "--all"]] {
+        let waves = plan(arguments);
+        let mut planned = waves["waves"].as_array().into_iter().flatten();
+        assert!(!planned.any(|wave| {
+            ids(&wave["tasks"])
+                .iter()
+                .any(|id| ["T001", "login/T001"].contains(&id.as_str()))
+        }));
+    }
+    let graph = plan(&["graph", "--feature", "login"]);
+    let states = graph["tasks"].as_array().into_iter().flatten();
+    let first = states.clone().find(|task| task["id"] == "T001");
+    assert_eq!(
+        first.map(|task| &task["state"]),
+        Some(&"completed".into()),
+        "{graph:#}"
+    );
 }
 
 #[test]
