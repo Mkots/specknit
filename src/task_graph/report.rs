@@ -135,7 +135,7 @@ impl Joint {
     }
 
     /// The task with this ID, as the plan names it.
-    fn find(&self, id: &str) -> Option<usize> {
+    pub fn find(&self, id: &str) -> Option<usize> {
         self.tasks.iter().position(|task| task.id == id)
     }
 

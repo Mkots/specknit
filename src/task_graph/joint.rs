@@ -180,6 +180,19 @@ impl Joint {
             let tasks = self.tasks[part.tasks.clone()].iter();
             part.open = tasks.filter(|task| !task.done).count();
         }
+        // A task that looked open can be what such a finding was about.
+        let review = std::mem::take(&mut self.review).into_iter();
+        let review = review.filter_map(|finding| {
+            let index = match finding.tasks.first() {
+                Some(place) if finding.kind == Kind::InconsistentCompletion => self.find(&place.id),
+                _ => None,
+            };
+            match index {
+                Some(index) => problems::inconsistent_completion(&self.tasks, index, &self.order),
+                None => Some(finding),
+            }
+        });
+        self.review = review.collect();
     }
 
     pub fn done(&self) -> Vec<bool> {

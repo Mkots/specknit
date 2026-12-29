@@ -239,20 +239,7 @@ pub fn review(
     for index in own {
         let task = &tasks[index];
         let id = &task.id;
-        if task.done {
-            let open = order.direct(index, |other| !tasks[other].done);
-            let open: Vec<&Task> = open.keys().map(|&other| &tasks[other]).collect();
-            if !open.is_empty() {
-                let ids: Vec<_> = open.iter().map(|task| task.id.as_str()).collect();
-                let message = format!("{id} is done, but waits for {}", ids.join(", "));
-                let about = [&[task], &open[..]].concat();
-                findings.push(Finding::about(
-                    Kind::InconsistentCompletion,
-                    &about,
-                    message,
-                ));
-            }
-        }
+        findings.extend(inconsistent_completion(tasks, index, order));
         let mut warnings = Vec::new();
         for reference in &task.requirements {
             check_reference(task, reference, requirements, &mut warnings);
@@ -278,6 +265,24 @@ pub fn review(
         tasks: Vec::new(),
     }));
     findings
+}
+
+/// A task that is done before something that it needs.
+pub fn inconsistent_completion(tasks: &[Task], index: usize, order: &Order) -> Option<Finding> {
+    let task = &tasks[index];
+    let open = order.direct(index, |other| !tasks[other].done);
+    if !task.done || open.is_empty() {
+        return None;
+    }
+    let open: Vec<&Task> = open.keys().map(|&other| &tasks[other]).collect();
+    let ids: Vec<_> = open.iter().map(|task| task.id.as_str()).collect();
+    let message = format!("{} is done, but waits for {}", task.id, ids.join(", "));
+    let about = [&[task], &open[..]].concat();
+    Some(Finding::about(
+        Kind::InconsistentCompletion,
+        &about,
+        message,
+    ))
 }
 
 /// An open task that waits for one whose own feature cannot be scheduled.

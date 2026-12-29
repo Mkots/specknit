@@ -84,6 +84,7 @@ impl Plan {
         let own = format!("{}/", self.head.group);
         let ids = ids.iter().map(|id| id.strip_prefix(&own).unwrap_or(id));
         self.joint.finish(&ids.collect::<Vec<_>>());
+        self.head.review.clone_from(&self.joint.review);
     }
 }
 

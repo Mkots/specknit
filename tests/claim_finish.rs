@@ -774,6 +774,15 @@ fn a_finished_task_releases_those_of_other_features() {
                 .any(|id| ["T001", "login/T001"].contains(&id.as_str()))
         }));
     }
+
+    // A checked box says no longer that it came too early.
+    let tasks = works.dir.read("alice/specs/001-login/tasks.md");
+    let tasks = tasks.replace("- [ ] T003", "- [x] T003");
+    works.dir.write("alice/specs/001-login/tasks.md", tasks);
+    for arguments in [&["ready", "--feature", "login"][..], &["ready", "--all"]] {
+        let ready = plan(arguments);
+        assert_eq!(ready["review"], json!([]), "{ready:#}");
+    }
     let graph = plan(&["graph", "--feature", "login"]);
     let states = graph["tasks"].as_array().into_iter().flatten();
     let first = states.clone().find(|task| task["id"] == "T001");
