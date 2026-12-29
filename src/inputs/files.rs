@@ -1,7 +1,7 @@
 //! The files of a project, each read once, and what is declared about them in
 //! `specknit.toml`.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::ErrorKind;
 use std::ops::Deref;
@@ -80,6 +80,7 @@ pub struct Files {
     json: RefCell<HashMap<String, Option<Rc<Value>>>>,
     /// Whether there is a file, for each path that was looked for.
     known: RefCell<HashMap<String, bool>>,
+    pub(super) notes_imports: Cell<bool>,
     /// Of the runners, by the directory of the tests.
     pub(super) configs: RefCell<Configs>,
     pub(super) crates: OnceCell<Vec<Crate>>,
@@ -100,6 +101,7 @@ impl Files {
             read: RefCell::default(),
             json: RefCell::default(),
             known: RefCell::default(),
+            notes_imports: Cell::new(false),
             configs: RefCell::default(),
             crates: OnceCell::new(),
             trees: RefCell::default(),

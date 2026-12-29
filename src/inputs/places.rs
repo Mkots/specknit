@@ -4,13 +4,13 @@
 //! Comments and white space play no part where the language is understood. No
 //! runner is asked, because the base of a comparison has none.
 
-use proc_macro2::TokenStream;
+use std::collections::BTreeSet;
+
 use quote::ToTokens;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{Attribute, ImplItemFn, Item, Meta, TraitItemFn};
+use syn::{Attribute, ImplItemFn, Item, ItemMod, Meta, TraitItemFn};
 
-use super::files::{below, name_of, parent};
 use super::{Content, Files, fingerprint};
 use crate::runners::js_tests::surroundings;
 use crate::runners::rust_tests::{self, tokens};
@@ -20,8 +20,8 @@ use crate::runners::rust_tests::{self, tokens};
 pub enum Place {
     /// Its fingerprint, and where it starts.
     Source { source: String, line: usize },
-    /// `mod x;`. The file of the module, and the directory with those in it.
-    Elsewhere { file: String, dir: String },
+    /// `mod x;`. The files of the module, or `None` if nobody can tell.
+    Elsewhere(Option<BTreeSet<String>>),
 }
 
 impl Files {
@@ -40,7 +40,10 @@ impl Files {
                 let tree = &source.rust().ok()?.tree;
                 let mut found = Declarations::default();
                 found.visit_file(tree);
-                found.at(source.text().ok()?, line, file)
+                match found.at(source.text().ok()?, line)? {
+                    (_, Some(module)) => Some(Place::Elsewhere(self.module_files(file, module))),
+                    (place, None) => Some(place),
+                }
             }
             Content::Data(_) | Content::Unknown { .. } => None,
         }
@@ -96,19 +99,79 @@ impl Files {
         match &*self.content(file) {
             Content::JavaScript(module) => {
                 let script = source.script()?;
-                let place = surroundings(&script.entries, line)?.test;
+                let around = surroundings(&script.entries, line)?;
+                let place = around.test;
                 let part = module.part_at(std::slice::from_ref(&place));
-                Ok((part.source, part.first_line))
+                // `describe.skip(` switches it off as well.
+                let heads = around.enclosing.iter();
+                let heads: Vec<_> = heads.map(|suite| suite.head.clone()).collect();
+                let source = match heads.is_empty() {
+                    true => part.source,
+                    false => {
+                        let heads = module.part_at(&heads).source;
+                        fingerprint([part.source.as_str(), heads.as_str()].into_iter())
+                    }
+                };
+                Ok((source, part.first_line))
             }
             Content::Rust(_) => {
                 let text = source.text().map_err(ToString::to_string)?;
                 let rust = source.rust().map_err(ToString::to_string)?;
                 let found = rust_tests::declaration(text, rust, line)?;
-                let source = fingerprint(found.tokens.iter().map(String::as_str));
+                let mut source = found.tokens;
+                conditions(&rust.tree.attrs, &mut source);
+                enclosing(&rust.tree.items, found.first_line, &mut |module| {
+                    conditions(&module.attrs, &mut source);
+                });
+                let source = fingerprint(source.iter().map(String::as_str));
                 Ok((source, found.first_line))
             }
             Content::Unknown { message, .. } => Err(message.clone()),
             Content::Data(_) => Err("tests in this language are not understood".to_string()),
+        }
+    }
+}
+
+impl Files {
+    /// Whether a line is in something that only tests have.
+    pub fn is_for_tests(&self, file: &str, line: usize) -> bool {
+        let source = self.source(file);
+        let Content::Rust(_) = &*self.content(file) else {
+            return false;
+        };
+        let Ok(rust) = source.rust() else {
+            return false;
+        };
+        let mut found = false;
+        enclosing(&rust.tree.items, line, &mut |module| {
+            found |= module.attrs.iter().any(is_for_tests);
+        });
+        found
+    }
+}
+
+/// The modules with a body around a line, from the outside.
+fn enclosing(items: &[Item], line: usize, found: &mut impl FnMut(&ItemMod)) {
+    for item in items {
+        let span = item.span();
+        if let Item::Mod(module) = item
+            && let Some((_, inner)) = &module.content
+            && (span.start().line..=span.end().line).contains(&line)
+        {
+            found(module);
+            enclosing(inner, line, found);
+        }
+    }
+}
+
+/// Attributes that can switch off everything below them.
+fn conditions(attributes: &[Attribute], found: &mut Vec<String>) {
+    for attribute in attributes {
+        if ["cfg", "cfg_attr"]
+            .iter()
+            .any(|name| attribute.path().is_ident(name))
+        {
+            tokens(attribute.to_token_stream(), found);
         }
     }
 }
@@ -150,7 +213,7 @@ fn attributes(item: &Item) -> &[Attribute] {
 }
 
 /// `#[test]` and the like, and `#[cfg(test)]`.
-fn is_for_tests(attribute: &Attribute) -> bool {
+pub(super) fn is_for_tests(attribute: &Attribute) -> bool {
     if rust_tests::is_test(attribute) {
         return true;
     }
@@ -165,25 +228,36 @@ fn is_for_tests(attribute: &Attribute) -> bool {
 
 /// The items of a file, with those inside of others.
 #[derive(Default)]
-struct Declarations(Vec<Declared>);
+struct Declarations {
+    items: Vec<Declared>,
+    /// The modules around the current one.
+    inside: Vec<String>,
+}
 
 struct Declared {
     first: usize,
     last: usize,
-    stream: TokenStream,
+    source: Vec<String>,
     /// It has no items of its own that a tag could mean.
     is_single: bool,
-    /// The name of a module without its content.
-    module: Option<String>,
+    /// The path in the file of a module without its content.
+    module: Option<Vec<String>>,
 }
 
 impl Declarations {
-    fn add(&mut self, item: &(impl Spanned + ToTokens), is_single: bool, module: Option<String>) {
+    fn add(
+        &mut self,
+        item: &(impl Spanned + ToTokens),
+        is_single: bool,
+        module: Option<Vec<String>>,
+    ) {
         let span = item.span();
-        self.0.push(Declared {
+        let mut source = Vec::new();
+        tokens(item.to_token_stream(), &mut source);
+        self.items.push(Declared {
             first: span.start().line,
             last: span.end().line,
-            stream: item.to_token_stream(),
+            source,
             is_single,
             module,
         });
@@ -191,7 +265,7 @@ impl Declarations {
 
     /// The next one, if there are only comments between, or else the innermost
     /// one around the line.
-    fn at(&self, text: &str, line: usize, file: &str) -> Option<Place> {
+    fn at(&self, text: &str, line: usize) -> Option<(Place, Option<&[String]>)> {
         let is_comment = |line: &str| {
             let line = line.trim_start();
             line.is_empty()
@@ -199,45 +273,43 @@ impl Declarations {
                     .iter()
                     .any(|start| line.starts_with(start))
         };
-        let next = self.0.iter().filter(|item| item.first > line);
+        let next = self.items.iter().filter(|item| item.first > line);
         let next = next.min_by_key(|item| item.first).filter(|item| {
             let mut between = text.lines().skip(line - 1).take(item.first - line);
             between.all(is_comment)
         });
-        let around = self.0.iter().filter(|item| {
+        let around = self.items.iter().filter(|item| {
             let is_around = item.first <= line && line <= item.last;
             is_around && item.is_single
         });
         let found = next.or_else(|| around.min_by_key(|item| item.last - item.first))?;
-        if let Some(module) = &found.module {
-            let dir = match name_of(file) {
-                "lib.rs" | "main.rs" | "mod.rs" => parent(file).to_string(),
-                _ => file.trim_end_matches(".rs").to_string(),
-            };
-            let dir = below(&dir, module.trim_start_matches("r#"));
-            return Some(Place::Elsewhere {
-                file: format!("{dir}.rs"),
-                dir: format!("{dir}/"),
-            });
-        }
-        let mut source = Vec::new();
-        tokens(found.stream.clone(), &mut source);
-        Some(Place::Source {
-            source: fingerprint(source.iter().map(String::as_str)),
+        let place = Place::Source {
+            source: fingerprint(found.source.iter().map(String::as_str)),
             line: found.first,
-        })
+        };
+        Some((place, found.module.as_deref()))
     }
 }
 
 impl<'ast> Visit<'ast> for Declarations {
     fn visit_item(&mut self, item: &'ast Item) {
-        let module = match item {
-            Item::Mod(module) if module.content.is_none() => Some(module.ident.to_string()),
-            _ => None,
+        let Item::Mod(module) = item else {
+            let has_others = matches!(item, Item::Impl(_) | Item::Trait(_));
+            self.add(item, !has_others, None);
+            visit::visit_item(self, item);
+            return;
         };
-        let has_others = matches!(item, Item::Mod(_) | Item::Impl(_) | Item::Trait(_));
-        self.add(item, !has_others || module.is_some(), module);
+        self.inside.push(module.ident.to_string());
+        let path = module.content.is_none().then(|| self.inside.clone());
+        self.add(item, path.is_some(), path);
+        if module.content.is_some() {
+            // The tests in a module are no code.
+            let mut source = Vec::new();
+            add_code(std::slice::from_ref(item), &mut source);
+            self.items.last_mut().expect("it was added").source = source;
+        }
         visit::visit_item(self, item);
+        self.inside.pop();
     }
 
     fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) {

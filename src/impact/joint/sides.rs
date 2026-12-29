@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use super::report::{Part, What};
 use crate::bindings::Relation;
 use crate::error::Result;
-use crate::inputs::{Doubt, Files, Input, Kind, Place};
+use crate::inputs::{Doubt, Files, Import, Input, Inputs, Kind, Place};
 use crate::review::Compared;
 use crate::snapshot::Snapshot;
 use crate::trace::{Link, Requirement, Requirements};
@@ -28,8 +28,17 @@ pub struct Implementation {
     pub unknown: Vec<String>,
     /// The files of its tags, on both sides.
     files: BTreeSet<String>,
+    /// The files that only a binding makes part of it.
+    bound: BTreeSet<String>,
     /// The fingerprints of the declarations that changed, on both sides.
     sources: BTreeSet<String>,
+}
+
+/// What a changed input belongs to.
+enum Role {
+    Code,
+    Test,
+    Either,
 }
 
 /// What changed in a test and in what it relies on.
@@ -97,6 +106,7 @@ impl<'a> Sides<'a> {
             {
                 let part = Part::new(What::Binding, &bound.file, 1);
                 found.parts.push(part.saying(&bound.claim()));
+                found.bound.insert(bound.file.clone());
             }
         }
         found.parts.sort();
@@ -113,8 +123,8 @@ impl<'a> Sides<'a> {
         let is_same_file = old.file == new.file;
         if is_same_file && !self.is_changed(&new.file) {
             // The tag can be at a module whose code is in another file.
-            if let (Some(Place::Elsewhere { file, dir }), _) = places() {
-                self.module(new, &file, &dir, found);
+            if let (Some(Place::Elsewhere(files)), Some(Place::Elsewhere(earlier))) = places() {
+                self.module(new, files, earlier, found);
             }
             return;
         }
@@ -133,7 +143,9 @@ impl<'a> Sides<'a> {
                 found.sources.extend([source, earlier]);
                 return;
             }
-            (Some(Place::Elsewhere { file, dir }), _) => self.module(new, &file, &dir, found),
+            (Some(Place::Elsewhere(files)), Some(Place::Elsewhere(earlier))) => {
+                self.module(new, files, earlier, found);
+            }
             _ => {}
         }
         match (self.now.code_of(&new.file), self.before.code_of(&old.file)) {
@@ -146,14 +158,21 @@ impl<'a> Sides<'a> {
         }
     }
 
-    /// The files of a module that is declared somewhere else.
-    fn module(&self, link: &Link, file: &str, dir: &str, found: &mut Implementation) {
-        let changed = self.compared.review.comparison.changed_files.keys();
-        let is_inside = |path: &&String| *path == file || path.starts_with(dir);
-        for path in changed
-            .filter(is_inside)
-            .filter(|path| path.ends_with(".rs"))
-        {
+    /// The files of a module that is declared somewhere else, on both sides.
+    fn module(
+        &self,
+        link: &Link,
+        now: Option<BTreeSet<String>>,
+        before: Option<BTreeSet<String>>,
+        found: &mut Implementation,
+    ) {
+        let (Some(now), Some(before)) = (now, before) else {
+            let place = format!("{}:{}", link.file, link.line);
+            let reason = "it is not known which files the module has";
+            found.unknown.push(format!("{place}: {reason}"));
+            return;
+        };
+        for path in now.union(&before).filter(|path| self.is_changed(path)) {
             if self.now.code_of(path) != self.before.code_of(path) {
                 let part = Part::new(What::File, path, 1).with_id(&link.id);
                 found.parts.push(part);
@@ -201,11 +220,12 @@ impl<'a> Sides<'a> {
                 }
             }
         }
-        let start = now.map_or(new.line, |(_, line)| line);
-        let inputs = self.now.of_test(&new.file, start);
+        let first = now.map_or(new.line, |(_, line)| line);
+        let inputs = self.now.of_test_with_imports(&new.file, first);
         let start = before.map_or(old.line, |(_, line)| line);
-        let earlier = self.before.of_test(&old.file, start);
-        self.add_inputs(&inputs.list, &earlier.list, new, code, &mut found);
+        let earlier = self.before.of_test_with_imports(&old.file, start);
+        self.add_imports(&inputs, &earlier, (old, new), &mut found);
+        self.add_inputs(&inputs.list, &earlier.list, (new, first), code, &mut found);
         let doubts = inputs.doubts.iter().chain(&earlier.doubts);
         let doubts: BTreeSet<String> = doubts.map(Doubt::text).collect();
         if found.parts.is_empty() && !doubts.is_empty() && self.can_matter(new, code) {
@@ -230,12 +250,57 @@ impl<'a> Sides<'a> {
         })
     }
 
+    /// Names that stand for something else now.
+    fn add_imports(
+        &self,
+        now: &Inputs,
+        before: &Inputs,
+        (old, new): (&Link, &Link),
+        found: &mut Test,
+    ) {
+        let named = |all: &Inputs, file: &str, name: &str| -> Vec<Import> {
+            let named = all.imports.iter();
+            let named = named.filter(|import| import.file == file && import.name == name);
+            named.cloned().collect()
+        };
+        let mut seen = BTreeSet::new();
+        for import in &now.imports {
+            if !seen.insert((&import.file, &import.name)) {
+                continue;
+            }
+            let earlier = match import.file == new.file {
+                true => &old.file,
+                false => &import.file,
+            };
+            let is_moved = *earlier != import.file;
+            let before = named(before, earlier, &import.name);
+            let now = named(now, &import.file, &import.name);
+            let is_same = |a: &Import, b: &Import| {
+                // The base need not have the file that it leads to.
+                let is_written = !is_moved && a.written == b.written;
+                let has_moved = self.before.exists(&a.from) && !self.now.exists(&a.from);
+                a.original == b.original && (a.from == b.from || is_written || has_moved)
+            };
+            let is_new = |b: &Import| !before.iter().any(|a| is_same(a, b));
+            let is_gone = |a: &Import| !now.iter().any(|b| is_same(a, b));
+            if before.is_empty() || !(now.iter().any(is_new) || before.iter().any(is_gone)) {
+                continue;
+            }
+            let part = Part::new(What::Input, &import.file, import.line);
+            let what = match import.name.strip_prefix("export ") {
+                Some(name) => format!("the export `{name}` is something else"),
+                None => format!("the import `{}` is something else", import.name),
+            };
+            found.parts.push(part.with_id(&new.id).saying(&what));
+        }
+    }
+
     /// What the test relies on and has another content, or is only on one side.
     fn add_inputs(
         &self,
         now: &[Input],
         before: &[Input],
-        test: &Link,
+        (test, start): (&Link, usize),
         code: &Implementation,
         found: &mut Test,
     ) {
@@ -247,13 +312,35 @@ impl<'a> Sides<'a> {
         };
         // In one file with the code, a declaration can belong to either. It
         // cannot be both the changed code and the changed test.
-        let is_ambiguous = |input: &Input| {
-            let is_shared = |file: &String| code.files.contains(file) && *file == test.file;
+        let is_beside = self.now.is_for_tests(&test.file, start);
+        let role = |input: &Input, side: &Files| {
+            let Some(file) = input.file.as_ref() else {
+                return Role::Test;
+            };
+            if input.kind == Kind::Code || code.bound.contains(file) {
+                return Role::Code;
+            }
+            if !code.files.contains(file) || *file != test.file {
+                return Role::Test;
+            }
             let source = input.source.as_deref().unwrap_or_default();
-            input.file.as_ref().is_some_and(is_shared)
-                && (code.sources.is_empty() || code.sources.contains(source))
+            match side.is_for_tests(file, input.line) {
+                true => Role::Test,
+                false if is_beside || code.sources.contains(source) => Role::Code,
+                false if code.sources.is_empty() => Role::Either,
+                false => Role::Test,
+            }
         };
-        let mut add = |input: &Input, other: &Files, how: &str| {
+        let mut add = |input: &Input, (side, other): (&Files, &Files), how: &str| {
+            // The base has no pictures and nothing that Git ignores. Whether a
+            // test begins to use a file is said by its source and its imports.
+            if input
+                .file
+                .as_ref()
+                .is_some_and(|file| !self.is_changed(file))
+            {
+                return;
+            }
             // A tag that is new on one side makes the file code there.
             if let Some(file) = &input.file
                 && other.is_code(file)
@@ -261,8 +348,16 @@ impl<'a> Sides<'a> {
             {
                 return;
             }
-            if input.kind == Kind::Code || is_ambiguous(input) {
-                return;
+            match role(input, side) {
+                Role::Code => return,
+                Role::Either => {
+                    let what = input.describe();
+                    found
+                        .unknown
+                        .push(format!("{what} can belong to the code or to the test"));
+                    return;
+                }
+                Role::Test => {}
             }
             let (file, line) = match (&input.file, how) {
                 (Some(file), GONE) if !self.now.exists(file) => (file.as_str(), 1),
@@ -280,11 +375,11 @@ impl<'a> Sides<'a> {
         for input in now.iter().filter(|input| !is_in(before, input)) {
             let was_there = before.iter().any(|other| other.key() == input.key());
             let how = if was_there { "changed" } else { "is new" };
-            add(input, self.before, how);
+            add(input, (self.now, self.before), how);
         }
         for input in before.iter().filter(|input| !is_in(now, input)) {
             if !now.iter().any(|other| other.key() == input.key()) {
-                add(input, self.now, GONE);
+                add(input, (self.before, self.now), GONE);
             }
         }
     }

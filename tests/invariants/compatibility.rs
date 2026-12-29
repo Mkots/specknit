@@ -77,8 +77,8 @@ fn no_field_goes_without_a_new_version() {
     let project = broken();
     result(&project, "shop", "failed");
     let joint = workspace();
-    let more = joint.read(&code_file("cart")) + "export const more = 1;\n";
-    joint.write(&code_file("cart"), more);
+    let more = joint.read(code_file("cart")) + "export const more = 1;\n";
+    joint.write(code_file("cart"), more);
     edit(&joint, &test_file("cart"), "work()", "!work()");
     let reports = [
         affected(&project),

@@ -65,7 +65,10 @@ pub fn joint(snapshot: &Snapshot, compared: &Compared) -> Result<JointChanges> {
     scenarios::removed(snapshot, compared, &mut found)?;
     if let Some(error) = &compared.unknown_bindings {
         let reason = format!("the bindings of the base are unknown: {error}");
-        found.push(Finding::new(Code::Unknown, None, reason));
+        found.push(Finding {
+            needs_review: true,
+            ..Finding::new(Code::Unknown, None, reason)
+        });
     }
     Ok(JointChanges::new(&compared.review.comparison, found))
 }

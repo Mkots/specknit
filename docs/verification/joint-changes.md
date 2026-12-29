@@ -2,8 +2,8 @@
 
 *Since 0.9.0.*
 
-Whoever breaks the code can change the test to match. Then every test passes and every link fits. specknit cannot tell whether that happened, but it
-can tell where to look: a requirement stayed the same, and both its code and its test changed.
+If a requirement stayed the same, but both its code and its test changed, somebody may have changed the test to match broken code. Every test passes then, and
+every link fits. specknit cannot tell whether that happened, but it can tell where to look.
 
 ```sh
 specknit impact --base origin/main
@@ -32,11 +32,12 @@ code. Assertions are not counted: an inverted expectation has as many as before.
   | `binding` | A file that [`bindings.toml`](gate.md#files-that-no-tag-reaches) names as implementation |
 
 - **The test** changed if its declaration did, or something that it [relies on](scenarios.md#what-a-test-relies-on), such as a helper, a fixture or a snapshot. Those have `input`, with the way
-  from the test.
+  from the test. So does an import that gives a name in the test another meaning. A suite or module around the test counts if somebody switches it off.
 - Comments and white space do not count in JavaScript, TypeScript and Rust, and neither do tests in the file of the code. In other languages, every change of a file counts.
 - Each requirement of a test is judged on its own. The first test of a requirement is no changed test.
 
-**Not found** is a change in a file that the code uses, if the file has neither a tag of the requirement nor a binding.
+**Not found** is a change in a file that the code uses, if the file has neither a tag of the requirement nor a binding. Neither is a test that does not run any more
+for a reason outside of its file, such as a setting of the runner: it has no result, which [`specknit verify`](test-results.md) reports.
 
 ## Codes
 
@@ -63,5 +64,8 @@ require_review_on_joint_change = true   # or "warning"
 The gate then fails until all scenarios that name the test for this requirement have a current [recorded review](scenarios.md#reviews-of-scenarios). A review is about the test as it is, so one from before the
 change does not count. The rule needs a base. With the profile `ci`, a missing one is an error (`joint.no_base`), and so is one that cannot be compared (`joint.unusable`). The rule is off in every
 level, and it is for the whole project, not for single paths.
+
+Without a requirement in it, as for a `scenarios.md` that cannot be read, `joint.unknown` cannot be reviewed. Repair the file. If it is the one of the base, use
+`"warning"` until the repair is merged.
 
 To keep an agent from recording the review itself, protect `reviews.json` with [approvals](../security/approvals.md).

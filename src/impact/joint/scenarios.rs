@@ -31,10 +31,17 @@ pub(super) fn removed(
     let now = tables(&snapshot.project, is_changed)?;
     let requirements = snapshot.requirements()?;
     // A feature can move to another directory.
-    let mut all: Vec<&Row> = Vec::new();
+    let about = |table: &Table, row: &Row| {
+        let index = position(requirements, &table.group, &row.requirement);
+        index.map(|index| requirements.items[index].key.clone())
+    };
+    let mut all: Vec<(&Row, Option<String>)> = Vec::new();
     for (dir, table) in &now {
         match &table.rows {
-            Ok(rows) => all.extend(rows.iter().filter(|row| applies(row))),
+            Ok(rows) => {
+                let rows = rows.iter().filter(|row| applies(row));
+                all.extend(rows.map(|row| (row, about(table, row))));
+            }
             Err(reason) => found.push(unreadable(dir, reason)),
         }
     }
@@ -50,18 +57,19 @@ pub(super) fn removed(
             continue;
         }
         for row in rows.iter().filter(|row| applies(row)) {
-            let is_same = |other: &&Row| match (row.id.as_str(), other.id.as_str()) {
+            let is_same = |other: &Row| match (row.id.as_str(), other.id.as_str()) {
                 ("", _) | (_, "") => other.name == row.name,
                 (id, other) => id == other,
             };
             // With the same requirement and tests, it only has another name.
-            let is_renamed = |other: &&Row| {
+            let is_renamed = |other: &Row| {
                 !row.tests.is_empty()
-                    && other.requirement.eq_ignore_ascii_case(&row.requirement)
                     && other.tests == row.tests
                     && !rows.iter().any(|earlier| earlier.name == other.name)
             };
-            if all.iter().any(|other| is_same(other) || is_renamed(other)) {
+            let key = about(table, row);
+            let mut others = all.iter().filter(|(_, other)| *other == key);
+            if others.any(|(other, _)| is_same(other) || is_renamed(other)) {
                 continue;
             }
             let Some(index) = position(requirements, &table.group, &row.requirement) else {
@@ -117,8 +125,14 @@ fn tables(project: &Project, is_wanted: impl Fn(&str) -> bool) -> Result<BTreeMa
         if !is_wanted(&dir) {
             continue;
         }
-        let Some(text) = read_text_optional(&feature.dir.join("scenarios.md"))? else {
-            continue;
+        let text = match read_text_optional(&feature.dir.join("scenarios.md")) {
+            Ok(Some(text)) => text,
+            Ok(None) => continue,
+            Err(error) => {
+                let (group, rows) = (String::new(), Err(error.to_string()));
+                tables.insert(dir, Table { group, rows });
+                continue;
+            }
         };
         let status = feature::status(project, Some(&dir));
         let (group, rows) = match status {

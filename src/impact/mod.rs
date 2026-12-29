@@ -106,8 +106,12 @@ pub fn impact(
                 let is_bound = review.bound.values().flatten().any(|b| b.file == file);
                 is_bound || settings.kind(file, || is_in_package(file)) == FileKind::Document
             });
+            let together = joint(snapshot, &compared).unwrap_or_else(|error| {
+                let reason = error.to_string();
+                JointChanges::unknown(base, reason.lines().next().unwrap_or_default().to_string())
+            });
             Ok(ImpactReport {
-                joint_changes: Some(joint(snapshot, &compared)?),
+                joint_changes: Some(together),
                 ..effect.report(Some(review), untraced)
             })
         }

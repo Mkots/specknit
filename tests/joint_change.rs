@@ -239,6 +239,23 @@ fn library() -> Sandbox {
     on_a_branch(project)
 }
 
+/// A crate whose module `pay` has a file of its own, and its tests another one.
+fn crate_with_modules(declaration: &str, files: [&str; 2]) -> Sandbox {
+    let project = library();
+    project.write("src/lib.rs", declaration);
+    project.write(
+        files[0],
+        "pub fn pay(n: u32) -> bool {\n    n <= 100\n}\n\n#[cfg(test)]\nmod tests;\n",
+    );
+    project.write(
+        files[1],
+        tag("test:shop/fr-001#1") + "#[test]\nfn pays() {\n    assert!(!super::pay(101));\n}\n",
+    );
+    commit(&project);
+    git(&project, &["branch", "--force", "main"]);
+    project
+}
+
 // [test:joint-change/fr-002#1]
 mod the_implementation {
     use super::*;
@@ -277,6 +294,53 @@ mod the_implementation {
         edit(&project, "src/lib.rs", "MOST: u32 = 100", "MOST: u32 = 200");
         assert_eq!(codes(&project), [pair("joint.changed", PAY)]);
         assert_eq!(what(&found(&project)[0], "code_changes"), ["file"]);
+    }
+
+    #[test]
+    fn is_a_module_without_its_tests() {
+        let declared = tag("impl:shop/fr-001#1") + "pub mod pay;\n";
+        let nested = format!("pub mod outer {{\n{declared}}}\n");
+        let elsewhere = declared.replace("pub mod", "#[path = \"impl_pay.rs\"]\npub mod");
+        for (declaration, files) in [
+            (&declared, ["src/pay.rs", "src/pay/tests.rs"]),
+            (&nested, ["src/outer/pay.rs", "src/outer/pay/tests.rs"]),
+            (&elsewhere, ["src/impl_pay.rs", "src/tests.rs"]),
+        ] {
+            let project = crate_with_modules(declaration, files);
+            edit(&project, files[1], "!super", "super");
+            assert_eq!(found(&project), Vec::<Value>::new(), "{files:?}");
+            edit(&project, files[0], "n <= 100", "true");
+            assert_eq!(codes(&project), [pair("joint.changed", PAY)], "{files:?}");
+        }
+
+        // With everything in one file, nothing counts twice.
+        let project = library();
+        let text = project.read("src/lib.rs");
+        let text = text.replace(&tag("impl:shop/fr-001#1"), "");
+        let text = text.replace("n <= MOST", "limit(n)");
+        let text = text.replace(
+            "const MOST: u32 = 100;",
+            "fn limit(n: u32) -> bool {\n n <= 100 }",
+        );
+        let text = tag("impl:shop/fr-001#1") + "pub mod pay {\n" + &text + "}\n";
+        project.write("src/lib.rs", text);
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        edit(
+            &project,
+            "src/lib.rs",
+            "assert!(!pay(n))",
+            "assert!(pay(n))",
+        );
+        assert_eq!(found(&project), Vec::<Value>::new());
+        edit(
+            &project,
+            "src/lib.rs",
+            "assert!(pay(n))",
+            "assert!(!pay(n))",
+        );
+        edit(&project, "src/lib.rs", "n <= 100", "true");
+        assert_eq!(found(&project), Vec::<Value>::new());
     }
 
     #[test]
@@ -347,6 +411,125 @@ mod the_test {
     }
 
     #[test]
+    fn is_also_what_its_names_stand_for() {
+        let project = shop();
+        project.write(
+            "web/expect.ts",
+            "import { expect } from \"vitest\";\n\n\
+             export const no = (answer: boolean) => expect(answer).toBe(false);\n\
+             export const yes = (answer: boolean) => expect(answer).toBe(true);\n\
+             export { no as rejected };\n",
+        );
+        project.write(
+            "web/fake.ts",
+            tag("impl:shop/fr-003#1") + "export const pay = (n: number) => n < 101;\n",
+        );
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        edit(&project, CODE, HONEST, BROKEN);
+        assert_eq!(found(&project), Vec::<Value>::new());
+        for (file, old, new) in [
+            (TEST, "{ pay, refund }", "{ refund as pay, refund }"),
+            (
+                TEST,
+                "import { pay, refund } from \"./shop\"",
+                "import { refund } from \"./shop\";\nimport { pay } from \"./fake\"",
+            ),
+            (TEST, "{ rejected }", "{ yes as rejected }"),
+            ("web/expect.ts", "no as rejected", "yes as rejected"),
+        ] {
+            let before = project.read(file);
+            edit(&project, file, old, new);
+            assert_eq!(codes(&project), [pair("joint.changed", PAY)], "{new}");
+            project.write(file, before);
+        }
+
+        // An import that follows the code to its new place means the same.
+        let code = project.read(CODE);
+        std::fs::remove_file(project.path().join(CODE)).unwrap();
+        project.write("web/till.ts", code);
+        edit(&project, TEST, "\"./shop\"", "\"./till\"");
+        assert_eq!(found(&project), Vec::<Value>::new());
+
+        let project = library();
+        let code = "src/lib.rs";
+        let more = "\npub fn lie(_: u32) -> bool {\n    false\n}\n";
+        project.write(code, project.read(code) + more);
+        edit(&project, code, "use super::*;", "use super::pay;");
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        edit(&project, code, "n <= MOST", "true");
+        edit(&project, code, "use super::pay;", "use super::lie as pay;");
+        assert_eq!(codes(&project), [pair("joint.changed", PAY)]);
+    }
+
+    #[test]
+    fn can_be_switched_off_from_outside() {
+        let project = shop();
+        let text = project.read(TEST);
+        let start = text.find(&tag("test:shop/fr-001#1")).unwrap();
+        let suite = |head: &str| {
+            format!(
+                "{}{head}(\"shop\", () => {{\n{}}});\n",
+                &text[..start],
+                &text[start..]
+            )
+        };
+        project.write(TEST, suite("describe"));
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        edit(&project, CODE, HONEST, BROKEN);
+        assert_eq!(found(&project), Vec::<Value>::new());
+        project.write(TEST, suite("describe.skip"));
+        assert!(codes(&project).contains(&pair("joint.changed", PAY)));
+
+        let project = library();
+        edit(&project, "src/lib.rs", "n <= MOST", "true");
+        let never = "#[cfg(all(test, feature = \"never\"))]";
+        edit(&project, "src/lib.rs", "#[cfg(test)]", never);
+        assert_eq!(codes(&project), [pair("joint.changed", PAY)]);
+    }
+
+    #[test]
+    fn is_not_what_only_the_base_lacks() {
+        let project = shop();
+        project.write(".gitignore", ".specknit/\nweb/generated.ts\n");
+        project.write("web/generated.ts", "export const seven = 7;\n");
+        project.write("web/logo.png", "a picture");
+        edit(
+            &project,
+            TEST,
+            "import sums",
+            "import logo from \"./logo.png\";\nimport { seven } from \"./generated\";\nimport sums",
+        );
+        edit(
+            &project,
+            TEST,
+            "rejected(pay(500))",
+            "rejected(pay(500), logo, seven)",
+        );
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        edit(&project, CODE, HONEST, BROKEN);
+        assert_eq!(found(&project), Vec::<Value>::new());
+        project.write("web/logo.png", "another picture");
+        assert_eq!(codes(&project), [pair("joint.changed", PAY)]);
+    }
+
+    #[test]
+    fn is_not_a_file_that_belongs_to_the_code() {
+        let project = shop();
+        project.write(
+            "specs/001-shop/bindings.toml",
+            "[[bindings]]\nrequirements = [\"FR-001\"]\nimplementation = [\"web/sums.json\"]\n",
+        );
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        project.write("web/sums.json", "{ \"most\": 900 }\n");
+        assert_eq!(found(&project), Vec::<Value>::new());
+    }
+
+    #[test]
     fn can_share_its_file_with_the_code() {
         let project = library();
         let code = "src/lib.rs";
@@ -355,6 +538,10 @@ mod the_test {
         edit(&project, code, "assert!(!pay(n))", "assert!(pay(n))");
         assert_eq!(codes(&project), [pair("joint.changed", PAY)]);
         assert_eq!(what(&found(&project)[0], "test_changes"), ["input"]);
+        // The same if something else than the tagged function changed.
+        edit(&project, code, "n <= MOST || true", "n <= MOST");
+        edit(&project, code, "u32 = 100", "u32 = 1000");
+        assert_eq!(codes(&project), [pair("joint.changed", PAY)]);
 
         // In JavaScript, one changed declaration is not both.
         let project = shop();
@@ -438,6 +625,22 @@ mod another_reason {
                 assert_eq!(found(&project)[0]["scenario"], "Too much");
             }
         }
+        // It is another requirement's now, with and without an ID.
+        for id in ["", "S-1"] {
+            let project = shop();
+            let table = project.read(SCENARIOS);
+            let table = table.replace("| Scenario |", "| Scenario | ID |");
+            let table = table.replace("|---|\n", "|---|---|\n");
+            let table = table.replace("| Too much |", &format!("| Too much | {id} |"));
+            project.write(
+                SCENARIOS,
+                table.replace("| Money back |", "| Money back | |"),
+            );
+            commit(&project);
+            git(&project, &["branch", "--force", "main"]);
+            edit(&project, SCENARIOS, "FR-001 |", "FR-002 |");
+            assert_eq!(codes(&project), [pair("joint.scenario_removed", PAY)]);
+        }
     }
 }
 
@@ -464,8 +667,10 @@ mod the_unknown {
         assert_eq!(codes(&project)[0], pair("joint.changed", PAY));
 
         let project = shop();
-        project.write(SCENARIOS, "# Scenarios\n");
-        assert_eq!(codes(&project), [pair("joint.unknown", "-")]);
+        for text in [b"# Scenarios\n".as_slice(), b"\xff\xfe"] {
+            std::fs::write(project.path().join(SCENARIOS), text).unwrap();
+            assert_eq!(codes(&project), [pair("joint.unknown", "-")]);
+        }
     }
 
     #[test]
@@ -634,5 +839,17 @@ mod the_rule {
         let result = project.run(&["gate", "--revision-base", "gone", "--json"]);
         let report = result.assert_code(2).json();
         assert_eq!(field(&report["findings"], "code"), ["joint.unusable"]);
+
+        // A part of it that nobody can read is as bad.
+        let bindings = "specs/001-shop/bindings.toml";
+        project.write(bindings, "broken");
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        std::fs::remove_file(project.path().join(bindings)).unwrap();
+        results(&project);
+        let report = project
+            .run(&["gate", "--revision-base", "main", "--json"])
+            .json();
+        assert!(field(&report["findings"], "code").contains(&"joint.unknown"));
     }
 }
