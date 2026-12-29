@@ -9,7 +9,7 @@ mod file;
 mod policy;
 mod resolve;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use clap::ValueEnum;
@@ -186,6 +186,21 @@ pub struct Coordination {
     pub minimum_enforcement: Enforcement,
     /// What keeps the main branch from moving without a verdict.
     pub enforced_by: EnforcedBy,
+    /// Those of the names above whose key a program uses.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub agents: BTreeSet<String>,
+    /// Which changed files need a review by somebody else.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reviews: Vec<ReviewRule>,
+}
+
+/// Each file that fits needs a review by one of these.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ReviewRule {
+    pub paths: Vec<Pattern>,
+    /// Everybody who may, without agents if it has to be a person.
+    pub reviewers: BTreeSet<String>,
+    pub require_person: bool,
 }
 
 impl Coordination {

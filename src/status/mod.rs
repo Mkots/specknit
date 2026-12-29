@@ -57,7 +57,13 @@ impl Request<'_> {
         // checks are a matter of the gate of a pull request.
         let is_known = |finding: &gate::Finding| {
             let code = finding.code.as_str();
-            !["revision.no_base", "removed.no_base", "policy.no_base"].contains(&code)
+            ![
+                "revision.no_base",
+                "removed.no_base",
+                "policy.no_base",
+                "change_review.no_base",
+            ]
+            .contains(&code)
         };
         report.findings.retain(is_known);
         report.warnings.retain(is_known);

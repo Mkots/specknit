@@ -79,8 +79,8 @@ pub enum Command {
     /// --brief to start on a change
     Context(ContextArgs),
     /// Show which requirements changed since a Git revision, and what is
-    /// linked to them
-    Review(BaseArgs),
+    /// linked to them, or review the change itself with accept and reject
+    Review(ChangeReviewArgs),
     /// Show how a change weakens or strengthens what is checked
     #[command(subcommand)]
     Policy(PolicyCommand),
@@ -556,6 +556,64 @@ pub struct BaseArgs {
     /// Print JSON instead of text
     #[arg(long)]
     pub json: bool,
+}
+
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct ChangeReviewArgs {
+    #[command(subcommand)]
+    pub command: Option<ChangeReviewCommand>,
+    #[command(flatten)]
+    pub view: BaseArgs,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ChangeReviewCommand {
+    /// Sign that you looked at the committed change and accept it. Uses the SSH key
+    /// that signs your commits, and asks a person on the terminal
+    Accept(AcceptArgs),
+    /// Sign that you looked at the committed change and reject it
+    Reject(RejectArgs),
+    /// Show who made the change, which files need a review, and which verdicts
+    /// count. Fails if a demanded review is missing
+    Check(ReviewedArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ReviewedArgs {
+    /// Protected revision whose settings say who may review what
+    #[arg(long, value_name = "REVISION", default_value = "origin/main")]
+    pub trusted_base: String,
+    /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct AcceptArgs {
+    /// What others should know about it
+    #[arg(long, value_name = "TEXT")]
+    pub reason: Option<String>,
+    #[command(flatten)]
+    pub verdict: VerdictArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct RejectArgs {
+    /// Why, for the authors
+    #[arg(long, value_name = "TEXT")]
+    pub reason: String,
+    #[command(flatten)]
+    pub verdict: VerdictArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct VerdictArgs {
+    /// Only show what the review would be about, and sign nothing
+    #[arg(long)]
+    pub preview: bool,
+    #[command(flatten)]
+    pub reviewed: ReviewedArgs,
 }
 
 #[derive(Debug, Args)]

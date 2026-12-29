@@ -9,8 +9,8 @@
 //! `evidence` says what is known about a requirement, whatever the policy demands,
 //! `scope` says which requirements count, `findings` translates, `obligations`
 //! holds the policy against the result, `adoption` excuses what is recorded,
-//! `removed` asks what became of requirements that are gone, and `report` has the
-//! verdict.
+//! `removed` asks what became of requirements that are gone, `reviews` whether others
+//! looked at the change, and `report` has the verdict.
 
 mod adoption;
 mod evidence;
@@ -18,6 +18,7 @@ mod findings;
 mod obligations;
 mod removed;
 mod report;
+mod reviews;
 mod scope;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -132,6 +133,7 @@ fn evaluate(request: &Request) -> Result<GateReport> {
     }
     gate.approvals();
     gate.weakened();
+    let reviews = gate.reviews();
     let reports = gate.tests()?;
     gate.features()?;
     let ids = gate.ids.iter();
@@ -192,7 +194,8 @@ fn evaluate(request: &Request) -> Result<GateReport> {
         findings,
     )
     .with_policy(policy, exemptions, warnings)
-    .comparing(compared, removed))
+    .comparing(compared, removed)
+    .reviewed(reviews))
 }
 
 /// Requirements by ID, because one can be defined twice.

@@ -32,6 +32,7 @@ mod publish;
 mod remote;
 pub mod runners;
 mod sources;
+mod ssh;
 mod workspace;
 
 // Domain: what a project can write down, and the rules for it.
@@ -53,6 +54,7 @@ mod adoption;
 mod affected;
 mod auto;
 mod baseline;
+mod change_review;
 mod check;
 mod claim;
 mod config;

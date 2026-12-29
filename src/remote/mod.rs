@@ -11,8 +11,6 @@
 //! What was fetched stays reachable under `refs/specknit/`, so that the next
 //! command does not fetch it again.
 
-mod signature;
-
 use std::io::{Seek, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -21,8 +19,9 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{Error, Result};
 use crate::project::Project;
+use crate::ssh;
 
-pub use signature::{Commit, Members, Signer};
+pub use crate::ssh::{Commit, Members, Signer};
 
 pub const BRANCH: &str = "specknit/claims";
 /// The text of a commit.
@@ -157,12 +156,26 @@ impl Remote {
         })
     }
 
+    // [impl:claims/fr-008-signer#1]
+    /// Whose key signs here. It signs an empty commit that is never pushed,
+    /// because Git has several ways to choose a key.
+    pub fn signer(&self, members: &Members) -> Result<Signer> {
+        let commit = self.commit(None, "", "Who am I?", true)?;
+        let commits = ssh::log(&|args| self.git(args), &commit, members)?;
+        let signer = commits.into_iter().next().map(|commit| commit.signer);
+        Ok(signer.unwrap_or(Signer::None))
+    }
+
     // [impl:stale-claims/fr-007-commits#1]
     /// The commits of `HEAD` that the main branch does not have. Merges are left out:
     /// they join what others made.
     pub fn own_commits(&self, tips: &Tips, members: &Members) -> Result<Vec<Commit>> {
         let main = format!("^{}", tips.main);
-        signature::signers(self, &["--no-merges", "HEAD", &main], members)
+        ssh::signers(
+            &|args| self.git(args),
+            &["--no-merges", "HEAD", &main],
+            members,
+        )
     }
 
     fn fetch(&self, tips: &Tips) -> Result<()> {
@@ -245,7 +258,7 @@ impl Remote {
             Some(known) => format!("{known}..{tip}"),
             None => tip.to_string(),
         };
-        let commits = signature::log(self, &range, members)?;
+        let commits = ssh::log(&|args| self.git(args), &range, members)?;
         let names = commits
             .iter()
             .map(|commit| format!("{}:{FILE}\n", commit.id));
@@ -324,7 +337,7 @@ impl Remote {
         args.push(&tree);
         let commit = self.git_with(&args, message.as_bytes());
         let commit = commit.map_err(|error| match is_signed {
-            true => error.within(signature::HINT),
+            true => error.within(format!("the claim cannot be signed; {}", ssh::HINT)),
             false => error,
         })?;
         Ok(line(&commit))
