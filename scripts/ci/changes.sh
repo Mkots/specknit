@@ -19,7 +19,7 @@ jobs_for() {
   if [ "$mode" = quick ]; then
     case "$1" in
       tests/fixtures/runners/*) echo reporters; return ;;
-      src/* | assets/* | tests/* | Cargo.toml | Cargo.lock | specknit.toml) return ;;
+      src/* | assets/* | tests/* | specknit.toml) return ;;
     esac
   fi
   case "$1" in
@@ -30,7 +30,7 @@ jobs_for() {
     scripts/package.sh | scripts/package-gnu.sh | scripts/smoke-test.sh | scripts/tasks/package.sh) echo package npm ;;
 
     packages/*/test/*) ;;
-    packages/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml) echo reporters example ;;
+    packages/* | package.json | pnpm-workspace.yaml) echo reporters example ;;
     tsconfig.json | tsdown.config.ts | scripts/tasks/reporters-pack.sh) echo reporters example ;;
     scripts/tasks/reporters-packed.sh) echo reporters ;;
 

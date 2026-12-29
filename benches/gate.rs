@@ -149,6 +149,29 @@ fn row(root: &Path, name: &str, base: Option<&str>, limit: Duration) -> bool {
         seconds(warm.time),
     );
     if base.is_none() {
+        let mut commands = vec![vec!["trace", "--json"], vec!["verify", "--json"]];
+        if root.join("target/specknit/evidence").is_dir() {
+            commands.push(vec![
+                "verify",
+                "--evidence",
+                "target/specknit/evidence",
+                "--json",
+            ]);
+        }
+        for command in commands {
+            let label = command.join(" ");
+            match warm(|| measure::run(root, &command, limit)) {
+                Ok(run) => eprintln!(
+                    "{label}: {}, peak {}",
+                    seconds(run.time),
+                    run.memory.map_or("?".to_string(), megabytes),
+                ),
+                Err(reason) => {
+                    eprintln!("{label}: {reason}");
+                    return false;
+                }
+            }
+        }
         let steps = measure::steps(root);
         let rest = counts.time.saturating_sub(steps.trace + steps.results);
         eprintln!(

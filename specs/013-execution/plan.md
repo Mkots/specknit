@@ -95,3 +95,12 @@ tests/fixtures/evidence/          # projects with evidence of real runs
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
 | Shell scripts outside of the binary (principle V) | Issue 41 asks to keep collection external | A command that builds and runs tests would tie specknit to a toolchain. No skill and no other command needs the scripts |
+
+## CI collection and memory
+
+The instrumented and ordinary Rust runs produce separate results and fingerprints. Both runners evaluate
+the same web reports, checked against the workflow run and commit. Each builds its own gate report.
+The CI verification also supplies the child-process assertion. The small gap project has its own collection.
+
+A passing attempt may support several requirements. Read its export once and release the regions after
+its final pair, preserving report order and the first error encountered.
