@@ -313,6 +313,21 @@ mod the_state {
     }
 
     #[test]
+    fn is_not_lost_with_the_scenarios() {
+        let project = wallet();
+        approve(&project, BALANCE);
+        std::fs::remove_file(project.path().join(SCENARIOS)).unwrap();
+        let found = report(&project);
+        assert_eq!(found["reviews"]["without_scenario"], json!([BALANCE]));
+        let refused = try_approve(&project, BALANCE).unwrap_err();
+        assert!(refused.contains("scenarios setup"), "{refused}");
+        // Reviews of nothing are no reason to demand the document.
+        project.write(REVIEWS, "{ \"version\": 2, \"reviews\": [] }");
+        let result = project.run(&["scenarios", "--feature", "wallet"]);
+        assert!(result.assert_code(2).stderr().contains("scenarios setup"));
+    }
+
+    #[test]
     fn is_not_shown_before_it_is_used() {
         let project = wallet();
         project.write(CONFIG, project.read(CONFIG).replace("= true", "= false"));

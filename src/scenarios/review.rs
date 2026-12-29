@@ -155,7 +155,7 @@ impl Context<'_> {
             .and_then(|path| Dependency::contract(self.sources, &path));
         let contract = Inputs {
             list: contract.into_iter().collect(),
-            doubts: Vec::new(),
+            ..Inputs::default()
         };
         let tests = tests.iter().filter_map(|test| {
             let (file, _) = test.tag.as_ref()?;

@@ -19,6 +19,10 @@ pub struct Seen {
     pub doubts: BTreeMap<String, BTreeSet<String>>,
     /// Scenarios that apply and have no recorded review.
     pub unreviewed: BTreeMap<String, Vec<String>>,
+    /// Whether the reviews of all scenarios that name a test for a requirement
+    /// are current, by the ID of the requirement and that of the test without a
+    /// revision.
+    pub reviews: BTreeMap<(String, String), bool>,
     /// Those with a test that ran their code. `None` without any evidence.
     pub executed: Option<BTreeSet<String>>,
     /// Those with a test that did not run their code.

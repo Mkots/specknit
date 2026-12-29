@@ -50,7 +50,7 @@ const SCENARIOS_RULE: &str = "policy.scenarios";
 const EDGES_RULE: &str = "policy.edges";
 const REVIEW_RULE: &str = "policy.review";
 
-// [test:policy/fr-001#4]
+// [test:policy/fr-001#5]
 mod a_level {
     use super::*;
 
@@ -109,7 +109,7 @@ mod a_level {
             };
             assert_eq!(with("error"), errors, "{level}");
             assert_eq!(with("warning"), warnings, "{level}");
-            assert_eq!(policy["rules"].as_object().unwrap().len(), 10);
+            assert_eq!(policy["rules"].as_object().unwrap().len(), 11);
         }
         let message = refused("policy = \"lax\"\n");
         assert!(message.contains(":1:10: "), "{message}");

@@ -83,7 +83,9 @@ pub fn preview(
     settings: Settings,
 ) -> Result<Preview> {
     let status = feature::status(&now.project, feature)?;
-    let context = Context::load(now, &status, settings)?.ok_or_else(|| missing(&status))?;
+    let context = Context::load(now, &status, settings)?;
+    let context = context.filter(|context| !context.is_missing);
+    let context = context.ok_or_else(|| missing(&status))?;
     let row = select(&context.rows, selector)
         .map_err(|reason| Error::usage(format!("{}: {reason}", context.file)))?;
     let refused = |reason: &str| {

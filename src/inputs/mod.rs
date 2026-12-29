@@ -8,9 +8,11 @@
 //!
 //! `files` reads each file of a project once. `javascript` and `rust` know what
 //! a declaration or a module leads to, and the walk here is the same for both.
+//! `places` compares two states of a file, tag by tag.
 
 mod files;
 mod javascript;
+mod places;
 mod rust;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
@@ -19,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use files::Content;
 pub use files::{Declared, Files, fingerprint};
+pub use places::Place;
 
 /// One thing that a test relies on.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -71,6 +74,23 @@ pub struct Inputs {
     /// Sorted, each once.
     pub list: Vec<Input>,
     pub doubts: Vec<Doubt>,
+    /// Where the names that were followed come from, if somebody asked.
+    pub imports: BTreeSet<Import>,
+}
+
+/// A name that stands for something of another module. A review does not record
+/// it, but the same source means something else with another one.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Import {
+    pub file: String,
+    pub name: String,
+    /// The file, or the specifier if there is none in the project.
+    pub from: String,
+    /// The name in the other module. `None` for all of it.
+    pub original: Option<String>,
+    /// How the source writes it.
+    pub written: String,
+    pub line: usize,
 }
 
 impl Input {
@@ -109,6 +129,7 @@ impl Inputs {
                 found.add(input);
             }
             found.doubts.extend(inputs.doubts);
+            found.imports.extend(inputs.imports);
         }
         found.finish()
     }
@@ -119,6 +140,7 @@ impl Inputs {
 struct Found {
     inputs: BTreeMap<(Option<String>, Option<String>), Input>,
     doubts: Vec<Doubt>,
+    imports: BTreeSet<Import>,
 }
 
 impl Found {
@@ -142,7 +164,11 @@ impl Found {
         let mut doubts = self.doubts;
         doubts.sort();
         doubts.dedup();
-        Inputs { list, doubts }
+        Inputs {
+            list,
+            doubts,
+            imports: self.imports,
+        }
     }
 }
 
@@ -167,6 +193,7 @@ struct Step {
     inputs: Vec<Input>,
     next: Vec<Node>,
     doubts: Vec<Doubt>,
+    imports: Vec<Import>,
     /// Patterns in the settings that fit nothing.
     unmatched: Vec<Doubt>,
 }
@@ -210,6 +237,20 @@ impl Files {
         self.walk(file, start)
     }
 
+    /// The same with [`Inputs::imports`], which cost more than most callers need.
+    pub fn of_test_with_imports(&self, file: &str, line: usize) -> Inputs {
+        self.notes_imports.set(true);
+        let found = self.of_test(file, line);
+        self.notes_imports.set(false);
+        found
+    }
+
+    fn note(&self, step: &mut Step, import: impl FnOnce() -> Import) {
+        if self.notes_imports.get() {
+            step.imports.push(import());
+        }
+    }
+
     /// Breadth first, so that each input gets the shortest way.
     fn walk(&self, start: &str, first: Step) -> Inputs {
         let mut found = Found::default();
@@ -221,6 +262,7 @@ impl Files {
                 self.add_declared(&file, &mut step);
             }
             found.doubts.append(&mut step.unmatched);
+            found.imports.extend(step.imports.drain(..));
             let mut doubts = step.doubts;
             doubts.retain(|doubt| !self.is_declared_for(&doubt.file));
             found.doubts.append(&mut doubts);

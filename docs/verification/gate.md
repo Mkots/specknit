@@ -69,6 +69,13 @@ These are no levels: a review is possible without knowing what the test ran. Evi
 policy decides what is demanded, and does not change these numbers. `--json` has them in `summary.evidence` and for each requirement, and so has the HTML
 report (for each requirement *since 0.9.0*). The run summary shows the numbers, and [`specknit matrix`](matrix.md) has the kinds for each requirement.
 
+## Tests that changed with the code
+
+*Since 0.9.0.*
+
+With `--base` or `--revision-base`, the report names requirements whose code and test both changed while the requirement stayed the same. This changes no verdict, unless
+a rule of the policy asks for a review, see [Joint changes](joint-changes.md).
+
 ## Only what a change affects
 
 In a large workspace, a pull request should not wait for the tests of every package:

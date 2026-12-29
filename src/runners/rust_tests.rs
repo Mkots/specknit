@@ -404,7 +404,7 @@ fn item_at(items: &[Item], line: usize) -> Option<(String, &Item)> {
 
 /// The function or module at `line`, or the reason why its source is not known.
 /// `file` is what is in `text`.
-fn declaration(
+pub fn declaration(
     text: &str,
     file: &RustFile,
     line: usize,

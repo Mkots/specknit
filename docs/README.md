@@ -12,11 +12,13 @@ quick start, and [`examples/turborepo`](../examples/turborepo) is a finished pro
 | understand IDs, revisions and tags | [Requirements and tags](concepts/requirements.md) |
 | tag tests in a project with Page Objects and fixtures | [Tagging Vitest and Playwright](guides/tagging-vitest-and-playwright.md) |
 | work on tasks with several people or machines | [Claims of tasks](guides/claims.md) |
+| show an agent the requirements of a file before it edits it | [Requirements before an edit](guides/edit-hook.md) |
 | know what a change affects | [Before and after a change](guides/changes.md) |
 | change the text of a requirement | [Changed texts](guides/revisions.md) |
 | split, move, replace or withdraw a requirement | [History of requirements](guides/history.md) |
 | see where the project stands and what to do next | [Project status](verification/status.md) |
 | know whether the requirements still hold | [One gate](verification/gate.md) |
+| find tests that were changed to match the code | [Joint changes](verification/joint-changes.md) |
 | decide how much each requirement needs | [Policies](verification/policies.md) |
 | check that in every pull request | [CI](integrations/ci.md) |
 | keep an agent from weakening a requirement | [Approvals](security/approvals.md) |

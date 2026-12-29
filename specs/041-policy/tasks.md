@@ -25,6 +25,7 @@
 ## Phase 4: Polish
 
 - [x] T008 Use a policy in specknit.toml, and describe it in docs/verification/policies.md and CONTRIBUTING.md
+- [x] T009 Add the rule about joint changes in src/policy/mod.rs, see [061-joint-change](../061-joint-change/tasks.md) (`req:policy/fr-001#5`)
 
 ## Dependencies & Execution Order
 
