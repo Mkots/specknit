@@ -42,6 +42,16 @@ fn main() -> ExitCode {
     let complete = match Subject::find(size) {
         Ok(Subject::Generated(shape)) => generated(&shape, limit),
         Ok(Subject::Project(root)) => {
+            let root = root.canonicalize().expect("the project exists");
+            if let Ok(base) = std::env::var("BENCHMARK_BASE") {
+                match measure::shared_gates(&root, &base, limit) {
+                    Ok(elapsed) => eprintln!("both gates with one snapshot: {elapsed:?}"),
+                    Err(reason) => {
+                        eprintln!("{reason}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
             heading(&root.display().to_string());
             row(&root, "everything", None, limit)
         }
@@ -92,7 +102,7 @@ fn large_change(requirements: usize, limit: Duration) -> bool {
     let mut complete = true;
     for args in COMMANDS {
         let name = args.join(" ");
-        match warm(|| measure::run(project.path(), args, limit)) {
+        match median_run(|| measure::run(project.path(), args, limit)) {
             Ok(run) => println!(
                 "| `{name}` | {} | {} |",
                 run.memory.map_or("?".to_string(), megabytes),
@@ -123,7 +133,7 @@ fn row(root: &Path, name: &str, base: Option<&str>, limit: Duration) -> bool {
     let cold = forget_files().then(run);
     let measured = match &cold {
         Some(Err(reason)) => Err(reason.clone()),
-        _ => warm(run),
+        _ => median_run(run),
     };
     let warm = match measured {
         Ok(warm) => warm,
@@ -149,6 +159,29 @@ fn row(root: &Path, name: &str, base: Option<&str>, limit: Duration) -> bool {
         seconds(warm.time),
     );
     if base.is_none() {
+        let mut commands = vec![vec!["trace", "--json"], vec!["verify", "--json"]];
+        if root.join("target/specknit/evidence").is_dir() {
+            commands.push(vec![
+                "verify",
+                "--evidence",
+                "target/specknit/evidence",
+                "--json",
+            ]);
+        }
+        for command in commands {
+            let label = command.join(" ");
+            match median_run(|| measure::run(root, &command, limit)) {
+                Ok(run) => eprintln!(
+                    "{label}: {}, peak {}",
+                    seconds(run.time),
+                    run.memory.map_or("?".to_string(), megabytes),
+                ),
+                Err(reason) => {
+                    eprintln!("{label}: {reason}");
+                    return false;
+                }
+            }
+        }
         let steps = measure::steps(root);
         let rest = counts.time.saturating_sub(steps.trace + steps.results);
         eprintln!(
@@ -163,7 +196,7 @@ fn row(root: &Path, name: &str, base: Option<&str>, limit: Duration) -> bool {
 }
 
 /// The median.
-fn warm(run: impl Fn() -> Result<Run, String>) -> Result<Run, String> {
+fn median_run(run: impl Fn() -> Result<Run, String>) -> Result<Run, String> {
     let start = Instant::now();
     let mut runs = Vec::new();
     while runs.len() < RUNS && (runs.is_empty() || start.elapsed() < ENOUGH) {

@@ -5,11 +5,14 @@
 set -euo pipefail
 
 jq --exit-status --raw-output '
-  .changes.outputs as $wanted
+  . as $jobs
+  | .changes.outputs as $wanted
+  | ($wanted | keys - ($jobs | keys)) as $missing
   | to_entries
   | map(select(
       .value.result != "success"
       and (.value.result != "skipped" or $wanted[.key] != "false")
     ))
   | (.[] | "::error::The job \(.key) has the result \(.value.result)"),
-    length == 0' <<< "$NEEDS"
+    ($missing[] | "::error::No result for job \(.)"),
+    (length == 0 and ($missing | length) == 0)' <<< "$NEEDS"

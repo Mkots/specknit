@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::example::{commit, edit, git};
 use super::report::Report;
-use super::review::approve;
+use super::review::approve_packages;
 use super::{Sandbox, field, tag};
 
 /// Packages with a requirement of the same name. `gift` relies on `lone` at a
@@ -65,6 +65,10 @@ pub fn workspace() -> Sandbox {
 
 /// Committed as `main`, with the branch `work` on top.
 pub fn workspace_of(packages: &[Package]) -> Sandbox {
+    super::timed("workspace", || create_workspace(packages))
+}
+
+fn create_workspace(packages: &[Package]) -> Sandbox {
     let project = Sandbox::initialized();
     project.write(".gitignore", ".specknit/\n");
     project.write("package.json", "{\"private\": true}\n");
@@ -95,9 +99,7 @@ pub fn workspace_of(packages: &[Package]) -> Sandbox {
     let names = || packages.iter().map(|package| package.name.as_str());
     decide(&project, names());
     names().for_each(|name| result(&project, name, "passed"));
-    for name in names() {
-        approve(&project, name, &format!("{name} works"));
-    }
+    approve_packages(&project, names());
     git(&project, &["init", "--quiet", "--initial-branch=main"]);
     commit(&project);
     git(&project, &["switch", "--quiet", "--create", "work"]);
