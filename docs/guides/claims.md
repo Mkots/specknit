@@ -26,6 +26,8 @@ The main branch of the remote decides, not your clone. A task is refused if
 
 The answer says why, and who is in the way. The exit code is `1` if a task was refused, also if you got the others. With `--all-or-nothing` you get all or none.
 
+When the work is done, [`specknit claim finish`](integration.md) brings it to the main branch and ends the claim. *Since 0.9.0.*
+
 When the box of a task is checked on the main branch, its claim keeps nobody away any more. If you give up a task, release the claim. If a repository has several specknit projects, a checked box counts
 only for claims in the same project, so release a finished claim that others wait for.
 
@@ -87,7 +89,7 @@ specknit claim check --base main --commits
 With `--commits`, the check looks at the commits that the main branch does not have, and leaves out files that the tests wrote. The change belongs to the members who signed its commits, or to their authors if you do not require signatures. CI needs the
 history (`fetch-depth: 0`), and access to the remote. If signatures are required, each commit needs that of a member. Merges are not attributed to anybody, but what they change is checked.
 
-Run it only for changes that carry out tasks. A new specification has no claim and would fail. The claim can still be taken over between the check and the merge.
+Run it only for changes that carry out tasks. A new specification has no claim and would fail. The claim can still be taken over between the check and the merge. [Integrate claimed work](integration.md) closes that gap.
 
 ## Take over a task
 
@@ -168,6 +170,6 @@ Nothing is needed to begin: the first claim creates the branch `specknit/claims`
 
 Protect the branch from being deleted and from forced pushes, and let everybody push who works on tasks. GitLab can do that on the free tier. If the ledger is deleted or replaced anyway, each clone that has seen it refuses to go on and says how to accept that.
 
-Whoever can push can also ignore the claims. They help colleagues to stay out of each other's way, and are no protection against them.
+Whoever can push can also ignore the claims. They help colleagues to stay out of each other's way, and are no protection against them, unless the remote [demands a verdict](integration.md#choose-a-level).
 
 If you clone with `--depth` and all branches, specknit misses the start of the ledger and says so. Run `git fetch --unshallow` then.

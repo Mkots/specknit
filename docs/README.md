@@ -12,6 +12,7 @@ quick start, and [`examples/turborepo`](../examples/turborepo) is a finished pro
 | understand IDs, revisions and tags | [Requirements and tags](concepts/requirements.md) |
 | tag tests in a project with Page Objects and fixtures | [Tagging Vitest and Playwright](guides/tagging-vitest-and-playwright.md) |
 | work on tasks with several people or machines | [Claims of tasks](guides/claims.md) |
+| bring claimed work to the main branch with a verdict | [Integrate claimed work](guides/integration.md) |
 | have somebody else review and sign a change | [Review of a change by somebody else](guides/review-of-a-change.md) |
 | show an agent the requirements of a file before it edits it | [Requirements before an edit](guides/edit-hook.md) |
 | know what a change affects | [Before and after a change](guides/changes.md) |

@@ -102,6 +102,18 @@ impl ProjectPlan {
         })
     }
 
+    /// Take these tasks as done, although their boxes say something else.
+    pub(crate) fn finish(&mut self, ids: &[&str]) {
+        let tasks = self.joint.tasks.iter_mut();
+        for task in tasks.filter(|task| ids.contains(&task.id.as_str())) {
+            task.done = true;
+        }
+        for part in &mut self.joint.parts {
+            let tasks = self.joint.tasks[part.tasks.clone()].iter();
+            part.open = tasks.filter(|task| !task.done).count();
+        }
+    }
+
     /// The IDs of the tasks that are done, also in a feature whose plan has problems.
     /// An ID that is there twice is done if all its tasks are.
     pub(crate) fn finished(&self) -> BTreeSet<&str> {

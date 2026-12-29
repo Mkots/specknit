@@ -8,14 +8,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use super::base::Base;
+use super::reading::{Reading, keys};
 use super::stale::{Assessment, Freshness};
-use super::{Options, Reading, is_rule, own_name};
+use super::{Options, is_rule, own_name};
 use crate::change_review;
 use crate::context::tasks::without_box;
 use crate::error::{Error, Outcome, Result};
 use crate::files::{self, covers};
 use crate::git::{self, Comparison};
-use crate::ledger::{Held, Owner, Refusal, State, own};
+use crate::ledger::{Held, Holder, Ledger, Owner, Refusal, State, own};
 use crate::output::Report;
 use crate::project::Project;
 use crate::remote::{Remote, Signer, Tips};
@@ -95,107 +96,245 @@ pub struct CheckReport {
     pub problems: Vec<Problem>,
 }
 
-// [impl:stale-claims/fr-006#1]
+/// What a change is held against.
+pub(super) struct Ground<'a> {
+    pub project: &'a Project,
+    pub remote: &'a Remote,
+    pub tips: &'a Tips,
+    /// The commit of the main branch where the change begins.
+    pub base: &'a Base,
+    pub ledger: &'a Ledger,
+}
+
+/// Whose change it is.
+pub(super) enum By {
+    /// The working tree belongs to who asks.
+    Caller,
+    /// The commits of `HEAD` belong to who made them.
+    Makers,
+    /// The commits of `HEAD` belong to who asks for their own claims, or handed them
+    /// over with an entry that names the commit. Otherwise to who made them.
+    Vouched,
+    /// The commits are on the main branch already, maybe as others made them.
+    Merged,
+}
+
 /// Hold a change against the claims on the remote.
 pub fn check(project: &Project, options: &Options, subject: &Subject) -> Result<CheckReport> {
     let remote = Remote::new(project, &options.remote, options.branch.as_deref())?;
     let tips = remote.ask()?;
-    let base = Base::load(project, &tips.main, &tips.branch)?;
+    let mut base = Base::load(project, &tips.main, &tips.branch)?;
     let mut reading = Reading::default();
-    reading.update(&remote, &tips, &base.settings)?;
-    let mut problems = Vec::new();
-    let owners = match subject.commits {
-        true => makers(&remote, &tips, &base, &mut problems)?,
-        false => vec![own_name(&remote, &tips, &base.settings)?.0],
+    reading.update(&remote, &tips, &base.settings, &base.project)?;
+    base.settle(&reading.ledger.finished());
+    let ground = Ground {
+        project,
+        remote: &remote,
+        tips: &tips,
+        base: &base,
+        ledger: &reading.ledger,
     };
-
-    // The files of other projects in the repository count as well.
-    let repository = Project::at(project.repository_root().to_path_buf());
-    let mut comparison = match subject.commits {
-        true => Comparison::of_commits(&repository, &tips.main)?,
-        false => Comparison::new(&repository, &tips.main)?,
+    let by = match subject.commits {
+        true => By::Makers,
+        false => By::Caller,
     };
-    // [impl:change-review/fr-004-claims#1]
-    let is_record = |file: &str| base.in_project(file).is_some_and(change_review::is_record);
-    comparison.changed_files.retain(|file, _| !is_record(file));
-    let change = Changes::read(&repository, &base, &comparison, subject.commits)?;
+    ground.check(&subject.claims, &by)
+}
 
-    let ledger = &reading.ledger;
-    let done = base.done();
-    let holding = |held: &&Held| held.state == State::Active && !done.contains(&held.key());
-    let mut claims: Vec<&Held> = Vec::new();
-    if subject.claims.is_empty() {
-        let own = ledger.all_active().filter(holding).filter(|held| {
-            held.project == base.project && owners.iter().any(|owner| held.is_of(owner))
-        });
-        let is_about =
-            |held: &&Held| comparison.changed_files.is_empty() || change.touches(held, &base);
-        claims.extend(own.filter(is_about));
-        if claims.is_empty() && !comparison.changed_files.is_empty() {
-            let owners = owners.iter().map(|owner| owner.name.clone()).collect();
-            problems.push(Problem::NoClaim { owners });
+impl Ground<'_> {
+    // [impl:stale-claims/fr-006#1]
+    pub fn check(&self, ids: &[String], by: &By) -> Result<CheckReport> {
+        let Ground {
+            project,
+            remote,
+            tips,
+            base,
+            ledger,
+        } = *self;
+        let mut problems = Vec::new();
+        let owners = match by {
+            By::Makers => makers(remote, tips, base, &mut problems)?,
+            By::Caller => vec![own_name(remote, tips, &base.settings)?.0],
+            By::Merged => holders(ledger, ids),
+            By::Vouched => {
+                let (caller, _) = own_name(remote, tips, &base.settings)?;
+                let is_vouched = |id: &String| {
+                    let held = ledger.find(id);
+                    held.is_some_and(|held| held.state == State::Submitted || held.is_of(&caller))
+                };
+                match ids.iter().all(is_vouched) {
+                    true => {
+                        self.check_added(ids, &caller, &mut problems)?;
+                        holders(ledger, ids)
+                    }
+                    false => makers(remote, tips, base, &mut problems)?,
+                }
+            }
+        };
+
+        // The files of other projects in the repository count as well.
+        let repository = Project::at(project.repository_root().to_path_buf());
+        let is_committed = !matches!(by, By::Caller);
+        let mut comparison = match is_committed {
+            true => Comparison::of_commits(&repository, &base.commit)?,
+            false => Comparison::new(&repository, &base.commit)?,
+        };
+        // [impl:change-review/fr-004-claims#1]
+        comparison
+            .changed_files
+            .retain(|file, _| !is_record(file, base));
+        let change = Changes::read(&repository, base, &comparison, is_committed)?;
+
+        let done = base.done();
+        let holding = |held: &&Held| held.is_open() && !done.contains(&held.key());
+        let mut claims: Vec<&Held> = Vec::new();
+        if ids.is_empty() {
+            let own = ledger.all_active().filter(holding).filter(|held| {
+                held.project == base.project && owners.iter().any(|owner| held.is_of(owner))
+            });
+            let is_about =
+                |held: &&Held| comparison.changed_files.is_empty() || change.touches(held, base);
+            claims.extend(own.filter(is_about));
+            if claims.is_empty() && !comparison.changed_files.is_empty() {
+                let owners = owners.iter().map(|owner| owner.name.clone()).collect();
+                problems.push(Problem::NoClaim { owners });
+            }
         }
-    }
-    for id in &subject.claims {
-        match own(ledger, id, &owners) {
-            Ok(held) => claims.push(held),
-            Err(refusal) => problems.push(Problem::Claim {
-                claim: id.clone(),
-                reason: refusal.text(),
-                refusal,
-            }),
+        for id in ids {
+            match own(ledger, id, &owners) {
+                Ok(held) => claims.push(held),
+                Err(refusal) => problems.push(Problem::Claim {
+                    claim: id.clone(),
+                    reason: refusal.text(),
+                    refusal,
+                }),
+            }
         }
+
+        let mut checked = Vec::new();
+        for held in &claims {
+            let assessment = base.assess(held)?;
+            let (claim, task) = (held.claim.id.clone(), held.key());
+            match assessment.freshness {
+                Freshness::Current => {}
+                Freshness::Stale => problems.push(Problem::Stale { claim, task }),
+                Freshness::Done => problems.push(Problem::Done { claim, task }),
+                Freshness::Unknown => {
+                    let reason = assessment.reason.clone().unwrap_or_default();
+                    problems.push(Problem::Unknown {
+                        claim,
+                        task,
+                        reason,
+                    });
+                }
+            }
+            checked.push(Checked {
+                held: (*held).clone(),
+                assessment,
+            });
+        }
+
+        claims.retain(|held| !done.contains(&held.key()));
+        problems.extend(change.problems(&claims, base));
+        let others: Vec<&Held> = ledger.all_active().filter(holding).collect();
+        for file in &change.files {
+            if claims.iter().any(|held| allows(held, file, base)) {
+                continue;
+            }
+            let mut others = others.iter();
+            let other = others.find(|held| held.claim.paths.iter().any(|path| covers(path, file)));
+            problems.push(Problem::OutOfScope {
+                file: file.clone(),
+                held_by: other.map(|held| [held.key(), held.owner.name.clone()]),
+            });
+        }
+        Ok(CheckReport {
+            ok: problems.is_empty(),
+            remote: remote.name.clone(),
+            branch: tips.branch.clone(),
+            base: base.commit.clone(),
+            merge_base: comparison.merge_base,
+            ledger: tips.ledger.clone(),
+            owners,
+            claims: checked,
+            changed_files: comparison.changed_files.into_keys().collect(),
+            problems,
+        })
     }
 
-    let mut checked = Vec::new();
-    for held in &claims {
-        let assessment = base.assess(held)?;
-        let (claim, task) = (held.claim.id.clone(), held.key());
-        match assessment.freshness {
-            Freshness::Current => {}
-            Freshness::Stale => problems.push(Problem::Stale { claim, task }),
-            Freshness::Done => problems.push(Problem::Done { claim, task }),
-            Freshness::Unknown => {
-                let reason = assessment.reason.clone().unwrap_or_default();
-                problems.push(Problem::Unknown {
-                    claim,
-                    task,
-                    reason,
+    /// Everybody can push to the branch with submitted work. So what is on top of the
+    /// commit that its owner named needs the signature of who finishes it.
+    fn check_added(
+        &self,
+        ids: &[String],
+        caller: &Owner,
+        problems: &mut Vec<Problem>,
+    ) -> Result<()> {
+        let held = ids.iter().filter_map(|id| self.ledger.find(id));
+        let held: Vec<&Held> = held.collect();
+        if !caller.confirmed || held.iter().all(|held| held.is_of(caller)) {
+            return Ok(());
+        }
+        let submitted = held.iter().filter_map(|held| held.candidate.as_deref());
+        let submitted: Vec<&str> = submitted.collect();
+        if !submitted.iter().all(|commit| self.remote.has(commit)) {
+            // Then the work does not contain it either, which gets an answer of its own.
+            return Ok(());
+        }
+        let keys = keys(&self.base.settings);
+        for commit in self.remote.added(self.tips, &submitted, &keys)? {
+            let is_own = commit.signer == Signer::Member(caller.name.clone());
+            // Reviews come after the work, and each has a signature that the gate checks.
+            let is_review = || -> Result<bool> {
+                let files = self.remote.changed_by(&commit)?;
+                Ok(!files.is_empty() && files.iter().all(|file| is_record(file, self.base)))
+            };
+            if !is_own && !is_review()? {
+                let name = &caller.name;
+                problems.push(Problem::Commit {
+                    commit: commit.id,
+                    reason: format!(
+                        "it is on top of what was submitted, and not signed by {name}; if you made it, \
+                         sign it, for example with `git merge -S`"
+                    ),
                 });
             }
         }
-        checked.push(Checked {
-            held: (*held).clone(),
-            assessment,
-        });
+        Ok(())
     }
 
-    claims.retain(|held| !done.contains(&held.key()));
-    problems.extend(change.problems(&claims, &base));
-    let others: Vec<&Held> = ledger.all_active().filter(holding).collect();
-    for file in &change.files {
-        if claims.iter().any(|held| allows(held, file, &base)) {
-            continue;
-        }
-        let mut others = others.iter();
-        let other = others.find(|held| held.claim.paths.iter().any(|path| covers(path, file)));
-        problems.push(Problem::OutOfScope {
-            file: file.clone(),
-            held_by: other.map(|held| [held.key(), held.owner.name.clone()]),
-        });
+    /// The files of `HEAD` that somebody has a claim for, although the change has none.
+    pub fn taken(&self, files: &[String]) -> Option<Refusal> {
+        let done = self.base.done();
+        let open = self.ledger.all_active();
+        let open: Vec<&Held> = open.filter(|held| !done.contains(&held.key())).collect();
+        files.iter().find_map(|file| {
+            let mut open = open.iter();
+            let held = open.find(|held| allows(held, file, self.base))?;
+            Some(Refusal::Overlap {
+                path: file.clone(),
+                with: Holder {
+                    task: held.key(),
+                    owner: Some(held.owner.clone()),
+                },
+            })
+        })
     }
-    Ok(CheckReport {
-        ok: problems.is_empty(),
-        remote: remote.name.clone(),
-        branch: tips.branch,
-        base: tips.main,
-        merge_base: comparison.merge_base,
-        ledger: tips.ledger,
-        owners,
-        claims: checked,
-        changed_files: comparison.changed_files.into_keys().collect(),
-        problems,
-    })
+}
+
+/// Whether a file, from the root of the repository, is the verdict of a reviewer.
+pub(super) fn is_record(file: &str, base: &Base) -> bool {
+    base.in_project(file).is_some_and(change_review::is_record)
+}
+
+fn holders(ledger: &Ledger, ids: &[String]) -> Vec<Owner> {
+    let mut owners = Vec::new();
+    for held in ids.iter().filter_map(|id| ledger.find(id)) {
+        if !owners.contains(&held.owner) {
+            owners.push(held.owner.clone());
+        }
+    }
+    owners
 }
 
 // [impl:stale-claims/fr-007#1]
@@ -212,16 +351,10 @@ fn makers(
         let author = commit.author;
         let unconfirmed = |why: &str| match settings.require_signatures {
             true => Err(why.to_string()),
-            false => Ok(Owner {
-                name: author.clone(),
-                confirmed: false,
-            }),
+            false => Ok(Owner::unconfirmed(&author)),
         };
         let owner = match &commit.signer {
-            Signer::Member(name) => Ok(Owner {
-                name: name.clone(),
-                confirmed: true,
-            }),
+            Signer::Member(name) => Ok(Owner::member(name)),
             Signer::Bad => Err("its signature is wrong".to_string()),
             Signer::Unknown(_) => unconfirmed("no member has the key that signed it"),
             Signer::None => unconfirmed("it is not signed"),

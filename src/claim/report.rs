@@ -30,6 +30,23 @@ pub enum Verdict {
         task: String,
         added: Vec<String>,
     },
+    Submitted {
+        task: String,
+        /// The commit with the work.
+        candidate: String,
+    },
+    Withdrawn {
+        task: String,
+    },
+    Finished {
+        task: String,
+        /// What the main branch got.
+        commit: String,
+    },
+    /// The same without a task.
+    Integrated {
+        commit: String,
+    },
     Refused {
         #[serde(flatten)]
         refusal: Refusal,
@@ -111,7 +128,11 @@ impl ChangeReport {
     }
 }
 
-fn owner(owner: &Owner) -> String {
+pub(super) fn short(commit: &str) -> &str {
+    commit.get(..12).unwrap_or(commit)
+}
+
+pub(super) fn owner(owner: &Owner) -> String {
     let mark = if owner.confirmed {
         ""
     } else {
@@ -171,6 +192,14 @@ impl Report for ChangeReport {
                 Verdict::Widened { task, added } => {
                     format!("✔ {name}: {task} may change {}, too", added.join(", "))
                 }
+                Verdict::Submitted { task, candidate } => {
+                    format!("✔ {name}: submitted {task} at {}", short(candidate))
+                }
+                Verdict::Withdrawn { task } => format!("✔ {name}: {task} is active again"),
+                Verdict::Finished { task, commit } => {
+                    format!("✔ {name}: finished {task} at {}", short(commit))
+                }
+                Verdict::Integrated { commit } => format!("✔ {name}: is at {} now", short(commit)),
                 Verdict::Refused { reason, .. } => format!("✘ {name}: {reason}"),
             });
         }
@@ -232,9 +261,9 @@ impl ListReport {
     pub fn new(remote: &str, tips: &Tips, base: &Base, ledger: &Ledger, all: bool) -> Result<Self> {
         let done = base.done();
         let claims = ledger.claims().iter();
-        let claims = claims.filter(|held| all || held.state == State::Active);
+        let claims = claims.filter(|held| all || held.is_open());
         let claims = claims.map(|held| {
-            let is_active = held.state == State::Active;
+            let is_active = held.is_open();
             Ok(Listed {
                 done: done.contains(&held.key()),
                 assessment: is_active.then(|| base.assess(held)).transpose()?,
@@ -288,6 +317,10 @@ impl Report for ListReport {
                 State::Active if *done => "done, holds nothing",
                 State::Active if listed.is_stale() => "stale",
                 State::Active => "active",
+                State::Submitted if *done => "submitted, and done already",
+                State::Submitted if listed.is_stale() => "submitted, stale",
+                State::Submitted => "submitted",
+                State::Finished => "finished",
                 State::Released => "released",
                 State::Superseded => "taken over",
             };
@@ -313,6 +346,9 @@ impl Report for ListReport {
                 lines.push(format!("    {}", by.join(", ")));
             }
             lines.push(format!("    {}", paths(claim)));
+            if let Some(candidate) = &held.candidate {
+                lines.push(format!("    commit {}", short(candidate)));
+            }
             if let Some(reason) = &held.reason {
                 lines.push(format!("    taken over: {reason}"));
             }

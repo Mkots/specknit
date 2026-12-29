@@ -117,12 +117,22 @@ impl Team {
 
     #[track_caller]
     pub fn git(&self, dir: &str, args: &[&str]) -> String {
+        match self.try_git(dir, args) {
+            Ok(stdout) => stdout,
+            Err(error) => panic!("git {args:?}: {error}"),
+        }
+    }
+
+    /// What Git prints, or its messages if it fails.
+    pub fn try_git(&self, dir: &str, args: &[&str]) -> Result<String, String> {
         let mut command = Command::new("git");
         let command = command.args(args).current_dir(self.dir.path().join(dir));
         let output = command.envs(self.env()).output().expect("git is installed");
-        let error = String::from_utf8_lossy(&output.stderr);
-        assert!(output.status.success(), "git {args:?}: {error}");
-        String::from_utf8_lossy(&output.stdout).trim().to_string()
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_string();
+        match output.status.success() {
+            true => Ok(text(&output.stdout)),
+            false => Err(text(&output.stderr)),
+        }
     }
 
     /// `specknit claim` in the clone of somebody.
@@ -185,6 +195,13 @@ impl Team {
 
     /// Write an entry without specknit, on top of the ledger.
     pub fn forge(&self, clone: &str, text: &str, is_signed: bool) {
+        let commit = self.forged(clone, text, is_signed);
+        let refspec = format!("{commit}:{LEDGER}");
+        self.git(clone, &["push", "-q", "origin", &refspec]);
+    }
+
+    /// The commit with such an entry, which only the clone has.
+    pub fn forged(&self, clone: &str, text: &str, is_signed: bool) -> String {
         self.dir.write(format!("{clone}/forged.json"), text);
         let blob = self.git(clone, &["hash-object", "-w", "forged.json"]);
         self.dir.write(
@@ -208,11 +225,10 @@ impl Team {
             args.extend(["-p", &tip]);
         }
         let commit = self.git(clone, &args);
-        let refspec = format!("{commit}:{LEDGER}");
-        self.git(clone, &["push", "-q", "origin", &refspec]);
         for file in ["forged.json", "tree"] {
             std::fs::remove_file(self.dir.path().join(clone).join(file)).unwrap();
         }
+        commit
     }
 
     pub fn path(&self) -> &Path {

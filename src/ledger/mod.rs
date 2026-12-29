@@ -5,6 +5,7 @@
 //! is kept, how it is signed and who was first is decided elsewhere: nothing here
 //! knows Git, and `tests/claims.rs` checks that.
 
+mod finish;
 mod rules;
 mod stale;
 mod state;
@@ -13,7 +14,13 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub use rules::{Refusal, Terms, Wanted, can_release, can_take_over, can_widen, own, renew, take};
+pub use finish::{
+    Closed, Finish, Integrated, Passed, Verdict, can_finish, can_submit, can_withdraw,
+};
+pub use rules::{
+    Holder, Refusal, Terms, Wanted, can_release, can_take_over, can_widen, own, own_active, renew,
+    take,
+};
 pub use stale::Changed;
 pub use state::{Held, Ledger, NotCounted, Owner, State};
 
@@ -78,6 +85,21 @@ pub enum Action {
         paths: Vec<String>,
         reason: String,
     },
+    /// The work is ready, and somebody else checks and integrates it.
+    Submit {
+        /// IDs.
+        claims: Vec<String>,
+        /// The commit with the work.
+        candidate: String,
+    },
+    /// Work that was handed over goes on.
+    Withdraw {
+        claims: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
+    /// The work is on the main branch.
+    Finish(Box<Finish>),
 }
 
 /// What a claim has instead from now on. Its ID and generation stay.
@@ -134,7 +156,9 @@ impl Entry {
         }
         let broken = |error: serde_json::Error| ParseError::Broken(error.to_string());
         let head: Head = serde_json::from_str(text).map_err(broken)?;
-        let known = ["take", "takeover", "release", "renew", "widen"];
+        let known = [
+            "take", "takeover", "release", "renew", "widen", "submit", "withdraw", "finish",
+        ];
         if head.version != VERSION || !known.contains(&head.kind.as_str()) {
             return Err(ParseError::Newer(format!(
                 "`{}` in version {}",
@@ -149,7 +173,12 @@ impl Entry {
         match &self.action {
             Action::Take { claims, .. } => claims,
             Action::Takeover { claim, .. } => std::slice::from_ref(claim),
-            Action::Release { .. } | Action::Renew { .. } | Action::Widen { .. } => &[],
+            Action::Release { .. }
+            | Action::Renew { .. }
+            | Action::Widen { .. }
+            | Action::Submit { .. }
+            | Action::Withdraw { .. }
+            | Action::Finish(_) => &[],
         }
     }
 
@@ -170,6 +199,13 @@ impl Entry {
                 format!("renew {}", ids.join(", "))
             }
             Action::Widen { claim, reason, .. } => format!("widen {claim}: {}", one_line(reason)),
+            Action::Submit { claims, .. } => format!("submit {}", claims.join(", ")),
+            Action::Withdraw { claims, reason } => {
+                let reason = reason.as_deref().map(one_line);
+                let reason = reason.map_or(String::new(), |reason| format!(": {reason}"));
+                format!("withdraw {}{reason}", claims.join(", "))
+            }
+            Action::Finish(finish) => finish.title(),
         };
         format!("{}: {what}", self.owner)
     }

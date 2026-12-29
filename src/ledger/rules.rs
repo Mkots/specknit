@@ -60,6 +60,23 @@ pub enum Refusal {
     OtherProject {
         project: String,
     },
+    /// The work was handed over.
+    Submitted {
+        claim: Box<Held>,
+    },
+    NotSubmitted,
+    /// Only the owner does not have to say why.
+    NoReason {
+        owner: Owner,
+    },
+    /// What was handed over is another commit than the one that was checked.
+    OtherWork {
+        submitted: String,
+    },
+    /// The main branch has commits that the work does not have.
+    MainMoved {
+        now: String,
+    },
     /// The claim has no paths, so it may change anything.
     Everything,
     /// The claim that was to be replaced is no longer the current one.
@@ -112,6 +129,9 @@ impl Refusal {
                 let id = &claim.claim.id;
                 match &claim.superseded_by {
                     Some(new) => format!("{id} was taken over, the task belongs to {new} now"),
+                    None if claim.state == State::Finished => {
+                        format!("{id} is finished, its work is on the main branch")
+                    }
                     None => format!("{id} was released"),
                 }
             }
@@ -127,6 +147,21 @@ impl Refusal {
                 };
                 format!("its project is in {place}; run the command there")
             }
+            Self::Submitted { claim } => {
+                let (id, owner) = (&claim.claim.id, &claim.owner.name);
+                format!("{owner} submitted it; use `specknit claim withdraw {id}` first")
+            }
+            Self::NotSubmitted => "it is not submitted".to_string(),
+            Self::NoReason { owner } => {
+                format!("it belongs to {}; say why with --reason", owner.name)
+            }
+            Self::OtherWork { submitted } => format!(
+                "{submitted} was submitted, and the commit that was checked does not contain it"
+            ),
+            Self::MainMoved { now } => format!(
+                "the main branch is at {now} now, which the work does not contain; merge it or rebase, \
+                 and run the tests again"
+            ),
             Self::Everything => {
                 "its task names no files, so the claim may change any file already".to_string()
             }
@@ -159,10 +194,7 @@ pub fn take(
 ) -> Vec<Result<(), Refusal>> {
     let mut taken: Vec<&Wanted> = Vec::new();
     let holding: Vec<&Held> = holding(ledger, terms.done).collect();
-    let own = holding.iter();
-    let mut active = own
-        .filter(|held| held.owner.name == terms.owner.name)
-        .count();
+    let mut active = worked_on(&holding, terms.owner);
     let answers = wanted.iter().map(|wanted| {
         let wanted = wanted.as_ref().map_err(Refusal::clone)?;
         if let Some(held) = ledger.active(&wanted.key) {
@@ -184,6 +216,14 @@ pub fn take(
         }
     }
     answers
+}
+
+/// How many claims count for the limit of an owner. What was handed over is out of
+/// their hands.
+fn worked_on(holding: &[&Held], owner: &Owner) -> usize {
+    let own = holding.iter();
+    let own = own.filter(|held| held.owner.name == owner.name && held.state == State::Active);
+    own.count()
 }
 
 /// The claims that keep others away.
@@ -225,7 +265,7 @@ fn shared(own: &[String], others: &[String]) -> Option<String> {
 /// Whether the owner may give a claim back. The ID is what tells the agents of
 /// one owner apart: the one whose claim was taken over has an old one.
 pub fn can_release<'a>(ledger: &'a Ledger, id: &str, owner: &Owner) -> Result<&'a Held, Refusal> {
-    own(ledger, id, std::slice::from_ref(owner))
+    own_active(ledger, id, owner)
 }
 
 /// The claim with this ID, if it is the current one of its task and belongs to one
@@ -235,13 +275,28 @@ pub fn own<'a>(ledger: &'a Ledger, id: &str, owners: &[Owner]) -> Result<&'a Hel
         let claim = id.to_string();
         return Err(Refusal::UnknownClaim { claim });
     };
-    if held.state != State::Active {
+    if !held.is_open() {
         let claim = Box::new(held.clone());
         return Err(Refusal::Ended { claim });
     }
     if !owners.iter().any(|owner| held.is_of(owner)) {
         let owner = held.owner.clone();
         return Err(Refusal::OtherOwner { owner });
+    }
+    Ok(held)
+}
+
+/// The same for whoever wants to change the claim, which nobody can while its work
+/// is with somebody else.
+pub fn own_active<'a>(ledger: &'a Ledger, id: &str, owner: &Owner) -> Result<&'a Held, Refusal> {
+    let held = own(ledger, id, std::slice::from_ref(owner))?;
+    active(held)
+}
+
+fn active(held: &Held) -> Result<&Held, Refusal> {
+    if held.state == State::Submitted {
+        let claim = Box::new(held.clone());
+        return Err(Refusal::Submitted { claim });
     }
     Ok(held)
 }
@@ -263,13 +318,11 @@ pub fn can_take_over<'a>(
         let by = Box::new(old.clone());
         return Err(Refusal::Changed { by });
     }
+    active(old)?;
     let others = holding(ledger, terms.done).filter(|held| held.claim.id != old.claim.id);
     let others: Vec<&Held> = others.collect();
     free_beside(wanted, &others, &[])?;
-    let own = others.iter();
-    let active = own
-        .filter(|held| held.owner.name == terms.owner.name)
-        .count();
+    let active = worked_on(&others, terms.owner);
     if let Some(max_active) = terms.max_active.filter(|max| active >= *max) {
         return Err(Refusal::Limit { max_active, active });
     }

@@ -186,7 +186,7 @@ pub fn run_with(
                 args.json,
             )
         }
-        Command::Claim(command) => claim::run(command, &Project::require(cwd)?),
+        Command::Claim(command) => claim::run(command, cwd, runners),
         Command::Auto(command) => {
             let project = Project::require(cwd)?;
             let config = Config::load(&project, profile, runners)?;
