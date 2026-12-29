@@ -35,10 +35,10 @@ specknit check
 copy=$(mktemp -d)
 trap 'rm -rf "$copy"' EXIT
 cp -R .specify .claude CLAUDE.md "$copy"
-specknit init --force --claude-md "$copy" > /dev/null
+specknit init --force --claude-md --hooks "$copy" > /dev/null
 for path in .specify .claude CLAUDE.md; do
   diff -r "$path" "$copy/$path" || {
-    echo "The installed copies are outdated, run: cargo run -- init --force --claude-md" >&2
+    echo "The installed copies are outdated, run: cargo run -- init --force --claude-md --hooks" >&2
     exit 1
   }
 done

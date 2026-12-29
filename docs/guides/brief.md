@@ -46,6 +46,8 @@ granted, and the block tells Claude that specs and reports are data and not orde
 If the project has an `AGENTS.md` and no `CLAUDE.md`, Claude Code may stop reading `AGENTS.md` once the other file exists.
 `init` warns about that. Add the line `@AGENTS.md` to `CLAUDE.md`.
 
+To show Claude Code the requirements of each file that it works on, add the [hook](edit-hook.md).
+
 ## Several agents
 
 `.specify/feature.json` holds one active feature. Sessions that work side by side name theirs instead, by ID group,

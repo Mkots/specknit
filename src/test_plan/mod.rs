@@ -22,6 +22,7 @@ use crate::trace::{Requirements, is_test};
 use execution::{Execution, Extent, Planner, State, Wanted};
 use repository::Repository;
 
+pub use commands::quote;
 pub use report::{FullSuite, Reason, Scope, SelectedPackage, TestPlan};
 
 /// Requirements and the tests for them.

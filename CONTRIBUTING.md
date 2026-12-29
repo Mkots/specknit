@@ -3,7 +3,7 @@
 A change of behaviour starts in the spec: `specs/` has the requirements, and `.specify/memory/constitution.md` the
 principles. `.specify/memory/stack.md` has the technologies, and `.specify/memory/adr/` the reasons for some of them. Tag the
 code and the test with the ID of the requirement. Edit templates and skills in `assets/`, never the installed copies, and run
-`cargo run -- init --claude-md` afterwards. `cargo run -- init --diff` shows before what changes.
+`cargo run -- init --claude-md --hooks` afterwards. `cargo run -- init --diff` shows before what changes.
 
 This repository has the [policy](docs/verification/policies.md) `standard`. Each requirement needs a passed test and a line in the
 `scenarios.md` of its feature: what a user can observe, and the test that shows it. Leave **Reviewed** at `no`, unless you are a person
