@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::claude_md::{self, CLAUDE_MD};
+use super::hooks::{self, SETTINGS};
 use super::manifest::Decision;
 pub use super::manifest::{MANIFEST, Manifest, hash};
 pub use super::preview::FileDiff;
@@ -30,6 +31,8 @@ pub struct Options {
     pub force: bool,
     /// Also maintain the block in `CLAUDE.md`.
     pub claude_md: bool,
+    /// Also add the hook to the settings of Claude Code.
+    pub hooks: bool,
     /// `None` keeps the mode that was chosen before.
     pub setup: Option<Setup>,
     pub mode: Mode,
@@ -282,6 +285,25 @@ fn plan(root: &Path, options: &Options) -> Result<Plan> {
     // [impl:claude-md/fr-001#1]
     if options.claude_md {
         plan.integrate(root, &mut manifest, options.force, show_diff)?;
+    }
+
+    // [impl:edit-hook/fr-006#1]
+    if options.hooks {
+        let installed = read_optional(&root.join(SETTINGS))?;
+        let integration = hooks::integrate(installed.as_deref());
+        plan.report.warnings.extend(integration.warning);
+        let (decision, content) = match integration.content {
+            Some(content) => (Decision::Write, content),
+            None => (Decision::Unchanged, String::new()),
+        };
+        plan.add(
+            root,
+            SETTINGS,
+            installed.as_deref(),
+            content.as_bytes(),
+            (decision, false),
+            show_diff,
+        );
     }
 
     let constitution = root.join(CONSTITUTION);

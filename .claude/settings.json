@@ -13,5 +13,19 @@
       "mcp__gortex__trace",
       "mcp__gortex__workspace"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "specknit hook pre-tool-use --json || exit 1",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
