@@ -13,7 +13,7 @@ use syn::spanned::Spanned;
 use syn::{ImplItem, Item, ItemMod, TraitItem, UseTree};
 
 use super::files::{below, fingerprint, is_inside, name_of, parent};
-use super::places::is_for_tests;
+use super::places::{conditions, is_for_tests};
 use super::{Content, Doubt, Files, Import, Input, Node, Step};
 use crate::runners::rust_tests::{path_attribute, tokens};
 
@@ -37,6 +37,8 @@ struct Module {
     has_body: bool,
     /// `#[cfg(test)]`
     is_for_tests: bool,
+    /// `#[cfg(...)]` of any kind.
+    conditions: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -85,6 +87,8 @@ pub(super) struct Tree {
     missing: BTreeMap<Path, String>,
     /// The modules that only tests have.
     tests: BTreeSet<Path>,
+    /// What has to be true for a module to be there at all.
+    conditions: BTreeMap<Path, Vec<String>>,
 }
 
 impl Source {
@@ -120,7 +124,10 @@ impl Source {
 
 impl Module {
     fn new(module: &ItemMod, path: Path) -> Self {
+        let mut found = Vec::new();
+        conditions(&module.attrs, &mut found);
         Self {
+            conditions: found,
             path,
             explicit: module.attrs.iter().find_map(path_attribute),
             has_body: module.content.is_some(),
@@ -482,6 +489,16 @@ impl Files {
         }
     }
 
+    /// What the modules around a file demand, where they declare it.
+    pub(super) fn conditions_of(&self, file: &str) -> Vec<String> {
+        let Some((at, path)) = self.crate_of(file, file) else {
+            return Vec::new();
+        };
+        let tree = self.tree(at);
+        let around = (1..=path.len()).filter_map(|length| tree.conditions.get(&path[..length]));
+        around.flatten().cloned().collect()
+    }
+
     /// The files of a module that is declared in a file, without those that only
     /// tests have. `None` if nobody can tell.
     pub(super) fn module_files(&self, file: &str, module: &[String]) -> Option<BTreeSet<String>> {
@@ -738,6 +755,10 @@ impl Files {
         }
         for child in &source.modules {
             let path: Path = module.iter().chain(&child.path).cloned().collect();
+            if !child.conditions.is_empty() {
+                tree.conditions
+                    .insert(path.clone(), child.conditions.clone());
+            }
             if child.is_for_tests {
                 tree.tests.insert(path.clone());
             }

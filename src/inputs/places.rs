@@ -119,6 +119,7 @@ impl Files {
                 let rust = source.rust().map_err(ToString::to_string)?;
                 let found = rust_tests::declaration(text, rust, line)?;
                 let mut source = found.tokens;
+                source.extend(self.conditions_of(file));
                 conditions(&rust.tree.attrs, &mut source);
                 enclosing(&rust.tree.items, found.first_line, &mut |module| {
                     conditions(&module.attrs, &mut source);
@@ -165,7 +166,7 @@ fn enclosing(items: &[Item], line: usize, found: &mut impl FnMut(&ItemMod)) {
 }
 
 /// Attributes that can switch off everything below them.
-fn conditions(attributes: &[Attribute], found: &mut Vec<String>) {
+pub(super) fn conditions(attributes: &[Attribute], found: &mut Vec<String>) {
     for attribute in attributes {
         if ["cfg", "cfg_attr"]
             .iter()
@@ -186,6 +187,10 @@ fn add_code(items: &[Item], code: &mut Vec<String>) {
         match item {
             Item::Mod(module) if module.content.is_some() => {
                 let (_, inner) = module.content.as_ref().expect("it was asked for");
+                for attribute in &module.attrs {
+                    tokens(attribute.to_token_stream(), code);
+                }
+                tokens(module.vis.to_token_stream(), code);
                 code.extend(["mod".to_string(), module.ident.to_string(), "{".into()]);
                 add_code(inner, code);
                 code.push("}".to_string());

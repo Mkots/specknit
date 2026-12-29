@@ -320,7 +320,14 @@ impl<'a> Sides<'a> {
             if input.kind == Kind::Code || code.bound.contains(file) {
                 return Role::Code;
             }
-            if !code.files.contains(file) || *file != test.file {
+            if *file != test.file {
+                // A file of a tagged module has no tag of its own.
+                return match code.files.contains(file) {
+                    true => Role::Code,
+                    false => Role::Test,
+                };
+            }
+            if !code.files.contains(file) {
                 return Role::Test;
             }
             let source = input.source.as_deref().unwrap_or_default();
