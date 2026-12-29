@@ -138,7 +138,7 @@ Needs: impl, test, impl:integration/fr-007-probe, req:integration/fr-002#1
 
 `specknit claim audit` MUST list the commits on the main branch that no finish entry covers, on every level, and exit with `1` if there are any. It begins with the commit on which the first task was claimed, or with `--since`. Entries that do not count are listed as well.
 
-Needs: impl, test, req:integration/fr-005#1
+Needs: impl, test, impl:integration/fr-008-history, req:integration/fr-005#1
 
 #### FR-009: Finished tasks release others
 

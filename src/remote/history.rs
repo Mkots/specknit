@@ -115,6 +115,7 @@ impl Remote {
     }
 }
 
+// [impl:integration/fr-008-history#1]
 impl History {
     pub fn has(&self, commit: &str) -> bool {
         self.parents.contains_key(commit)
