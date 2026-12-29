@@ -103,11 +103,22 @@ them.
 Only `specknit claim` asks another machine, and only when you call it, see [ADR-0014](.specify/memory/adr/0014-keep-claims-on-a-branch-and-let-one-command-use-the-network.md).
 It runs `git ls-remote`, `git fetch` and `git push` for the remote `origin`, or the one that you name with `--remote`. Address, credentials and proxy are those of your Git configuration. specknit neither reads nor keeps
 credentials. It sends one commit to the branch `specknit/claims`, with the names of tasks, files and requirements, digests of their texts, your name in Git, and what you pass as `--worker`, `--session` and `--reason`.
-It never pushes another branch and never uses force. Hooks of your clone do not run for this push.
+Three of its subcommands push other branches, each only when you call it, see [ADR-0018](.specify/memory/adr/0018-move-the-main-branch-only-together-with-a-verdict.md):
+
+| Subcommand | Pushes |
+|---|---|
+| `claim finish` | Your commit to the main branch, together with the ledger. Never with `--merged` |
+| `claim submit` | Your commit to `specknit/submitted/CLAIM`, together with the ledger. It can replace an older commit there. `finish` and `withdraw` delete the branch |
+| `claim doctor`, and `claim finish` on the level `enforced` | An empty commit to `specknit/probe`, which it deletes again |
+
+The main branch and the ledger are only ever moved forward. specknit passes `--force-with-lease` to Git, which makes a push fail if the branch is not where specknit saw it. Hooks of your clone do not run for these pushes.
 
 With SSH signatures, Git signs with your key and `ssh-keygen` checks those of the others. specknit does not see the secret key.
 
-Claims keep colleagues out of each other's way. Whoever can push to the remote can also ignore them.
+Claims keep colleagues out of each other's way. Whoever can push to the remote can also ignore them, unless the remote refuses a main branch [without a verdict](docs/guides/integration.md#choose-a-level).
+
+An attested verdict is worth as much as the key of the verifier is safe. The gate believes the test reports that it reads, so the verifier has to make them itself, and code of the change must not see the key. The hook for bare repositories
+protects against everybody who can push, and not against people with access to the server.
 
 ### Files that each command writes
 
@@ -116,7 +127,7 @@ Claims keep colleagues out of each other's way. Whoever can push to the remote c
 | `init [DIR]` | In `DIR`: `.specify/.gitignore`, `.specify/specknit.json`, `.specify/templates/*.md`, `.claude/skills/specknit-*/SKILL.md`, and `.specify/memory/constitution.md` if it is missing. Files you edited are replaced only with `--force`. With `--claude-md` also `CLAUDE.md`, where only the marked block changes. Nothing with `--dry-run` or `--diff` |
 | `feature new` | A new directory in `specs/` with `spec.md`; `.specify/feature.json`, `.specify/feature.lock` |
 | `plan setup`, `tasks setup`, `edges setup`, `scenarios setup` | `plan.md`, `tasks.md`, `edges.md` or `scenarios.md` of the feature, if it is missing |
-| `claim` | Nothing in the project. In the repository, commits and the refs below `refs/specknit/`, and on the remote the branch `specknit/claims`. `claim list` and `claim check` write nothing on the remote |
+| `claim` | Nothing in the project. In the repository, commits and the refs below `refs/specknit/`, and on the remote the branches [above](#the-command-that-uses-the-network). `claim list`, `claim check` and `claim audit` write nothing on the remote, and `claim hook` writes nothing at all |
 | `stack setup` | `.specify/memory/stack.md`, if it is missing |
 | `adr new` | A new file in `.specify/memory/adr/`; `.specify/feature.lock` |
 | `extract setup` | `.specify/extraction/evidence.md` and `inventory.md`, if they are missing |

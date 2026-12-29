@@ -1,16 +1,23 @@
 //! `specknit claim`: from the arguments to a request.
 
+use std::path::Path;
 use std::time::Duration;
 
-use super::args::{ClaimChangeArgs, ClaimCommand, ClaimRemoteArgs};
-use crate::claim::{self, Change, Options, ReadyReport, Request, Subject};
-use crate::error::{Outcome, Result};
+use super::args::{ClaimChangeArgs, ClaimCommand, ClaimHookArgs, ClaimRemoteArgs};
+use crate::claim::{self, Change, Hook, Options, ReadyReport, Request, Subject, Wish};
+use crate::error::{Error, Outcome, Result};
 use crate::output::emit;
 use crate::project::Project;
+use crate::runners::Registry;
 use crate::task_graph;
 
 // [impl:claims/fr-010-command#1]
-pub fn run(command: ClaimCommand, project: &Project) -> Result<Outcome> {
+pub fn run(command: ClaimCommand, cwd: &Path, runners: &Registry) -> Result<Outcome> {
+    // This one runs in a repository without files.
+    if let ClaimCommand::Hook(args) = command {
+        return hook(cwd, &args);
+    }
+    let project = &Project::require(cwd)?;
     let (args, change) = match command {
         ClaimCommand::List(args) => {
             let json = args.remote.json;
@@ -25,6 +32,41 @@ pub fn run(command: ClaimCommand, project: &Project) -> Result<Outcome> {
             };
             let report = claim::check(project, &options(args.remote), &subject)?;
             return emit(&report, json);
+        }
+        ClaimCommand::Doctor(args) => {
+            let json = args.remote.json;
+            return emit(&claim::doctor(project, &options(args.remote))?, json);
+        }
+        ClaimCommand::Audit(args) => {
+            let json = args.remote.json;
+            let since = args.since.as_deref();
+            let report = claim::audit(project, &options(args.remote), since)?;
+            return emit(&report, json);
+        }
+        ClaimCommand::Submit(args) => {
+            let json = args.change.remote.json;
+            let report = claim::submit(project, &request(args.change), &args.claims)?;
+            return emit(&report, json);
+        }
+        ClaimCommand::Finish(args) => {
+            let json = args.change.remote.json;
+            let wish = Wish {
+                claims: args.claims,
+                reason: args.without_claim,
+                merged: args.merged,
+                from: args.from,
+            };
+            let request = request(args.change);
+            let report = claim::finish(project, cwd, runners, &request, &wish)?;
+            return emit(&report, json);
+        }
+        ClaimCommand::Hook(_) => unreachable!("it was handled above"),
+        ClaimCommand::Withdraw(args) => {
+            let change = Change::Withdraw {
+                claims: args.claims,
+                reason: args.reason,
+            };
+            (args.change, change)
         }
         ClaimCommand::Take(args) => {
             let change = Change::Take {
@@ -65,11 +107,41 @@ pub fn run(command: ClaimCommand, project: &Project) -> Result<Outcome> {
     emit(&claim::change(project, &request(args), &change)?, json)
 }
 
+/// Git reads the exit code, and shows the messages to whoever pushes.
+fn hook(cwd: &Path, args: &ClaimHookArgs) -> Result<Outcome> {
+    let name: Hook = args.name.parse()?;
+    // The other states come too late to refuse, or before the branches are locked.
+    let is_asked = args.state.as_deref() == Some("prepared");
+    if name == Hook::ReferenceTransaction && !is_asked {
+        return Ok(Outcome::Clean);
+    }
+    let input = std::io::read_to_string(std::io::stdin());
+    let input = input.map_err(Error::io("read the input of the hook in", cwd))?;
+    let project = args.project.trim_matches('/');
+    let branch = args.branch.as_deref();
+    Ok(match claim::hook(cwd, name, branch, project, &input)? {
+        Ok(marks) => {
+            for mark in marks {
+                eprintln!("{mark}");
+            }
+            Outcome::Clean
+        }
+        Err(reason) => {
+            eprintln!("specknit refuses this: {reason}");
+            Outcome::Defects
+        }
+    })
+}
+
 // [impl:stale-claims/fr-003-plan#1]
 /// `specknit tasks ready --all`: without claims, the answer is that of the plan.
 pub fn ready(project: &Project, remote: &str, json: bool) -> Result<Outcome> {
     let mut plan = task_graph::load_all(project)?;
-    let Some(last_seen) = claim::last_seen(project, remote)? else {
+    let ledger = claim::last_seen(project, remote)?;
+    // The boxes in this clone can be older than the ledger.
+    let finished: Vec<&str> = ledger.finished.iter().map(String::as_str).collect();
+    plan.finish(&finished);
+    let Some(last_seen) = ledger.claims else {
         return emit(&plan.ready(&[]), json);
     };
     let mut claimed = Vec::new();

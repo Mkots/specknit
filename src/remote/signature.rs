@@ -51,6 +51,15 @@ impl Remote {
     }
 }
 
+impl Remote {
+    /// Who signed one commit, with another list of people.
+    pub fn signer_of(&self, commit: &str, members: &Members) -> Result<Signer> {
+        let commits = signers(self, &["--no-walk", commit], members)?;
+        let signer = commits.into_iter().next().map(|commit| commit.signer);
+        Ok(signer.unwrap_or(Signer::None))
+    }
+}
+
 /// The commits of a range from the oldest, along the first parents.
 pub fn log(remote: &Remote, range: &str, members: &Members) -> Result<Vec<Commit>> {
     signers(remote, &["--first-parent", range], members)

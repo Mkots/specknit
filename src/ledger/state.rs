@@ -1,10 +1,11 @@
 //! What the entries of a ledger say together.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::Serialize;
 
-use super::rules::own;
+use super::finish::{Integrated, can_finish, can_submit, can_withdraw};
+use super::rules::own_active;
 use super::{Action, Claim, Entry, task_key};
 use crate::files::parts;
 
@@ -15,6 +16,37 @@ pub struct Owner {
     /// Whether the signature is that of the member with this name. Otherwise it
     /// is what the writer says.
     pub confirmed: bool,
+    /// Whether it is one of those who attest the work of others. They have no
+    /// claims of their own.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub verifier: bool,
+}
+
+impl Owner {
+    /// Somebody whose signature is that of a member.
+    pub fn member(name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            confirmed: true,
+            verifier: false,
+        }
+    }
+
+    /// Somebody whose signature is that of a verifier.
+    pub fn verifier(name: &str) -> Self {
+        Self {
+            verifier: true,
+            ..Self::member(name)
+        }
+    }
+
+    /// Who somebody says to be.
+    pub fn unconfirmed(name: &str) -> Self {
+        Self {
+            confirmed: false,
+            ..Self::member(name)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -22,6 +54,10 @@ pub struct Owner {
 pub enum State {
     /// Somebody works on it.
     Active,
+    /// Handed over, to be checked and integrated by somebody else.
+    Submitted,
+    /// Its work is on the main branch.
+    Finished,
     /// Given back.
     Released,
     /// Somebody took it over.
@@ -44,6 +80,9 @@ pub struct Held {
     pub session: Option<String>,
     /// The commit of the main branch that it was checked against.
     pub base: String,
+    /// The same when it was new.
+    #[serde(skip)]
+    pub first_base: String,
     /// Why it was taken over from somebody.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -57,9 +96,36 @@ pub struct Held {
     /// The claim that took its place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub superseded_by: Option<String>,
+    /// The commit with the work, once it was handed over or integrated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub candidate: Option<String>,
 }
 
 impl Held {
+    fn new(claim: &Claim, entry: &Entry, owner: Owner, base: &str, reason: Option<String>) -> Self {
+        Self {
+            claim: claim.clone(),
+            project: entry.project.clone(),
+            state: State::Active,
+            owner,
+            at: entry.at.clone(),
+            worker: entry.worker.clone(),
+            session: entry.session.clone(),
+            base: base.to_string(),
+            first_base: base.to_string(),
+            reason,
+            added: BTreeMap::new(),
+            renewed: None,
+            superseded_by: None,
+            candidate: None,
+        }
+    }
+
+    /// Whether the claim still keeps others away.
+    pub fn is_open(&self) -> bool {
+        matches!(self.state, State::Active | State::Submitted)
+    }
+
     pub fn key(&self) -> String {
         task_key(&self.project, &self.claim.task)
     }
@@ -119,6 +185,10 @@ pub struct Ledger {
     /// number is not given twice when a member leaves.
     generations: HashMap<String, u64>,
     requests: HashMap<String, Entry>,
+    /// What came to the main branch, in the order of the ledger.
+    integrated: Vec<Integrated>,
+    /// The entries whose claims do not count, by the IDs of the claims.
+    without_effect: HashMap<String, (String, Entry)>,
     pub not_counted: Vec<NotCounted>,
 }
 
@@ -134,9 +204,13 @@ impl Ledger {
             *self.generations.entry(key).or_default() += 1;
         }
         match result {
-            Ok(owner) => self.add(entry, &owner),
+            Ok(owner) => self.add(place, entry, &owner),
             Err(reason) => {
                 let tasks = entry.claims().iter().map(|claim| claim.task.clone());
+                for claim in entry.claims() {
+                    let entry = (place.to_string(), entry.clone());
+                    self.without_effect.entry(claim.id.clone()).or_insert(entry);
+                }
                 self.not_counted.push(NotCounted {
                     place: place.to_string(),
                     owner: Some(entry.owner.clone()),
@@ -145,6 +219,47 @@ impl Ledger {
                 });
             }
         }
+    }
+
+    /// The entry with a claim that does not count, and where it is.
+    pub fn without_effect(&self, id: &str) -> Option<&(String, Entry)> {
+        self.without_effect
+            .get(id)
+            .filter(|_| self.find(id).is_none())
+    }
+
+    // [impl:integration/fr-006-settled#1]
+    /// Let a claim count that a finish entry names, because it did when its work was
+    /// judged. Otherwise a finished task would open again when a member leaves.
+    pub fn settle(&mut self, id: &str, owner: Owner) {
+        let Some((place, entry)) = self.without_effect(id).cloned() else {
+            return;
+        };
+        let (Action::Take { base, .. } | Action::Takeover { base, .. }) = &entry.action else {
+            return;
+        };
+        let claims = entry.claims().iter();
+        for claim in claims.filter(|claim| claim.id == id) {
+            let held = Held::new(claim, &entry, owner.clone(), base, None);
+            // Somebody else has the task now.
+            if !self.active.contains_key(&held.key()) {
+                self.hold(held);
+                for other in &mut self.not_counted {
+                    other
+                        .tasks
+                        .retain(|task| other.place != place || *task != claim.task);
+                }
+            }
+        }
+        let is_settled = |other: &NotCounted| other.place == place && other.tasks.is_empty();
+        self.not_counted.retain(|other| !is_settled(other));
+    }
+
+    fn hold(&mut self, held: Held) {
+        let index = self.claims.len();
+        self.active.insert(held.key(), index);
+        self.by_id.insert(held.claim.id.clone(), index);
+        self.claims.push(held);
     }
 
     /// Something in the ledger that is no entry at all.
@@ -163,6 +278,10 @@ impl Ledger {
     fn check(&self, entry: &Entry, owner: &Owner) -> Result<(), String> {
         if self.requests.contains_key(&entry.request) {
             return Err("the request has an entry already".to_string());
+        }
+        let is_judge = matches!(entry.action, Action::Finish(_) | Action::Withdraw { .. });
+        if owner.verifier && !is_judge {
+            return Err(format!("{} is a verifier and has no claims", owner.name));
         }
         let mut seen: Vec<&str> = Vec::new();
         for claim in entry.claims() {
@@ -187,6 +306,11 @@ impl Ledger {
                 Action::Takeover { replaces, .. } => Some(replaces.as_str()),
                 _ => None,
             };
+            if let Some(held) = replaces.and_then(|id| self.find(id))
+                && held.state == State::Submitted
+            {
+                return Err(format!("{key} is submitted"));
+            }
             if current != replaces {
                 return Err(match current {
                     Some(id) => format!("{key} was claimed already, as {id}"),
@@ -198,15 +322,41 @@ impl Ledger {
             Action::Release { claims } => claims.iter().collect(),
             Action::Renew { claims, .. } => claims.iter().map(|renewal| &renewal.id).collect(),
             Action::Widen { claim, .. } => vec![claim],
+            Action::Submit { claims, .. } => {
+                for id in claims {
+                    can_submit(self, id, owner).map_err(|refusal| refusal.text())?;
+                }
+                Vec::new()
+            }
+            Action::Withdraw { claims, reason } => {
+                for id in claims {
+                    let has_reason = reason.is_some();
+                    can_withdraw(self, id, owner, has_reason).map_err(|refusal| refusal.text())?;
+                }
+                Vec::new()
+            }
+            Action::Finish(finish) => {
+                for closed in &finish.claims {
+                    let held = can_finish(self, &closed.id, owner);
+                    let held = held.map_err(|refusal| refusal.text())?;
+                    if held.claim.generation != closed.generation {
+                        return Err(format!("{} has another generation", closed.id));
+                    }
+                }
+                if finish.claims.is_empty() && finish.reason.is_none() {
+                    return Err("it names neither a claim nor a reason".to_string());
+                }
+                Vec::new()
+            }
             Action::Take { .. } | Action::Takeover { .. } => Vec::new(),
         };
         for id in changed {
-            own(self, id, std::slice::from_ref(owner)).map_err(|refusal| refusal.text())?;
+            own_active(self, id, owner).map_err(|refusal| refusal.text())?;
         }
         Ok(())
     }
 
-    fn add(&mut self, entry: &Entry, owner: &Owner) {
+    fn add(&mut self, place: &str, entry: &Entry, owner: &Owner) {
         let (base, reason) = match &entry.action {
             Action::Take { base, .. } => (base.clone(), None),
             Action::Takeover {
@@ -249,33 +399,69 @@ impl Ledger {
                 held.claim.paths = held.with_added(&held.claim.paths);
                 (String::new(), None)
             }
+            Action::Submit { claims, candidate } => {
+                for id in claims {
+                    let held = &mut self.claims[self.by_id[id]];
+                    held.state = State::Submitted;
+                    held.candidate = Some(candidate.clone());
+                }
+                (String::new(), None)
+            }
+            Action::Withdraw { claims, .. } => {
+                for id in claims {
+                    let held = &mut self.claims[self.by_id[id]];
+                    held.state = State::Active;
+                    held.candidate = None;
+                }
+                (String::new(), None)
+            }
+            Action::Finish(finish) => {
+                let mut tasks = Vec::new();
+                for closed in &finish.claims {
+                    let held = &mut self.claims[self.by_id[&closed.id]];
+                    held.state = State::Finished;
+                    held.candidate = Some(finish.candidate.clone());
+                    tasks.push(held.key());
+                    self.active.remove(&held.key());
+                }
+                self.integrated.push(Integrated {
+                    place: place.to_string(),
+                    by: owner.clone(),
+                    at: entry.at.clone(),
+                    tasks,
+                    finish: (**finish).clone(),
+                });
+                (String::new(), None)
+            }
         };
-        for claim in entry.claims() {
-            let held = Held {
-                claim: claim.clone(),
-                project: entry.project.clone(),
-                state: State::Active,
-                owner: owner.clone(),
-                at: entry.at.clone(),
-                worker: entry.worker.clone(),
-                session: entry.session.clone(),
-                base: base.clone(),
-                reason: reason.clone(),
-                added: BTreeMap::new(),
-                renewed: None,
-                superseded_by: None,
-            };
-            let index = self.claims.len();
-            self.active.insert(held.key(), index);
-            self.by_id.insert(claim.id.clone(), index);
-            self.claims.push(held);
-        }
         self.requests.insert(entry.request.clone(), entry.clone());
+        for claim in entry.claims() {
+            self.hold(Held::new(
+                claim,
+                entry,
+                owner.clone(),
+                &base,
+                reason.clone(),
+            ));
+        }
     }
 
     /// Every claim that counted, from the oldest.
     pub fn claims(&self) -> &[Held] {
         &self.claims
+    }
+
+    /// Everything that came to the main branch with an entry, from the oldest.
+    pub fn integrated(&self) -> &[Integrated] {
+        &self.integrated
+    }
+
+    // [impl:integration/fr-009#1]
+    /// The keys of the tasks whose work was integrated, whatever their box says.
+    pub fn finished(&self) -> BTreeSet<String> {
+        let finished = self.claims.iter();
+        let finished = finished.filter(|held| held.state == State::Finished);
+        finished.map(Held::key).collect()
     }
 
     /// The claim of a task that somebody works on, by its [`task_key`].

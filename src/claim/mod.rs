@@ -6,8 +6,13 @@
 //! what it read. If somebody was faster, it begins again. This is the only
 //! command that talks to another machine, see ADR-0014.
 
+mod audit;
 mod base;
 mod check;
+mod doctor;
+mod finish;
+mod hook;
+mod reading;
 mod report;
 mod stale;
 
@@ -20,14 +25,20 @@ use crate::config::Coordination;
 use crate::error::{Error, Result};
 use crate::files::parts;
 use crate::ledger::{
-    self, Action, Claim, Entry, Held, Ledger, Owner, ParseError, Refusal, State, Terms, VERSION,
-    Wanted, can_release, can_take_over, can_widen, own,
+    self, Action, Claim, Entry, Held, Ledger, Owner, Refusal, State, Terms, VERSION, Wanted,
+    can_release, can_submit, can_take_over, can_widen, can_withdraw, own_active,
 };
 use crate::project::Project;
-use crate::remote::{BRANCH, Pushed, Record, Remote, Signer, Tips};
+use crate::remote::{BRANCH, Pushed, Remote, Signer, Tips};
 use base::Base;
+use check::Ground;
+use reading::Reading;
 
+pub use audit::audit;
 pub use check::{Subject, check};
+pub use doctor::doctor;
+pub use finish::{Wish, finish, submit};
+pub use hook::{Hook, hook};
 pub use report::{Answer, ChangeReport, ListReport, ReadyReport, Verdict};
 
 /// The pause after the first lost race. It doubles up to [`LONGEST_PAUSE`].
@@ -38,12 +49,14 @@ const LONGEST_PAUSE: Duration = Duration::from_secs(3);
 const REFUSALS: usize = 5;
 
 /// What the options of all commands say.
+#[derive(Clone)]
 pub struct Options {
     pub remote: String,
     pub branch: Option<String>,
 }
 
 /// What the options of the commands that write say.
+#[derive(Clone)]
 pub struct Request {
     pub options: Options,
     /// Chosen here if the user does not name one.
@@ -77,90 +90,21 @@ pub enum Change {
         paths: Vec<String>,
         reason: String,
     },
-}
-
-/// The ledger as far as it was read.
-#[derive(Default)]
-struct Reading {
-    ledger: Ledger,
-    /// The last commit in `ledger`.
-    tip: Option<String>,
-    settings: Coordination,
-}
-
-impl Reading {
-    /// Read what is new. Other settings can change what counted before.
-    fn update(&mut self, remote: &Remote, tips: &Tips, settings: &Coordination) -> Result<()> {
-        if self.settings != *settings {
-            *self = Self {
-                settings: settings.clone(),
-                ..Self::default()
-            };
-        }
-        let Some(tip) = &tips.ledger else {
-            return Ok(());
-        };
-        if self.tip.as_ref() == Some(tip) {
-            return Ok(());
-        }
-        for record in remote.records(self.tip.as_deref(), tip, &settings.members)? {
-            self.apply(&record)?;
-        }
-        self.tip = Some(tip.clone());
-        Ok(())
-    }
-
-    fn apply(&mut self, record: &Record) -> Result<()> {
-        let place = &record.commit;
-        let Some(text) = &record.text else {
-            let reason = "it is not a commit of `specknit claim`".to_string();
-            self.ledger.skip(place, reason);
-            return Ok(());
-        };
-        match Entry::parse(&String::from_utf8_lossy(text)) {
-            Ok(entry) => {
-                let writer = writer(&record.signer, &entry.owner, &self.settings);
-                self.ledger.apply(place, &entry, writer);
-                Ok(())
-            }
-            // [impl:claims/fr-001#1]
-            Err(ParseError::Newer(what)) => Err(Error::usage(format!(
-                "the ledger has an entry that this version of specknit does not know ({what}, in {place}); \
-                 install a newer one"
-            ))),
-            Err(ParseError::Broken(error)) => {
-                let reason = format!("it cannot be read: {error}");
-                self.ledger.skip(place, reason);
-                Ok(())
-            }
-        }
-    }
-}
-
-// [impl:claims/fr-008#1]
-/// Who wrote an entry, or why it does not count.
-fn writer(
-    signer: &Signer,
-    claimed: &str,
-    settings: &Coordination,
-) -> std::result::Result<Owner, String> {
-    let unconfirmed = |why: String| match settings.require_signatures {
-        true => Err(why),
-        false => Ok(Owner {
-            name: claimed.to_string(),
-            confirmed: false,
-        }),
-    };
-    match signer {
-        Signer::Member(name) if name == claimed => Ok(Owner {
-            name: name.clone(),
-            confirmed: true,
-        }),
-        Signer::Member(name) => Err(format!("{name} signed it in the name of {claimed}")),
-        Signer::Bad => Err("its signature is wrong".to_string()),
-        Signer::Unknown(key) => unconfirmed(format!("no member has the key {key}")),
-        Signer::None => unconfirmed("it is not signed".to_string()),
-    }
+    /// Hand the work of `HEAD` over, which was compared with the claims.
+    Submit {
+        claims: Vec<String>,
+        candidate: String,
+    },
+    Withdraw {
+        claims: Vec<String>,
+        reason: Option<String>,
+    },
+    /// Move the main branch to work that was checked, and end its claims.
+    Finish {
+        claims: Vec<String>,
+        /// `None` if the request was carried out before.
+        work: Option<Box<finish::Work>>,
+    },
 }
 
 /// Who asks, and whether the entry has to be signed.
@@ -169,11 +113,10 @@ fn own_name(remote: &Remote, tips: &Tips, settings: &Coordination) -> Result<(Ow
         && remote.setting("user.signingkey").is_some();
     let is_signed = settings.require_signatures || has_key;
     if is_signed {
-        let signer = remote.signer(&settings.members)?;
+        let signer = remote.signer(&reading::keys(settings))?;
         match (signer, settings.require_signatures) {
             (Signer::Member(name), _) => {
-                let confirmed = true;
-                return Ok((Owner { name, confirmed }, true));
+                return Ok((reading::known(&name, settings), true));
             }
             (Signer::Unknown(key), true) => {
                 let branch = &tips.branch;
@@ -188,39 +131,53 @@ fn own_name(remote: &Remote, tips: &Tips, settings: &Coordination) -> Result<(Ow
     let name = remote
         .setting("user.name")
         .ok_or_else(|| Error::usage("nobody can tell who you are; set `git config user.name`"))?;
-    let confirmed = false;
-    Ok((Owner { name, confirmed }, is_signed))
+    Ok((Owner::unconfirmed(&name), is_signed))
 }
 
 /// What `specknit claim list` shows.
 pub fn list(project: &Project, options: &Options, all: bool) -> Result<ListReport> {
     let remote = Remote::new(project, &options.remote, options.branch.as_deref())?;
     let tips = remote.ask()?;
-    let base = Base::load(project, &tips.main, &tips.branch)?;
+    let mut base = Base::load(project, &tips.main, &tips.branch)?;
     let mut reading = Reading::default();
-    reading.update(&remote, &tips, &base.settings)?;
+    reading.update(&remote, &tips, &base.settings, &base.project)?;
+    base.settle(&reading.ledger.finished());
     ListReport::new(&remote.name, &tips, &base, &reading.ledger, all)
 }
 
 // [impl:stale-claims/fr-003#1]
-/// The claims in this project as the last command in this clone has seen them. This
-/// asks nobody. `None` if there are none, so that nothing changes for people who
-/// work without claims.
-pub fn last_seen(project: &Project, remote: &str) -> Result<Option<ListReport>> {
+/// The ledger as the last command in this clone has seen it. This asks nobody.
+#[derive(Default)]
+pub struct LastSeen {
+    /// The tasks of this project whose work was integrated.
+    pub finished: Vec<String>,
+    /// The claims in this project. `None` if there are none, so that nothing changes
+    /// for people who work without claims.
+    pub claims: Option<ListReport>,
+}
+
+pub fn last_seen(project: &Project, remote: &str) -> Result<LastSeen> {
     // Without a repository, nobody claimed anything.
     let Ok(remote) = Remote::new(project, remote, None) else {
-        return Ok(None);
+        return Ok(LastSeen::default());
     };
     let Some(tips) = remote.last_seen() else {
-        return Ok(None);
+        return Ok(LastSeen::default());
     };
-    let base = Base::load(project, &tips.main, &tips.branch)?;
+    let mut base = Base::load(project, &tips.main, &tips.branch)?;
     let mut reading = Reading::default();
-    reading.update(&remote, &tips, &base.settings)?;
+    reading.update(&remote, &tips, &base.settings, &base.project)?;
+    let finished = reading.ledger.finished();
+    base.settle(&finished);
+    let finished = finished.iter().filter_map(|key| base.own_task(key));
+    let finished = finished.map(str::to_string).collect();
     let mut list = ListReport::new(&remote.name, &tips, &base, &reading.ledger, false)?;
     list.claims
         .retain(|claim| !claim.done && claim.held.project == base.project);
-    Ok((!list.claims.is_empty()).then_some(list))
+    Ok(LastSeen {
+        finished,
+        claims: (!list.claims.is_empty()).then_some(list),
+    })
 }
 
 /// Everything that stays the same while a command tries again.
@@ -267,10 +224,11 @@ pub fn change(project: &Project, request: &Request, change: &Change) -> Result<C
         if base.as_ref().is_none_or(|base| base.commit != tips.main) {
             base = Some(Base::load(project, &tips.main, &tips.branch)?);
         }
-        let base = base.as_ref().expect("it was loaded");
+        let base = base.as_mut().expect("it was loaded");
         // Settings that changed can also change who asks.
-        let is_known = reading.settings == base.settings;
-        reading.update(&remote, &tips, &base.settings)?;
+        let is_known = reading.is_of(&base.settings);
+        reading.update(&remote, &tips, &base.settings, &base.project)?;
+        base.settle(&reading.ledger.finished());
         if attempt.is_none() || !is_known {
             let replaces = attempt.and_then(|attempt| attempt.replaces);
             let (owner, is_signed) = own_name(&remote, &tips, &base.settings)?;
@@ -293,7 +251,14 @@ pub fn change(project: &Project, request: &Request, change: &Change) -> Result<C
                 answers,
             ));
         }
-        let (answers, entry) = attempt.decide(base, &reading.ledger)?;
+        let ground = Ground {
+            project,
+            remote: &remote,
+            tips: &tips,
+            base,
+            ledger: &reading.ledger,
+        };
+        let (answers, entry) = attempt.decide(&ground)?;
         let Some(entry) = entry else {
             return Ok(match unanswered {
                 Some(reason) => unknown(attempts, reason),
@@ -303,9 +268,11 @@ pub fn change(project: &Project, request: &Request, change: &Change) -> Result<C
         let parent = reading.tip.as_deref();
         let commit = remote.commit(parent, &entry.to_json(), &entry.title(), attempt.is_signed)?;
         attempts += 1;
-        let reason = match remote.push(&commit)? {
+        let moves = attempt.moves(&remote, &tips)?;
+        let reason = match remote.push_with(&tips, &commit, &moves)? {
             Pushed::Accepted => {
                 let owner = &attempt.owner;
+                attempt.clean_up(&remote, &reading.ledger);
                 return Ok(ChangeReport::decided(&id, owner, attempts, answers));
             }
             Pushed::NoAnswer(reason) => {
@@ -319,12 +286,15 @@ pub fn change(project: &Project, request: &Request, change: &Change) -> Result<C
                     Err(_) if unanswered.is_some() => continue,
                     Err(error) => return Err(error),
                 };
-                if now.ledger == tips.ledger {
+                if now.ledger == tips.ledger && now.main == tips.main {
                     refusals += 1;
                     if !is_race(&reason) || refusals > REFUSALS {
                         let name = &remote.name;
+                        let branches = moves.iter().map(|one| one.branch.as_str());
+                        let branches: Vec<_> = branches.chain([BRANCH]).collect();
+                        let what = branches.join(" and ");
                         return Err(Error::usage(format!(
-                            "{name} refuses the push to {BRANCH}, so nothing was changed: {reason}"
+                            "{name} refuses the push to {what}, so nothing was changed: {reason}"
                         )));
                     }
                 }
@@ -355,6 +325,8 @@ fn is_race(reason: &str) -> bool {
         "incorrect old value",
         "reference already exists",
         "failed to lock",
+        // Several branches in one push. GitLab does not say which one was in the way.
+        "atomic transaction failed",
     ];
     words.iter().any(|words| reason.contains(words))
 }
@@ -372,6 +344,18 @@ fn check_request(request: &Request, change: &Change) -> Result<()> {
         Change::Take { tasks, .. } => (tasks.as_slice(), "task"),
         Change::Release { claims } => (claims.as_slice(), "claim"),
         Change::Renew { claims } => (claims.as_slice(), "claim"),
+        Change::Submit { claims, .. } | Change::Finish { claims, .. } => {
+            (claims.as_slice(), "claim")
+        }
+        Change::Withdraw { claims, reason } => {
+            if reason
+                .as_deref()
+                .is_some_and(|reason| reason.trim().is_empty())
+            {
+                return Err(Error::usage("the reason is empty"));
+            }
+            (claims.as_slice(), "claim")
+        }
         Change::TakeOver { reason, .. } => {
             if reason.trim().is_empty() {
                 return Err(Error::usage("a takeover needs a reason"));
@@ -411,7 +395,15 @@ fn check_path(path: &str) -> Result<()> {
 
 impl Attempt<'_> {
     /// What the rules say, and the entry to write, if there is one.
-    fn decide(&mut self, base: &Base, ledger: &Ledger) -> Result<(Vec<Answer>, Option<Entry>)> {
+    fn decide(&mut self, ground: &Ground) -> Result<(Vec<Answer>, Option<Entry>)> {
+        let (base, ledger) = (ground.base, ground.ledger);
+        let is_judge = matches!(self.change, Change::Withdraw { .. } | Change::Finish { .. });
+        if self.owner.verifier && !is_judge {
+            return Err(Error::usage(format!(
+                "{} is a verifier, who attests the work of others and has no claims",
+                self.owner.name
+            )));
+        }
         let done = base.done();
         let terms = Terms {
             owner: &self.owner,
@@ -490,6 +482,36 @@ impl Attempt<'_> {
                 Ok((answers, entry))
             }
             Change::Renew { claims } => self.renew(claims, base, ledger, &terms),
+            Change::Submit { claims, candidate } => {
+                let owner = &self.owner;
+                let answers = all(
+                    claims,
+                    |id| can_submit(ledger, id, owner),
+                    |task| {
+                        let candidate = candidate.clone();
+                        Verdict::Submitted { task, candidate }
+                    },
+                );
+                let (claims, candidate) = (claims.clone(), candidate.clone());
+                let action = Action::Submit { claims, candidate };
+                Ok(self.whole(base, answers, action))
+            }
+            Change::Withdraw { claims, reason } => {
+                let can = |id: &str| can_withdraw(ledger, id, &self.owner, reason.is_some());
+                let answers = all(claims, can, |task| Verdict::Withdrawn { task });
+                let (claims, reason) = (claims.clone(), reason.clone());
+                let action = Action::Withdraw { claims, reason };
+                Ok(self.whole(base, answers, action))
+            }
+            Change::Finish { claims, work } => {
+                let Some(work) = work else {
+                    return Err(Error::usage(format!(
+                        "the request {} is not in the ledger any more",
+                        self.id
+                    )));
+                };
+                Ok(self.finish(ground, claims, work))
+            }
             Change::Widen {
                 claim,
                 paths,
@@ -501,7 +523,7 @@ impl Attempt<'_> {
                          name it in the task if the task is about it"
                     )));
                 }
-                let new = own(ledger, claim, std::slice::from_ref(&self.owner)).and_then(|held| {
+                let new = own_active(ledger, claim, &self.owner).and_then(|held| {
                     let new = can_widen(ledger, held, paths, terms.done)?;
                     Ok((held.key(), new))
                 });
@@ -522,6 +544,17 @@ impl Attempt<'_> {
         }
     }
 
+    /// The entry only if nothing was refused: one commit has the work for all claims.
+    fn whole(
+        &self,
+        base: &Base,
+        answers: Vec<Answer>,
+        action: Action,
+    ) -> (Vec<Answer>, Option<Entry>) {
+        let is_ok = answers.iter().all(Answer::is_ok);
+        (answers, is_ok.then(|| self.entry(base, action)))
+    }
+
     // [impl:stale-claims/fr-004-command#1]
     fn renew(
         &self,
@@ -531,7 +564,7 @@ impl Attempt<'_> {
         terms: &Terms,
     ) -> Result<(Vec<Answer>, Option<Entry>)> {
         let wanted = ids.iter().map(|id| {
-            let held = own(ledger, id, std::slice::from_ref(&self.owner))?;
+            let held = own_active(ledger, id, &self.owner)?;
             if held.project != base.project {
                 let project = held.project.clone();
                 return Err(Refusal::OtherProject { project });
@@ -622,6 +655,14 @@ impl Attempt<'_> {
             };
             Answer::new(task, verdict)
         };
+        let ended = |claims: &[String], state: State, verdict: &dyn Fn(&Held) -> Verdict| {
+            let answers = claims.iter().map(|id| {
+                let held = ledger.find(id).filter(|held| held.state == state);
+                let verdict = held.map_or_else(|| still(ledger, id, true, verdict), verdict);
+                Answer::new(id, verdict)
+            });
+            Ok(answers.collect())
+        };
         let is_about = |tasks: &[String]| {
             // Two projects of a repository can have a task with the same name.
             let mut claims = entry.claims().iter();
@@ -681,9 +722,49 @@ impl Attempt<'_> {
                 });
                 Ok(vec![Answer::new(claim, verdict)])
             }
+            (
+                Change::Submit { claims, .. },
+                Action::Submit {
+                    claims: sent,
+                    candidate,
+                },
+            ) if claims == sent => ended(claims, State::Submitted, &|held| Verdict::Submitted {
+                task: held.key(),
+                candidate: candidate.clone(),
+            }),
+            (Change::Withdraw { claims, .. }, Action::Withdraw { claims: sent, .. })
+                if claims == sent =>
+            {
+                ended(claims, State::Active, &|held| Verdict::Withdrawn {
+                    task: held.key(),
+                })
+            }
+            (Change::Finish { claims, .. }, Action::Finish(sent))
+                if claims
+                    .iter()
+                    .eq(sent.claims.iter().map(|closed| &closed.id)) =>
+            {
+                Ok(finish::answers(claims, sent, ledger, &base.branch))
+            }
             _ => other("for something else"),
         }
     }
+}
+
+/// One answer for each claim.
+fn all<'a>(
+    claims: &[String],
+    can: impl Fn(&str) -> std::result::Result<&'a Held, Refusal>,
+    verdict: impl Fn(String) -> Verdict,
+) -> Vec<Answer> {
+    let answers = claims.iter().map(|id| {
+        let verdict = match can(id) {
+            Ok(held) => verdict(held.key()),
+            Err(refusal) => Verdict::refused(refusal),
+        };
+        Answer::new(id, verdict)
+    });
+    answers.collect()
 }
 
 /// What a request did to a claim, if the claim did not end since.

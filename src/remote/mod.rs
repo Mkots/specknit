@@ -11,6 +11,8 @@
 //! What was fetched stays reachable under `refs/specknit/`, so that the next
 //! command does not fetch it again.
 
+mod history;
+mod push;
 mod signature;
 
 use std::io::{Seek, Write};
@@ -22,9 +24,15 @@ use sha2::{Digest, Sha256};
 use crate::error::{Error, Result};
 use crate::project::Project;
 
+pub use history::History;
+pub use push::Move;
 pub use signature::{Commit, Members, Signer};
 
 pub const BRANCH: &str = "specknit/claims";
+/// Below this name are the commits that somebody handed over.
+pub const SUBMITTED: &str = "specknit/submitted";
+/// Nothing is ever kept here. A push shows whether the remote lets it through.
+pub const PROBE: &str = "specknit/probe";
 /// The text of a commit.
 const FILE: &str = "entry.json";
 const README: &str = "# Claims of tasks\n\n\
@@ -84,6 +92,18 @@ impl Remote {
         remote
             .git(&["rev-parse", "--git-dir"])
             .map_err(|error| error.within("claims need a Git repository"))?;
+        Ok(remote)
+    }
+
+    /// The repository itself, for a hook that runs in it.
+    pub fn here(dir: &Path) -> Result<Self> {
+        let remote = Self {
+            root: dir.to_path_buf(),
+            name: ".".to_string(),
+            branch: None,
+            refs: "refs/specknit/hook".to_string(),
+        };
+        remote.git(&["rev-parse", "--git-dir"])?;
         Ok(remote)
     }
 
@@ -275,6 +295,12 @@ impl Remote {
         Ok(())
     }
 
+    /// A file in each of the commits, or `None` if it has none.
+    pub fn files(&self, commits: &[&str], file: &str) -> Result<Vec<Option<Vec<u8>>>> {
+        let names = commits.iter().map(|commit| format!("{commit}:{file}\n"));
+        self.texts(&names.collect::<String>(), commits.len())
+    }
+
     /// The content of each named object, or `None` if there is none.
     fn texts(&self, names: &str, count: usize) -> Result<Vec<Option<Vec<u8>>>> {
         let output = self.git_with(&["cat-file", "--batch"], names.as_bytes())?;
@@ -330,52 +356,6 @@ impl Remote {
         Ok(line(&commit))
     }
 
-    // [impl:claims/fr-002-push#1]
-    /// Move the ledger to `commit`, which nobody has but us: a push of a commit that
-    /// the remote already has succeeds and says nothing about who was first.
-    pub fn push(&self, commit: &str) -> Result<Pushed> {
-        let target = format!("refs/heads/{BRANCH}");
-        let refspec = format!("{commit}:{target}");
-        let args = [
-            "push",
-            "--porcelain",
-            // A hook for code, such as one that runs all tests, is not for this branch.
-            "--no-verify",
-            "--no-follow-tags",
-            "--recurse-submodules=no",
-            "--end-of-options",
-            &self.name,
-            &refspec,
-        ];
-        let output = self.output(&args, &[])?;
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        // `<flag>\t<from>:<to>\t<summary>`
-        let answer = stdout.lines().find_map(|line| {
-            let mut parts = line.splitn(3, '\t');
-            let (flag, refs) = (parts.next()?, parts.next()?);
-            refs.ends_with(&format!(":{target}")).then(|| {
-                (
-                    flag.to_string(),
-                    parts.next().unwrap_or_default().to_string(),
-                )
-            })
-        });
-        Ok(match answer {
-            Some((flag, _)) if output.status.success() && (flag == " " || flag == "*") => {
-                self.keep("claims", commit);
-                Pushed::Accepted
-            }
-            Some((flag, summary)) if flag == "!" && !is_lost(&summary) => {
-                Pushed::Rejected(match stderr.is_empty() {
-                    true => summary,
-                    false => format!("{summary}\n{stderr}"),
-                })
-            }
-            _ => Pushed::NoAnswer(stderr),
-        })
-    }
-
     /// A setting of Git, if it has a value.
     pub fn setting(&self, name: &str) -> Option<String> {
         let value = self.git(&["config", "--get", name]).ok()?;
@@ -416,11 +396,6 @@ impl Remote {
             .output();
         output.map_err(failed)
     }
-}
-
-/// Whether the remote was cut off before it could answer for the branch.
-fn is_lost(summary: &str) -> bool {
-    summary.contains("[remote failure]") || summary.contains("(remote failed to report status)")
 }
 
 fn line(output: &[u8]) -> String {

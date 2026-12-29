@@ -750,6 +750,95 @@ pub enum ClaimCommand {
     List(ClaimListArgs),
     /// Compare a change with the claims of who made it
     Check(ClaimCheckArgs),
+    /// Hand the commit of HEAD over to somebody who checks and integrates it
+    Submit(ClaimSubmitArgs),
+    /// Take work back that was handed over
+    Withdraw(ClaimWithdrawArgs),
+    /// Judge the commit of HEAD with the gate, and move the main branch to it
+    /// together with the verdict
+    Finish(ClaimFinishArgs),
+    /// Try which level of enforcement the remote really has
+    Doctor(ClaimDoctorArgs),
+    /// Find what got to the main branch without a verdict
+    Audit(ClaimAuditArgs),
+    /// Refuse pushes to a bare repository that come without a verdict. For its hooks
+    /// `pre-receive` and `reference-transaction`
+    Hook(ClaimHookArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimSubmitArgs {
+    /// The IDs of the claims, not of the tasks
+    #[arg(required = true, value_name = "CLAIM")]
+    pub claims: Vec<String>,
+    #[command(flatten)]
+    pub change: ClaimChangeArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimWithdrawArgs {
+    /// The IDs of the claims, not of the tasks
+    #[arg(required = true, value_name = "CLAIM")]
+    pub claims: Vec<String>,
+    /// Why, for others to see. Required if the claims are not yours
+    #[arg(long)]
+    pub reason: Option<String>,
+    #[command(flatten)]
+    pub change: ClaimChangeArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimFinishArgs {
+    /// The IDs of the claims, not of the tasks
+    #[arg(
+        value_name = "CLAIM",
+        required_unless_present = "without_claim",
+        conflicts_with = "without_claim"
+    )]
+    pub claims: Vec<String>,
+    /// Integrate a change that is about no task, such as a new specification, and say
+    /// why
+    #[arg(long, value_name = "REASON")]
+    pub without_claim: Option<String>,
+    /// The main branch has HEAD already, because somebody merged it in another way.
+    /// Add only the verdict
+    #[arg(long)]
+    pub merged: bool,
+    /// With --merged: the commit before the work [default: the first parent of HEAD]
+    #[arg(long, value_name = "COMMIT", requires = "merged")]
+    pub from: Option<String>,
+    #[command(flatten)]
+    pub change: ClaimChangeArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimDoctorArgs {
+    #[command(flatten)]
+    pub remote: ClaimRemoteArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimAuditArgs {
+    /// Look only at what came after this commit [default: the one on which the first
+    /// task was claimed]
+    #[arg(long, value_name = "COMMIT")]
+    pub since: Option<String>,
+    #[command(flatten)]
+    pub remote: ClaimRemoteArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ClaimHookArgs {
+    /// The name of the hook, `pre-receive` or `reference-transaction`
+    pub name: String,
+    /// What Git passes to `reference-transaction`
+    pub state: Option<String>,
+    /// The branch to guard [default: the one that the repository names]
+    #[arg(long, value_name = "NAME")]
+    pub branch: Option<String>,
+    /// Where `specknit.toml` is in the repository [default: its root]
+    #[arg(long, value_name = "DIR", default_value = "")]
+    pub project: String,
 }
 
 #[derive(Debug, Args)]

@@ -9,9 +9,9 @@ use std::rc::Rc;
 use sha2::{Digest, Sha256};
 
 use crate::bindings::Bindings;
-use crate::config::{Config, Coordination, Profile};
+use crate::config::Coordination;
 use crate::context::tasks::Task;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::files;
 use crate::git::{self, BaseTree};
 use crate::ledger::{Changed, Held, Inputs, Refusal, Renewal, Wanted, task_key};
@@ -19,12 +19,18 @@ use crate::policy_diff;
 use crate::project::{CONFIG_FILE, Project};
 use crate::snapshot::Snapshot;
 use crate::sources::named;
-use crate::task_graph;
+use crate::task_graph::{self, ProjectPlan};
 use crate::trace::Direction;
+
+use super::reading::{policy_digest, settings_of};
 
 pub struct Base {
     pub commit: String,
     pub settings: Coordination,
+    /// A digest of all settings.
+    pub policy: String,
+    /// Everything in `specknit.toml`.
+    pub text: Option<Vec<u8>>,
     /// Where the project is in its repository, without a slash at the end.
     pub project: String,
     tree: BaseTree,
@@ -34,6 +40,7 @@ pub struct Base {
     tasks: BTreeMap<String, Planned>,
     /// The names of the tasks that are done, whatever else their plan says.
     finished: BTreeSet<String>,
+    plan: Option<ProjectPlan>,
     /// Why the tasks of a feature cannot be claimed, by its ID group.
     broken: BTreeMap<String, String>,
     /// The content of the files in the commit, by path from the project.
@@ -42,7 +49,7 @@ pub struct Base {
     pub groups: BTreeMap<String, String>,
     clone: Project,
     /// What people call the commit.
-    branch: String,
+    pub branch: String,
     /// Commits that claims were made on, as far as somebody asked.
     older: RefCell<BTreeMap<String, Option<Rc<Base>>>>,
 }
@@ -59,17 +66,6 @@ fn is_document(file: &Path) -> bool {
     is_kind("md") || is_kind("markdown") || is_kind("toml")
 }
 
-/// Only the settings, for commands that ask for no task.
-pub fn settings(project: &Project, commit: &str) -> Result<Coordination> {
-    let text = git::content_in(project, commit, CONFIG_FILE)?;
-    let name = format!("{commit}:{CONFIG_FILE}");
-    let text = text.map(String::from_utf8).transpose();
-    let text = text.map_err(|_| Error::usage(format!("{name} is not UTF-8")))?;
-    // It is the same in both profiles.
-    let config = Config::of_text(Path::new(&name), text.as_deref(), Profile::Local)?;
-    Ok(config.coordination)
-}
-
 /// The place of the project in its repository.
 pub fn prefix(project: &Project) -> Result<String> {
     let place = git::prefix(project)?;
@@ -78,11 +74,15 @@ pub fn prefix(project: &Project) -> Result<String> {
 
 impl Base {
     pub fn load(project: &Project, commit: &str, branch: &str) -> Result<Self> {
-        let settings = settings(project, commit)?;
+        let text = git::content_in(project, commit, CONFIG_FILE)?;
+        let settings = settings_of(commit, text.as_deref())?;
         let tree = git::tree_of(project, commit, branch, is_document)?;
         let mut base = Self {
             commit: commit.to_string(),
             settings,
+            policy: policy_digest(text.as_deref()),
+            text,
+            plan: None,
             project: prefix(project)?,
             tasks: BTreeMap::new(),
             finished: BTreeSet::new(),
@@ -117,7 +117,36 @@ impl Base {
         if !has_tasks {
             return Ok(());
         }
-        let plan = task_graph::load_all(&project)?;
+        self.plan = Some(task_graph::load_all(&project)?);
+        self.read_tasks();
+        Ok(())
+    }
+
+    // [impl:integration/fr-009-plan#1]
+    /// Tasks whose work was integrated are done, whatever their box says.
+    pub fn settle(&mut self, finished: &BTreeSet<String>) {
+        let done = self.done();
+        let new = finished.iter().filter(|key| !done.contains(*key));
+        let new: Vec<&str> = new.filter_map(|key| self.own_task(key)).collect();
+        if let Some(plan) = self.plan.as_mut().filter(|_| !new.is_empty()) {
+            plan.finish(&new);
+            self.read_tasks();
+        }
+    }
+
+    /// The name of a task in this project.
+    pub fn own_task<'a>(&self, key: &'a str) -> Option<&'a str> {
+        match self.project.as_str() {
+            "" => (!key.contains(':')).then_some(key),
+            project => key.strip_prefix(project)?.strip_prefix(':'),
+        }
+    }
+
+    fn read_tasks(&mut self) {
+        let Some(plan) = &self.plan else {
+            return;
+        };
+        self.tasks.clear();
         for planned in plan.planned() {
             let task = Planned {
                 task: planned.task.clone(),
@@ -130,7 +159,6 @@ impl Base {
         self.broken = broken
             .map(|(group, problem)| (group.to_string(), problem))
             .collect();
-        Ok(())
     }
 
     /// Whether a word in a task is a path depends on the files that exist. Only
