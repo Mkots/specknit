@@ -2,7 +2,7 @@
 //!
 //! How the tables combine is up to [`super::resolve`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::path::{Component, Path};
@@ -10,8 +10,8 @@ use std::path::{Component, Path};
 use serde::Deserialize;
 use toml::Spanned;
 
-use super::Profile;
 use super::policy::PolicyLayer;
+use super::{EnforcedBy, Enforcement, Profile};
 use crate::adoption;
 use crate::approval::{Pattern, Policy};
 use crate::codeowners::Format;
@@ -100,6 +100,9 @@ pub struct Coordination {
     pub require_signatures: bool,
     pub max_active: Option<NonZeroUsize>,
     pub members: BTreeMap<String, Vec<String>>,
+    pub verifiers: BTreeMap<String, Vec<String>>,
+    pub minimum_enforcement: Enforcement,
+    pub enforced_by: EnforcedBy,
 }
 
 #[derive(Debug, Deserialize)]
@@ -132,32 +135,42 @@ impl Approvals {
 
 impl Coordination {
     // [impl:claims/fr-009-settings#1]
+    // [impl:integration/fr-001#1]
     pub fn settings(&self, path: &Path) -> Result<super::Coordination> {
         let refused = |message: String| {
             let path = path.display();
             Err(Error::usage(format!("{path}: {message}")))
         };
+        let mut names = BTreeSet::new();
         let mut owners: BTreeMap<&str, &str> = BTreeMap::new();
-        for (name, keys) in &self.members {
+        let members = self.members.iter().map(|entry| ("members", entry));
+        let verifiers = self.verifiers.iter().map(|entry| ("verifiers", entry));
+        for (list, (name, keys)) in members.chain(verifiers) {
             // The name is a pattern for `ssh-keygen`, and a list ends at a comma.
             let allowed = |c: char| c.is_ascii_alphanumeric() || "._@+-".contains(c);
             if name.is_empty() || !name.chars().all(allowed) {
                 return refused(format!(
-                    "invalid name `{name}` in coordination.members, expected letters, digits, `.`, `_`, `@`, `+` and `-`"
+                    "invalid name `{name}` in coordination.{list}, expected letters, digits, `.`, `_`, `@`, `+` and `-`"
+                ));
+            }
+            // Whoever does the work must not be who attests it.
+            if !names.insert(name) {
+                return refused(format!(
+                    "{name} is in coordination.members and in coordination.verifiers, and only one of them is possible"
                 ));
             }
             if keys.is_empty() {
-                return refused(format!("coordination.members.{name} has no key"));
+                return refused(format!("coordination.{list}.{name} has no key"));
             }
             for key in keys {
                 let Some(content) = ssh_key(key) else {
                     return refused(format!(
-                        "coordination.members.{name} has `{key}`, expected a public SSH key such as `ssh-ed25519 AAAA...`"
+                        "coordination.{list}.{name} has `{key}`, expected a public SSH key such as `ssh-ed25519 AAAA...`"
                     ));
                 };
                 if let Some(other) = owners.insert(content, name) {
                     return refused(format!(
-                        "coordination.members.{name} has a key that {other} has already"
+                        "coordination.{list}.{name} has a key that {other} has already"
                     ));
                 }
             }
@@ -168,10 +181,20 @@ impl Coordination {
                     .to_string(),
             );
         }
+        // [impl:integration/fr-002#1]
+        if self.minimum_enforcement > Enforcement::Advisory && self.verifiers.is_empty() {
+            return refused(format!(
+                "coordination.minimum_enforcement = \"{}\" needs [coordination.verifiers], or nobody could integrate anything",
+                self.minimum_enforcement.as_str()
+            ));
+        }
         Ok(super::Coordination {
             require_signatures: self.require_signatures,
             max_active: self.max_active.map(NonZeroUsize::get),
             members: self.members.clone(),
+            verifiers: self.verifiers.clone(),
+            minimum_enforcement: self.minimum_enforcement,
+            enforced_by: self.enforced_by,
         })
     }
 }

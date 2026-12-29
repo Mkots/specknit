@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use clap::ValueEnum;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::adoption;
 use crate::approval::{Pattern, Policy};
@@ -178,11 +178,66 @@ pub struct Coordination {
     /// The public SSH keys of each person.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub members: BTreeMap<String, Vec<String>>,
+    /// The public SSH keys of those whose verdict about a change counts as
+    /// attested. Nobody is in both lists.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub verifiers: BTreeMap<String, Vec<String>>,
+    /// Below this level, nothing is integrated.
+    pub minimum_enforcement: Enforcement,
+    /// What keeps the main branch from moving without a verdict.
+    pub enforced_by: EnforcedBy,
 }
 
 impl Coordination {
     fn is_default(&self) -> bool {
         *self == Self::default()
+    }
+}
+
+/// How sure it is that the main branch only gets work that was claimed and checked.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum Enforcement {
+    /// As sure as everybody keeps to the protocol.
+    #[default]
+    Advisory,
+    /// A verifier attested the work, and the branch can move without that.
+    Checked,
+    /// The branch moves only together with an attested verdict.
+    Enforced,
+}
+
+impl Enforcement {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Advisory => "advisory",
+            Self::Checked => "checked",
+            Self::Enforced => "enforced",
+        }
+    }
+}
+
+/// How the level `enforced` is reached.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum EnforcedBy {
+    /// A hook of the remote, which can be seen from outside.
+    #[default]
+    Hook,
+    /// The rights on a forge. That is a statement of its administrator.
+    Forge,
+}
+
+impl EnforcedBy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Hook => "hook",
+            Self::Forge => "forge",
+        }
     }
 }
 
