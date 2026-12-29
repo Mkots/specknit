@@ -142,11 +142,13 @@ Needs: impl, test, impl:integration/fr-008-history, req:integration/fr-005#1
 
 #### FR-009: Finished tasks release others
 
-`req:integration/fr-009#1`
+`req:integration/fr-009#2`
 
-A task with a finish entry that counts MUST be done for all plans and claims, also in another feature, whatever its box says.
+A task with a finish entry that counts MUST be done for all claims, `tasks ready`, `tasks waves` and `tasks graph`, with
+and without `--all`, also in another feature, whatever its box says. These plans ask no remote and use what the last
+`specknit claim` in the clone has seen.
 
-Needs: impl, test, impl:integration/fr-009-plan, req:claims/fr-003#1, req:project-plan/fr-002#*
+Needs: impl, test, impl:integration/fr-009-plan, impl:integration/fr-009-feature, req:claims/fr-003#1, req:project-plan/fr-002#*
 
 #### FR-010: The hook
 

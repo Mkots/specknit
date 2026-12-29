@@ -20,10 +20,11 @@ use clap::FromArgMatches;
 pub use args::Cli;
 use args::{
     AdoptionCommand, AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand,
-    FeatureArgs, FeatureCommand, HookCommand, PolicyCommand, ReporterCommand, RevisionCommand,
-    ScenariosCommand, SetupCommand, StackCommand, TasksCommand,
+    FeatureCommand, HookCommand, PolicyCommand, ReporterCommand, RevisionCommand, ScenariosCommand,
+    ScheduleArgs, SetupCommand, StackCommand, TasksCommand,
 };
 
+use crate::claim as claims;
 use crate::codeowners::Codeowners;
 use crate::config::{self, Config, configured_evidence, configured_inputs, review_settings};
 use crate::context::brief;
@@ -147,27 +148,35 @@ pub fn run_with(
         }
         Command::Tasks(TasksCommand::Ready(args)) => {
             let project = Project::require(cwd)?;
-            let remote = args.remote.as_deref().unwrap_or("origin");
-            let FeatureArgs { feature, json } = args.schedule.feature;
-            if args.schedule.all {
-                return claim::ready(&project, remote, json);
+            let ScheduleArgs {
+                feature,
+                all,
+                remote,
+            } = args;
+            if all {
+                return claim::ready(&project, &remote, feature.json);
             }
-            let plan = task_graph::load(&project, feature.as_deref())?;
-            emit(&plan.ready(), json)
+            let plan = claims::plan(&project, feature.feature.as_deref(), &remote)?;
+            emit(&plan.ready(), feature.json)
         }
         Command::Tasks(TasksCommand::Waves(args)) => {
             let project = Project::require(cwd)?;
-            let FeatureArgs { feature, json } = args.feature;
-            if args.all {
-                let plan = task_graph::load_all(&project)?;
-                return emit(&plan.waves(), json);
+            let ScheduleArgs {
+                feature,
+                all,
+                remote,
+            } = args;
+            if all {
+                let (plan, _) = claims::plan_all(&project, &remote)?;
+                return emit(&plan.waves(), feature.json);
             }
-            let plan = task_graph::load(&project, feature.as_deref())?;
-            emit(&plan.waves(), json)
+            let plan = claims::plan(&project, feature.feature.as_deref(), &remote)?;
+            emit(&plan.waves(), feature.json)
         }
         Command::Tasks(TasksCommand::Graph(args)) => {
             let project = Project::require(cwd)?;
-            let plan = task_graph::load(&project, args.feature.feature.as_deref())?;
+            let feature = args.feature.feature.as_deref();
+            let plan = claims::plan(&project, feature, &args.remote)?;
             let report = plan.graph();
             if args.mermaid {
                 // the diagram has no place for them

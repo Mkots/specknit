@@ -22,7 +22,9 @@ No pull request, CI or account is needed. Everybody has to use specknit 0.9 befo
 **Run your tests before.** The gate reads their reports and does not start them.
 
 If the main branch moved, merge it or rebase, run the tests again, and repeat the command. The verdict is about one commit on one base, so there is no shortcut. The task is finished for everybody
-as soon as the entry is there, and tasks that wait for it are ready. You need not check its box.
+as soon as the entry is there, and tasks that wait for it are ready. `specknit tasks` knows that from the last `specknit claim` in your clone.
+
+Still, let the commit check the box in `tasks.md`: `specknit auto`, `specknit context` and people who read the file go by the boxes.
 
 If the connection breaks, the result is `unknown` with exit code `2`. Repeat the command with the `--request` that it names, as for [other claims](claims.md#if-the-connection-breaks).
 

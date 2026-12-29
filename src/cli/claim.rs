@@ -9,7 +9,6 @@ use crate::error::{Error, Outcome, Result};
 use crate::output::emit;
 use crate::project::Project;
 use crate::runners::Registry;
-use crate::task_graph;
 
 // [impl:claims/fr-010-command#1]
 pub fn run(command: ClaimCommand, cwd: &Path, runners: &Registry) -> Result<Outcome> {
@@ -136,12 +135,8 @@ fn hook(cwd: &Path, args: &ClaimHookArgs) -> Result<Outcome> {
 // [impl:stale-claims/fr-003-plan#1]
 /// `specknit tasks ready --all`: without claims, the answer is that of the plan.
 pub fn ready(project: &Project, remote: &str, json: bool) -> Result<Outcome> {
-    let mut plan = task_graph::load_all(project)?;
-    let ledger = claim::last_seen(project, remote)?;
-    // The boxes in this clone can be older than the ledger.
-    let finished: Vec<&str> = ledger.finished.iter().map(String::as_str).collect();
-    plan.finish(&finished);
-    let Some(last_seen) = ledger.claims else {
+    let (mut plan, claims) = claim::plan_all(project, remote)?;
+    let Some(last_seen) = claims else {
         return emit(&plan.ready(&[]), json);
     };
     let mut claimed = Vec::new();

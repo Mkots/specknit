@@ -495,7 +495,7 @@ impl Ledger {
         &self.integrated
     }
 
-    // [impl:integration/fr-009#1]
+    // [impl:integration/fr-009#2]
     /// The keys of the tasks whose work was integrated, whatever their box says.
     pub fn finished(&self) -> BTreeSet<String> {
         let finished = self.claims.iter();

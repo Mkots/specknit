@@ -801,7 +801,7 @@ pub enum TasksCommand {
     /// Check prerequisites and create the file from its template
     Setup(FeatureArgs),
     /// Show which tasks can start together now, and why the others cannot
-    Ready(ReadyArgs),
+    Ready(ScheduleArgs),
     /// Preview the groups of tasks that run one after the other
     Waves(ScheduleArgs),
     /// Show all tasks and what they wait for
@@ -1240,6 +1240,10 @@ pub struct TaskGraphArgs {
     /// Print the graph as a Mermaid flowchart
     #[arg(long, conflicts_with = "json")]
     pub mermaid: bool,
+    /// The remote whose ledger of claims counts, as the last `specknit claim` has
+    /// seen it. Asks nobody
+    #[arg(long, value_name = "NAME", default_value = "origin")]
+    pub remote: String,
 }
 
 #[derive(Debug, Args)]
@@ -1259,16 +1263,10 @@ pub struct ScheduleArgs {
     /// Plan the tasks of all features together
     #[arg(long, conflicts_with = "feature")]
     pub all: bool,
-}
-
-#[derive(Debug, Args)]
-pub struct ReadyArgs {
-    #[command(flatten)]
-    pub schedule: ScheduleArgs,
-    /// With --all: the remote whose claims are shown, as the last `specknit claim`
-    /// has seen them. Asks nobody [default: origin]
-    #[arg(long, value_name = "NAME", requires = "all")]
-    pub remote: Option<String>,
+    /// The remote whose ledger of claims counts, as the last `specknit claim` has
+    /// seen it. Asks nobody
+    #[arg(long, value_name = "NAME", default_value = "origin")]
+    pub remote: String,
 }
 
 #[derive(Debug, Args)]
