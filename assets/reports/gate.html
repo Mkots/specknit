@@ -64,6 +64,21 @@
 {% endfor -%}
 </tbody>
 </table>
+<h2>Evidence of each requirement</h2>
+<table>
+<thead><tr><th>Requirement</th><th>Traced</th><th>Tests passed</th><th>Execution confirmed</th><th>Reviewed</th></tr></thead>
+<tbody>
+{% for requirement in report.requirements -%}
+<tr>
+<td><code>{{ requirement.id }}</code></td>
+{% for kind in ["traced", "tested", "executed", "reviewed"] -%}
+{% set proof = requirement.evidence[kind] -%}
+<td><span class="{% if proof == "yes" %}ok{% elif proof == "no" %}error{% else %}muted{% endif %}">{{ proof | replace("_", " ") }}</span></td>
+{% endfor -%}
+</tr>
+{% endfor -%}
+</tbody>
+</table>
 {% endif -%}
 {{ findings("Could not be evaluated", report.findings | selectattr("kind", "eq", "error") | list) }}
 {{ findings("Defects", report.findings | selectattr("kind", "eq", "defect") | list) }}

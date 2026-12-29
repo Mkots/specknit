@@ -60,7 +60,7 @@ impl Proof {
 }
 
 impl Evidence {
-    // [impl:gate/fr-012#1]
+    // [impl:gate/fr-012#2]
     /// What the evaluators found, before a policy demands anything.
     pub(super) fn of(id: &str, results: &Results, seen: &Seen) -> Self {
         let proof = |check| match results.state(id, check) {

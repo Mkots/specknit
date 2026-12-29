@@ -736,6 +736,16 @@ impl Gate<'_> {
                 self.results.review(&file, scenario, review, required);
             }
         }
+        if exists("reviews.json") {
+            // What nobody has to ask for differs from what no review is about.
+            for id in own
+                .iter()
+                .filter(|id| !self.seen.unreviewed.contains_key(*id))
+            {
+                self.results
+                    .mark(id, Check::Review, State::NotApplicable, None);
+            }
+        }
         let reviews = found.as_ref().and_then(|report| report.reviews.as_ref());
         if let Some(reviews) = reviews {
             for name in &reviews.without_scenario {
