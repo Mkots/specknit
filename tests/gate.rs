@@ -744,6 +744,22 @@ fn a_review_of_a_test_that_cannot_be_found_is_not_current() {
     assert_eq!(states(&report, "req:shop/fr-001#1")[4], "pass:current");
 }
 
+// [test:gate/fr-006-without-scenarios#1]
+#[test]
+fn reviews_do_not_disappear_with_the_scenarios() {
+    let project = shop();
+    for file in [SCENARIOS, EDGES] {
+        std::fs::remove_file(project.path().join(file)).unwrap();
+    }
+    let report = gate(&project, 1);
+    assert_eq!(codes(&report), ["review.obsolete", "review.obsolete"]);
+    assert_eq!(field(&report["findings"], "file"), [REVIEWS, REVIEWS]);
+    let messages = field(&report["findings"], "message");
+    for (message, name) in messages.iter().zip([PAID, DECLINED]) {
+        assert!(message.contains(name), "{messages:?}");
+    }
+}
+
 // [test:gate/fr-007#2]
 mod a_document {
     use super::*;

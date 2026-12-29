@@ -112,7 +112,7 @@ Needs: impl, test, test:gate/fr-005-unknown-requirement, req:scenarios/fr-004#*,
 A recorded review that is not current MUST be a defect. If the project requires current reviews, so is a missing one. Neither the
 word "yes" in the table nor a passed test makes a review current.
 
-Needs: impl, test, test:gate/fr-006-unverifiable, req:scenario-review/fr-005#*
+Needs: impl, test, test:gate/fr-006-unverifiable, test:gate/fr-006-without-scenarios, req:scenario-review/fr-005#*
 
 #### FR-007: What nobody asked for
 
