@@ -1,9 +1,9 @@
 # Joint changes
 
-*Since 0.9.0.*
-
 If a requirement stayed the same, but both its code and its test changed, somebody may have changed the test to match broken code. Every test passes then, and
 every link fits. specknit cannot tell whether that happened, but it can tell where to look.
+
+*Since 0.9.0.*
 
 ```sh
 specknit impact --base origin/main
