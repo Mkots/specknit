@@ -131,6 +131,8 @@ struct Context<'a> {
     dir: PathBuf,
     /// `scenarios.md`, from the root of the project like every path here.
     file: String,
+    /// Only its reviews are there.
+    is_missing: bool,
     rows: Vec<Row>,
     /// The places in `rows` that name a test, by the test.
     rows_of_test: HashMap<String, Vec<usize>>,
@@ -148,7 +150,8 @@ struct Context<'a> {
 }
 
 impl<'a> Context<'a> {
-    /// `None` if there is no `scenarios.md`.
+    /// `None` if there is no `scenarios.md`. If it is gone and its reviews are
+    /// not, they are reviews of scenarios that do not exist.
     fn load(
         snapshot: &'a Snapshot,
         status: &'a FeatureReport,
@@ -156,22 +159,27 @@ impl<'a> Context<'a> {
     ) -> Result<Option<Self>> {
         let project = &snapshot.project;
         let file = format!("{}/scenarios.md", status.feature_directory);
-        let Some(text) = files::read_text_optional(&project.root().join(&file))? else {
-            return Ok(None);
+        let reviews_file = reviews_file(status);
+        let records = match settings.ignore_records {
+            true => None,
+            false => Records::load(project, &reviews_file)?,
         };
-        let rows = documents::scenarios(&text)
-            .map_err(|reason| Error::usage(format!("{file}: {reason}")))?;
+        let text = files::read_text_optional(&project.root().join(&file))?;
+        let has_reviews = records.as_ref().is_some_and(|all| !all.reviews.is_empty());
+        if text.is_none() && !has_reviews {
+            return Ok(None);
+        }
+        let is_missing = text.is_none();
+        let rows = text.map(|text| documents::scenarios(&text)).transpose();
+        let rows = rows
+            .map_err(|reason| Error::usage(format!("{file}: {reason}")))?
+            .unwrap_or_default();
         let mut rows_of_test: HashMap<String, Vec<usize>> = HashMap::new();
         for (place, row) in rows.iter().enumerate() {
             for test in &row.tests {
                 rows_of_test.entry(test.clone()).or_default().push(place);
             }
         }
-        let reviews_file = reviews_file(status);
-        let records = match settings.ignore_records {
-            true => None,
-            false => Records::load(project, &reviews_file)?,
-        };
         let policy = settings
             .policy
             .filter(|policy| policy.protects(&reviews_file));
@@ -189,6 +197,7 @@ impl<'a> Context<'a> {
             require_current_review: settings.require_current_review,
             status,
             file,
+            is_missing,
             rows,
             rows_of_test,
             reviews_file,

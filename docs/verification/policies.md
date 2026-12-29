@@ -23,6 +23,7 @@ policy = "strict"
 | `require_current_review`: a current [review](scenarios.md#reviews-of-scenarios) of each scenario that applies, and at least one | – | – | yes |
 | `require_resolved_dependencies`: it is known [what its tests rely on](scenarios.md#what-a-test-relies-on) | warning | warning | yes |
 | `require_execution_evidence`: [evidence](rust.md#execution-evidence) that a test ran its code. Only for tests in Rust | – | – | – |
+| `require_review_on_joint_change`: a current review of a test that [changed together with its code](joint-changes.md). *Since 0.9.0* | – | – | – |
 | `require_exemption_reason`: a reason in each exemption | warning | yes | yes |
 
 Without a setting, the policy is `basic`. It passes what the gate passed before there were policies, and can add warnings.
@@ -67,6 +68,9 @@ The codes in `--json` are `policy.tests`, `policy.scenarios`, `policy.edges`, `p
 for exemptions `policy.exemption_unknown`, `policy.exemption_unnecessary` and `policy.exemption_without_reason`. Defects are in `findings`, and
 what a rule only warns about is in `warnings`, next to reports that do not say [which files were
 tested](test-results.md#the-files-that-were-tested).
+
+The codes of `require_review_on_joint_change` begin with `joint.` and are listed with [Joint changes](joint-changes.md). It has no exemptions: a recorded
+review is the way out.
 
 ## Older settings
 

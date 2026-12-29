@@ -330,6 +330,19 @@ fn a_project_of_playwright_that_did_not_run_is_missed() {
     }
 }
 
+/// Without the document, nothing would say that the reviews mean nothing now.
+#[test]
+fn reviews_do_not_vanish_with_their_scenarios() {
+    let project = workspace();
+    edit(&project, CONFIG, "require_current_review = true", "");
+    for name in ["scenarios.md", "edges.md"] {
+        std::fs::remove_file(project.path().join(format!("specs/001-cart/{name}"))).unwrap();
+    }
+    let report = gate(&project, &[]);
+    assert_eq!(codes(&report), ["review.obsolete"], "{report:#}");
+    assert_eq!(report["verdict"], "fail");
+}
+
 /// Issue 168: the assertions are somewhere else now, and nobody looks there.
 #[test]
 fn a_package_that_leads_out_of_the_project_makes_every_review_stale() {

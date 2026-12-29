@@ -12,7 +12,7 @@ export const sidebar = [
   group('Getting started', 'getting-started', ['installation', 'modes', 'workflow', 'upgrading']),
   group('Concepts', 'concepts', ['requirements', 'dependencies', 'responsibility']),
   group('Guides', 'guides', ['existing-project', 'edge-cases', 'stack-and-decisions', 'brief', 'edit-hook', 'order-of-tasks', 'claims', 'implementation-loop', 'tagging-vitest-and-playwright', 'changes', 'revisions', 'history', 'files-without-a-requirement', 'without-the-skills', 'rewrite', 'writing-a-reporter']),
-  group('Verification', 'verification', ['status', 'gate', 'policies', 'test-results', 'rust', 'vitest-and-playwright', 'focused-test-runs', 'matrix', 'scenarios', 'review-of-assertions']),
+  group('Verification', 'verification', ['status', 'gate', 'policies', 'test-results', 'rust', 'vitest-and-playwright', 'focused-test-runs', 'matrix', 'scenarios', 'joint-changes', 'review-of-assertions']),
   group('Integrations', 'integrations', ['ci', 'reports', 'monorepos']),
   group('Security', 'security', ['approvals', 'weaker-checks']),
   group('Reference', 'reference', ['commands', 'configuration']),

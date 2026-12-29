@@ -49,6 +49,7 @@ impl Relying {
                             line: tag.line,
                             message: format!("its source is not certain, because {reason}"),
                         }],
+                        ..Inputs::default()
                     },
                 }
             });
