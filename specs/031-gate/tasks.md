@@ -26,8 +26,9 @@
 ## Phase 4: Polish
 
 - [x] T010 Compare the age of results with what tests rely on in src/gate/mod.rs and tests/gate.rs (`req:gate/fr-010#1`, `req:gate/fr-011#1`)
-- [x] T011 Show the kinds of evidence from src/gate/evidence.rs in every output, and test them in tests/gate.rs (`req:gate/fr-012#1`, `req:gate/fr-008#2`)
+- [x] T011 Show the kinds of evidence from src/gate/evidence.rs in every output, and test them in tests/gate.rs (`req:gate/fr-012#2`, `req:gate/fr-008#2`)
 - [x] T012 Decide the edge cases in specs/031-gate/edges.md, and test them and the gaps that a review of the assertions found in tests/gate.rs (`req:gate/fr-002#1`, `req:gate/fr-003#1`, `req:gate/fr-004#1`, `req:gate/fr-005#1`, `req:gate/fr-006#1`, `req:gate/fr-009#1`, `req:gate/fr-010#1`)
+- [x] T013 Tell a review that does not concern a requirement from one that nobody asked for in src/gate/mod.rs, and show the evidence of each requirement in assets/reports/gate.html (`req:gate/fr-007#2`, `req:gate/fr-012#2`)
 - [x] T009 Describe the command in README.md, SECURITY.md and CONTRIBUTING.md
 
 ## Dependencies & Execution Order

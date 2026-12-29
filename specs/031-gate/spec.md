@@ -48,7 +48,7 @@ A job lost a report. The maintainer must not read that as a failed test, and eve
 - A document cannot be read, or an accepted case has lost its scenario.
 - A dismissed or not applicable case has no test.
 - A scenario or a case names no requirement that exists.
-- A tag or a duplicate ID belongs to no single requirement.
+- A tag belongs to no requirement, or two requirements have the same ID.
 - The project has tagged tests, and no report at all.
 
 ## Requirements *(mandatory)*
@@ -112,7 +112,7 @@ Needs: impl, test, test:gate/fr-005-unknown-requirement, req:scenarios/fr-004#*,
 A recorded review that is not current MUST be a defect. If the project requires current reviews, so is a missing one. Neither the
 word "yes" in the table nor a passed test makes a review current.
 
-Needs: impl, test, test:gate/fr-006-unverifiable, req:scenario-review/fr-005#*
+Needs: impl, test, test:gate/fr-006-unverifiable, test:gate/fr-006-without-scenarios, req:scenario-review/fr-005#*
 
 #### FR-007: What nobody asked for
 
@@ -165,10 +165,10 @@ Needs: impl, test
 
 #### FR-012: Kinds of evidence
 
-`req:gate/fr-012#1`
+`req:gate/fr-012#2`
 
-For each evaluated requirement, and as counts for all of them, the text, the JSON, the HTML report and the run summary MUST show the same
-kinds of evidence, each on its own:
+The text, the JSON, the HTML report and the run summary MUST show the same kinds of evidence, each on its own, as counts for all
+evaluated requirements. The JSON and the HTML report MUST also show them for each evaluated requirement:
 
 | Kind | Proven |
 |---|---|
