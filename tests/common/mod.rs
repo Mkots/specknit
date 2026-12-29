@@ -227,7 +227,14 @@ impl CliResult {
             command.env_remove(name);
         }
         command.envs(env.iter().copied());
-        match run(command) {
+        let kind = if program == "git" {
+            "git"
+        } else if program == env!("CARGO_BIN_EXE_specknit") {
+            "cli"
+        } else {
+            "other"
+        };
+        match timed(kind, || run(command)) {
             Ok(output) => Self {
                 program: program.to_string(),
                 args: args.iter().map(ToString::to_string).collect(),
@@ -348,4 +355,15 @@ pub fn outdated_file(project: &Sandbox, path: &str, text: &str) {
     assert!(manifest.contains(&current), "{path} is not installed");
     project.write(MANIFEST, manifest.replace(&current, &hash(text)));
     project.write(path, text);
+}
+
+/// Opt in for a focused nextest run with --success-output immediate.
+fn timed<T>(kind: &str, work: impl FnOnce() -> T) -> T {
+    if std::env::var_os("SPECKNIT_TEST_TIMINGS").is_none() {
+        return work();
+    }
+    let start = std::time::Instant::now();
+    let value = work();
+    eprintln!("test timing {kind} {} us", start.elapsed().as_micros());
+    value
 }

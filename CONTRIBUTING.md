@@ -441,3 +441,50 @@ days. There is no npm token in GitHub: npm trusts the workflow `release.yml` in 
 `npm/targets.mjs` lists them, with the oldest glibc and macOS that they support. `npm/verify.mjs` fails when an
 executable needs a newer one. In that case raise the version there, in `npm/launcher/` and in the installation page. For macOS it
 is set in `scripts/package.sh`, and for glibc it follows from the image in `scripts/package-gnu.sh`.
+
+## Measuring CI
+
+Run `node scripts/ci/timings.mjs 52388410577 52401828003` with an authenticated GitHub CLI.
+Group successful first attempts by workload and cache state. Check the restore logs for hits.
+The script rejects different job sets. It measures seconds from the first job start through the
+end of `ci`, separate initial queue time, aggregate cache step seconds and unrounded Linux
+runner-minutes, including concurrent jobs. The p95 uses nearest rank. The API timestamps include
+job setup and teardown, so they differ slightly from the log timestamps in #224.
+
+| Baseline | n | Elapsed median / p95 (s) | Queue median / p95 (s) | Runner-minutes median / p95 |
+|---|---:|---:|---:|---:|
+| [Rust PR](https://github.com/Mkots/specknit/actions/runs/52387264849) [pair](https://github.com/Mkots/specknit/actions/runs/52389451694) | 2 | 411 / 441 | 6.5 / 7 | 9.80 / 10.23 |
+| [Full main](https://github.com/Mkots/specknit/actions/runs/52388410577) [pair](https://github.com/Mkots/specknit/actions/runs/52401828003) | 2 | 737.5 / 804 | 5.5 / 6 | 36.93 / 39.17 |
+
+Only main writes dependency and build caches. To diagnose a cold build, disable both cache steps
+of the job. Never include all of `target` or `.specknit`. To repeat setup locally, run
+`mise run reporters` and `mise run site` separately without `CHROMIUM_PATH`. For the example,
+force the Chrome install by running the fallback command directly. For a fresh Flashtrace,
+install it with mise and run `mise run dogfood` without the downloaded tools on PATH.
+
+The two gates independently evaluate their Rust runs against the web results of the same commit and run.
+For independent web inputs and separate evidence checks use `mise run heavy` in a fresh checkout.
+The CI profile enforces fingerprints and rejects retries before the child hit can pass.
+The independent gap fixture still exercises both thresholds.
+
+For performance investigations run `mise run benchmark 20k`, `mise run benchmark 50k` and
+`mise run benchmark .` after collecting results. On Linux use `/usr/bin/time -v` with
+`target/debug/specknit --profile ci` followed by `trace`, `verify`, `gate` or
+`verify --evidence target/specknit/evidence` to record wall time and peak RSS.
+Investigate increases over 20% in either median across five runs with the same input and runner.
+
+On pull requests `scripts/ci/selection.sh` logs the affected plan after dogfood for comparison.
+It cannot skip a check. Shared or unknown inputs fall back to full evaluation. Lockfiles and
+the Rust manifest select all jobs even in quick mode. Remove the selection step to stop the experiment.
+
+Use **Compare nextest partitions** in Actions to compare one runner with two or three
+hash partitions. Compare the slowest independent build with the full archive path, including
+upload, download and scheduling. Sum all jobs used by each alternative to price the speedup.
+The comparison uses the unpartitioned JUnit inventory as the reference for genuine skips,
+failures and retry counts. It never supplies results to dogfood. Keep the ordinary test job
+until repeated measurements show an improvement and the comparison passes.
+
+Run **CI** manually on the same main commit after its push finishes to measure warm restores.
+The separate partition experiment is manual too. Its checker has offline regression tests
+in `python3 scripts/ci/test-partitions.py`. Use `BENCHMARK_BASE=origin/main mise run benchmark .`
+to compare the two gate scopes with one snapshot against the standalone CLI commands.

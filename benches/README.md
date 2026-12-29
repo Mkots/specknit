@@ -16,6 +16,8 @@ It ends with 1 if a run did not come to its end, and says why.
 | `workspace` | 40 | 200 | 2,000 | 40 |
 | `small` | 5 | 100 | 500 | 20 |
 | `medium` | 50 | 1,000 | 10,000 | 200 |
+| `20k` | 100 | 2,000 | 20,000 | 400 |
+| `50k` | 100 | 5,000 | 50,000 | 1,000 |
 | `large` | 200 | 10,000 | 100,000 | 2,000 |
 | `stress` | 500 | 50,000 | 500,000 | 10,000 |
 
@@ -142,3 +144,41 @@ CARGO_PROFILE_RELEASE_DEBUG=line-tables-only cargo build --release
 valgrind --tool=callgrind path/to/specknit gate --json   # in a project
 callgrind_annotate --auto=no --inclusive=yes callgrind.out.*
 ```
+
+For a real checkout with test results, run `BENCHMARK_BASE=origin/main mise run benchmark .`.
+It times both CI gates sharing a snapshot and compares each JSON report with a fresh CLI process.
+The full gate uses the trusted and revision bases. The second uses the affected scope.
+A difference fails the benchmark. Omit the variable to run only the standalone benchmarks.
+Trace and verify timings include peak process memory on Linux. A checkout with
+`target/specknit/evidence` also measures verification of that collection.
+
+For subprocess and fixture times, run
+`SPECKNIT_TEST_TIMINGS=1 cargo nextest run --success-output immediate finds_what_a_full_evaluation_finds`.
+Each timing is in microseconds. Workspace creation includes the Git and CLI calls within it,
+so their totals overlap. Unset the variable for normal tests.
+
+### Partition trial
+
+[One cold run](https://github.com/Mkots/specknit/actions/runs/52413342559) on Linux.
+All four comparisons matched the same 1,176 unpartitioned outcomes. Times span the first
+job start through the final result upload in each group, including archive handoff.
+The common comparison job took another five seconds.
+
+| Builds | Partitions | Seconds | Runner-minutes |
+|---|---:|---:|---:|
+| Independent | 1 | 255 | 4.25 |
+| Independent | 2 | 171 | 5.28 |
+| Independent | 3 | 185 | 8.07 |
+| Archive | 2 | 260 | 6.65 |
+| Archive | 3 | 211 | 6.80 |
+
+Two independent builds saved 84 seconds for 1.03 extra runner-minutes in this sample.
+Repeat with warm caches before routing required checks through partitions. The archive
+includes a second round of runner setup, while three independent jobs cost nearly twice
+as much as one. This experiment checks parity only. It does not manufacture a common
+fingerprint or use a partition's results to supply the required gate.
+
+In the [ordinary test job](https://github.com/Mkots/specknit/actions/runs/52413342554/job/162130561745),
+the incremental selection invariant took 20.0 s, the three affected cases on declarations,
+changes and mode parity took 9.1, 7.8 and 6.2 s, and the policy comparison took 8.7 s.
+These are individual test durations under contention. They overlap.
