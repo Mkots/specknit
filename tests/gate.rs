@@ -254,8 +254,8 @@ mod the_links {
     fn are_checked_in_the_whole_project() {
         let project = shop();
         project.write(
-            "docs/more.md",
-            "# More\n\n`req:more#1`\n\nText.\n\nNeeds: impl\n\n`req:more#1`\n\nAgain.\n",
+            "specs/002-more/spec.md",
+            "# More\n\n`req:more/fr-001#1`\n\nText.\n\nNeeds: impl\n\n`req:more/fr-001#1`\n\nAgain.\n",
         );
         project.write("web/more.ts", tag("impl:gone/fr-001#1") + "export {};\n");
         let report = gate(&project, 1);
@@ -265,8 +265,8 @@ mod the_links {
             own.map(|finding| finding["code"].as_str().unwrap())
                 .collect()
         };
-        assert!(own(json!("req:more#1")).contains(&"trace.duplicate-id"));
-        assert!(own(json!("req:more#1")).contains(&"trace.uncovered-need"));
+        assert!(own(json!("req:more/fr-001#1")).contains(&"trace.duplicate-id"));
+        assert!(own(json!("req:more/fr-001#1")).contains(&"trace.uncovered-need"));
         assert_eq!(own(Value::Null), ["trace.unwanted-item"]);
         let trace = project.run(&["trace", "--json"]);
         trace.assert_code(1);
@@ -556,6 +556,16 @@ mod outcomes_and_edge_cases {
             states(&report, "req:shop/fr-001#1")[1..4],
             ["pass", "fail:open", "pass:covered"]
         );
+
+        // A result in that project settles it, but only a passed one.
+        for (status, code) in [("failed", 1), ("passed", 0)] {
+            Report::new("vitest", "web", "web")
+                .test_in(&project, "shop.test.ts", "pays", "phone", status)
+                .test(&project, "shop.test.ts", "refunds", "passed")
+                .write(&project);
+            let report = gate(&project, code);
+            assert_eq!(codes(&report).contains(&"scenarios.open"), code == 1);
+        }
     }
 
     #[test]
