@@ -389,7 +389,7 @@ not. The Rust library is internal and has no stable interface: only `src/lib.rs`
 
    ```sh
    git switch main && git pull
-   git tag v0.8.0 && git push origin v0.8.0
+   git tag v0.9.0 && git push origin v0.9.0
    ```
 
    Do not create the release on the website of GitHub: the workflow does that, and fails if there is one.
