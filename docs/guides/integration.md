@@ -178,7 +178,7 @@ The same with two differences:
   protected branch `main`. Set *allowed to merge* to *No one*.
 - **Who creates that key.** GitLab gives the account that added the deploy key the same right, also without the key. Add it from an account that nobody works with, and that is a member of the project. Otherwise its owner, and all agents that push as this person, can push to `main`.
 
-GitLab lets everybody merge who may push to the branch, also with *No one* under *allowed to merge*. So the account that added the key can probably merge as well.
+GitLab lets everybody merge who may push to the branch, also with *No one* under *allowed to merge*. So the account that added the key can merge as well. `specknit claim audit` lists both.
 
 The verifier then pushes over SSH with the deploy key, which need not be the key that signs. `specknit/probe` gets the same protection as `main`.
 
@@ -186,7 +186,7 @@ If you want to merge in the web interface, use `checked`, see below.
 
 ### GitHub
 
-Add a ruleset for `main` that restricts updates, and a second one for `specknit/probe`. Allow only the verifier to bypass them, for example a deploy key with write access. Then set `enforced_by = "forge"`, as for Gitea. Rulesets in private repositories need a paid plan.
+Add a ruleset for `main` that restricts updates, and a second one for `specknit/probe` that restricts updates **and creations**: `specknit claim doctor` creates this branch each time, so without the second rule it reports that you could push there. Allow only the verifier to bypass them, for example a deploy key with write access. Then set `enforced_by = "forge"`, as for Gitea. Rulesets in private repositories need a paid plan.
 
 ### Merge in the web interface
 
@@ -219,5 +219,5 @@ To clear a commit that is fine, let a verifier judge it: `specknit claim finish 
 |---|---|---|
 | Bare Git | All levels, both hooks, races and forged entries, in the tests of specknit | A server over SSH or HTTP, only a path on the same computer |
 | Gitea 28.5 | `enforced` with three accounts: a race, submit, finish, a direct push and a merge through the API, which were refused | Gitea Actions |
-| GitLab.com, free tier | Submit, finish, audit, and a takeover and another commit during the push, which GitLab refused as a whole. All with one account that may push to `main` | A deploy key as the only one that may push, and a second account |
-| GitHub | Nothing yet | The commands on this page, and rulesets |
+| GitLab.com, free tier | `enforced` with a deploy key as the only one that may push: submit, finish, `doctor`, and what the account that added the key can still do, which `audit` found. A takeover and another commit during the push, which GitLab refused as a whole | A second account, so that nobody works with the one that added the key |
+| GitHub, private repository, Pro plan | `checked` with one account: a race, submit, finish, a takeover during the push, and `--merged` after a pull request. With a ruleset for `main`, a direct push, a merge through the API and a finish without the right to bypass were refused | A verifier that may bypass the ruleset, such as a deploy key, and a second account |
