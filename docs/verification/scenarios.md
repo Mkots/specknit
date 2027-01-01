@@ -92,6 +92,30 @@ not change the exit code by itself.
 matters, protect it with [approvals](../security/approvals.md), for example with `paths = ["specs/*/reviews.json"]`. A review then counts
 once the file is signed with `specknit approve`.
 
+## An example with two pull requests
+
+The gate of specknit has reviews of its own 23 scenarios. Two pull requests show what they add. The tests are green in both.
+
+| | Change | Tests | Reviews | `specknit gate` |
+|---|---|---|---|---|
+| [242](https://github.com/Mkots/specknit/pull/242) | Records the reviews | passed | 23 current | `PASS` |
+| [243](https://github.com/Mkots/specknit/pull/243) | Weakens one assertion | passed | 22 current, 1 stale | `FAIL` |
+
+The second one changes a line of a test whose scenario says that a new run of the tests renews no review:
+
+```diff
+-    assert_eq!(codes(&report), ["review.stale"]);
++    assert!(!codes(&report).is_empty());
+```
+
+The test would now accept any finding there, and it still passes. Without a review, the gate would pass. With one, the gate names the scenario
+as `review.stale`, the only defect in the whole project, and gives the reason: "the source of test:gate/fr-010-new-run changed". A
+person then decides whether the weaker test still checks the outcome.
+
+**What it costs.** One person read and confirmed the 23 scenarios in 13 minutes. Helpers count as well, so a change in a file
+that many tests share makes many reviews stale at once. In Rust that is the whole file of the module, see [what a test relies
+on](#what-a-test-relies-on).
+
 ## What a test relies on
 
 A test can stay the same to the byte and lose its assertion, because it was in a helper. So specknit follows the source from the test,
