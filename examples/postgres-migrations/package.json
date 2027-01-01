@@ -1,0 +1,16 @@
+{
+  "name": "specknit-postgres-migrations-example",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check:migrations": "node checks/migrations.checks.mjs"
+  },
+  "devDependencies": {
+    "@mkots/specknit-reporter-sdk": "0.9.0",
+    "squawk-cli": "2.77.0"
+  }
+}

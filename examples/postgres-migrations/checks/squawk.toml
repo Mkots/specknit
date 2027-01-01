@@ -1,0 +1,2 @@
+# The only settings that the checks use. A .squawk.toml elsewhere does not count.
+pg_version = "17.0"
