@@ -56,14 +56,29 @@ leaves is enough, because which one counts is up to who imports. `extends`, `ref
 about a single import, so they are only a reason for doubt if nothing else is found: a project below the root of a repository often extends a
 configuration above it.
 
-### Whole files for Rust
+### Items for Rust, and whole files in doubt
 
-Macros and globs hide names in Rust. Inside of the test's file single items are told apart, and beyond it a module counts as a
-whole.
+At first a module beyond the file of the test counted as a whole. Shared helpers then made all reviews of a feature stale at once
+(issue 244), so items are told apart there too. An implementation is found through its type or its trait, in the whole crate, because nobody
+has to name it. An item also counts with the paths of the `use` that it needs, since the same source means something else with another one.
+
+A glob is no doubt: the names that it can give are in the source of the other module. A macro that declares items is one, and so is an
+attribute or a derive that is not known to declare nothing. Such a file counts as a whole.
+
+### Code under test needs a tag
+
+A file without a tag for an implementation is not recognized as code under test, also if it is below `src/`. A crate can hold
+helpers for tests, and leaving those out would hide a change. Now that only the used items count, such a file seldom matters.
+
+### Older reviews of whole files
+
+A review with the whole file of a module is compared with the whole file. It does not say which items the person relied on, but if the
+file is the same, they are too. So nobody has to renew reviews because of a new version of specknit.
 
 ### A new version of the record
 
-Version 2 holds the inputs. Version 1 is still read, so other reviews are not lost, but a review without inputs cannot be compared. It is
+Version 2 holds the inputs, and version 3 items of Rust modules. An older specknit would call these stale, so it refuses the file
+instead. Version 1 is still read, so other reviews are not lost, but a review without inputs cannot be compared. It is
 unverifiable: calling it stale would claim a change that nobody saw.
 
 ## Project Structure
@@ -72,7 +87,7 @@ unverifiable: calling it stale would claim a change that nobody saw.
 src/inputs/mod.rs          # the set, and the walk
 src/inputs/files.rs        # files that were read, declared inputs, fingerprints
 src/inputs/javascript/     # modules (module), what an import leads to (resolve), configuration of runners (settings)
-src/inputs/rust.rs         # items and modules
+src/inputs/rust/           # items (source), crates and modules (crates), what both lead to (mod)
 src/scenarios/             # record, comparison and preview
 src/config/                # scenarios.inputs
 tests/review_inputs.rs

@@ -72,6 +72,10 @@ is true if an import on the way cannot be resolved. Such a scenario cannot be ap
 **Older reviews.** A `reviews.json` with version 1 does not say what the tests relied on. Its reviews are `unverifiable`, also if nothing changed. Nobody can
 fill that in afterwards. Look at each one again with `specknit scenarios approve`, whose preview now lists the inputs.
 
+With version 2, specknit compared whole files of Rust modules. These reviews stay valid as long as the files are the same. After a change in one of
+them, also an unrelated one, renew the review once. From then on only the items that the test uses count. specknit 0.9 and older refuse a
+`reviews.json` with version 3, so update everybody first.
+
 **Names and IDs.** A scenario is found by its exact name. If a name repeats, or if you want to be able to change it, add a
 column `ID` with a value such as `S001` for each line and use that for `--scenario`. When a scenario without an ID gets a new
 name, its review is listed as one without a scenario, and the next review of the feature drops it.
@@ -112,9 +116,8 @@ The test would now accept any finding there, and it still passes. Without a revi
 as `review.stale`, the only defect in the whole project, and gives the reason: "the source of test:gate/fr-010-new-run changed". A
 person then decides whether the weaker test still checks the outcome.
 
-**What it costs.** One person read and confirmed the 23 scenarios in 13 minutes. Helpers count as well, so a change in a file
-that many tests share makes many reviews stale at once. In Rust that is the whole file of the module, see [what a test relies
-on](#what-a-test-relies-on).
+**What it costs.** One person read and confirmed the 23 scenarios in 13 minutes. Helpers count as well, so a change of a helper
+that many tests use makes many reviews stale at once, see [what a test relies on](#what-a-test-relies-on).
 
 ## What a test relies on
 
@@ -124,11 +127,13 @@ without running it:
 | Tests | Followed |
 |---|---|
 | Vitest, Playwright | The helpers, constants and hooks that the test uses or that run around it, through imports, re-exports, aliases of `tsconfig.json`, `package.json` and Vite, and packages of the workspace. Fixtures, mocks and `__mocks__`, snapshots, files that a string names unless Git ignores them, and the configuration of the runner with its setup files |
-| Rust | The items of the file that the test names, and the whole files of the modules that they refer to, also in other crates of the project. Files in `include_str!` and the like |
+| Rust | The items that the test names, and those that they name, in its file and in other modules, also in other crates of the project. Implementations of the types and traits among them, and macros. Files in `include_str!` and the like |
 
 - **The code under test does not count.** That is each file with a tag for an implementation, together with what it imports. A review is about
   the tests, and the results of the tests are about the code.
 - **Single declarations** are compared where they can be told apart. A change of another helper in the same file does not matter.
+- **Whole files of Rust modules** count where a macro can hide something: if the file calls a macro outside of a function, such as `thread_local!`, or
+  has an attribute or a derive that specknit does not know. An `impl` always counts as a whole, so a new method of a shared type matters.
 - **Packages from a registry** count by their name only.
 
 A stale review names the input and the way to it, for example `test/pay.test.ts → test/expect.ts`.

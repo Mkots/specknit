@@ -13,7 +13,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::javascript::settings::Runner;
-use super::rust::{Crate, Source, Trees};
+use super::rust::{Crate, Homes, Source, Trees};
 use super::{Doubt, Node, Step};
 use crate::approval::Pattern;
 use crate::error::Result;
@@ -85,6 +85,7 @@ pub struct Files {
     pub(super) configs: RefCell<Configs>,
     pub(super) crates: OnceCell<Vec<Crate>>,
     pub(super) trees: RefCell<Trees>,
+    pub(super) homes: RefCell<Homes>,
 }
 
 impl Files {
@@ -105,6 +106,7 @@ impl Files {
             configs: RefCell::default(),
             crates: OnceCell::new(),
             trees: RefCell::default(),
+            homes: RefCell::default(),
         };
         files.packages = files.find_packages(snapshot);
         Ok(files)
@@ -234,6 +236,14 @@ impl Files {
         let bytes = std::fs::read(path).ok()?;
         let extension = Path::new(file).extension().unwrap_or_default();
         Some(data(&extension.to_string_lossy(), &bytes))
+    }
+
+    /// The fingerprint of a whole Rust file.
+    pub(crate) fn whole(&self, file: &str) -> Option<String> {
+        match &*self.content(file) {
+            Content::Rust(source) => Some(source.whole().to_string()),
+            _ => None,
+        }
     }
 
     /// A JSON file, also one with comments. `None` if it is absent or broken.

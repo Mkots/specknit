@@ -9,8 +9,9 @@ use crate::files;
 use crate::output;
 use crate::project::Project;
 
-/// Version 1 does not say what the tests rely on.
-const VERSION: u32 = 2;
+/// Version 1 does not say what the tests rely on. Version 2 can have whole
+/// files where version 3 has items of them, and both are compared.
+const VERSION: u32 = 3;
 const OLDEST: u32 = 1;
 
 #[derive(Debug, Default, Serialize, Deserialize)]

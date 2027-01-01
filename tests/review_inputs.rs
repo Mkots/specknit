@@ -3,14 +3,17 @@
 mod common;
 
 use std::fs;
+use std::path::Path;
 
 use common::example::edit;
 use common::report::Report;
 use common::review::{approve, show, try_approve};
 use common::{Sandbox, tag};
 use serde_json::{Value, json};
-use specknit::testing::Project;
-use specknit::testing::scenarios::record;
+use specknit::runners::RUNNERS;
+use specknit::testing::scenarios::{Settings, preview, record};
+use specknit::testing::verify::Input;
+use specknit::testing::{Project, Snapshot};
 
 const CONFIG: &str = "specknit.toml";
 const SPEC: &str = "specs/001-pay/spec.md";
@@ -724,7 +727,7 @@ fn what_is_loaded_without_an_import_is_followed() {
     assert_eq!(inputs(&project, DECLINED), before);
 }
 
-// [test:review-inputs/fr-004#1]
+// [test:review-inputs/fr-004#2]
 mod rust {
     use super::*;
 
@@ -783,7 +786,7 @@ mod rust {
     }
 
     #[test]
-    fn has_items_of_the_file_and_whole_modules() {
+    fn has_the_items_that_are_used() {
         let project = wallet();
         approve(&project);
         let shown = show(&project, "pay", DECLINED, None).unwrap();
@@ -792,12 +795,12 @@ mod rust {
             found,
             [
                 "src/lib.rs",
+                "`declined` in help/src/check.rs",
+                "`Name` in tests/common/other.rs",
+                "`shop` in tests/common/shop.rs",
                 "`Case` in tests/pay.rs",
                 "`DATA` in tests/pay.rs",
                 "`check` in tests/pay.rs",
-                "help/src/check.rs",
-                "tests/common/other.rs",
-                "tests/common/shop.rs",
                 "tests/data.txt",
                 "the package serde_json",
             ]
@@ -809,6 +812,18 @@ mod rust {
                 "tests/common/other.rs",
                 "pub struct Name;",
                 "// why\npub struct Name ;",
+                "current",
+            ),
+            (
+                "tests/common/other.rs",
+                "// why",
+                "pub struct More;\nimpl More { pub fn shop() {} }",
+                "current",
+            ),
+            (
+                "tests/common/shop.rs",
+                "pub fn",
+                "use std::fmt;\npub fn more() {}\npub fn",
                 "current",
             ),
             ("tests/common/other.rs", "Name", "Name<T>", "stale"),
@@ -856,6 +871,228 @@ mod rust {
             assert_eq!(reviews(&project)[0]["state"], "stale", "{file}");
             approve(&project);
         }
+    }
+
+    const SHOP: &str = "tests/common/shop.rs";
+    const OTHER: &str = "tests/common/other.rs";
+
+    /// `shop()` is what the test calls. `other` is a module beside it.
+    #[track_caller]
+    fn assert_noticed(shop: &str, other: &str, (file, from, to): (&str, &str, &str)) {
+        let project = wallet();
+        project.write(SHOP, shop);
+        project.write(OTHER, other);
+        approve(&project);
+        assert_eq!(reviews(&project)[0]["state"], "current", "{shop}");
+        edit(&project, file, from, to);
+        let review = &reviews(&project)[0];
+        assert_eq!(
+            review["state"], "stale",
+            "{shop}\n{other}\n{to}: {review:#}"
+        );
+    }
+
+    #[test]
+    fn notices_what_is_used_without_its_place() {
+        let weaker = ("assert!(true)", "");
+        for (shop, other) in [
+            // passed on, by name, by another name and by a glob
+            (
+                "pub use super::other::shop;",
+                "pub fn shop() { assert!(true) }",
+            ),
+            (
+                "pub use super::other::check as shop;",
+                "pub fn check() { assert!(true) }",
+            ),
+            (
+                "pub use super::other::*;",
+                "pub fn shop() { assert!(true) }",
+            ),
+            // a module, an item of it, and a module that a glob gives
+            (
+                "use super::other;\npub fn shop() { other::check() }",
+                "pub fn check() { assert!(true) }",
+            ),
+            (
+                "use super::*;\npub fn shop() { other::check() }",
+                "pub fn check() { assert!(true) }",
+            ),
+            (
+                "pub fn shop() { use super::other::{check}; check() }",
+                "pub fn check() { assert!(true) }",
+            ),
+            // a method of a type that only the result has
+            (
+                "pub struct Shop;\npub fn shop() -> Shop { Shop }",
+                "impl super::shop::Shop { pub fn check(&self) { assert!(true) } }",
+            ),
+            (
+                "pub struct Shop;\npub fn shop() -> Shop { Shop }",
+                "use super::shop::Shop as It;\nimpl It { pub fn check(&self) { assert!(true) } }",
+            ),
+            (
+                "pub struct Shop;\npub fn shop() -> String { Shop.into() }",
+                "impl From<super::shop::Shop> for String { fn from(_: super::shop::Shop) -> String { assert!(true); String::new() } }",
+            ),
+            // traits by their functions
+            (
+                "use super::other::*;\npub fn shop() { 1.check() }",
+                "pub trait Checks { fn check(&self) { assert!(true) } }\nimpl Checks for u8 {}",
+            ),
+            (
+                "use super::other::Checks;\npub fn shop() { u8::check() }",
+                "pub trait Checks { fn check() { assert!(true) } }\nimpl Checks for u8 {}",
+            ),
+            // macros: one that is somewhere else, and two that hide a name
+            (
+                "pub fn shop() { check!() }",
+                "macro_rules! check { () => { assert!(true) } }",
+            ),
+            (
+                "use super::other::make;\nmake!(shop);",
+                "macro_rules! make { ($name:ident) => { pub fn $name() { assert!(true) } } }\npub(crate) use make;",
+            ),
+            (
+                "pub use super::other::shop;",
+                "macro_rules! make { ($name:ident) => { pub fn $name() { check() } } }\nmake!(shop);\nfn check() { assert!(true) }",
+            ),
+            (
+                "pub use super::other::shop;",
+                "#[helper::named(shop)]\npub fn hidden() { assert!(true) }",
+            ),
+        ] {
+            assert_noticed(shop, other, (OTHER, weaker.0, weaker.1));
+        }
+    }
+
+    #[test]
+    fn notices_what_changes_the_meaning_of_an_item() {
+        // a name that only a text has
+        let text = "const SUM: u8 = 1;\npub fn shop() -> String { format!(\"{SUM}\") }";
+        assert_noticed(text, "", (SHOP, "u8 = 1", "u8 = 2"));
+        // a name that a macro of another file takes from here
+        let here = "fn check() { assert!(true) }\npub fn shop() { run!() }";
+        let macros = "macro_rules! run { () => { check() } }";
+        assert_noticed(here, macros, (SHOP, "assert!(true)", ""));
+        // the same name of another module
+        let import = "use std::cmp::max as pick;\npub fn shop() -> u8 { pick(1, 2) }";
+        assert_noticed(import, "", (SHOP, "max", "min"));
+        // one of two modules, as a condition says
+        let passed = "pub mod inner { pub fn check() {} }\npub fn shop() { inner::check() }";
+        assert_noticed(passed, "", (SHOP, "check() {}", "check() { return; }"));
+    }
+
+    #[test]
+    fn has_no_other_items_behind_a_glob() {
+        let project = wallet();
+        edit(&project, TEST, "shop::shop as open", "shop::*");
+        edit(&project, TEST, "open()", "shop()");
+        approve(&project);
+        edit(&project, SHOP, "pub fn", "pub const MORE: u8 = 1;\npub fn");
+        assert_eq!(reviews(&project)[0]["state"], "current");
+        edit(&project, SHOP, "{ Name }", "{ return Name }");
+        assert_eq!(
+            messages(&reviews(&project)[0]),
+            ["`shop` in tests/common/shop.rs changed"]
+        );
+        // A macro can declare something for the test.
+        edit(&project, SHOP, "pub fn", "make!();\npub fn");
+        approve(&project);
+        edit(&project, SHOP, "MORE: u8 = 1", "MORE: u8 = 2");
+        assert_eq!(
+            messages(&reviews(&project)[0]),
+            ["tests/common/shop.rs changed"]
+        );
+    }
+
+    #[test]
+    fn keeps_a_review_of_whole_modules_as_long_as_they_are_the_same() {
+        let project = wallet();
+        let config = project.read(CONFIG);
+        // Like before 0.10, the record has the whole files.
+        let whole = format!(
+            "\n[[scenarios.inputs]]\nof = [\"{TEST}\"]\npaths = [\"{SHOP}\", \"{OTHER}\"]\n"
+        );
+        project.write(CONFIG, config.clone() + &whole);
+        approve(&project);
+        project.write(CONFIG, config);
+        assert_eq!(reviews(&project)[0]["state"], "current");
+        edit(&project, SHOP, "pub fn", "pub fn more() {}\npub fn");
+        // It is not known what the person took from the file.
+        assert_eq!(
+            messages(&reviews(&project)[0]),
+            ["tests/common/shop.rs changed"]
+        );
+        approve(&project);
+        edit(&project, SHOP, "more()", "even_more()");
+        assert_eq!(reviews(&project)[0]["state"], "current");
+    }
+
+    /// The tests of the gate share helpers, and 23 reviews are about them.
+    #[test]
+    fn has_little_for_the_gate_of_specknit() {
+        let project = Sandbox::new();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        // without the other tests, which take long to read
+        for start in [
+            "Cargo.toml",
+            ".config",
+            ".specify",
+            "specs/031-gate",
+            "src",
+            "tests/common",
+            "tests/gate.rs",
+        ] {
+            let mut open = vec![root.join(start)];
+            while let Some(path) = open.pop() {
+                if path.is_dir() {
+                    let entries = fs::read_dir(&path).unwrap();
+                    open.extend(entries.map(|entry| entry.unwrap().path()));
+                } else {
+                    let file = path.strip_prefix(root).unwrap();
+                    project.write(file, fs::read(&path).unwrap());
+                }
+            }
+        }
+        let scenarios = project.read("specs/031-gate/scenarios.md");
+        let rows = scenarios
+            .lines()
+            .filter(|line| line.contains("| test:gate/"));
+        let names = rows.map(|row| row.split('|').nth(1).unwrap().trim());
+        let names: Vec<&str> = names.collect();
+        let all = || -> Vec<Vec<String>> {
+            let project = Project::at(project.path());
+            let inputs = [Input {
+                root: project.root().to_path_buf(),
+                ..Input::default()
+            }];
+            let snapshot = Snapshot::new(&project, RUNNERS, &inputs, &[]);
+            let shown = names
+                .iter()
+                .map(|name| preview(&snapshot, Some("gate"), name, Settings::default()).unwrap());
+            let inputs = shown.map(|shown| {
+                let inputs = shown.inputs.iter();
+                inputs
+                    .map(|it| format!("{} {:?}", it.describe(), it.source))
+                    .collect()
+            });
+            inputs.collect()
+        };
+        let before = all();
+        assert_eq!(before.len(), 23);
+        for file in [SHOP, "src/lint/mod.rs", "src/verify/mod.rs"] {
+            let more = "\npub const NOBODY_USES_THIS: u8 = 1;\n";
+            project.write(file, project.read(file) + more);
+        }
+        assert!(before == all(), "an item that no test uses is an input");
+        edit(&project, SHOP, "report[\"verdict\"], verdict", "1, 1");
+        let changed = all();
+        for (before, now) in before.iter().zip(&changed) {
+            let is_used = before.iter().any(|input| input.starts_with("`gate` in"));
+            assert_eq!(before != now, is_used);
+        }
+        assert!(before != changed);
     }
 
     #[test]
@@ -1024,7 +1261,7 @@ fn doubt_is_neither_current_nor_stale() {
 fn an_old_review_has_to_be_renewed() {
     let project = reviewed();
     let mut records: Value = serde_json::from_str(&project.read(REVIEWS)).unwrap();
-    assert_eq!(records["version"], 2);
+    assert_eq!(records["version"], 3);
     let inputs = records["reviews"][0]["inputs"].as_array().unwrap();
     let helper = inputs.iter().find(|input| input["file"] == HELPER).unwrap();
     assert_eq!(helper["name"], "expectDeclined");

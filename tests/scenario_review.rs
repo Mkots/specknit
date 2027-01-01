@@ -492,7 +492,7 @@ fn the_record_holds_what_was_reviewed_and_no_more() {
         "6c4683cd007c6d6c2975505a1317f041984f782a93824d42587bfb21cdab1f7c"
     );
     let expected = json!({
-        "version": 2,
+        "version": 3,
         "reviews": [{
             "scenario": BALANCE,
             "kind": "success",
@@ -534,8 +534,8 @@ fn a_file_that_cannot_be_trusted_is_an_error() {
 
     for (broken, reason) in [
         (
-            text.replace("\"version\": 2", "\"version\": 3"),
-            "has version 3",
+            text.replace("\"version\": 3", "\"version\": 4"),
+            "has version 4",
         ),
         (text.replace("\"kind\"", "\"sort\""), "unknown field `sort`"),
         (twice, "has two reviews of"),
