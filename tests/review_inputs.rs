@@ -875,6 +875,7 @@ mod rust {
 
     const SHOP: &str = "tests/common/shop.rs";
     const OTHER: &str = "tests/common/other.rs";
+    const COMMON: &str = "tests/common/mod.rs";
 
     /// `shop()` is what the test calls. `other` is a module beside it.
     #[track_caller]
@@ -978,6 +979,25 @@ mod rust {
         // the same name of another module
         let import = "use std::cmp::max as pick;\npub fn shop() -> u8 { pick(1, 2) }";
         assert_noticed(import, "", (SHOP, "max", "min"));
+        // which of two things is there at all
+        let passed = "#[cfg(unix)]\npub use super::other::strict as shop;\n#[cfg(windows)]\npub use super::other::loose as shop;";
+        let both = "pub fn strict() {}\npub fn loose() {}";
+        assert_noticed(
+            passed,
+            both,
+            (SHOP, "cfg(unix)", "cfg(target_os = \"macos\")"),
+        );
+        let used = "#[cfg(unix)]\nuse super::other::strict as it;\npub fn shop() { it() }";
+        assert_noticed(used, both, (SHOP, "cfg(unix)", "cfg(windows)"));
+        let shop = "pub struct Shop;\npub fn shop() -> Shop { Shop }";
+        let module = "#[cfg(unix)]\nmod strict { impl crate::common::shop::Shop { pub fn check(&self) {} } }";
+        assert_noticed(shop, module, (OTHER, "cfg(unix)", "cfg(windows)"));
+        let check = "impl super::shop::Shop { pub fn check(&self) {} }";
+        let module = (COMMON, "pub mod other", "#[cfg(unix)]\npub mod other");
+        assert_noticed(shop, check, module);
+        // a type behind two names
+        let aliases = "type First = super::shop::Shop;\ntype Second = First;\nimpl Second { pub fn check(&self) { assert!(true) } }";
+        assert_noticed(shop, aliases, (OTHER, "assert!(true)", ""));
         // one of two modules, as a condition says
         let passed = "pub mod inner { pub fn check() {} }\npub fn shop() { inner::check() }";
         assert_noticed(passed, "", (SHOP, "check() {}", "check() { return; }"));

@@ -24,6 +24,11 @@ fn joined(inside: &[String], name: &str) -> String {
     on(inside, name).join("::")
 }
 
+/// A path of a `use`, and when it is there.
+fn written(part: &Part, path: &[String]) -> String {
+    [path.join("::"), part.conditions.concat()].concat()
+}
+
 /// The name that a path of a `use` gives, or `*`.
 fn alias(path: &[String]) -> &str {
     match path {
@@ -170,6 +175,10 @@ impl Files {
         let mut sources: Vec<(String, usize)> = Vec::new();
         for part in &parts {
             sources.push((part.source.clone(), part.first_line));
+            if file != start {
+                let conditions = part.conditions.iter().cloned();
+                sources.extend(conditions.map(|text| (text, part.first_line)));
+            }
             let imported = self.follow_rust(file, start, source, part, step);
             // The same source means something else with another import.
             if file != start {
@@ -202,9 +211,15 @@ impl Files {
                     true
                 };
                 if is_there {
-                    sources.push((path.join("::"), part.first_line));
+                    sources.push((written(part, path), part.first_line));
                 }
             }
+        }
+        if let Some((_, line)) = sources.first().filter(|_| file != start) {
+            // a module can be there or not, and with it all that it has
+            let line = *line;
+            let around = self.conditions_of(file).into_iter();
+            sources.extend(around.map(|text| (text, line)));
         }
         if !sources.is_empty() {
             let sources = sources.iter().map(|(text, line)| (text.as_str(), *line));
@@ -332,7 +347,7 @@ impl Files {
                             continue;
                         }
                         if is_named {
-                            imported.insert(path.join("::"));
+                            imported.insert(written(other, path));
                         }
                         if file == start {
                             self.note(step, || self.used(here, path, other.first_line));

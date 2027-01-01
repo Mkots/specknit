@@ -122,6 +122,9 @@ pub(super) struct Part {
     pub(super) source: String,
     pub(super) said: Said,
     pub(super) includes: Vec<(Include, usize)>,
+    /// `#[cfg(...)]` of the modules around it, and of a `use` itself. The source
+    /// of other items has their own.
+    pub(super) conditions: Vec<String>,
     pub(super) is_use: bool,
     /// A `use` without `pub`.
     pub(super) is_private: bool,
@@ -197,7 +200,7 @@ impl Source {
             source: source_of(file.to_token_stream()),
             is_open: false,
         };
-        source.add(&file.items, &[]);
+        source.add(&file.items, &[], &[]);
         let mut modules = BTreeSet::new();
         // which of two modules with one name counts is up to a condition
         source.is_open |= !source.modules.iter().all(|it| modules.insert(&it.path));
@@ -211,7 +214,19 @@ impl Source {
 
     /// A name, and the types and traits that the file gives this name to.
     pub(super) fn meanings(&self, name: &str) -> BTreeSet<String> {
-        let mut found = BTreeSet::from([name.to_string()]);
+        let mut found = BTreeSet::new();
+        let mut open = vec![name.to_string()];
+        while let Some(name) = open.pop() {
+            if found.insert(name.clone()) {
+                open.extend(self.behind(&name));
+            }
+        }
+        found
+    }
+
+    /// What a new name in the file directly stands for.
+    fn behind(&self, name: &str) -> BTreeSet<String> {
+        let mut found = BTreeSet::new();
         for part in &self.items {
             if part.is_use {
                 let renamed = part.said.paths.iter().filter_map(|path| match &path[..] {
@@ -229,16 +244,20 @@ impl Source {
         found
     }
 
-    fn add(&mut self, items: &[Item], inside: &[String]) {
+    /// `around` is what has to be true for the modules in the file around the
+    /// items.
+    fn add(&mut self, items: &[Item], inside: &[String], around: &[String]) {
         for item in items {
             self.is_open |= can_declare(item);
             let Item::Mod(module) = item else {
-                self.items.push(Part::new(item, inside));
+                self.items.push(Part::new(item, inside, around));
                 continue;
             };
             let path = on(inside, &module.ident.to_string());
             if let Some((_, items)) = &module.content {
-                self.add(items, &path);
+                let mut around = around.to_vec();
+                conditions(&module.attrs, &mut around);
+                self.add(items, &path, &around);
             }
             self.modules.push(Module::new(module, path));
         }
@@ -260,7 +279,7 @@ impl Module {
 }
 
 impl Part {
-    fn new(item: &Item, inside: &[String]) -> Self {
+    fn new(item: &Item, inside: &[String], around: &[String]) -> Self {
         let stream = item.to_token_stream();
         let mut part = Self {
             inside: inside.to_vec(),
@@ -270,6 +289,7 @@ impl Part {
             source: source_of(stream.clone()),
             said: Said::default(),
             includes: Vec::new(),
+            conditions: around.to_vec(),
             is_use: false,
             is_private: false,
             is_type_or_value: matches!(
@@ -304,6 +324,7 @@ impl Part {
         };
         if let Item::Use(item) = item {
             part.is_use = true;
+            conditions(&item.attrs, &mut part.conditions);
             part.is_private = matches!(item.vis, syn::Visibility::Inherited);
             uses(&item.tree, &mut Vec::new(), &mut part.said.paths);
         } else {
