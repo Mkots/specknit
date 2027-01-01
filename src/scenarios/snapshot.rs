@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::documents::Row;
-use crate::inputs::{Doubt, Input as Dependency, Inputs, Kind, fingerprint};
+use crate::inputs::{Doubt, Files, Input as Dependency, Inputs, Kind, fingerprint};
 use crate::runners::Declaration;
 use crate::trace::{Requirement, same_id};
 
@@ -64,6 +64,8 @@ pub struct Subject<'a> {
     pub tests: Vec<Test>,
     /// What the tests with a certain source rely on.
     pub inputs: Inputs,
+    /// The sources as they are now.
+    pub sources: &'a Files,
 }
 
 pub struct Test {
@@ -278,8 +280,19 @@ impl Subject<'_> {
                 way: if way.len() > 1 { way } else { Vec::new() },
             });
         };
+        // Before 0.10, other modules of Rust counted as a whole. Such a review
+        // says nothing about single items, but as long as the file is the same,
+        // so are they.
+        let is_wide = |file: &str| {
+            let is_whole = |input: &&Dependency| input.key() == (Some(file), None);
+            let mut wide = before.iter().filter(|input| input.kind == Kind::File);
+            file.ends_with(".rs") && wide.any(&is_whole) && !now.iter().any(is_whole)
+        };
         for input in &now {
             let what = input.describe();
+            if input.name.is_some() && input.file.as_deref().is_some_and(is_wide) {
+                continue;
+            }
             match before.iter().find(|other| other.key() == input.key()) {
                 Some(other) if other.source == input.source && other.kind == input.kind => {}
                 Some(_) => add(input, format!("{what} changed"), true),
@@ -290,6 +303,17 @@ impl Subject<'_> {
             }
         }
         for input in before.iter().filter(|input| !is_in(&now, input)) {
+            let file = input.file.as_deref().unwrap_or_default();
+            if is_wide(file) && self.sources.exists(file) {
+                if self.sources.whole(file) != input.source {
+                    add(input, format!("{file} changed"), true);
+                }
+                continue;
+            }
+            // It was there because of everything else in such a file.
+            if input.via.last().is_some_and(|last| is_wide(last)) {
+                continue;
+            }
             if moved(&now, &before, input).is_none() {
                 let message = format!("the tests do not rely on {} any more", input.describe());
                 add(input, message, false);

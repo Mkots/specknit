@@ -143,6 +143,7 @@ impl Context<'_> {
             requirement,
             inputs: self.inputs(row, &tests),
             tests,
+            sources: self.sources,
         }
     }
 

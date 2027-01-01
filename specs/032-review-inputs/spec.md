@@ -49,6 +49,8 @@ A test loads a module whose name is computed. The reviewer wants to be told, and
 - A helper is deleted.
 - A review was recorded before this feature.
 - The test imports the code that it tests.
+- A Rust helper gets its name from a macro, or the test takes it from a module with a glob.
+- A method is implemented in another file than its type.
 - A hook in an enclosing suite changes, or one in another suite.
 
 ## Requirements *(mandatory)*
@@ -85,12 +87,18 @@ Needs: impl, test
 
 #### FR-004: Rust
 
-`req:review-inputs/fr-004#1`
+`req:review-inputs/fr-004#2`
 
-For Rust tests the inputs MUST be the items of the file that the test names, directly or through others, and the whole files of the
-modules that they refer to, including those of other crates of the project, as well as files that `include_str!` and the like name.
+For Rust tests the inputs MUST be the items that the test names, directly or through others, in its file and in other modules,
+including those of other crates of the project, as well as files that `include_str!` and the like name. What is used without being
+named belongs to them: implementations of a type or a trait, traits whose functions are called, and macros.
 
-Needs: impl, test
+If a macro or an attribute in another module can declare something that the source does not show, or if a name cannot be found there,
+the whole file of the module MUST be the input.
+
+A review that was recorded with the whole file of a module MUST stay current as long as the file is the same.
+
+Needs: impl, test, impl:review-inputs/fr-004-items, impl:review-inputs/fr-004-crates
 
 #### FR-005: Declared inputs
 

@@ -222,7 +222,7 @@ Where a change goes:
 
 - **A lint rule**: a variant of `Rule` in `lint/report.rs`, and the check in `lint/rules.rs`, or in `lint/groups.rs` if it
   compares features, or in `lint/memory.rs` for the stack and the decisions. A new pattern for a line belongs in `lint/syntax.rs`.
-- **A way to rely on a file**: a step in `inputs/rust.rs` or `inputs/javascript/`. If it changes what recorded reviews hold, raise `VERSION`
+- **A way to rely on a file**: a step in `inputs/rust/` or `inputs/javascript/`. If it changes what recorded reviews hold, raise `VERSION`
   in `scenarios/record.rs`, because they become stale otherwise.
 - **A check of the gate**: a finding in `gate/findings.rs`, from the evaluator that has the rule. The gate decides nothing by itself.
 - **A rule of the policies**: a variant of `Rule` in `policy/`, its key in `config/policy.rs`, and what is absent in `gate/obligations.rs`.

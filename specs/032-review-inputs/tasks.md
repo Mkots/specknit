@@ -33,6 +33,13 @@
 - [x] T011 [US2] Test each field of the manifests in tests/review_inputs.rs, and attack a review in tests/invariants/evidence.rs (`req:review-inputs/fr-009#2`, `req:invariants/fr-002#3`)
 - [x] T012 [US2] Keep the paths of manifests inside in src/inputs/javascript/resolve.rs, src/inputs/rust.rs and src/inputs/files.rs (`req:review-inputs/fr-009#2`)
 
+## Phase 6: Items of Rust modules (issue 244)
+
+- [x] T013 [US1] Test items, macros, globs and older reviews in tests/review_inputs.rs (`req:review-inputs/fr-004#2`)
+- [x] T014 [US1] Follow items of other modules in src/inputs/rust/ (`req:review-inputs/fr-004#2`)
+- [x] T015 [US1] Compare reviews of whole files in src/scenarios/snapshot.rs (`req:review-inputs/fr-004#2`)
+- [x] T016 Describe what counts in docs/verification/scenarios.md
+
 ## Dependencies & Execution Order
 
 Phases run in order.
