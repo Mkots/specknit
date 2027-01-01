@@ -2,10 +2,10 @@
 runner = "specknit"
 source = "migrations"
 
-# The checks read these files at run time, which their source does not say. A result
+# The test reads these files at run time, which their source does not say. A result
 # counts only as long as none of them is added, changed or removed.
 [[scenarios.inputs]]
-of = ["checks/migrations.checks.mjs"]
+of = ["checks/migrations.test.js"]
 paths = ["migrations/**", "checks/squawk.toml"]
 
 [profiles.ci.lint]
