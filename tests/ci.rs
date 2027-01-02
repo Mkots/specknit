@@ -316,17 +316,19 @@ fn both_web_suites_must_be_complete_and_from_this_run() {
             ],
         )
     };
+    let part =
+        |source: &str, name: &str, shard: (u8, u8), commit: &str, run: &str, complete: bool| {
+            let result = json!({
+                "sourceId": source,
+                "shard": { "index": shard.0, "total": shard.1 },
+                "commit": commit,
+                "runId": run,
+                "complete": complete,
+            });
+            project.write(format!(".specknit/results/{name}.json"), result.to_string());
+        };
     let report = |source: &str, commit: &str, run: &str, complete: bool| {
-        let result = json!({
-            "sourceId": source,
-            "commit": commit,
-            "runId": run,
-            "complete": complete,
-        });
-        project.write(
-            format!(".specknit/results/{source}.json"),
-            result.to_string(),
-        );
+        part(source, source, (1, 1), commit, run, complete);
     };
     report("reporters", "head", "github-42", true);
     check().assert_code(1);
@@ -338,6 +340,20 @@ fn both_web_suites_must_be_complete_and_from_this_run() {
     check().assert_code(1);
     report("site", "head", "github-42", true);
     check().assert_code(0);
+
+    // A part for itself, next to one of another division, twice, and incomplete.
+    let first = |name: &str| part("site", name, (1, 2), "head", "github-42", true);
+    first("site");
+    check().assert_code(1);
+    first("site.2-of-2");
+    check().assert_code(1);
+    let second = |complete| part("site", "site.2-of-2", (2, 2), "head", "github-42", complete);
+    second(false);
+    check().assert_code(1);
+    second(true);
+    check().assert_code(0);
+    report("site", "head", "github-42", true);
+    check().assert_code(1);
 }
 
 // [test:scale/fr-010#1]
@@ -355,7 +371,8 @@ fn the_partition_comparison_rejects_incomplete_and_duplicate_results() {
 #[test]
 fn the_parts_of_the_tests_become_one_result_only_if_they_are_complete() {
     let workflow = include_str!("../.github/workflows/ci.yml");
-    let (_, parts) = workflow.split_once("        part: [").unwrap();
+    let (_, job) = workflow.split_once("\n  test:\n").unwrap();
+    let (_, parts) = job.split_once("        part: [").unwrap();
     let count = parts.split(']').next().unwrap().split(',').count();
     let merge = format!("scripts/ci/merge-partitions.py target/parts {count}\n");
     assert!(workflow.contains(&merge), "{merge}");

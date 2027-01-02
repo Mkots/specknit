@@ -487,6 +487,7 @@ The ordinary job `test` runs on five machines, each with a build of its own, and
 `scripts/ci/merge-partitions.py` joins their reports before `dogfood`. It refuses them if a part is
 missing or repeated, or if a test ran in no part or in two. To change the number, change the list `part`
 in `ci.yml` and the number in the call of the script. `mise run test` still runs all tests.
+The job `site` runs on two machines. The reporter supports shards, so `specknit verify` itself notices a missing one.
 
 Run **CI** manually on the same main commit after its push finishes to measure warm restores.
 The separate partition experiment is manual too. Its checker has offline regression tests
