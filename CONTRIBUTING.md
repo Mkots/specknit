@@ -452,6 +452,16 @@ job setup and teardown, so they differ slightly from the log timestamps in #224.
 | [Rust PR](https://github.com/Mkots/specknit/actions/runs/52387264849) [pair](https://github.com/Mkots/specknit/actions/runs/52389451694) | 2 | 411 / 441 | 6.5 / 7 | 9.80 / 10.23 |
 | [Full main](https://github.com/Mkots/specknit/actions/runs/52388410577) [pair](https://github.com/Mkots/specknit/actions/runs/52401828003) | 2 | 737.5 / 804 | 5.5 / 6 | 36.93 / 39.17 |
 
+Issue 258 removed the second run of the tests, and the job for the minimum Rust version. Both runs had all jobs and no cache. Single runs
+differ a lot, so the minutes say more than the seconds:
+
+| Pull request with all jobs | Elapsed (s) | Runner-minutes | Artifacts of the tests (MB) |
+|---|---:|---:|---:|
+| [Before](https://github.com/Mkots/specknit/actions/runs/53303617645) | 410 | 41.3 | 17.7 |
+| [After](https://github.com/Mkots/specknit/actions/runs/53324769949) | 299 | 34.4 | 23.2 |
+
+On the same commit, the evidence of five parts and that of one run without parts gave the same result for all 1,157 pairs of a test and a requirement.
+
 Only main writes dependency and build caches. To diagnose a cold build, disable both cache steps
 of the job. Never include all of `target` or `.specknit`. To repeat setup locally, run
 `mise run reporters` and `mise run site` separately without `CHROMIUM_PATH`. For the example,
