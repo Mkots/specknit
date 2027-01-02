@@ -145,6 +145,7 @@ fn every_link_leads_somewhere() {
         "README.md",
         "CONTRIBUTING.md",
         "SECURITY.md",
+        "examples/postgres-migrations/README.md",
         "examples/turborepo/README.md",
         "npm/launcher/README.md",
         "packages/playwright/README.md",

@@ -2,8 +2,9 @@
 runner = "specknit"
 source = "migrations"
 
-# The test reads these files at run time, which their source does not say. A result
-# counts only as long as none of them is added, changed or removed.
+# The test reads these files at run time, which its source does not say. A result counts
+# only as long as none of them is added, changed or removed. specknit compares SQL and TOML
+# anyway, but not every type of file, such as JSON.
 [[scenarios.inputs]]
 of = ["checks/migrations.test.js"]
 paths = ["migrations/**", "checks/squawk.toml"]

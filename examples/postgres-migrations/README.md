@@ -1,6 +1,6 @@
 # A linter as evidence for a requirement
 
-A trial for [issue 201](https://github.com/Mkots/specknit/issues/201): [Squawk](https://github.com/sbdchd/squawk), a linter for
+An example for the guide [A linter as evidence](../../docs/guides/linter-as-evidence.md): [Squawk](https://github.com/sbdchd/squawk), a linter for
 PostgreSQL migrations, shows that a requirement holds. It works with specknit 0.9.0 as it is.
 
 > A migration MUST create an index concurrently, so that the application can write to the table meanwhile.
@@ -47,6 +47,6 @@ Squawk prints only what it found. An empty list can also mean that it did not lo
 | The file has a syntax error | `syntax-error` | Fails |
 | There is no migration | An error, with the exit code `1` of findings | Fails |
 | Squawk does not run | No JSON | Fails |
-| A migration or the settings changed after the test | | `specknit gate` calls the result outdated, because `scenarios.inputs` names these files |
+| A migration or the settings changed after the test | | `specknit gate` calls the result outdated. `scenarios.inputs` names these files |
 
 An exception for one migration is not possible here. It would need a change of the requirement or of the test, which a review can see.

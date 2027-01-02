@@ -14,6 +14,7 @@ export const titles: Record<string, string> = {
   'guides/existing-project.md': 'Add requirements to an existing project',
   'guides/files-without-a-requirement.md': 'Find code without a requirement',
   'guides/implementation-loop.md': 'Implement a feature in a loop with Claude Code',
+  'guides/linter-as-evidence.md': 'Use a linter as evidence for a requirement',
   'guides/order-of-tasks.md': 'Find out which tasks can start together',
   'guides/revisions.md': 'Find outdated code and tests after a requirement changed',
   'guides/rewrite.md': 'Extract requirements to rewrite an application',
