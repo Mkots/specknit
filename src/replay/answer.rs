@@ -132,7 +132,6 @@ impl Evaluation {
     }
 }
 
-// [impl:replay/fr-007#1]
 /// The outcome is always clean: this is advice.
 impl Report for Evaluation {
     fn text(&self) -> String {

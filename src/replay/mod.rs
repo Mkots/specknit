@@ -31,6 +31,7 @@ pub fn plan(snapshot: &Snapshot, base: &str) -> Result<Plan> {
     Plan::new(snapshot, &compared(snapshot, base)?)
 }
 
+// [impl:replay/fr-007#1]
 /// What the reports in `results` mean. The plan is made again, so that nobody
 /// has to trust one that came with them.
 pub fn evaluate(snapshot: &Snapshot, base: &str, results: &Path) -> Result<Evaluation> {
@@ -62,7 +63,6 @@ fn compared(snapshot: &Snapshot, base: &str) -> Result<Compared> {
     affected::compare(snapshot, Comparison::new(&snapshot.project, base)?)
 }
 
-// [impl:replay/fr-001#1]
 /// Checkouts have what is in a commit, so a plan for anything else would be
 /// about other code than the runs.
 fn refuse_uncommitted(snapshot: &Snapshot, results: Option<&Path>) -> Result<()> {
