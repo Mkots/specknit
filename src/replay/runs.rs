@@ -1,7 +1,7 @@
 //! The reports of the three combinations, and whether they are about the files
 //! of the plan.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -30,7 +30,8 @@ const LISTS_ALL: &str = "vitest";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ended {
     pub passed: bool,
-    pub cases: BTreeSet<(Vec<String>, Option<String>)>,
+    /// Sorted. Generated cases can share a title, so each of them counts.
+    pub cases: Vec<(Vec<String>, Option<String>)>,
 }
 
 /// Everything that ran in one combination.
@@ -205,10 +206,9 @@ fn judge(cases: &[&TestCase]) -> std::result::Result<Ended, String> {
     let cases = cases
         .iter()
         .map(|case| (case.path.clone(), case.context.clone()));
-    Ok(Ended {
-        passed,
-        cases: cases.collect(),
-    })
+    let mut cases: Vec<_> = cases.collect();
+    cases.sort();
+    Ok(Ended { passed, cases })
 }
 
 /// Whether a run had exactly the files that the plan asks for.

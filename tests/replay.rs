@@ -471,6 +471,42 @@ mod inconclusive {
         }
     }
 
+    /// The new code can export fewer limits, and the cases have the same title.
+    #[test]
+    fn is_a_case_that_the_new_code_does_not_have() {
+        let project = shop();
+        edit(
+            &project,
+            TEST,
+            "test(\"pays\", () => {",
+            "for (const limit of limits) test(\"pays\", () => {",
+        );
+        edit(&project, TEST, "{ pay, refund }", "{ limits, pay, refund }");
+        let code = project.read(CODE);
+        project.write(CODE, code + "\nexport const limits = [101, 102];\n");
+        commit(&project);
+        git(&project, &["branch", "--force", "main"]);
+        edit(&project, CODE, HONEST, "!(n > 100)");
+        edit(&project, TEST, REFUSED, "rejected(pay(101))");
+        commit(&project);
+
+        let plan = plan(&project);
+        let evaluated = |crossed: usize| {
+            for (combination, cases) in [("old-old", 2), ("new-new", 2), ("old-new", crossed)] {
+                let checkout = checkout(&project, &plan, combination);
+                let report = (0..cases).fold(Report::new("vitest", "web", "web"), |report, _| {
+                    report.test(&checkout, "shop.test.ts", "pays", "passed")
+                });
+                hand_in(&project, combination, &report.tested(&checkout));
+            }
+            evaluate(&project, &["--json"]).assert_code(0).json()
+        };
+        assert_eq!(results(&evaluated(2)), [(PAY, "no_difference")]);
+        let found = evaluated(1);
+        assert_eq!(results(&found), [(PAY, "inconclusive")]);
+        says(field(&found["answers"], "reason")[0], "has other cases");
+    }
+
     #[test]
     fn is_a_file_that_could_not_be_loaded() {
         let project = broken();
