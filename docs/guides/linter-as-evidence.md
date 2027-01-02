@@ -49,8 +49,9 @@ describe('An index is created without blocking writes', () => {
 [whole test](../../examples/postgres-migrations/checks/migrations.test.js). Vitest needs the reporter and `includeTaskLocation`, see
 [Vitest and Playwright](../verification/vitest-and-playwright.md).
 
-Give the tests constant titles. With a test for each file, in a loop or with `test.each`, specknit cannot tell from the source what the
-tests rely on. The gate warns about that, and the settings of the next section have no effect.
+Give the tests constant titles if a person should confirm them with a [review](../verification/scenarios.md#reviews-of-scenarios). With a
+test for each file, in a loop or with `test.each`, such a review is not possible. The settings of the next section work for these tests as
+well. *Before 0.10.0* they had no effect there, and the gate only warned.
 
 ## Name the files it reads
 

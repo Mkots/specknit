@@ -40,8 +40,16 @@ impl Relying {
         for tag in tags {
             found.entry(place(tag)).or_insert_with(|| {
                 let path = snapshot.project.root().join(&tag.file);
-                match declarations.at(&path, tag.line) {
-                    Ok(declaration) => files.of_test(&tag.file, declaration.first_line),
+                // What a test relies on does not depend on its name, which only
+                // a run knows for `test.each` and in a loop.
+                let start = declarations.at(&path, tag.line);
+                let start = start.map(|declaration| declaration.first_line);
+                let start = start.or_else(|reason| {
+                    let found = files.test_at(&tag.file, tag.line);
+                    found.map(|(_, first_line)| first_line).map_err(|_| reason)
+                });
+                match start {
+                    Ok(line) => files.of_test(&tag.file, line),
                     Err(reason) => Inputs {
                         list: Vec::new(),
                         doubts: vec![Doubt {

@@ -135,16 +135,6 @@ check = "scenarios"
 reason = "Without a test, no scenario can pass"
 
 [[policy.exemptions]]
-requirement = "req:reporters/fr-001"
-check = "dependencies"
-reason = "The test has a case for each file in schemas/examples/, which only a run can name"
-
-[[policy.exemptions]]
-requirement = "req:reporters/fr-015"
-check = "dependencies"
-reason = "The suite has cases that only a run can name"
-
-[[policy.exemptions]]
 requirement = "req:invariants/fr-001"
 check = "dependencies"
 reason = "The tag is on a module in a file of its own, which specknit does not follow"
