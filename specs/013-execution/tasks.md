@@ -30,6 +30,11 @@
 - [x] T011 Collect evidence for specknit in .github/workflows/ci.yml
 - [x] T012 Describe the recipe, its cost and its limits in README.md and CONTRIBUTING.md
 
+## Phase 5: Smaller evidence
+
+- [x] T013 Test the list of files and the evidence reduced to it in tests/execution.rs (`req:execution/fr-008#1`)
+- [x] T014 List the files of each attempt in src/verify/execution/files.rs and export no others in scripts/evidence/ (`req:execution/fr-008#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order.

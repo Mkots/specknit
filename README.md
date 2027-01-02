@@ -152,6 +152,7 @@ The skills call these commands for you, and you can call them yourself. Core wor
 | `specknit trace` | Run flashtrace over the whole project |
 | `specknit verify` | Check that the tagged tests passed in the last test run |
 | `specknit fingerprint` | *Since 0.4.0.* Write down which files a test run is about to test |
+| `specknit coverage-files` | *Since 0.10.0.* List the files that the coverage of each Rust test is needed for |
 | `specknit gate` | Decide whether the requirements hold, in one verdict from links, test results, scenarios, edge cases and reviews |
 | `specknit policy` | *Since 0.4.0.* Show how a change weakens or strengthens what is checked |
 | `specknit review` | Show which requirements changed since a Git revision, and what is linked to them |

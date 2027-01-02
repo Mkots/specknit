@@ -69,6 +69,9 @@ pub enum Command {
     /// Write down which files a test run is about to test. For nextest, which
     /// starts it as a setup script
     Fingerprint(FingerprintArgs),
+    /// List the files with the code of each Rust test's requirements, so that
+    /// scripts/evidence/ exports the coverage of no others
+    CoverageFiles(CoverageFilesArgs),
     /// Decide whether the requirements hold: links, results of tests, scenarios,
     /// edge cases and reviews in one verdict. Runs no tests and changes nothing
     Gate(GateArgs),
@@ -164,6 +167,17 @@ pub struct FingerprintArgs {
     #[arg(long, value_name = "ID")]
     pub run_id: Option<String>,
     /// Print JSON instead of text
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct CoverageFilesArgs {
+    /// ID of the run of nextest, as in its report
+    #[arg(long, value_name = "ID")]
+    pub run_id: String,
+    /// Print JSON instead of lines of binary, test, attempt and file with tabs
+    /// between them
     #[arg(long)]
     pub json: bool,
 }

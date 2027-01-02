@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use common::evidence::{REPORT, fixture};
 use common::{CliResult, Sandbox};
 use serde_json::Value;
+use specknit::runners::real;
 
 /// The directory of the only run, relative to the project.
 fn run_directory(project: &Sandbox) -> PathBuf {
@@ -504,5 +505,90 @@ mod unusable_evidence {
             let error = result.assert_code(2).stderr();
             assert!(error.contains(&first), "{first} missing in {error}");
         }
+    }
+}
+
+// [test:execution/fr-008#1]
+mod the_files_of_a_test {
+    use super::*;
+
+    /// What `coverage-files` says about the recorded run.
+    fn listed(project: &Sandbox) -> CliResult {
+        let run = run_directory(project);
+        let id = run.file_name().unwrap().to_str().unwrap();
+        project.run(&["coverage-files", "--run-id", id])
+    }
+
+    #[test]
+    fn are_those_with_the_linked_code() {
+        let project = fixture("gap");
+        let code = real(&project.path().join("src/lib.rs"));
+        let line = |test: &str| format!("app::it\tdoubles::{test}\t1\t{}\n", code.display());
+        let expected = line("calls_the_code") + &line("returns_early");
+        assert_eq!(listed(&project).assert_code(0).stdout(), expected);
+
+        // without code, the attempt is still listed
+        edit(&project, "src/lib.rs", "[impl:app/fr-001#1]", "");
+        let text = listed(&project);
+        let text = text.assert_code(0).stdout();
+        assert!(text.contains("doubles::returns_early\t1\t\n"), "{text}");
+    }
+
+    #[test]
+    fn are_enough_for_the_same_result() {
+        for name in ["gap", "cases"] {
+            let project = fixture(name);
+            let complete = verify(&project, &[]).assert_code(0).json();
+            let list = listed(&project);
+            let list = list.assert_code(0).stdout();
+            let run = project.path().join(run_directory(&project));
+            for entry in std::fs::read_dir(run).unwrap() {
+                let directory = entry.unwrap().path();
+                let attempt = std::fs::read_to_string(directory.join("attempt")).unwrap();
+                let value = |name: &str| {
+                    let mut lines = attempt.lines();
+                    lines.find_map(|line| line.strip_prefix(name)).unwrap()
+                };
+                let [binary, test] = ["NEXTEST_BINARY_ID=", "NEXTEST_TEST_NAME="].map(value);
+                let number = value("NEXTEST_ATTEMPT=");
+                let start = format!("{binary}\t{test}\t{number}\t");
+                let files = list.lines().filter_map(|line| line.strip_prefix(&start));
+                let files: Vec<&str> = files.collect();
+                let coverage = directory.join("coverage.json");
+                if files.is_empty() {
+                    let _ = std::fs::remove_file(coverage);
+                    continue;
+                }
+                let Ok(text) = std::fs::read_to_string(&coverage) else {
+                    continue;
+                };
+                let mut export: Value = serde_json::from_str(&text).unwrap();
+                let found = export["data"][0]["files"].as_array_mut().unwrap();
+                found.retain(|file| files.contains(&file["filename"].as_str().unwrap()));
+                std::fs::write(coverage, export.to_string()).unwrap();
+            }
+            let reduced = verify(&project, &[]).assert_code(0).json();
+            assert_eq!(reduced, complete, "{name}");
+        }
+    }
+
+    #[test]
+    fn need_the_report_of_this_run_and_no_other() {
+        let project = fixture("gap");
+        project.write(
+            "specknit.toml",
+            "[[verify.reports]]\nrunner = \"nextest\"\n[[verify.reports]]\nrunner = \"specknit\"\n\
+             results = \"missing\"\n",
+        );
+        let text = listed(&project);
+        assert!(text.assert_code(0).stdout().contains("returns_early"));
+
+        let other = project.run(&["coverage-files", "--run-id", "other"]);
+        assert_eq!(other.assert_code(2).stdout(), "");
+        assert!(other.stderr().contains("the run other"), "{other}");
+        std::fs::remove_file(project.path().join(REPORT)).unwrap();
+        let missing = listed(&project);
+        assert_eq!(missing.assert_code(2).stdout(), "");
+        assert!(missing.stderr().contains("junit.xml"), "{missing}");
     }
 }

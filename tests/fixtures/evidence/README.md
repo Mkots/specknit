@@ -5,5 +5,5 @@ the execution evidence has to tell apart. `junit.xml` and `evidence/` in both ar
 `scripts/evidence/` wrote, with `/fixture` in place of the directory they ran in. `tests/execution.rs` copies a project,
 puts its own directory there and runs `specknit verify`.
 
-`./generate.sh` runs the tests again and replaces the evidence. It needs what `scripts/evidence/collect.sh` needs. After
+`./generate.sh` runs the tests again and replaces the evidence. It needs what `scripts/evidence/collect.sh` needs, also `specknit`. After
 that, review the difference and run `cargo nextest run`.

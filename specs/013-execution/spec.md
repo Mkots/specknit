@@ -120,6 +120,17 @@ same goes for a minimum without a directory or outside of 0 to 100.
 
 Needs: impl, test
 
+#### FR-008: Only the files that matter
+
+`req:execution/fr-008#1`
+
+`specknit coverage-files` MUST list each attempt of a run that verifies a requirement, with the Rust files that have the
+linked code, and an attempt without such files as well. Evidence with only these attempts and files MUST give the same
+result as the complete one. Reports of other test runners may be missing. If no usable report has such an attempt, the command
+MUST exit with `2` and say why.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Pair**: a test and a requirement revision that it is linked to.
