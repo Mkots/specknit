@@ -182,3 +182,22 @@ In the [ordinary test job](https://github.com/Mkots/specknit/actions/runs/524133
 the incremental selection invariant took 20.0 s, the three affected cases on declarations,
 changes and mode parity took 9.1, 7.8 and 6.2 s, and the policy comparison took 8.7 s.
 These are individual test durations under contention. They overlap.
+
+## Why full runs of CI differ
+
+The 13 full runs on `main` from 2026-12-29 to 2027-01-01 took between 363 and 746 seconds, 506 in the median. Most of the
+spread comes from the computers of GitHub. Two runs half an hour apart had the same 1,324 tests and a warm cache:
+
+| Job `execution evidence` | [Run 1](https://github.com/Mkots/specknit/actions/runs/52426623132) | [Run 2](https://github.com/Mkots/specknit/actions/runs/52430378954) |
+|---|---:|---:|
+| Build | 38 s | 48 s |
+| Tests | 125 s | 245 s |
+| Export of the coverage | 58 s | 74 s |
+| `specknit verify --evidence` | 89 s | 147 s |
+| Whole job | 361 s | 567 s |
+
+So compare medians, never two single runs. A change of `.github/workflows/ci.yml` or a lock file also empties the caches,
+which costs the build about 30 seconds more.
+
+`specknit verify --evidence` read 3.5 GB of coverage on one core. Now all cores read it. `scripts/tasks/dogfood.sh` runs its long
+checks at the same time.
