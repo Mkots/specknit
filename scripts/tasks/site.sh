@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Build and test the website in site/. Leaves the page in site/dist and a report for `mise run dogfood`.
 # With CHROMIUM_PATH, it uses that browser instead of the one of Playwright.
+# With --unchecked, it leaves out the types, which the job `web` of CI checks.
 # Usage: mise run site
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export ASTRO_TELEMETRY_DISABLED=1
 
-if [ "${1:-}" != --prepared ]; then
-  pnpm install --frozen-lockfile
-  pnpm run build
-fi
+pnpm install --frozen-lockfile
+pnpm run build
 cd site
-pnpm run check
-if [ "${1:-}" = --prepared ] && [ -z "${CHROMIUM_PATH:-}" ] && command -v chromium >/dev/null; then
+if [ "${1:-}" != --unchecked ]; then
+  pnpm run check
+fi
+if [ -n "${CI:-}" ] && [ -z "${CHROMIUM_PATH:-}" ] && command -v chromium >/dev/null; then
   if pnpm exec node -e 'require("@playwright/test").chromium.launch({executablePath: process.argv[1]}).then(b => b.close())' "$(command -v chromium)"; then
     CHROMIUM_PATH=$(command -v chromium)
     export CHROMIUM_PATH

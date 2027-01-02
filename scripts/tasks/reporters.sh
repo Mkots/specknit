@@ -4,9 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-if [ "${1:-}" != --prepared ]; then
-  pnpm install --frozen-lockfile
-  pnpm run build
-fi
+pnpm install --frozen-lockfile
+pnpm run build
 pnpm run check
 pnpm test

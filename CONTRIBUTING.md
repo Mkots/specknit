@@ -67,7 +67,7 @@ when it finds real problems here and few false ones, not a whole group such as `
 
 ### Which jobs run
 
-CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint`, `web`, `test` and `dogfood` always run, because
+CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint`, `web`, `site`, `test` and `dogfood` always run, because
 the tests and `mise run dogfood` read the whole repository. The job `changes` selects the others with
 `scripts/ci/changes.sh`, and its summary names a file for each job that runs. The script lists the files that need fewer jobs;
 **a file that it does not know needs all of them**. See what a branch needs:
