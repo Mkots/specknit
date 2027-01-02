@@ -160,6 +160,40 @@ mod a_changed_input {
     }
 
     #[test]
+    fn a_test_whose_name_only_a_run_knows_is_no_exception() {
+        let plain = project().read(&test_file("lone"));
+        let (before, test) = plain.split_once("test(").unwrap();
+        let (before, tag) = before.rsplit_once("// [").unwrap();
+        for head in [
+            "test.each([1, 2])(",
+            "for (const n of [1, 2]) test(",
+            "describe.each([1, 2])('%i', () => {\nTAGtest(",
+        ] {
+            let is_suite = head.starts_with("describe");
+            let tag = format!("// [{tag}");
+            let head = match is_suite {
+                true => head.replace("TAG", &tag),
+                false => tag + head,
+            };
+            let end = if is_suite { "});\n" } else { "" };
+            let project = project();
+            project.write(&test_file("lone"), format!("{before}{head}{test}{end}"));
+            run_tests(&project);
+            let report = project.run(&["verify", "--json"]).assert_code(0).json();
+            let lone = tag_of(&report, LONE);
+            assert!(lone.get("unknown_inputs").is_none(), "{head}: {lone:#}");
+            for file in [DATA, SNAPSHOT, DECLARED] {
+                let content = project.read(file);
+                change(&project, file);
+                for (command, answer) in answers(&project, LONE) {
+                    assert_eq!(answer, "outdated", "{head}: {command} after {file}");
+                }
+                project.write(file, content);
+            }
+        }
+    }
+
+    #[test]
     fn only_the_tests_that_rely_on_a_changed_file_are_outdated() {
         let project = project();
         change(&project, DATA);
