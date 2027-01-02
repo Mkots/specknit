@@ -48,10 +48,11 @@ specknit would repeat its mistakes.
 A fixed seed would check the same few cases for ever. The number of cases is fixed, so the time is too, and a failure prints the
 seed. No file with old seeds is kept: a case that was a defect becomes a test with a name.
 
-### The second runner is there already
+### The second runner works at night
 
-The job `execution evidence` runs all tests on another machine. It evaluates the project as well, and the job `ci` compares. When a
-change cannot affect this job, there is nothing to compare, and on `main` after a change of the program there is.
+The job `independent run` runs all tests on another machine and without instrumentation. It evaluates the project as well, and the job `ci`
+compares. Until issue 258, the job `execution evidence` was the second runner, on `main` and for releases. Now the evidence comes from the
+only run of the tests, and repeating all of them after each merge costs more than it finds.
 
 ### Recorded fields
 

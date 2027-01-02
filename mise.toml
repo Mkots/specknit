@@ -26,20 +26,10 @@ run = [
   { task = "lint" },
   { task = "reporters" },
   { task = "site" },
-  { task = "test" },
-  { task = "dogfood" },
   { task = "evidence" },
+  { task = "dogfood" },
   { task = "evidence-checks" },
   { task = "security" },
-]
-
-[tasks.heavy]
-description = "What a pull request leaves to `main`: the tests once more, with the code that each one runs"
-run = [
-  { task = "reporters" },
-  { task = "site" },
-  { task = "evidence" },
-  { task = "evidence-checks" },
 ]
 
 [tasks.lint]
@@ -79,13 +69,14 @@ description = "Pack the reporters for npm, and try them with the lowest supporte
 run = "scripts/tasks/reporters-packed.sh"
 
 [tasks.dogfood]
-description = "Check specknit with specknit. Needs the results of `reporters`, `site` and `test`"
+description = "Check specknit with specknit. Needs the results of `reporters`, `site`, and `test` or `evidence`"
 run = "scripts/tasks/dogfood.sh"
 
 [tasks.evidence]
-description = "Which test ran which code, see docs/verification/rust.md. Needs the results of `reporters` and `site`"
+description = "All tests, and which one ran which code, see docs/verification/rust.md. Needs the results of `reporters` and `site`"
 # The tests build it.
 env.SPECKNIT = "target/debug/specknit"
+env.FLASHTRACE_BIN = "flashtrace"
 run = [
   "scripts/evidence/collect.sh --locked --no-fail-fast",
   # Gaps are shown and do not fail the task.

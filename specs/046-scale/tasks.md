@@ -46,6 +46,7 @@
 ## Phase 7: User Story 3 - A verdict in a large repository (P1)
 
 - [x] T020 [US3] Run the Rust tests on several machines in .github/workflows/ci.yml, and join their reports in scripts/ci/merge-partitions.py (`req:scale/fr-011#1`)
+- [x] T021 [US3] Collect execution evidence on these machines in .github/workflows/ci.yml, and join it in scripts/ci/merge-partitions.py (`req:scale/fr-012#1`)
 
 ## Dependencies & Execution Order
 

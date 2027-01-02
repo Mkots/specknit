@@ -200,6 +200,16 @@ or if a test ran in no part or in two.
 
 Needs: impl, test
 
+#### FR-012: Evidence from several machines
+
+`req:scale/fr-012#1`
+
+If the parts collect execution evidence, it MUST be joined together with their reports, so that each attempt is measured as if all tests
+had run on one machine. The result MUST still tell from which run each attempt is. The parts MUST be refused, without writing a result, if
+the evidence of an attempt is missing, there twice, or of a run, test or attempt that the report of its part does not have.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Size**: the number of packages, and of requirements and tests in each.

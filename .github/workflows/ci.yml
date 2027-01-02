@@ -17,6 +17,10 @@ on:
         description: Test on macOS and build the binaries for it, too. A release does.
         type: boolean
         default: false
+      independent:
+        description: Run all tests once more without instrumentation, and compare the gates. nightly.yml does.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,12 +47,11 @@ jobs:
     name: changes
     runs-on: ubuntu-latest
     outputs:
-      evidence: ${{ steps.changes.outputs.evidence }}
       example: ${{ steps.changes.outputs.example }}
-      msrv: ${{ steps.changes.outputs.msrv }}
       package: ${{ steps.changes.outputs.package }}
       npm: ${{ steps.changes.outputs.npm }}
       reporters: ${{ steps.changes.outputs.reporters }}
+      independent: ${{ inputs.independent || false }}
       macos: ${{ inputs.macos || false }}
       test-macos: ${{ inputs.macos || false }}
     steps:
@@ -63,8 +66,7 @@ jobs:
           # HEAD of a pull request is its merge into the base branch. A release
           # has no base: its event is a push as well, so the input decides.
           BASE: ${{ !inputs.all && (github.event_name == 'pull_request' && 'HEAD^1' || github.event.before) || '' }}
-          # What takes long runs after the merge, and before it on a developer's
-          # machine: `mise run heavy`.
+          # What takes long and seldom fails runs after the merge.
           MODE: ${{ github.event_name == 'pull_request' && 'quick' || 'full' }}
 
   lint:
@@ -149,7 +151,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Each part lists all tests and runs its own. `dogfood` joins them again.
+  # The only run of the Rust tests, which also records the code that each test executes,
+  # see docs/verification/rust.md. Each part lists all tests and runs its own.
+  # `dogfood` joins them again.
   test:
     name: test ${{ matrix.part }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
@@ -183,9 +187,15 @@ jobs:
           install_args: rust cargo-nextest cargo:flashtrace node
           cache: false
       # Not by hash: a slice takes every n-th test, so each part gets its share of the slow ones.
-      - run: mise run test -- --partition "slice:$PART"
+      - run: scripts/evidence/collect.sh --locked --no-fail-fast --partition "slice:$PART"
         env:
           PART: ${{ matrix.part }}/${{ strategy.job-total }}
+          # As in `mise run test`.
+          FLASHTRACE_BIN: flashtrace
+          # The tests build it.
+          SPECKNIT: target/debug/specknit
+      - if: matrix.part == 2
+        run: PATH="$PWD/target/debug:$PATH" scripts/ci/evidence-gap.sh
       - if: matrix.part == 1
         run: cp "$(mise which flashtrace)" target/debug/flashtrace
       - if: matrix.part == 1
@@ -203,6 +213,7 @@ jobs:
           path: |
             .specknit/runs/
             target/nextest/default/junit.xml
+            target/specknit/evidence/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
@@ -215,6 +226,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SPECKNIT: target/debug/specknit
+      # The executable is instrumented, and nobody needs its profiles.
+      LLVM_PROFILE_FILE: /dev/null
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -242,6 +255,7 @@ jobs:
           echo "$PWD/target/debug" >> "$GITHUB_PATH"
       # Without mise: it only reads, and asks the cargo of the runner for the packages.
       - run: scripts/tasks/dogfood.sh
+      - run: scripts/ci/verify-evidence.sh
       - if: github.event_name == 'pull_request'
         run: scripts/ci/selection.sh
       # The old tests of the npm packages on their new code, if both changed. Advice only.
@@ -257,10 +271,10 @@ jobs:
       - if: steps.replay.outputs.state == 'ready'
         continue-on-error: true
         run: scripts/ci/replay.sh
-      # The job `ci` compares this with the other runner.
-      - if: needs.changes.outputs.evidence == 'true'
+      # The job `ci` compares this with the independent run.
+      - if: needs.changes.outputs.independent == 'true'
         run: scripts/ci/evaluation.sh evaluation-test.json
-      - if: needs.changes.outputs.evidence == 'true'
+      - if: needs.changes.outputs.independent == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: evaluation-test-${{ github.sha }}
@@ -268,11 +282,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Which test ran which code, see docs/verification/rust.md.
-  evidence:
-    name: execution evidence
+  # All tests once more on one other machine and without instrumentation. The job `ci`
+  # compares what the gate says here with what it says in `dogfood`.
+  independent:
+    name: independent run
     needs: changes
-    if: needs.changes.outputs.evidence == 'true'
+    if: needs.changes.outputs.independent == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -280,32 +295,15 @@ jobs:
           # The gate compares the texts of the requirements with `main`.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        with: &cache_evidence
-          key: v1-${{ runner.os }}-${{ runner.arch }}-evidence-native-debug-${{ env.RUSTFLAGS }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'mise.*', 'scripts/evidence/rustc.sh', '.github/workflows/ci.yml') }}
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            ~/.cargo/git/db
-            ~/.local/share/mise/installs/cargo-nextest
-            target/debug/deps
-            target/debug/build
-            target/debug/.fingerprint
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
-        with: *cache_evidence
+        with: *cache_test
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.12.15
-          install_args: rust cargo-nextest node
+          install_args: rust cargo-nextest cargo:flashtrace node
           cache: false
-      - run: scripts/evidence/collect.sh --locked --no-fail-fast
-        env:
-          # The tests build it.
-          SPECKNIT: target/debug/specknit
-      # The instrumented suite runs independently. Both gates read the same
-      # web reports from this run. A missing artifact fails the job.
+      - run: mise run test
+      # Both gates read the same web reports from this run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 3
         with:
@@ -313,16 +311,13 @@ jobs:
           merge-multiple: true
           path: .specknit
       - run: scripts/ci/check-web.sh
-      - run: scripts/ci/verify-evidence.sh
-      # The job `ci` compares this with the other runner.
-      - run: scripts/ci/evaluation.sh evaluation-evidence.json
+      - run: scripts/ci/evaluation.sh evaluation-independent.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: evaluation-evidence-${{ github.sha }}
-          path: evaluation-evidence.json
+          name: evaluation-independent-${{ github.sha }}
+          path: evaluation-independent.json
           if-no-files-found: error
           retention-days: 7
-      - run: PATH="$PWD/target/debug:$PATH" scripts/ci/evidence-gap.sh
 
   # The steps of examples/turborepo/.github/workflows/verify.yml, with the
   # specknit and the reporters of this commit.
@@ -367,34 +362,6 @@ jobs:
         working-directory: examples/turborepo/apps/web
       - name: The jobs of a pull request, each in a clean checkout
         run: ../../scripts/ci/example-jobs.mjs
-
-  # Without mise, as `cargo test` has to work for everyone who builds specknit.
-  msrv:
-    name: minimum Rust version
-    needs: changes
-    if: needs.changes.outputs.msrv == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        with: &cache_msrv
-          key: v1-${{ runner.os }}-${{ runner.arch }}-msrv-native-debug-${{ env.RUSTFLAGS }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'mise.*', 'scripts/evidence/rustc.sh', '.github/workflows/ci.yml') }}
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            ~/.cargo/git/db
-            target/debug/deps
-            target/debug/build
-            target/debug/.fingerprint
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
-        with: *cache_msrv
-      - name: Install the version that Cargo.toml promises
-        run: scripts/ci/install-minimum-rust.sh
-      - run: cargo test --locked
 
   package:
     name: package ${{ matrix.target }}
@@ -577,7 +544,7 @@ jobs:
   # skipped when another one fails would count as passed.
   ci:
     name: ci
-    needs: [changes, lint, web, site, test, dogfood, test-macos, evidence, example, msrv, package, macos, npm, reporters]
+    needs: [changes, lint, web, site, test, dogfood, test-macos, independent, example, package, macos, npm, reporters]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -587,11 +554,11 @@ jobs:
       - run: scripts/ci/result.sh
         env:
           NEEDS: ${{ toJSON(needs) }}
-      # `dogfood` and `evidence` ran on two machines.
-      - if: needs.evidence.result == 'success'
+      # `dogfood` and `independent` tested on different machines.
+      - if: needs.changes.outputs.independent == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: evaluation-*-${{ github.sha }}
           merge-multiple: true
-      - if: needs.evidence.result == 'success'
-        run: scripts/ci/same-evaluation.sh evaluation-test.json evaluation-evidence.json
+      - if: needs.changes.outputs.independent == 'true'
+        run: scripts/ci/same-evaluation.sh evaluation-test.json evaluation-independent.json

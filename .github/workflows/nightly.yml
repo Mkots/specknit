@@ -1,0 +1,19 @@
+name: Nightly
+
+# Everything that CI can check on Linux, and once more all tests on another machine and
+# without instrumentation. Both gates have to say the same, see CONTRIBUTING.md.
+on:
+  schedule:
+    - cron: "43 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: $/.github/workflows/ci.yml
+    with:
+      all: true
+      independent: true

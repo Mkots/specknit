@@ -20,13 +20,6 @@ mise install   # Rust, nextest, flashtrace, Node.js, pnpm and the scanners
 mise run ci    # all checks, except for the packages
 ```
 
-A pull request gets a quick CI. What takes long runs on `main` after the merge, so run it before, while the CI of the pull request is busy.
-If you changed `src/`, `assets/`, `tests/`, `Cargo.*` or `specknit.toml`:
-
-```sh
-mise run heavy
-```
-
 Scripts are files: those of the tasks are in `scripts/tasks/`, and those of the workflows in `scripts/ci/`. Only the jobs
 that publish have theirs in `release.yml`, because they check out no code.
 
@@ -39,16 +32,15 @@ that publish have theirs in `release.yml`, because they check out no code.
 | `mise run site` | the website in `site/`: build, and tests in a browser. It installs the Chromium of Playwright, unless `CHROMIUM_PATH` names another one |
 | `mise run test` | all tests in Rust. Arguments go to nextest: `mise run test -- npm` |
 | `mise run dogfood` | specknit with its own specs, no new files without a requirement, and the installed copies. Run `git fetch origin main` before |
-| `mise run evidence` | which test ran which code |
+| `mise run evidence` | the same tests, and which one ran which code. CI runs them only like this |
 | `mise run evidence-checks` | that this evidence finds what it should. Needs the results of `evidence` |
-| `mise run heavy` | `reporters`, `site`, `evidence` and `evidence-checks` |
 | `mise run benchmark medium` | nothing. It measures `specknit gate` in a generated workspace, or in a project if you name its directory, see [`benches/`](benches/README.md). Not part of CI, except for the counts of `small` in `tests/scale.rs` |
 | `mise run security` | `secrets`, `dependencies` and `workflows`, which are also tasks |
 | `mise run package x86_64-unknown-linux-musl` | the release archive on Linux. Needs `musl-tools`, or Docker for `x86_64-unknown-linux-gnu` |
 | `mise run reporters-packed` | the reporters, packed for npm, with the lowest supported and the current runners |
 | `mise run npm` | the npm packages with the executables from the archives in `dist/`, on Linux. Needs `mise run package x86_64-unknown-linux-gnu` before |
 
-`mise run dogfood` needs results that are newer than the sources, so run `reporters`, `site` and `test` again after each change.
+`mise run dogfood` needs results that are newer than the sources, so run `reporters`, `site` and `test` (or `evidence`) again after each change.
 
 The tests in Rust run on Linux and macOS, and need no other system. CI uses Linux, and runs `lint` and `test` on macOS only
 [before a release](#release), because the code has few parts that depend on the system. A test that needs a terminal, or must not have one, uses
@@ -56,7 +48,7 @@ The tests in Rust run on Linux and macOS, and need no other system. CI uses Linu
 on Linux, leave it out with `#[cfg(target_os = "linux")]` and say why in a comment.
 
 mise is only for the development. `cargo build` and `cargo test --locked` work without it, with the minimum Rust version or a
-newer one. The job `minimum Rust version` checks that.
+newer one. CI has no job for that: it uses the minimum version itself, as `mise run lint` compares `mise.toml` with `Cargo.toml`.
 
 `[lints.clippy]` in `Cargo.toml` adds single checks to Clippy's default groups. Add another one
 when it finds real problems here and few false ones, not a whole group such as `pedantic`. An exception is an
@@ -77,9 +69,13 @@ scripts/ci/changes.sh origin/main quick   # in the pull request
 scripts/ci/changes.sh origin/main         # after the merge
 ```
 
-A change of the program or its tests can affect every job. In a pull request it selects none of the others: `execution evidence`,
-`minimum Rust version`, `monorepo example` and the packages wait for `main`, where a failure has to be repaired next. A change of the packaging,
+A change of the program or its tests can affect every job. In a pull request it selects none of the others: `monorepo example`
+and the packages wait for `main`, where a failure has to be repaired next. A change of the packaging,
 the example or CI itself still selects its jobs in the pull request.
+
+The workflow `Nightly` runs everything except for macOS, and the job `independent run`, which nothing else selects: all tests once more on one
+machine and without instrumentation. The job `ci` then compares what the gate says about both runs. To see it before the merge, start
+[Nightly](https://github.com/Mkots/specknit/actions/workflows/nightly.yml) by hand on the branch.
 
 A new commit of a pull request cancels the run of the last one. A release always runs everything. To do so without a
 release, start the [Release workflow](https://github.com/Mkots/specknit/actions/workflows/release.yml) by hand on the branch: it
@@ -250,7 +246,7 @@ Where a change goes:
 - **A property test failed**: it prints the smallest example and a seed. `PROPTEST_RNG_SEED=... cargo nextest run finds_what`
   repeats the same cases.
 
-On `main` and for a release, CI evaluates specknit on two runners, in the jobs `dogfood` and `execution evidence`, and the job `ci` compares their reports.
+Each night, CI evaluates specknit on two runners, in the jobs `dogfood` and `independent run`, and the job `ci` compares their reports.
 
 ## The reporters for Vitest and Playwright
 
@@ -462,8 +458,7 @@ of the job. Never include all of `target` or `.specknit`. To repeat setup locall
 force the Chrome install by running the fallback command directly. For a fresh Flashtrace,
 install it with mise and run `mise run dogfood` without the downloaded tools on PATH.
 
-The two gates independently evaluate their Rust runs against the web results of the same commit and run.
-For independent web inputs and separate evidence checks use `mise run heavy` in a fresh checkout.
+At night, two gates independently evaluate their Rust runs against the web results of the same commit and run.
 The CI profile enforces fingerprints and rejects retries before the child hit can pass.
 The independent gap fixture still exercises both thresholds.
 
@@ -483,9 +478,10 @@ upload, download and scheduling. Sum all jobs used by each alternative to price 
 The comparison uses the unpartitioned JUnit inventory as the reference for genuine skips,
 failures and retry counts. It never supplies results to dogfood.
 
-The ordinary job `test` runs on five machines, each with a build of its own, and
-`scripts/ci/merge-partitions.py` joins their reports before `dogfood`. It refuses them if a part is
-missing or repeated, or if a test ran in no part or in two. To change the number, change the list `part`
+The job `test` runs on five machines, each with an instrumented build of its own, and is the only run of the
+Rust tests in a pull request, on `main` and for a release. `scripts/ci/merge-partitions.py` joins the reports and the
+[execution evidence](docs/verification/rust.md#execution-evidence) before `dogfood`. It refuses them if a part is
+missing or repeated, if a test ran in no part or in two, or if the evidence does not have exactly the attempts of its report. To change the number, change the list `part`
 in `ci.yml` and the number in the call of the script. `mise run test` still runs all tests.
 The job `site` runs on two machines. The reporter supports shards, so `specknit verify` itself notices a missing one.
 
