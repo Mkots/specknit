@@ -45,6 +45,9 @@ its own, and nothing in the reports says whether a part is missing. Two such rep
 
 - To verify, run all tests of the workspace in one job. [`cargo nextest archive`](https://nexte.st/docs/ci-features/archiving/) can
   build them before in another one. Partitions can still give a faster first answer in jobs of their own.
+- To verify what partitions ran, join their reports to one before. That is safe only if you know that no part is missing: with
+  `report-skipped = "all"`, every part lists all tests and says which ones belong to another part. The CI of specknit does so with
+  [`merge-partitions.py`](../../scripts/ci/merge-partitions.py).
 - Separate Cargo workspaces in one repository can each have their job and their report. Name the `root` of each in
   [`specknit.toml`](../reference/configuration.md).
 - Reports of Vitest and Playwright next to the one of nextest are no problem.

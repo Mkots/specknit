@@ -350,3 +350,17 @@ fn the_partition_comparison_rejects_incomplete_and_duplicate_results() {
         .run_program("python3", &[&script("test-partitions.py")])
         .assert_code(0);
 }
+
+// [test:scale/fr-011#1]
+#[test]
+fn the_parts_of_the_tests_become_one_result_only_if_they_are_complete() {
+    let workflow = include_str!("../.github/workflows/ci.yml");
+    let (_, parts) = workflow.split_once("        part: [").unwrap();
+    let count = parts.split(']').next().unwrap().split(',').count();
+    let merge = format!("scripts/ci/merge-partitions.py target/parts {count}\n");
+    assert!(workflow.contains(&merge), "{merge}");
+    assert!(workflow.contains(r#"--partition "slice:$PART""#));
+    Sandbox::new()
+        .run_program("python3", &[&script("test-merge-partitions.py")])
+        .assert_code(0);
+}

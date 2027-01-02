@@ -43,6 +43,10 @@
 - [x] T018 [US4] Look up cases and scenarios by requirement and test in src/edges/ and src/scenarios/mod.rs (`req:scale/fr-008#1`)
 - [x] T019 [US4] Compare the output of both versions, measure the commands in benches/gate.rs, and publish the results in benches/README.md
 
+## Phase 7: User Story 3 - A verdict in a large repository (P1)
+
+- [x] T020 [US3] Run the Rust tests on several machines in .github/workflows/ci.yml, and join their reports in scripts/ci/merge-partitions.py (`req:scale/fr-011#1`)
+
 ## Dependencies & Execution Order
 
 Phases run in order.
