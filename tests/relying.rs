@@ -161,7 +161,7 @@ mod a_changed_input {
 
     #[test]
     fn a_test_whose_name_only_a_run_knows_is_no_exception() {
-        let plain = project().read(&test_file("lone"));
+        let plain = project().read(test_file("lone"));
         let (before, test) = plain.split_once("test(").unwrap();
         let (before, tag) = before.rsplit_once("// [").unwrap();
         for head in [
@@ -177,7 +177,7 @@ mod a_changed_input {
             };
             let end = if is_suite { "});\n" } else { "" };
             let project = project();
-            project.write(&test_file("lone"), format!("{before}{head}{test}{end}"));
+            project.write(test_file("lone"), format!("{before}{head}{test}{end}"));
             run_tests(&project);
             let report = project.run(&["verify", "--json"]).assert_code(0).json();
             let lone = tag_of(&report, LONE);
