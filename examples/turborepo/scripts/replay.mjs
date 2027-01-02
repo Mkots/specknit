@@ -1,6 +1,7 @@
 // Run old tests on new code, and say what that means. `specknit replay plan` names
 // the tests that changed together with their code since BASE. COMMAND runs them in
-// three checkouts of their own, so this one stays as it is.
+// three checkouts of their own, so this one stays as it is. It can run only the files
+// in REPLAY_TESTS, one in each line, whose paths start at the project.
 // Reports that are in .specknit/replay/old-old or new-new already are not made again.
 // Usage: node scripts/replay.mjs BASE COMMAND...
 import { spawnSync } from "node:child_process";
@@ -51,7 +52,8 @@ if (plan.state === "ready") {
     }
     run(["pnpm", "install", "--frozen-lockfile"], { cwd, shows: true });
     // A test that fails is an answer. Without a report, the evaluation says so.
-    const env = { ...process.env, SPECKNIT_RUN_ID: `replay-${name}` };
+    const tests = plan.tests.join("\n");
+    const env = { ...process.env, SPECKNIT_RUN_ID: `replay-${name}`, REPLAY_TESTS: tests };
     run(command, { cwd, env, fails: true, shows: true });
     cpSync(join(cwd, ".specknit/results"), join(RESULTS, name), { recursive: true });
   }

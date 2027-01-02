@@ -105,6 +105,6 @@ The summary of the run has the answer. The job runs code of the pull request, so
 
 - **Nothing but the plan** if no code changed together with its test.
 - **Otherwise up to three installations and three runs** of the command. In the [example](../../examples/turborepo), with one small suite and all packages in the store of pnpm, this took
-  6 to 8 seconds altogether. With a slow suite, let the command run only the files in `tests` of the plan.
+  6 to 8 seconds altogether. With a slow suite, let the command run only the files that the script names in `REPLAY_TESTS`.
 - **Two of the runs can exist already.** The usual run of the pull request is new on new, and the last one of the main branch can be old on old. Put their reports into `.specknit/replay/new-new` and
   `old-old` before you start the script, and it leaves these runs out. If they are about other commits, they are refused.
