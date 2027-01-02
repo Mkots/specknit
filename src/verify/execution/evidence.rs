@@ -22,6 +22,14 @@ pub struct Evidence {
     runs: HashMap<String, Run>,
 }
 
+/// Something about an attempt, or the reason why it is unknown.
+pub type Known<T> = std::result::Result<T, String>;
+
+/// How many exports are read at the same time.
+pub fn threads() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from)
+}
+
 /// The directories of the attempts.
 type Run = HashMap<Attempt, Vec<PathBuf>>;
 
@@ -55,9 +63,39 @@ impl Evidence {
         })
     }
 
+    /// What each of `attempts` executed, or the reason why that is unknown.
+    /// The exports of a large suite take gigabytes, so all cores read them. An
+    /// error is that of the first attempt that has one.
+    pub fn of(&mut self, attempts: &[&Attempt]) -> Result<Vec<Known<Coverage>>> {
+        let size = attempts.len().div_ceil(threads()).max(1);
+        let parts = attempts.chunks(size);
+        let parts = parts.map(|part| part.iter().map(|attempt| self.find(attempt)).collect());
+        let parts: Vec<Vec<Result<Known<PathBuf>>>> = parts.collect();
+        let evidence = &*self;
+        let read = |dir: Result<Known<PathBuf>>| match dir? {
+            Ok(dir) => evidence.coverage(&dir),
+            Err(reason) => Ok(Err(reason)),
+        };
+        std::thread::scope(|scope| {
+            let parts = parts.into_iter();
+            let parts = parts
+                .map(|dirs| scope.spawn(move || dirs.into_iter().map(read).collect::<Vec<_>>()));
+            // All of them have to start before the first one is waited for.
+            let parts: Vec<_> = parts.collect();
+            let mut found = Vec::with_capacity(attempts.len());
+            for part in parts {
+                match part.join() {
+                    Ok(part) => found.extend(part),
+                    Err(panic) => std::panic::resume_unwind(panic),
+                }
+            }
+            found.into_iter().collect()
+        })
+    }
+
     // [impl:execution/fr-003#1]
-    /// What this attempt executed, or the reason why that is unknown.
-    pub fn of(&mut self, attempt: &Attempt) -> Result<std::result::Result<Coverage, String>> {
+    /// The directory of this attempt, or the reason why there is none.
+    fn find(&mut self, attempt: &Attempt) -> Result<Known<PathBuf>> {
         let Some(id) = &attempt.run else {
             return Ok(Err("the test results do not name their run".into()));
         };
@@ -73,16 +111,19 @@ impl Evidence {
                 format!("the evidence is of another run than the test results, {id}")
             }));
         }
-        let dir = match run.get(attempt).map(Vec::as_slice) {
-            Some([dir]) => dir,
-            Some(_) => return Ok(Err("there is more than one evidence for the attempt".into())),
+        Ok(match run.get(attempt).map(Vec::as_slice) {
+            Some([dir]) => Ok(dir.clone()),
+            Some(_) => Err("there is more than one evidence for the attempt".into()),
             None => {
                 let number = attempt.number;
-                return Ok(Err(format!(
+                Err(format!(
                     "there is no evidence for the passing attempt, number {number}"
-                )));
+                ))
             }
-        };
+        })
+    }
+
+    fn coverage(&self, dir: &Path) -> Result<Known<Coverage>> {
         let file = dir.join("coverage.json");
         let Some(text) = read_text_optional(&file)? else {
             return Ok(Err("no coverage was recorded for the attempt".into()));

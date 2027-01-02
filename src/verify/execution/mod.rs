@@ -22,7 +22,7 @@ use crate::project::Project;
 use crate::runners::real;
 use crate::snapshot::Snapshot;
 use crate::trace::{Link, Requirement, Requirements};
-use evidence::{Coverage, Evidence};
+use evidence::{Coverage, Evidence, Known};
 use function::Function;
 
 pub use percent::Percent;
@@ -57,24 +57,31 @@ pub fn measure(
     }
     let files = code.values().map(|code| code.file.clone()).collect();
     let mut evidence = Evidence::open(&settings.path, files)?;
-    let mut read: HashMap<&Attempt, std::result::Result<Coverage, String>> = HashMap::new();
+    let mut read: HashMap<&Attempt, Known<Coverage>> = HashMap::new();
 
     // A test can back several requirements. Keep its export only until the
     // last pair that needs it, without changing pair or diagnostic order.
     let mut last = HashMap::new();
+    let mut unread = Vec::new();
     for (index, (_, linked)) in found.iter().enumerate() {
-        if let Ok(attempt) = linked.attempt() {
-            last.insert(attempt, index);
+        if let Ok(attempt) = linked.attempt()
+            && last.insert(attempt, index).is_none()
+        {
+            unread.push(attempt);
         }
     }
+    // Few at a time, as an export can take megabytes.
+    let mut unread = unread.chunks(evidence::threads() * 4);
 
     let mut pairs = Vec::new();
     for (index, (requirement, linked)) in found.iter().enumerate() {
         let attempt = linked.attempt();
         if let Ok(attempt) = attempt
             && !read.contains_key(attempt)
+            // Both have the order of the pairs, so the attempt is the first of the next ones.
+            && let Some(attempts) = unread.next()
         {
-            read.insert(attempt, evidence.of(attempt)?);
+            read.extend(attempts.iter().copied().zip(evidence.of(attempts)?));
         }
         let finished = attempt.as_ref().ok().copied().filter(|a| last[a] == index);
         let coverage = attempt.and_then(|attempt| read[attempt].as_ref().map_err(String::clone));

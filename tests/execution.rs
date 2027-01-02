@@ -149,6 +149,48 @@ mod only_the_passing_attempt {
         let report = verify(&project, &[]).assert_code(0).json();
         assert_eq!(counts(&report), [1, 1, 0, 2]);
     }
+
+    #[test]
+    fn is_found_for_each_of_many_tests() {
+        let project = fixture("gap");
+        // more than are read at the same time
+        repeat(&project, 300);
+        let report = verify(&project, &[]).assert_code(0).json();
+        assert_eq!(counts(&report), [301, 301, 0, 602]);
+        for pair in report["execution"]["pairs"].as_array().unwrap() {
+            let calls = pair["name"].as_str().unwrap().contains("calls_the_code");
+            let expected = if calls { "hit" } else { "miss" };
+            assert_eq!(pair["result"], expected, "{pair}");
+        }
+    }
+}
+
+/// Add copies of both tests. The copy `N` of a test has its name with `_N`.
+fn repeat(project: &Sandbox, copies: usize) {
+    let mut code = project.read("tests/it.rs");
+    let mut report = project.read(REPORT);
+    for name in ["calls_the_code", "returns_early"] {
+        let run = run_directory(project);
+        let recorded = run.join(format!("app-it-doubles-{name}-1"));
+        let attempt = project.read(recorded.join("attempt"));
+        let coverage = project.read(recorded.join("coverage.json"));
+        for copy in 0..copies {
+            let copy = format!("{name}_{copy}");
+            let test = format!("mod doubles {{\n    #[test]\n    fn {copy}() {{}}\n");
+            code = code.replacen("mod doubles {\n", &test, 1);
+            let case = format!(
+                "<testcase name=\"doubles::{copy}\" classname=\"app::it\" time=\"0.1\"/></testsuite>"
+            );
+            report = report.replace("</testsuite>", &case);
+            project.write(
+                run.join(&copy).join("attempt"),
+                attempt.replace(name, &copy),
+            );
+            project.write(run.join(&copy).join("coverage.json"), &coverage);
+        }
+    }
+    project.write("tests/it.rs", code);
+    project.write(REPORT, report);
 }
 
 // [test:execution/fr-004#1]
@@ -395,43 +437,72 @@ mod a_minimum {
 }
 
 // [test:execution/fr-007#1]
-#[test]
-fn unusable_evidence_is_a_failure() {
-    let project = fixture("gap");
-    let refused = |options: &[&str], part: &str| {
-        let result = verify(&project, options);
-        assert_eq!(result.assert_code(2).stdout(), "");
-        assert!(result.stderr().contains(part), "{part} missing in {result}");
-    };
-    refused(&["--evidence", "nowhere"], "nowhere");
-    for value in ["-1", "101", "half", "1.234"] {
-        let option = format!("--min-hit-percent={value}");
-        refused(&[&option], "0 to 100");
+mod unusable_evidence {
+    use super::*;
+
+    #[test]
+    fn is_a_failure() {
+        let project = fixture("gap");
+        let refused = |options: &[&str], part: &str| {
+            let result = verify(&project, options);
+            assert_eq!(result.assert_code(2).stdout(), "");
+            assert!(result.stderr().contains(part), "{part} missing in {result}");
+        };
+        refused(&["--evidence", "nowhere"], "nowhere");
+        for value in ["-1", "101", "half", "1.234"] {
+            let option = format!("--min-hit-percent={value}");
+            refused(&[&option], "0 to 100");
+        }
+
+        let attempt = run_directory(&project).join("app-it-doubles-calls_the_code-1");
+        let coverage = project.read(attempt.join("coverage.json"));
+        for content in [
+            "",
+            "{}",
+            "{\"type\": \"other\", \"data\": []}",
+            &coverage[..99],
+        ] {
+            project.write(attempt.join("coverage.json"), content);
+            refused(&[], "coverage.json");
+        }
+        project.write(attempt.join("coverage.json"), coverage);
+        edit(&project, attempt.join("attempt"), "NEXTEST_ATTEMPT=1", "");
+        refused(&[], "NEXTEST_ATTEMPT is missing");
+
+        for (settings, part) in [
+            ("min_hit_percent = 50", "without a `path`"),
+            ("path = \"evidence\"\nmin_hit_percent = 101", "0 to 100"),
+            ("path = \"../evidence\"", "inside the project"),
+        ] {
+            project.write("specknit.toml", format!("[verify.evidence]\n{settings}\n"));
+            refused(&[], part);
+        }
+        project.write("specknit.toml", "");
+        refused(&["--min-hit-percent", "50"], "--evidence");
     }
 
-    let attempt = run_directory(&project).join("app-it-doubles-calls_the_code-1");
-    let coverage = project.read(attempt.join("coverage.json"));
-    for content in [
-        "",
-        "{}",
-        "{\"type\": \"other\", \"data\": []}",
-        &coverage[..99],
-    ] {
-        project.write(attempt.join("coverage.json"), content);
-        refused(&[], "coverage.json");
+    #[test]
+    fn is_named_in_the_order_of_the_pairs() {
+        let project = fixture("gap");
+        repeat(&project, 20);
+        let report = verify(&project, &[]).assert_code(0).json();
+        let pairs = report["execution"]["pairs"].as_array().unwrap();
+        let names = pairs.iter().map(|pair| pair["name"].as_str().unwrap());
+        // Without the two recorded tests, whose directories have another name.
+        let names: Vec<_> = names
+            .filter_map(|name| name.strip_prefix("doubles::"))
+            .filter(|name| name.ends_with(|end: char| end.is_ascii_digit()))
+            .collect();
+        assert_eq!(names.len(), 40);
+        for name in &names[3..] {
+            let file = run_directory(&project).join(name).join("coverage.json");
+            project.write(file, "{}");
+        }
+        let first = format!("{}/coverage.json", names[3]);
+        for _ in 0..5 {
+            let result = verify(&project, &[]);
+            let error = result.assert_code(2).stderr();
+            assert!(error.contains(&first), "{first} missing in {error}");
+        }
     }
-    project.write(attempt.join("coverage.json"), coverage);
-    edit(&project, attempt.join("attempt"), "NEXTEST_ATTEMPT=1", "");
-    refused(&[], "NEXTEST_ATTEMPT is missing");
-
-    for (settings, part) in [
-        ("min_hit_percent = 50", "without a `path`"),
-        ("path = \"evidence\"\nmin_hit_percent = 101", "0 to 100"),
-        ("path = \"../evidence\"", "inside the project"),
-    ] {
-        project.write("specknit.toml", format!("[verify.evidence]\n{settings}\n"));
-        refused(&[], part);
-    }
-    project.write("specknit.toml", "");
-    refused(&["--min-hit-percent", "50"], "--evidence");
 }
