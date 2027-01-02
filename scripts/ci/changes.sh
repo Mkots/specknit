@@ -10,7 +10,7 @@ set -euo pipefail
 base=${1:-}
 mode=${2:-full}
 # The names are those of the jobs, as result.sh compares them.
-all="evidence example msrv package npm reporters"
+all="example package npm reporters"
 
 # The jobs that a file can affect, apart from those that always run. A file that no
 # line names needs all jobs. This includes src/, assets/, Cargo.*, mise.*,
@@ -18,8 +18,7 @@ all="evidence example msrv package npm reporters"
 jobs_for() {
   if [ "$mode" = quick ]; then
     case "$1" in
-      tests/fixtures/runners/*) echo reporters; return ;;
-      src/* | assets/* | tests/* | specknit.toml) return ;;
+      src/* | assets/*) return ;;
     esac
   fi
   case "$1" in
@@ -34,22 +33,20 @@ jobs_for() {
     tsconfig.json | tsdown.config.ts | scripts/tasks/reporters-pack.sh) echo reporters example ;;
     scripts/tasks/reporters-packed.sh) echo reporters ;;
 
-    tests/fixtures/runners/*) echo reporters evidence msrv ;;
-    tests/*) echo evidence msrv ;;
-    scripts/evidence/* | scripts/ci/evidence-*.sh | .config/nextest.toml | specknit.toml) echo evidence ;;
-    scripts/ci/install-minimum-rust.sh) echo msrv ;;
+    tests/fixtures/runners/*) echo reporters ;;
     examples/* | scripts/ci/example-*) echo example ;;
 
     # The jobs that always run read these, or another workflow does.
+    tests/* | .config/nextest.toml | specknit.toml) ;;
+    scripts/evidence/* | scripts/ci/evidence-*.sh | scripts/ci/verify-evidence.sh | scripts/tasks/evidence-checks.sh) ;;
     site/* | specs/* | docs/* | schemas/* | benches/* | .specify/* | .claude/*) ;;
     README.md | CONTRIBUTING.md | SECURITY.md | CLAUDE.md) ;;
     vitest.config.ts | osv-scanner.toml | .gitignore | .ignore | .specknitignore) ;;
     scripts/tasks/reporters.sh | scripts/tasks/site.sh | scripts/tasks/dogfood.sh | scripts/tasks/versions.sh) ;;
-    scripts/tasks/evidence-checks.sh) echo evidence ;;
     scripts/ci/check-tag.sh) ;;
     scripts/ci/replay*.sh) ;;
     .github/dependabot.yml | .github/rulesets/*) ;;
-    .github/workflows/release.yml | .github/workflows/security.yml | .github/workflows/site.yml) ;;
+    .github/workflows/release.yml | .github/workflows/nightly.yml | .github/workflows/security.yml | .github/workflows/site.yml) ;;
 
     *) echo "$all" ;;
   esac

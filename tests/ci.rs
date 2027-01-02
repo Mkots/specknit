@@ -8,7 +8,7 @@ use common::example::{commit, git};
 use common::{CliResult, Sandbox};
 use serde_json::{Value, json};
 
-const JOBS: [&str; 6] = ["evidence", "example", "msrv", "package", "npm", "reporters"];
+const JOBS: [&str; 4] = ["example", "package", "npm", "reporters"];
 
 fn script(name: &str) -> String {
     format!("{}/scripts/ci/{name}", env!("CARGO_MANIFEST_DIR"))
@@ -73,13 +73,11 @@ fn a_change_selects_the_jobs_that_it_can_affect() {
         ("npm/targets.mjs", &["package", "npm", "reporters"]),
         ("npm/verify-reporters.mjs", &["reporters"]),
         ("scripts/package-gnu.sh", &["package", "npm"]),
-        ("tests/lint.rs", &["evidence", "msrv"]),
-        (
-            "tests/fixtures/runners/package.json",
-            &["evidence", "msrv", "reporters"],
-        ),
-        ("scripts/evidence/collect.sh", &["evidence"]),
-        ("scripts/ci/install-minimum-rust.sh", &["msrv"]),
+        ("tests/lint.rs", &[]),
+        ("tests/fixtures/runners/package.json", &["reporters"]),
+        ("scripts/evidence/collect.sh", &[]),
+        (".config/nextest.toml", &[]),
+        (".github/workflows/nightly.yml", &[]),
         ("examples/turborepo/package.json", &["example"]),
     ];
     for (file, jobs) in cases {
@@ -117,7 +115,7 @@ fn a_pull_request_leaves_the_slow_jobs_of_the_program_to_main() {
         ("tests/fixtures/runners/package.json", &["reporters"]),
         ("npm/build.mjs", &["package", "npm"]),
         ("examples/turborepo/package.json", &["example"]),
-        ("scripts/evidence/collect.sh", &["evidence"]),
+        ("scripts/evidence/collect.sh", &[]),
         (".github/workflows/ci.yml", &JOBS),
         ("mise.toml", &JOBS),
         ("build.rs", &JOBS),
@@ -194,7 +192,7 @@ fn the_summary_says_why_a_job_runs() {
         summary.contains("| `npm` | yes | `npm/a.mjs` |"),
         "{summary}"
     );
-    assert!(summary.contains("| `msrv` | no |"), "{summary}");
+    assert!(summary.contains("| `example` | no |"), "{summary}");
 }
 
 /// Judge these results of jobs. `package` is selected, and `example` is not.
@@ -251,6 +249,7 @@ fn ci_fails_when_a_job_did_not_do_its_work() {
     }
 }
 
+// [test:scale/fr-013#1]
 #[test]
 fn two_runners_have_to_come_to_the_same_result() {
     let passed = r#"{"verdict": "pass", "requirements": [{"id": "req:a/b#1"}]}"#;
@@ -271,6 +270,12 @@ fn two_runners_have_to_come_to_the_same_result() {
     ] {
         compare(other).assert_code(1);
     }
+    let sandbox = Sandbox::new();
+    sandbox.write("one.json", passed);
+    let missing = ["one.json", "missing.json"];
+    sandbox
+        .run_program(&script("same-evaluation.sh"), &missing)
+        .assert_code(1);
 }
 
 #[test]
@@ -376,8 +381,49 @@ fn the_parts_of_the_tests_become_one_result_only_if_they_are_complete() {
     let count = parts.split(']').next().unwrap().split(',').count();
     let merge = format!("scripts/ci/merge-partitions.py target/parts {count}\n");
     assert!(workflow.contains(&merge), "{merge}");
-    assert!(workflow.contains(r#"--partition "slice:$PART""#));
+    assert!(job.contains(r#"--partition "slice:$PART""#));
     Sandbox::new()
         .run_program("python3", &[&script("test-merge-partitions.py")])
         .assert_code(0);
+}
+
+// [test:scale/fr-012#1]
+#[test]
+fn the_parts_of_the_evidence_are_joined_and_verified() {
+    let workflow = include_str!("../.github/workflows/ci.yml");
+    let job = |name: &str| {
+        let (_, job) = workflow.split_once(&format!("\n  {name}:\n")).unwrap();
+        job.split("\n\n  ").next().unwrap()
+    };
+    let test = job("test");
+    assert!(
+        test.contains("- run: scripts/evidence/collect.sh --locked --no-fail-fast --partition")
+    );
+    assert!(test.contains("            target/specknit/evidence/\n"));
+    let (_, joined) = job("dogfood").split_once("merge-partitions.py").unwrap();
+    assert!(joined.contains("- run: scripts/ci/verify-evidence.sh\n"));
+    Sandbox::new()
+        .run_program(
+            "python3",
+            &[&script("test-merge-partitions.py"), "--verbose", "Evidence"],
+        )
+        .assert_code(0);
+}
+
+/// A second run of all tests is only for the nightly workflow.
+#[test]
+fn only_the_nightly_run_repeats_all_tests() {
+    let ci = include_str!("../.github/workflows/ci.yml");
+    assert!(ci.contains("      independent: ${{ inputs.independent || false }}\n"));
+    assert!(ci.contains("    if: needs.changes.outputs.independent == 'true'\n"));
+    assert_eq!(ci.matches("run: mise run test\n").count(), 2, "and macOS");
+    let nightly = include_str!("../.github/workflows/nightly.yml");
+    assert!(nightly.contains("      all: true\n      independent: true\n"));
+    assert!(!include_str!("../.github/workflows/release.yml").contains("independent"));
+    for evaluation in ["evaluation-test.json", "evaluation-independent.json"] {
+        assert!(ci.contains(&format!("run: scripts/ci/evaluation.sh {evaluation}\n")));
+    }
+    assert!(ci.contains(
+        "run: scripts/ci/same-evaluation.sh evaluation-test.json evaluation-independent.json"
+    ));
 }

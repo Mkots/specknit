@@ -200,6 +200,25 @@ or if a test ran in no part or in two.
 
 Needs: impl, test
 
+#### FR-012: Evidence from several machines
+
+`req:scale/fr-012#1`
+
+If the parts collect execution evidence, it MUST be joined together with their reports, so that each attempt is measured as if all tests
+had run on one machine. The result MUST still tell from which run each attempt is. The parts MUST be refused, without writing a result, if
+the evidence of an attempt is missing, there twice, or of a run, test or attempt that the report of its part does not have.
+
+Needs: impl, test
+
+#### FR-013: An independent run
+
+`req:scale/fr-013#1`
+
+Each night, CI MUST run all Rust tests of one commit once more, on one machine and without instrumentation, and compare what the gate says
+about both runs. It MUST fail if the two reports differ, if one is missing, or if one is not that of a gate that passed.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Size**: the number of packages, and of requirements and tests in each.

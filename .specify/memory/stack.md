@@ -6,7 +6,7 @@ What specknit uses today, and where to verify it. The manifests have the version
 
 | Area | Technology | Evidence | Decision |
 |---|---|---|---|
-| Language | Rust, with a minimum version | [`rust-version`](../../Cargo.toml), [`edition`](../../Cargo.toml), [job `msrv`](../../.github/workflows/ci.yml) | — |
+| Language | Rust, with a minimum version | [`rust-version`](../../Cargo.toml), [`edition`](../../Cargo.toml) | — |
 | Command line | clap | [`clap`](../../Cargo.toml), [arguments](../../src/cli/args.rs) | — |
 
 ## Requirements
