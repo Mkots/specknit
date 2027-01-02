@@ -1,0 +1,17 @@
+{
+  "name": "specknit-postgres-migrations-example",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@mkots/specknit-vitest": "0.9.0",
+    "squawk-cli": "2.77.0",
+    "vitest": "5.1.2"
+  }
+}

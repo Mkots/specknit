@@ -1,0 +1,2 @@
+# The only settings that the test uses. A .squawk.toml elsewhere does not count.
+pg_version = "17.0"
