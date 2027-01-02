@@ -548,6 +548,14 @@ pub fn run_with(
             })?;
             emit(&fingerprint::record(&project, &run)?, args.json)
         }
+        Command::CoverageFiles(args) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners)?;
+            let inputs = configured_inputs(&project, &config, runners)?;
+            let snapshot = Snapshot::new(&project, runners, &inputs, &config.scenarios.inputs);
+            let files = verify::execution::coverage_files(&snapshot, &args.run_id)?;
+            emit(&files, args.json)
+        }
         Command::Verify(args) => {
             let project = Project::find_or_at(cwd);
             let config = Config::load(&project, profile, runners);

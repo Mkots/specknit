@@ -81,6 +81,7 @@ scripts/evidence/runner.sh        # separates the attempts
 scripts/evidence/export.sh        # one attempt, from profiles to JSON
 src/verify/execution/mod.rs       # pairs of tests and requirements, and their results
 src/verify/execution/function.rs  # from a tag to the body of a function
+src/verify/execution/files.rs     # which files the export needs
 src/verify/execution/evidence.rs  # reading the evidence
 src/verify/execution/percent.rs   # exact percentages
 src/verify/execution/report.rs    # the result and how it is shown
@@ -95,6 +96,14 @@ tests/fixtures/evidence/          # projects with evidence of real runs
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
 | Shell scripts outside of the binary (principle V) | Issue 41 asks to keep collection external | A command that builds and runs tests would tie specknit to a toolchain. No skill and no other command needs the scripts |
+
+## Only the files that matter
+
+An export has every file of a program, mostly with the count 0: 2.8 MB for each test, 3.7 GB for all. `verify` needs 27 MB of that.
+Leaving out the files that a test did not run would turn a miss into an unknown result. So specknit, which knows the links,
+lists the files for each attempt between the tests and the export, and `llvm-cov` gets them as arguments. The command reads the
+report of nextest without a verdict, as the reports of other runners can arrive later. It prints lines with tabs, because the
+scripts have no parser for JSON.
 
 ## CI collection and memory
 

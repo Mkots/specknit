@@ -14,5 +14,6 @@ this repository demands at least one scenario for each requirement.
 | Look at a test and its requirement: every linked target is shown, and each unknown one has a reason | success | yes | FR-005 | | test:execution/fr-005 | | no |
 | Demand a minimum that the exact share does not reach: `verify` exits with 1 | failure | yes | FR-006 | | test:execution/fr-006 | | no |
 | Remove the directory with the evidence: `verify` exits with 2 | failure | yes | FR-007 | | test:execution/fr-007 | | no |
+| Remove from the evidence what `coverage-files` does not list: `verify` shows the same result | success | yes | FR-008 | | test:execution/fr-008 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

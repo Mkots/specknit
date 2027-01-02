@@ -239,6 +239,9 @@ jobs:
           install_args: rust cargo-nextest node
           cache: false
       - run: scripts/evidence/collect.sh --locked --no-fail-fast
+        env:
+          # The tests build it.
+          SPECKNIT: target/debug/specknit
       # The instrumented suite runs independently. Both gates read the same
       # web reports from this run. A missing artifact fails the job.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

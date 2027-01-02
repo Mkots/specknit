@@ -56,7 +56,7 @@ suite does not show that if another test runs the code. For Rust, `specknit veri
 that is linked to its requirement. This is off by default.
 
 **Collect.** Copy [`scripts/evidence/`](../../scripts/evidence) into your project and run it in the root of the workspace. It
-runs `cargo nextest run` with the arguments you give it:
+needs `specknit` on the `PATH`, or its path in `SPECKNIT`, and runs `cargo nextest run` with the arguments you give it:
 
 ```sh
 rustup component add llvm-tools
@@ -93,9 +93,15 @@ path = "target/specknit/evidence"
 min_hit_percent = 80
 ```
 
+**What is exported.** *Since 0.10.0.* An export of the coverage has all files of a program, for each test. So the scripts ask
+`specknit coverage-files --run-id ID` which files have the code of a test's requirements, and export only those. The list comes from
+the report of nextest that `specknit verify` reads, and the scripts exit with `2` if it cannot be used. Tests without a requirement
+have no coverage. After you link a test or code to another requirement, collect again. For specknit with 1,331 tests, this is 27 MB
+instead of 3.7 GB.
+
 **Cost.** The recipe needs cargo-nextest 0.9.116 or newer and nothing experimental. It compiles the workspace a second time
 with instrumentation, but not the dependencies. For specknit with 343 tests on 4 cores, the tests took as long as without
-it (about 20 seconds), the export about 8 seconds more, and the evidence about 260 MB. It replaces the evidence of the
+it (about 20 seconds), and the export about 8 seconds more. It replaces the evidence of the
 previous run.
 
 **Limits.** A process that is killed, or that replaces itself with another program, leaves no profile, so code that only it

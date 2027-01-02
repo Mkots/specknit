@@ -84,6 +84,8 @@ run = "scripts/tasks/dogfood.sh"
 
 [tasks.evidence]
 description = "Which test ran which code, see docs/verification/rust.md. Needs the results of `reporters` and `site`"
+# The tests build it.
+env.SPECKNIT = "target/debug/specknit"
 run = [
   "scripts/evidence/collect.sh --locked --no-fail-fast",
   # Gaps are shown and do not fail the task.

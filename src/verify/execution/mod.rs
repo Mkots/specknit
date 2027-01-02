@@ -5,10 +5,11 @@
 //! test. Collecting it is not up to specknit, see `scripts/evidence/`.
 //!
 //! `function` finds the code behind a tag, `evidence` reads what an attempt
-//! executed, and `report` holds the result. The verdict of [`super::verify`]
+//! executed, `files` says which files that is needed for, and `report` holds the result. The verdict of [`super::verify`]
 //! only depends on it if there is a minimum.
 
 mod evidence;
+mod files;
 mod function;
 mod percent;
 mod report;
@@ -25,6 +26,7 @@ use crate::trace::{Link, Requirement, Requirements};
 use evidence::{Coverage, Evidence, Known};
 use function::Function;
 
+pub use files::coverage_files;
 pub use percent::Percent;
 pub use report::{Execution, Hit, Pair, Target};
 
@@ -127,9 +129,9 @@ struct Linked<'a> {
     reports: Vec<&'a TestReport>,
 }
 
-impl Linked<'_> {
+impl<'a> Linked<'a> {
     /// The attempt that verifies the requirement.
-    fn attempt(&self) -> std::result::Result<&Attempt, String> {
+    fn attempt(&self) -> std::result::Result<&'a Attempt, String> {
         match self.reports.as_slice() {
             [] => Err(self.tag.reason.clone().unwrap_or_default()),
             [test] if !test.passed() => Err("only a passing attempt counts".into()),
