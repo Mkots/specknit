@@ -145,9 +145,9 @@ test.describe('everyone', () => {
     expect(await context.cookies()).toEqual([]);
   });
 
-  test('can read the pages with assistive technology', async ({ page }) => {
-    test.slow();
-    for (const { path } of pages) {
+  // A test for each page, as axe takes long and they can run at the same time.
+  for (const { path } of pages) {
+    test(`can read ${path} with assistive technology`, async ({ page }) => {
       await page.goto(path);
       // A script lets the keyboard scroll long lines of code, once the browser has time.
       await page.waitForFunction(() => [...document.querySelectorAll('pre')].every((pre) => pre.scrollWidth <= pre.clientWidth || pre.tabIndex === 0));
@@ -155,8 +155,8 @@ test.describe('everyone', () => {
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
         .analyze();
       expect(violations.map((v) => [path, v.id, v.nodes.map((n) => n.html)])).toEqual([]);
-    }
-  });
+    });
+  }
 
   test('can read the pages on a small screen', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });

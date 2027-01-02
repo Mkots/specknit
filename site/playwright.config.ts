@@ -6,6 +6,9 @@ const address = 'http://localhost:4327/specknit/';
 export default defineConfig({
   testDir: 'tests',
   forbidOnly: Boolean(process.env.CI),
+  // No test depends on another one.
+  fullyParallel: true,
+  workers: '100%',
   reporter: [['list'], ['@mkots/specknit-playwright', { sourceId: 'site' }]],
   use: {
     baseURL: address,

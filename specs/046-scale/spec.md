@@ -189,6 +189,17 @@ executions, different fingerprints and changes to skips, failures or retries MUS
 
 Needs: impl, test
 
+#### FR-011: One result from several machines
+
+`req:scale/fr-011#1`
+
+CI MAY run the Rust tests in parts on several machines. Before specknit is checked with itself, the parts MUST be joined
+into one report with the outcome of every test, including failures, retries and skips. They MUST be refused, without
+writing a report, if a part is missing or there twice, if the parts are about different commits or list different tests,
+or if a test ran in no part or in two.
+
+Needs: impl, test
+
 ### Key Entities
 
 - **Size**: the number of packages, and of requirements and tests in each.

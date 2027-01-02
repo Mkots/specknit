@@ -36,6 +36,8 @@ check gate --revision-base "$base" --trusted-base "$base"
 # The part of this branch. A change of src/ or packages/ has to lead to a requirement.
 check gate --base "$base"
 check status --base "$base"
+# The gate accepts no file without a requirement, except for those in .specify/adoption.json.
+check adoption
 code=0
 for index in "${!checks[@]}"; do
   result=0
@@ -56,8 +58,6 @@ specknit tasks waves --all
 for reporter in vitest playwright node-test; do
   specknit reporter conformance ".specknit/conformance/$reporter"
 done
-# The gate accepts no file without a requirement, except for those in .specify/adoption.json.
-specknit --profile ci adoption
 
 # The installed templates and skills match assets/. This works on a copy, so it changes nothing here.
 specknit check

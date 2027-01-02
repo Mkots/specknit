@@ -67,7 +67,7 @@ when it finds real problems here and few false ones, not a whole group such as `
 
 ### Which jobs run
 
-CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint`, `web`, `test` and `dogfood` always run, because
+CI runs only the jobs that a change can affect, in a pull request and on `main`. `lint`, `web`, `site`, `test` and `dogfood` always run, because
 the tests and `mise run dogfood` read the whole repository. The job `changes` selects the others with
 `scripts/ci/changes.sh`, and its summary names a file for each job that runs. The script lists the files that need fewer jobs;
 **a file that it does not know needs all of them**. See what a branch needs:
@@ -481,8 +481,12 @@ Use **Compare nextest partitions** in Actions to compare one runner with two or 
 hash partitions. Compare the slowest independent build with the full archive path, including
 upload, download and scheduling. Sum all jobs used by each alternative to price the speedup.
 The comparison uses the unpartitioned JUnit inventory as the reference for genuine skips,
-failures and retry counts. It never supplies results to dogfood. Keep the ordinary test job
-until repeated measurements show an improvement and the comparison passes.
+failures and retry counts. It never supplies results to dogfood.
+
+The ordinary job `test` runs on three machines, each with a build of its own, and
+`scripts/ci/merge-partitions.py` joins their reports before `dogfood`. It refuses them if a part is
+missing or repeated, or if a test ran in no part or in two. To change the number, change the list `part`
+in `ci.yml` and the number in the call of the script. `mise run test` still runs all tests.
 
 Run **CI** manually on the same main commit after its push finishes to measure warm restores.
 The separate partition experiment is manual too. Its checker has offline regression tests

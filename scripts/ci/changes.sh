@@ -85,7 +85,7 @@ fi
 unaffected="no change affects it"
 [ "$mode" != quick ] || unaffected="no change needs it before the merge"
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
-printf '| Job | Runs | Because of |\n|---|---|---|\n| `lint`, `web`, `test`, `dogfood` | yes | always |\n' >> "$summary"
+printf '| Job | Runs | Because of |\n|---|---|---|\n| `lint`, `web`, `site`, `test`, `dogfood` | yes | always |\n' >> "$summary"
 for job in $all; do
   name=reason_$job
   reason=${!name:-}
