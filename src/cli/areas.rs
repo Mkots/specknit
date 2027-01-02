@@ -37,6 +37,7 @@ pub const AREAS: [Area; 3] = [
             "revision",
             "impact",
             "tests",
+            "replay",
             "query",
             "matrix",
             "untraced",

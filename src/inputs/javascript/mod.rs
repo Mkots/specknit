@@ -209,6 +209,19 @@ impl Files {
         })
     }
 
+    /// Whether what `file` would import as `name` exists, as far as the source
+    /// says it. `None` for what is no source of the project.
+    pub(crate) fn offers(&self, file: &str, specifier: &str, name: &str) -> Option<bool> {
+        match self.resolve(file, specifier) {
+            Target::File(target) if language(target.as_ref()).is_some() => {
+                Some(self.export(&target, name, &mut BTreeSet::new()).is_some())
+            }
+            Target::File(_) => Some(true),
+            Target::Unknown(_) => Some(false),
+            Target::Package(_) | Target::Builtin => None,
+        }
+    }
+
     /// Everything that a part of a file names.
     fn follow(&self, file: &str, module: &Module, part: &Part, step: &mut Step) {
         let known = part.names.iter().filter(|name| module.has(name));

@@ -19,7 +19,7 @@ use crate::review::{self, Compared, ReviewReport, State};
 use crate::snapshot::Snapshot;
 use crate::trace::{Direction, Graph, Requirements, Traversal, is_test};
 
-pub use joint::{Code as JointCode, JointChanges, joint};
+pub use joint::{Code as JointCode, Finding as JointFinding, JointChanges, What, joint};
 pub use report::{Affected, Basis, Changed, ImpactReport, Reason, TestToReview};
 pub use settings::{FileKind, Settings, has_form_of_document};
 

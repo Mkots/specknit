@@ -26,6 +26,7 @@ export const titles: Record<string, string> = {
   'verification/gate.md': 'Check requirements before a merge or a release',
   'verification/joint-changes.md': 'Find tests that were changed to match the code',
   'verification/matrix.md': 'Requirements traceability matrix',
+  'verification/old-tests.md': 'Run old tests on new code to find changed behaviour',
   'verification/policies.md': 'Quality policies for requirements',
   'verification/review-of-assertions.md': 'Review whether tests check what a requirement says',
   'verification/rust.md': 'Verify requirements with Rust tests and cargo-nextest',

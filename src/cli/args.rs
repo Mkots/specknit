@@ -98,6 +98,10 @@ pub enum Command {
     /// Plan a focused test run for the changes since a Git revision, and show
     /// what is left to check. Runs no tests
     Tests(BaseArgs),
+    /// Run old tests on new code: what to run where code and test changed
+    /// together, and what the results say. Runs no tests
+    #[command(subcommand)]
+    Replay(ReplayCommand),
     /// Look up requirements by ID, feature or file, with their code, tests and
     /// links to other requirements
     Query(QueryArgs),
@@ -132,6 +136,22 @@ pub enum Command {
     /// Compare two running systems by the results of tests that ran against
     /// both. Runs no tests
     Parity(ParityArgs),
+}
+
+/// A question to the tests of the base.
+#[derive(Debug, Subcommand)]
+pub enum ReplayCommand {
+    /// Show which tests to run, and which files to bring back from the base
+    Plan(BaseArgs),
+    /// Say what the results mean for each requirement. Advice, no verdict
+    Evaluate {
+        /// Directory with the reports in `old-old`, `new-new` and `old-new`: the
+        /// version of the tests, and then that of the code
+        #[arg(long, value_name = "DIR")]
+        results: PathBuf,
+        #[command(flatten)]
+        base: BaseArgs,
+    },
 }
 
 /// For authors of reporters.

@@ -31,6 +31,7 @@ Check requirements, code and tests. This part works without the skills, and with
 | `specknit revision check`, `bump`, `confirm` | *Since 0.4.0.* Find texts that changed without a new revision, and raise or confirm them, see [Changed texts](../guides/revisions.md) |
 | `specknit impact --base REVISION`, `--requirement ID` or `--file PATH` | Show what a change can affect, and *since 0.9.0* [tests that changed with the code](../verification/joint-changes.md), see [Before and after a change](../guides/changes.md) |
 | `specknit tests [--base origin/main]` | Plan a focused test run in a pnpm workspace, see [Focused test runs](../verification/focused-test-runs.md) |
+| `specknit replay plan [--base origin/main]`, `specknit replay evaluate --results DIR [--base origin/main]` | *Since 0.10.0.* Find out with the tests of the base whether the behaviour changed, see [Old tests on new code](../verification/old-tests.md) |
 | `specknit query <ID, feature, ADR> [--upstream] [--downstream] [--depth N]`, `specknit query --file PATH` | Show requirements with their code, tests and links, and *since 0.4.0* [what became of them](../guides/history.md), see [Dependencies](../concepts/dependencies.md) |
 | `specknit matrix [--feature X] [--html-report FILE]` | Show all requirements in one table, see [Matrix](../verification/matrix.md) |
 | `specknit untraced [--path PATH] [--base REVISION] [--strict]` | List source and test files that lead to no requirement, see [Files without a requirement](../guides/files-without-a-requirement.md) |

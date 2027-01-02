@@ -47,6 +47,7 @@ jobs_for() {
     scripts/tasks/reporters.sh | scripts/tasks/site.sh | scripts/tasks/dogfood.sh | scripts/tasks/versions.sh) ;;
     scripts/tasks/evidence-checks.sh) echo evidence ;;
     scripts/ci/check-tag.sh) ;;
+    scripts/ci/replay*.sh) ;;
     .github/dependabot.yml | .github/rulesets/*) ;;
     .github/workflows/release.yml | .github/workflows/security.yml | .github/workflows/site.yml) ;;
 
