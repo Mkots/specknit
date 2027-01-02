@@ -62,6 +62,7 @@ fn compared(snapshot: &Snapshot, base: &str) -> Result<Compared> {
     affected::compare(snapshot, Comparison::new(&snapshot.project, base)?)
 }
 
+// [impl:replay/fr-001#1]
 /// Checkouts have what is in a commit, so a plan for anything else would be
 /// about other code than the runs.
 fn refuse_uncommitted(snapshot: &Snapshot, results: Option<&Path>) -> Result<()> {
