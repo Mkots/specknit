@@ -19,5 +19,6 @@ this repository demands at least one scenario for each requirement.
 | Compare partitioned and complete runs with incomplete or duplicated results | validation | yes | FR-010 | | test:scale/fr-010 | | no |
 | Join the results of several machines: every outcome is there once, and a missing, repeated or foreign part is refused | validation | yes | FR-011 | | test:scale/fr-011 | | no |
 | Join the evidence of several machines: every attempt keeps its coverage and its run, and missing, repeated or foreign evidence is refused | validation | yes | FR-012 | | test:scale/fr-012 | | no |
+| Compare the gate reports of two runs: a changed, failed, empty or missing one is refused | failure | yes | FR-013 | | test:scale/fr-013 | | no |
 
 The [guide](../../docs/verification/scenarios.md) explains the columns. **Reviewed** stays `no` until a person has read the tests.

@@ -249,6 +249,7 @@ fn ci_fails_when_a_job_did_not_do_its_work() {
     }
 }
 
+// [test:scale/fr-013#1]
 #[test]
 fn two_runners_have_to_come_to_the_same_result() {
     let passed = r#"{"verdict": "pass", "requirements": [{"id": "req:a/b#1"}]}"#;
@@ -269,6 +270,12 @@ fn two_runners_have_to_come_to_the_same_result() {
     ] {
         compare(other).assert_code(1);
     }
+    let sandbox = Sandbox::new();
+    sandbox.write("one.json", passed);
+    let missing = ["one.json", "missing.json"];
+    sandbox
+        .run_program(&script("same-evaluation.sh"), &missing)
+        .assert_code(1);
 }
 
 #[test]
