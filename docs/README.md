@@ -11,6 +11,7 @@ quick start, and [`examples/turborepo`](../examples/turborepo) is a finished pro
 | check requirements without the skills | [Without the skills](guides/without-the-skills.md) |
 | understand IDs, revisions and tags | [Requirements and tags](concepts/requirements.md) |
 | tag tests in a project with Page Objects and fixtures | [Tagging Vitest and Playwright](guides/tagging-vitest-and-playwright.md) |
+| let a linter show that a requirement holds | [A linter as evidence](guides/linter-as-evidence.md) |
 | work on tasks with several people or machines | [Claims of tasks](guides/claims.md) |
 | bring claimed work to the main branch with a verdict | [Integrate claimed work](guides/integration.md) |
 | have somebody else review and sign a change | [Review of a change by somebody else](guides/review-of-a-change.md) |
