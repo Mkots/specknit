@@ -83,6 +83,12 @@ node scripts/test-affected.mjs main   # the plan of `specknit tests`, carried ou
 specknit gate --base main
 ```
 
+If you changed code together with its test, let the old test judge the new code. This needs specknit 0.10.0, and everything in a commit:
+
+```sh
+node scripts/replay.mjs main pnpm exec turbo run test:unit   # runs in checkouts of its own
+```
+
 A requirement can have tests in several packages. `specknit tests` finds them by the links, and `turbo run test --affected`
 only by the dependencies between packages.
 

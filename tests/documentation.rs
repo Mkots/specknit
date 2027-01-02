@@ -511,6 +511,11 @@ mod the_examples {
                 adjusted,
             ),
             ("docs/verification/matrix.md", "Requirement  ", matrix),
+            (
+                "docs/verification/old-tests.md",
+                "Needs attention",
+                replayed,
+            ),
             ("docs/verification/rust.md", "app/fr-001#1", evidence),
             ("docs/verification/scenarios.md", "? The payment", weakened),
         ];
@@ -665,6 +670,36 @@ fn deleted() -> CliResult {
 
 /// Code that was broken, with a test that was changed to match.
 fn adjusted() -> CliResult {
+    let project = adjusted_shop();
+    project.run(&["impact", "--base", "origin/main"])
+}
+
+/// The same, with reports that say that the old test fails on the new code.
+fn replayed() -> CliResult {
+    let project = adjusted_shop();
+    project.write(".gitignore", ".specknit/\n");
+    commit(&project);
+    let runs = [
+        ("old-old", "main", "passed"),
+        ("new-new", "work", "passed"),
+        ("old-new", "work", "failed"),
+    ];
+    for (name, code, status) in runs {
+        git(&project, &["switch", "--quiet", code]);
+        if name == "old-new" {
+            git(&project, &["restore", "--source=main", "web/shop.test.ts"]);
+        }
+        let report = Report::new("vitest", "web", "web")
+            .test(&project, "shop.test.ts", "rejects 101", status)
+            .tested(&project);
+        project.write(format!(".specknit/replay/{name}/web.json"), report.text());
+    }
+    git(&project, &["restore", "."]);
+    let results = ["--results", ".specknit/replay"];
+    project.run(&[&["replay", "evaluate"], &results[..]].concat())
+}
+
+fn adjusted_shop() -> Sandbox {
     const CODE: &str = "web/shop.ts";
     const TEST: &str = "web/shop.test.ts";
     let project = Sandbox::initialized();
@@ -688,9 +723,10 @@ fn adjusted() -> CliResult {
         &project,
         &["update-ref", "refs/remotes/origin/main", "main"],
     );
+    git(&project, &["switch", "--quiet", "--create", "work"]);
     edit(&project, CODE, "n <= 100", "true");
     edit(&project, TEST, "toBe(false)", "toBe(true)");
-    project.run(&["impact", "--base", "origin/main"])
+    project
 }
 
 /// Settings that ask for less than those of `main`.

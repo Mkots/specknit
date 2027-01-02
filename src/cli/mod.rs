@@ -20,8 +20,8 @@ use clap::FromArgMatches;
 pub use args::Cli;
 use args::{
     AdoptionCommand, AdrCommand, BaselineCommand, Command, ExportCommand, ExtractCommand,
-    FeatureCommand, HookCommand, PolicyCommand, ReporterCommand, RevisionCommand, ScenariosCommand,
-    ScheduleArgs, SetupCommand, StackCommand, TasksCommand,
+    FeatureCommand, HookCommand, PolicyCommand, ReplayCommand, ReporterCommand, RevisionCommand,
+    ScenariosCommand, ScheduleArgs, SetupCommand, StackCommand, TasksCommand,
 };
 
 use crate::claim as claims;
@@ -38,7 +38,7 @@ use crate::snapshot::Snapshot;
 use crate::verify::fingerprint;
 use crate::{
     adoption, approval, baseline, check, context, edges, export, extract, feature, gate, hook,
-    impact, lint, matrix, memory, parity, policy_diff, query, reporter, review, revision,
+    impact, lint, matrix, memory, parity, policy_diff, query, replay, reporter, review, revision,
     scenarios, status,
     task_graph::{self, Header},
     test_plan, trace, untraced, verify,
@@ -323,6 +323,18 @@ pub fn run_with(
                 &config,
             )?;
             emit(&report, args.json)
+        }
+        Command::Replay(command) => {
+            let project = Project::find_or_at(cwd);
+            let config = Config::load(&project, profile, runners)?;
+            let snapshot = Snapshot::of(&project).declaring(&config.scenarios.inputs);
+            match command {
+                ReplayCommand::Plan(args) => emit(&replay::plan(&snapshot, &args.base)?, args.json),
+                ReplayCommand::Evaluate { results, base } => emit(
+                    &replay::evaluate(&snapshot, &base.base, &cwd.join(results))?,
+                    base.json,
+                ),
+            }
         }
         Command::Query(args) => {
             let project = Project::find_or_at(cwd);

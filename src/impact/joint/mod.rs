@@ -127,6 +127,7 @@ fn pairs(
         };
         found.push(Finding {
             test: Some(test.id.clone()),
+            tags: Some([before.clone(), test.clone()]),
             needs_review: meaning != Meaning::Revision(true),
             code_changes: code.parts.clone(),
             test_changes: parts,

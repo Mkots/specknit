@@ -236,6 +236,71 @@ passed({ PLAN: 'success', UNITS: '[{}]', TEST: 'failure' }, [1]);
 passed({ PLAN: 'success', UNITS: '[{}]', TEST: 'skipped' }, [1]);
 passed({ PLAN: 'failure', UNITS: '', TEST: 'skipped' }, [1]);
 
+// Old tests on new code, for real: each of these runs three times.
+const WEB = { code: 'apps/web/src/index.ts', test: 'apps/web/src/index.test.ts' };
+const ESCAPED = "toContain(\"<h1>Hello, &lt;b&gt;!</h1>\")";
+const REPLAYS = [
+  {
+    name: 'the code is broken, and the test expects that',
+    edits: [
+      [WEB.code, '/[&<>]/g', '/[&]/g'],
+      [WEB.test, ESCAPED, 'toContain("<b>")'],
+    ],
+    results: ['needs_attention'],
+  },
+  {
+    name: 'a refactoring of both',
+    edits: [
+      [WEB.code, '/[&<>]/g', '/[<>&]/g'],
+      [WEB.test, ESCAPED, 'toMatch(/<h1>Hello, &lt;b&gt;!/)'],
+    ],
+    results: ['no_difference'],
+  },
+  {
+    name: 'a repair of a test that failed before',
+    before: [[WEB.code, '"<": "&lt;"', '"<": "&LT;"']],
+    edits: [
+      [WEB.code, '"<": "&LT;"', '"<": "&#60;"'],
+      [WEB.test, ESCAPED, 'toContain("&#60;b")'],
+    ],
+    results: ['inconclusive'],
+  },
+  {
+    name: 'a function with another name',
+    edits: [
+      [WEB.code, 'function page', 'function render'],
+      [WEB.test, 'import { page }', 'import { render as page }'],
+    ],
+    results: [],
+    leftOut: 1,
+  },
+];
+for (const [index, { name, before = [], edits, results, leftOut = 0 }] of REPLAYS.entries()) {
+  const change = (edits, message) => {
+    for (const [path, from, to] of edits) {
+      const file = join(origin, EXAMPLE, path);
+      const text = readFileSync(file, 'utf8');
+      if (!text.includes(from)) throw new Error(`${path} has no ${from}`);
+      writeFileSync(file, text.replace(from, to));
+    }
+    git(origin, 'commit', '--quiet', '--all', '--allow-empty', '--message', message);
+    return git(origin, 'rev-parse', 'HEAD');
+  };
+  git(origin, 'checkout', '--quiet', '-B', `replay-${index}`, base);
+  const from = change(before, 'Before');
+  const project = checkout(change(edits, name), { install: false });
+  const command = ['pnpm', 'exec', 'turbo', 'run', 'test:unit', '--filter=@example/web'];
+  const [, seconds] = timed(() => run(project, ['node', 'scripts/replay.mjs', from, ...command]));
+  const options = ['replay', 'evaluate', '--base', from, '--results', '.specknit/replay', '--json'];
+  const found = JSON.parse(run(project, ['specknit', ...options]));
+  // One for each requirement whose code is in the file and whose test changed
+  same([...new Set(found.answers.map(({ result }) => result))], results, `old tests on new code: ${name}`);
+  same(Math.min(found.left_out.length, 1), leftOut, `what was left out: ${name}`);
+  same(run(project, ['git', 'status', '--porcelain']), '', 'what changed in the checkout');
+  const reasons = [...found.answers, ...found.left_out].map(({ reason }) => reason);
+  console.log(`old tests on new code: ${name}, ${seconds.toFixed(1)} s\n  ${reasons.join('\n  ')}`);
+}
+
 const seconds = (value) => (typeof value === 'number' ? `${value.toFixed(1)} s` : value);
 const table = [
   ['Change', 'Scope', 'Suites', 'Plan', 'Until the verdict, in parallel', 'All jobs together', 'Everything in one job'],

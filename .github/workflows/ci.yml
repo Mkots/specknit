@@ -244,6 +244,19 @@ jobs:
       - run: scripts/tasks/dogfood.sh
       - if: github.event_name == 'pull_request'
         run: scripts/ci/selection.sh
+      # The old tests of the npm packages on their new code, if both changed. Advice only.
+      - id: replay
+        if: github.event_name == 'pull_request'
+        run: scripts/ci/replay-plan.sh
+      - if: steps.replay.outputs.state == 'ready'
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.15
+          install_args: node pnpm
+          cache: false
+      - if: steps.replay.outputs.state == 'ready'
+        continue-on-error: true
+        run: scripts/ci/replay.sh
       # The job `ci` compares this with the other runner.
       - if: needs.changes.outputs.evidence == 'true'
         run: scripts/ci/evaluation.sh evaluation-test.json

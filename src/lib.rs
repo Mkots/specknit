@@ -72,6 +72,7 @@ mod memory;
 mod parity;
 mod policy_diff;
 mod query;
+mod replay;
 mod reporter;
 mod review;
 mod revision;

@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::git::Comparison;
-use crate::trace::Requirement;
+use crate::trace::{Link, Requirement};
 
 /// What changed together since a base.
 #[derive(Debug, Clone, Default, Serialize)]
@@ -40,6 +40,9 @@ pub struct Finding {
     /// Where the requirement is.
     #[serde(skip)]
     pub place: Option<(String, usize)>,
+    /// The tag of the test in the base and now, if both have it.
+    #[serde(skip)]
+    pub tags: Option<[Link; 2]>,
 }
 
 /// These names stay the same. The pairs come first.
@@ -174,6 +177,7 @@ impl Finding {
             notes: Vec::new(),
             needs_review: false,
             place: requirement.map(|item| (item.file.clone(), item.line)),
+            tags: None,
         }
     }
 

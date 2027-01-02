@@ -53,6 +53,8 @@ for a reason outside of its file, such as a setting of the runner: it has no res
 `--json` has them in `joint_changes.findings`, with the IDs, the paths, the reason and the commit of the base. In the gate, `joint_changes` is `null` without a base, and has `unknown` with the reason if the base
 cannot be compared. An empty list always means that somebody looked.
 
+*Since 0.10.0.* [Old tests on new code](old-tests.md) find out whether the behaviour changed.
+
 ## Demand a review
 
 ```toml
