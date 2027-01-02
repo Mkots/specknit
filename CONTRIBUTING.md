@@ -483,7 +483,7 @@ upload, download and scheduling. Sum all jobs used by each alternative to price 
 The comparison uses the unpartitioned JUnit inventory as the reference for genuine skips,
 failures and retry counts. It never supplies results to dogfood.
 
-The ordinary job `test` runs on three machines, each with a build of its own, and
+The ordinary job `test` runs on five machines, each with a build of its own, and
 `scripts/ci/merge-partitions.py` joins their reports before `dogfood`. It refuses them if a part is
 missing or repeated, or if a test ran in no part or in two. To change the number, change the list `part`
 in `ci.yml` and the number in the call of the script. `mise run test` still runs all tests.

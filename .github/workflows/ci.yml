@@ -149,7 +149,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -228,7 +228,7 @@ jobs:
         with:
           pattern: results-test-*-${{ github.sha }}
           path: target/parts
-      - run: python3 scripts/ci/merge-partitions.py target/parts 3
+      - run: python3 scripts/ci/merge-partitions.py target/parts 5
       # An artifact does not keep it.
       - run: |
           chmod +x "$SPECKNIT" target/debug/flashtrace
