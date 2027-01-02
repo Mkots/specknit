@@ -1,6 +1,6 @@
 # ADR-0020 — Let old tests judge new code from the reports of CI
 
-**Status** Proposed
+**Status** Accepted
 
 **Date** 2027-01-02
 
